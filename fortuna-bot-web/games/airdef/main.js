@@ -58,6 +58,7 @@ import { motorOf, makeFlame, setPuffCam, trailPuffsOn } from './plume.js?v=20261
 import { createShell } from './shell.js?v=20261127a';
 import { createDoors } from './doors.js?v=20261127a';
 import { createCrashRep } from './crashrep.js?v=20261127a';
+import { diagEarly, diagStart } from './diag.js?v=20261127a'; // ?diag=<ip:порт> - отчёт о работе на Мак (tools/airdef-headless/diag-server.js)
 import { createTraining, LESSONS } from './training.js?v=20261127a';
 import { createPhoto } from './photo.js?v=20261127a';
 import { createMenu } from './menu.js?v=20261127a';
@@ -254,7 +255,7 @@ const MILLS = city.objects.filter((o) => (o.models || []).some((m) => m.m === 'o
 setGround(city.groundH);
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
-ktxInit(renderer); // сжатые текстуры (ktx.js): нужен рендерер - какие форматы есть у устройства
+diagEarly(renderer, Q.get('diag')); ktxInit(renderer); // сжатые текстуры (ktx.js): нужен рендерер - какие форматы есть у устройства
 // телефон: текстуры после загрузки на видеокарту освобождаются (models.js, ktx.js) - в бою (онлайн и одиночном) не выбрасывать игрока: сжатые
 // текстуры (модели, земля, листы взрывов) грузятся заново из кэша (ktxRestore - иначе до конца боя чёрные), бой доигрывается, перезагрузка - при выходе в меню
 canvas.addEventListener('webglcontextrestored', () => { if (!IS_TOUCH) return; if ((C.net && C.net.battle) || C.state === 'play') { C.reloadAfterBattle = true; ktxRestore(renderer); } else location.reload(); }); // и в одиночном бою (2026-10-22, «бои изредка вылетают»): свернул Telegram / пришло уведомление - iOS отбирает контекст WebGL, раньше страница сразу перезагружалась и бой пропадал
@@ -1615,4 +1616,6 @@ setInterval(() => {
   else C.doors.release(); // створки с прошлой страницы (выход в меню после потери контекста) - открыть; онлайн их откроет сам - вход в бой или лобби
   setTimeout(() => C.crash.offer(), 2000); // окно «Игра закрылась с ошибкой» - когда меню уже на экране
 })();
-if (Q.get('test') === '1') { window.__a = C; window.__frame = frame; C.ctrls = ctrls; C.resize = resize; C.lessons = LESSONS; Object.defineProperty(C, 'pipe', { get: () => pipe }); } // проверка: доступ к игре и шаг кадра вручную (страница в фоне)
+diagStart(C, renderer);
+if (Q.get('diag')) { window.__a = C; window.__r = renderer; window.__scene = scene; window.__perf = perf; window.__dyn = () => dr; Object.defineProperty(C, 'pipe', { get: () => pipe, configurable: true }); } // ?diag - замеры на телефоне через веб-инспектор (tools/airdef-headless/ios-bench.js)
+if (Q.get('test') === '1') { window.__a = C; window.__frame = frame; C.ctrls = ctrls; C.resize = resize; C.lessons = LESSONS; if (!Object.getOwnPropertyDescriptor(C, 'pipe')) Object.defineProperty(C, 'pipe', { get: () => pipe }); } // проверка: доступ к игре и шаг кадра вручную (страница в фоне)

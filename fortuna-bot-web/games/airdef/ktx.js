@@ -23,13 +23,15 @@ const KEEP = new Set();
 // телефон: текстура, которая ещё не рисовалась (листы взрывов до первого взрыва, текстуры моделей в кэше, земля до боя), держала уровни в памяти JS
 // до первого показа - в меню и в начале боя это ~170 МБ сверх видеокарты (Mark 2026-11-27: вылеты в «Исследованиях» и в начале боя). Через PRIME мс
 // после загрузки - сразу на видеокарту (настройки повтора и фильтров вызывающие ставят в then() сразу, до этого срока), onUpdate освобождает уровни
-const PRIME = 2500;
+// ОТКЛЮЧЕНО 2026-11-29 (Mark: «после последних правок игра стала вылетать очень часто»): на iPhone память видеокарты - в том же пределе, ранняя загрузка
+// всех текстур (и тех, что в бою не нужны) поднимала пик. Включить для проверки - ?prime=1
+const PRIME = typeof location !== 'undefined' && /[?&]prime=1/.test(location.search) ? 2500 : 0;
 let R = null;
 export function ktxFree(t, again) { // ktxBytes - для замеров
   t.ktxBytes = (t.mipmaps || []).reduce((s, m) => s + (m.data ? m.data.byteLength : 0), 0);
   if (TOUCH) {
     t.onUpdate = () => { t.mipmaps = []; }; if (again) KEEP.add({ t, again });
-    setTimeout(() => { if (R && R.initTexture && t.mipmaps && t.mipmaps.length && !(R.properties && R.properties.get(t).__webglTexture)) try { R.initTexture(t); } catch (_) { /* потеря контекста - three загрузит при показе */ } }, PRIME);
+    if (PRIME > 0) setTimeout(() => { if (R && R.initTexture && t.mipmaps && t.mipmaps.length && !(R.properties && R.properties.get(t).__webglTexture)) try { R.initTexture(t); } catch (_) { /* потеря контекста - three загрузит при показе */ } }, PRIME);
   }
   return t;
 }
