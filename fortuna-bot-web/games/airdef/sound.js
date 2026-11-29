@@ -38,6 +38,7 @@ export function createSound() {
   // СПО: свои ритмы на обзор, захват, пуск; датчик пуска - сирена
   const rw = { known: new Set(), beepT: 0, mwsT: 0, state: '' };
   const S = {
+    close: () => A.close(), // уход со страницы (main.js C.leave)
     A,
     get muted() { return muted; },
     get volume() { return vol; },

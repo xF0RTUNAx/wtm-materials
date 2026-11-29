@@ -1101,6 +1101,7 @@ let BASE = '', READY = null; const LOADING = new Set();
 const LSTAT = { req: 0, done: 0 };
 export const modelStats = () => LSTAT;
 export const loadedModels = () => LOADED; // замеры памяти (tools, ?diag)
+export function releaseAllModels() { for (const n of Object.keys(LOADED)) releaseModel(n); TEXC.clear(); } // уход со страницы (main.js C.leave)
 const FAIL_T = new Map(), FAIL_WAIT = 30000; // упавшую модель - не чаще раза в 30 с: иначе вызов каждый кадр (вертолёт, цель, объект) без сети давал поток запросов
 function start(name) {
   if (LOADING.has(name)) return;
@@ -1131,7 +1132,8 @@ export function loadModels(base, onReady) {
   BASE = base; READY = onReady;
   // самолёты (кроме lazy), оружие, ракеты ПЗРК - сразу; постройки целей (obj) - только те, что есть на карте (main.js wantMapObjects): раньше
   // грузились все на любой карте - осень качала ~10 МБ лишнего (резервуары, огни и заправщики аэродрома, пролёт моста, цеха города)
-  for (const [name, m] of Object.entries(META)) if (!m.units && !m.bld && !m.lazy && !m.obj) start(name);
+  // телефон: оружие - по требованию (Mark 2026-11-30: модели только для боя; пилон до прихода - заглушка, пришла - самолёт пересобирается, main.js wantWeapon), ~23 МБ при старте
+  for (const [name, m] of Object.entries(META)) if (!m.units && !m.bld && !m.lazy && !m.obj && !(TOUCH && /^w_/.test(name) && !/[?&]weager=1/.test(location.search))) start(name);
 }
 // модели «Мульти-волны» и прочие lazy: начать загрузку / копия загруженной (или null)
 export function wantModel(name) { if (META[name] && BASE) start(name); }

@@ -89,7 +89,7 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
     if (setup.game === 'online' && C.RAND_MAPS.includes(C.MAP)) C.ls.set('fortuna_ad_omap', C.MAP); // онлайн «Вылет и оборона»: карту даст комната - пока подходит загруженная
     // смена режима в лобби страницу не перезагружает (Mark 2026-11-17): карту под режим игра загрузит при старте боя (C.start - сразу в бой, за створками);
     // «Съёмка» - как раньше: её панель показывает и выбирает карту загруженной страницы
-    if (setup.game === 'photo' && C.wantMap(setup.game, setup.pmap, setup.era, -1, false) !== C.MAP) { const u = new URL(location.href); u.searchParams.delete('mp'); u.searchParams.delete('ad'); if (setup.game === 'online') u.searchParams.set('mp', '1'); location.replace(u.href); return; } // «Мульти-волна» - на зимней карте, остальное - на городе
+    if (setup.game === 'photo' && C.wantMap(setup.game, setup.pmap, setup.era, -1, false) !== C.MAP) { const u = new URL(location.href); u.searchParams.delete('mp'); u.searchParams.delete('ad'); if (setup.game === 'online') u.searchParams.set('mp', '1'); C.leave(u.href); return; } // «Мульти-волна» - на зимней карте, остальное - на городе
     if (tab !== 'play') { tab = 'play'; showTab(); } if (C.ctrl && C.ctrl.modeChanged) C.ctrl.modeChanged();
     // ночи в онлайне пока нет (решение Mark 2026-10-12): погода строится при загрузке - перезагрузка вечером, сразу в раздел онлайна
     if (setup.game === 'online' && C.W_KEY === 'night') { const u = new URL(location.href); u.searchParams.set('weather', 'evening'); u.searchParams.set('mp', '1'); location.href = u.href; return; }
@@ -358,7 +358,7 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
       if (id === 'diff' || id === 'era' || id === 'side' || id === 'aside') hgPlane = null; // ангар: снова самолёт выбранной подвески
       if (id === 'pmap' || id === 'pwx') { // карта и погода «Съёмки» - перезапуск страницы (строятся при загрузке)
         if (id === 'pmap') setup.pmap = v; else setup.pwx = { ...(setup.pwx || {}), [C.MAP]: v };
-        save(); const u = new URL(location.href); u.searchParams.delete('weather'); u.searchParams.delete('map'); location.replace(u.href); return;
+        save(); const u = new URL(location.href); u.searchParams.delete('weather'); u.searchParams.delete('map'); C.leave(u.href); return;
       }
       if (id === 'pside') { const ms = photoMs(); setup.pside = v; setup.side = v === 'def' ? ms : ms === 'east' ? 'west' : 'east'; } else if (id === 'pms') setup.side = (setup.pside || 'air') === 'def' ? v : v === 'east' ? 'west' : 'east'; else if (id === 'palt') setup.palt = v; else if (id === 'pvs') setup.pvs = v; else if (id === 'op') setup.op = v === 'op'; else if (id === 'mrole') setup.mrole = v; else if (id === 'cs') setup.cs = v === 'on'; else if (id === 'diff') setup.diff = v; else if (id === 'era') { setup.era = +v; setup.lo = 0; } else if (id === 'side') setup.side = v; else if (id === 'aside') setup.side = v === 'east' ? 'west' : 'east'; else if (id === 'tnat') setup.side = setup.tside !== 'def' ? (v === 'east' ? 'west' : 'east') : v; /* обучение: своя техника; setup.side - сторона ПВО */ else if (id === 'tside') { setup.tside = v; setup.tl = 0; trSec = null; } else if (id === 'tbook') { setup.tside = v === 'multi' ? 'matk' : 'air'; setup.tl = 0; trSec = null; }
     } else if (e.target.closest('[data-psam]')) setup.psam = e.target.closest('[data-psam]').dataset.psam; else if (e.target.closest('[data-pmun]')) setup.pmun = e.target.closest('[data-pmun]').dataset.pmun;
@@ -539,7 +539,7 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
     }
     const tq = e.target.closest('[data-seg="texq"] [data-v], [data-seg="texw"] [data-v]'); if (tq) { snd.click(); const v = tq.dataset.v; C.setTexQ(v === 'max' ? 'hangar' : v); renderSet(); if (C.hangar && C.hangar.refresh) C.hangar.refresh(); return; } // настройка текстур: ангар - сразу, бой - со следующего вылета
     const fc = e.target.closest('[data-seg="fpsCap"] [data-v]'); if (fc) { C.setFpsCap(fc.dataset.v); renderSet(); return; } // предел кадров - сразу, без перезапуска
-    const sp = e.target.closest('[data-seg="sharp"] [data-v]'); if (sp) { if (sp.dataset.v !== C.SHARP) { ls.set('fortuna_airdef_sharp', sp.dataset.v); location.reload(); } return; } // чёткость - перезапуск
+    const sp = e.target.closest('[data-seg="sharp"] [data-v]'); if (sp) { if (sp.dataset.v !== C.SHARP) { ls.set('fortuna_airdef_sharp', sp.dataset.v); C.leave(); } return; } // чёткость - перезапуск
     const lg = e.target.closest('[data-seg="lang"] [data-v]'); if (lg) { if (lg.dataset.v !== LANG) { setLang(lg.dataset.v); const u = new URL(location.href); u.searchParams.delete('lang'); location.href = u.href; } return; } // язык - перезагрузка (Mark 2026-10-21)
     const th = e.target.closest('[data-thr]'); if (th) { // ступень газа вкл / выкл (минимум две); набор - новым массивом, air.js увидит смену
       const v = +th.dataset.thr, on = C.sens.thrSteps;
@@ -551,7 +551,7 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
       if (id === 'thrMode') { C.sens.thrMode = v === 'slider' ? 'slider' : 'btn'; document.body.classList.toggle('thrSlider', C.IS_TOUCH && C.sens.thrMode === 'slider'); } else C.sens[id] = v === 'tap' ? 'tap' : 'hold';
       C.saveSens(); renderSet(); return;
     }
-    if (e.target.id === 'sApplyGfx') { location.reload(); return; }
+    if (e.target.id === 'sApplyGfx') { C.leave(); return; }
     if (e.target.id === 'sPrefetch') { prefetch(); return; }
     if (g) { ls.set('fortuna_airdef_gfx', g.dataset.gfx); const u = new URL(location.href); u.searchParams.delete('gfx'); location.href = u.href; }
     if (e.target.id === 'sLayout') openLayoutEditor();

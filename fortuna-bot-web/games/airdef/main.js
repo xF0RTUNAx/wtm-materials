@@ -31,7 +31,7 @@ import { POD, RAIL, podLift } from './sim/combined.js?v=20261127a';
 import { unitModel, weaponGeo, samMissileMesh, mountWpnFlame, narMesh, flameOf, wpnNozzle, strikerGeo, createFx, attachFlames } from './units-render.js?v=20261127a';
 import { slotCount, LNCH, lnchToWorld, cylPose, mslView } from './launchers.js?v=20261127a';
 import { makeBay, bayHold } from './bay.js?v=20261127a';
-import { spinProps as spinRotors, spinSails, tipPods, modelStats, loadModels, FLY, planeModel, heliModel, classOfRole, weaponMesh, pylonMesh, seatStores, unitModelGlb, unitMissileGlb, samMissileLo, samNose, launcherGlb, isUnitModel, isObjModel, objModel, wantUnit, wantUnitNear, bldModel, wantBuildings, wantModel, wantWeapon, weaponPending, anyModel, setWings, glideWings, spinVanes, planeMeta , stOrder } from './models.js?v=20261127a';
+import { spinProps as spinRotors, spinSails, tipPods, modelStats, loadModels, releaseAllModels, FLY, planeModel, heliModel, classOfRole, weaponMesh, pylonMesh, seatStores, unitModelGlb, unitMissileGlb, samMissileLo, samNose, launcherGlb, isUnitModel, isObjModel, objModel, wantUnit, wantUnitNear, bldModel, wantBuildings, wantModel, wantWeapon, weaponPending, anyModel, setWings, glideWings, spinVanes, planeMeta , stOrder } from './models.js?v=20261127a';
 import { planeDamageVis, updateDebris, clearDebris } from './plane-damage.js?v=20261127a';
 import { createSound } from './sound.js?v=20261127a';
 import { createWaitMusic } from './music.js?v=20261127a';
@@ -166,7 +166,8 @@ function touchGfx(P, custom) {
   if (P.shadowMap > 2048) Object.assign(P, { shadowMap: 2048, shadowBox: Math.min(P.shadowBox, 600) });
   if (!custom && P.perf.aa === 'msaa' && gfxKey !== 'ultra' && gfxKey !== 'high') P.perf.aa = 'fxaa'; // «Ультра» и «Высокий» - MSAA ×2 и на телефоне (Mark 2026-11-29: «мыльно»; FXAA размывает всё, а MSAA на плиточной видеокарте почти бесплатен)
   { const qa = /[?&]aa=(msaa|fxaa|off)/.exec(location.search); if (qa) P.perf.aa = qa[1]; } // замер на iPhone: ?aa=…
-  if (!custom) P.perf.min = Math.max(P.perf.min || 0.7, 0.85); // автоподстройка - не ниже 85 %: на iPhone разрешение почти ничего не стоит (видеочип упирается в геометрию), а мыло видно
+  if (!custom && gfxKey === 'high' && !/[?&]hiold=1/.test(location.search)) Object.assign(P, { shadowLite: true, bldNear: Math.min(P.bldNear || 0, 130) }); // телефон, «Высокий» - заметно стабильнее «Ультра» (Mark 2026-11-29: «на низких пресетах фпс и стабильность выше»; живой бой: оба проседали до 30): дешёвые тени, дома вблизи 130 м; ?hiold=1 - как было
+  if (!custom && (gfxKey === 'ultra' || gfxKey === 'high')) P.perf.min = Math.max(P.perf.min || 0.7, 0.85); // «Средний» и «Низкий» - разрешение может опускаться ниже (слабые видеочипы чаще упираются в пиксели) // автоподстройка - не ниже 85 %: на iPhone разрешение почти ничего не стоит (видеочип упирается в геометрию), а мыло видно
   if (!custom && P.shadows && !(P.shEvery > 1)) { P.shEvery = 2; P.shAuto = true; } // тени через кадр (main.js frame: камера низко - каждый кадр)
   if (gfxKey === 'medium' && GPU.score < 2000) P.shadows = false; // слабые видеочипы - как раньше, пятно под машиной
   if (/[?&]sh0=1/.test(location.search)) P.shadows = false; // замер: без теней
@@ -183,7 +184,7 @@ function touchGfx(P, custom) {
     const U = gfxKey === 'ultra', H = gfxKey === 'high';
     Object.assign(P, { bldNear: Math.min(P.bldNear || 0, U ? 180 : H ? 150 : 120), treeNear: Math.min(P.treeNear || 0, U ? 100 : H ? 80 : 60), bldFar: Math.min(P.bldFar || 0, U ? 2400 : H ? 2000 : 1400),
       treeFar: Math.min(P.treeFar || 0, U ? 600 : H ? 500 : 400), trees: Math.min(P.trees, U ? 10000 : H ? 8000 : 3500), tileDraw: Math.min(P.draw, U || H ? 8000 : 7000), /* только плитки домов и деревьев; дымка и дальность камеры - как у пресета (Mark 2026-11-29: плотная дымка делала горы плоскими силуэтами и выдавала край карты) */ lodObj: Math.min(P.lodObj, 4500),
-      groundSegMax: 280, gcR: U ? 70 : H ? 60 : 40, gcK: U ? 1 : H ? 0.9 : 0.6, siteFar: 3000 });
+      zoneTex: Math.min(P.zoneTex || 1024, 1024), /* зоны: размытие ~120 м - на 1024 то же, а расчёта вчетверо меньше (загрузка на iPhone) и −16 МБ видео */ groundSegMax: 280, gcR: U ? 70 : H ? 60 : 40, gcK: U ? 1 : H ? 0.9 : 0.6, siteFar: 3000 });
     for (const [k, f] of [['bn', 'bldNear'], ['bf', 'bldFar'], ['tn', 'treeNear'], ['tf', 'treeFar'], ['td', 'tileDraw'], ['gs', 'groundSegMax']]) { const v = /[?&]/.test(location.search) && new URLSearchParams(location.search).get(k); if (v) P[f] = +v; } // подбор бюджета на iPhone: ?bn=…&tf=… (отладка)
   }
   const b = PRESETS[gfxKey].prCap; // по пресету, а не по P: applyGfx уже срезал до 1,5 - «Высокий» и «Ультра» выходили ×1,25 (ревью 2026-10-23)
@@ -366,7 +367,8 @@ C.newBattle = function (o) {
     unitDmgK: () => C.hooks.unitDmgK ?? 1,
     laserSpot: (a) => (a === C.player ? (C.hooks.playerLaser ? C.hooks.playerLaser() : null) : raid.laserSpot(a)),
     spawnDecoy: (a, key, aim) => { const d = raid.spawnDecoy(a, key, aim); if (C.hooks.decoyOut) C.hooks.decoyOut(d); } });
-  const raid = createRaid(S, city, rnd, { side: o.defSide === 'east' ? 'west' : 'east', era: o.era, fx: raidFx, helis: city.kind === 'autumn' }); // ИИ-вертолёты - только на «Туманной топи» (Mark 2026-10-21)
+  const raid = createRaid(S, city, rnd, { side: o.defSide === 'east' ? 'west' : 'east', era: o.era, fx: raidFx, helis: city.kind === 'autumn' });
+  if (IS_TOUCH) { const as = o.defSide === 'east' ? 'west' : 'east'; for (const L of LOADOUTS[o.era] || []) if (L.side === as) for (const [k] of L.items) wantWeapon(k); } // телефон: оружие налёта - заранее, пока расстановка (models.js: оружие по требованию) // ИИ-вертолёты - только на «Туманной топи» (Mark 2026-10-21)
   if (C.diff && (setup.game === 'defense' || (setup.game === 'multi' && setup.mrole !== 'atk'))) raid.setHard(C.diff.knobs(setup.game, setup.diff)); // сложность: налёт против игрока за ПВО
   C.S = S; C.raid = raid; C.player = o.player || null; C.raidEra = o.era || 2;
   for (const ob of S.objects) objLook(ob.id, false);
@@ -1232,6 +1234,20 @@ C.setFov = (f) => { if (Math.abs(camera.fov - f) < 0.01) return; camera.fov = f;
 C.shell = createShell(C, { IS_TOUCH, ls });
 // створки при входе в бой и выходе в меню (doors.js): стиль - случайно на каждый переход; картинки - заранее, через 4 с после загрузки
 C.doors = createDoors(); setTimeout(() => C.doors.preload(), 4000);
+// уход со страницы под новую карту, после потери контекста, «Применить» графики (Mark 2026-11-30: серия перезагрузок подряд - iOS убивал процесс:
+// новая страница грузилась, пока память старой ещё не вернулась): сначала отпустить видеопамять, модели и текстуры, потом перейти; не ушли за 10 с - перезагрузка
+C.leave = (url) => {
+  if (Q.get('test') === '1') { if (url) location.replace(url); else location.reload(); return; } // безголовые тесты подменяют переход и играют дальше в той же странице - без освобождения
+  try { waitMusic.stop(); } catch (_) { /* нет */ }
+  try { releaseAllModels(); } catch (_) { /* нет */ }
+  try { snd.close(); } catch (_) { /* нет */ }
+  try { const x = renderer.getContext().getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (_) { /* нет */ }
+  setTimeout(() => { if (url) location.replace(url); else location.reload(); }, 60); setTimeout(() => location.reload(), 10000);
+};
+// уход со страницы (перезагрузка под карту, «Ещё раз»): видеопамять - сразу, а старая страница не остаётся в кэше переходов Safari - иначе новая грузится,
+// пока старая (~1,5 ГБ) ещё в памяти, и iOS убивает процесс (Mark 2026-11-29, замер: каждый второй бой подряд падал на загрузке)
+addEventListener('pagehide', (e) => { if (e.persisted) return; try { const x = renderer.getContext().getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (_) { /* нет */ } });
+if (/^((?!chrome|crios|fxios|android).)*safari/i.test(navigator.userAgent)) addEventListener('unload', () => {}); // Safari: страница с unload в кэш переходов не попадает (Chrome такой обработчик запрещает)
 setInterval(() => { if (C.state === 'play') ktxTrim(); }, 10000); // память распаковщика текстур - вернуть, когда загрузки кончились (ktx.js)
 C.doors.onOpen = () => waitMusic.stop(); if (C.doors.held && C.doors.held.k === 'go') waitMusic.start(); // новая страница под карту: без нажатия Safari звук не даст - тогда тихо
 setPuffCam(camera); // клубы следов ракет: вдали от камеры - реже (plume.js)
@@ -1244,14 +1260,15 @@ document.body.classList.toggle('nobino', C.sens.bino === false); // «Бинок
 // ═════════════ Режимы: вход, пауза, итоги ═════════════
 const ctrls = {};
 C.start = function (game) {
+  C.playT0 = performance.now() + 4000; // автоподстройка детализации (dynRes) - не по загрузке боя
   if (C.doors && C.doors.busy && game !== 'online' && game !== 'photo') waitMusic.start(); // «В бой»: створки закрыты - тихая музыка до их расхода (music.js)
   if (game === 'online') { C.online.again(); return; } // «Ещё раз» после онлайн-боя - снова в поиск
   // самолёт ↔ вертолёт: у них разные карты (город / «Туманная топь») - карта строится при загрузке: перезагрузка сразу в вылет
   // «Ещё раз» после потери контекста WebGL (текстуры моделей не вернуть): новый бой - с перезагрузкой, адрес страницы тот же (карта, вертолёт - как были)
-  if (C.reloadAfterBattle && (game === 'air' || game === 'defense' || game === 'training' || game === 'multi')) { ls.set('fortuna_airdef_setup', JSON.stringify(C.setup)); C.doors.carry('go'); const u = new URL(location.href); u.searchParams.set('go', game); u.searchParams.set('weather', W_KEY); if (game === 'air' && MAP === 'autumn') u.searchParams.set('hlo', C.setup.lo); /* hlo и weather при загрузке из адреса убраны - вернуть: вертолёт «Топи» и её погода */ location.replace(u.href); return; }
+  if (C.reloadAfterBattle && (game === 'air' || game === 'defense' || game === 'training' || game === 'multi')) { ls.set('fortuna_airdef_setup', JSON.stringify(C.setup)); C.doors.carry('go'); const u = new URL(location.href); u.searchParams.set('go', game); u.searchParams.set('weather', W_KEY); if (game === 'air' && MAP === 'autumn') u.searchParams.set('hlo', C.setup.lo); /* hlo и weather при загрузке из адреса убраны - вернуть: вертолёт «Топи» и её погода */ C.leave(u.href); return; }
   const contOp = game === 'air' && C.op && C.op.next; // второй вылет «Операции» - на той же карте (цели и уцелевшая ПВО - оттуда)
   if ((game === 'air' || game === 'defense' || game === 'training' || game === 'multi') && !Q.get('map') && !contOp && wantMap(game, C.setup.pmap, C.setup.era, C.setup.lo, C.setup.evd, C.setup.tside) !== MAP) {
-    ls.set('fortuna_airdef_setup', JSON.stringify(C.setup)); C.doors.carry('go'); /* створки закрыты - новая страница начнётся с них */ const u = new URL(location.href); u.searchParams.set('go', game); u.searchParams.delete('heli'); u.searchParams.delete('hlo'); u.searchParams.delete('weather'); location.replace(u.href); return;
+    ls.set('fortuna_airdef_setup', JSON.stringify(C.setup)); C.doors.carry('go'); /* створки закрыты - новая страница начнётся с них */ const u = new URL(location.href); u.searchParams.set('go', game); u.searchParams.delete('heli'); u.searchParams.delete('hlo'); u.searchParams.delete('weather'); C.leave(u.href); return;
   }
   if ((game === 'air' || game === 'defense') && RAND_MAPS.includes(MAP) && !contOp && wantMap(game, C.setup.pmap, C.setup.era, C.setup.lo, C.setup.evd, C.setup.tside) === MAP) rerollMap(); // следующему бою - новая случайная карта
   snd.unlock();
@@ -1262,13 +1279,13 @@ C.start = function (game) {
   $('menu').classList.remove('on'); $('end').classList.remove('on'); $('pauseScr').classList.remove('on');
   document.body.classList.remove('menuing'); document.body.classList.add('playing');
   C.state = 'play'; C.camera.clearViewOffset(); C.shell.play(true);
-  if (C.G && C.G.nearScale) C.G.nearScale(game === 'air' && MAP !== 'autumn' ? 0.5 : 1); // вертолёт («Туманная топь») летает низко - полный радиус; за самолёт земля видна сверху и издали: деревья, мелочь, контейнеры и цеха вблизи - в половинном радиусе (ПВО - полный)
+  C.nsBase = game === 'air' && MAP !== 'autumn' ? 0.5 : 1; C.lodK = 1; C.applyNS(); // вертолёт («Туманная топь») летает низко - полный радиус; за самолёт земля видна сверху и издали: деревья, мелочь, контейнеры и цеха вблизи - в половинном радиусе (ПВО - полный)
   C.ctrl = ctrls[game]; C.ctrl.start(); prewarm(); warmSoon(); // шейдеры сцены - сейчас, а не при первом взрыве или первом появлении техники
   if (C.progress) C.progress.runStart(game === 'multi' ? 'multi' : game, C.setup.diff === 'real' ? 'real' : 'arcade', C.setup.era); // опыт за бой (обучение, съёмка - без)
   resize();
 };
 C.toMenu = function () {
-  if (C.reloadAfterBattle) { C.doors.carry('menu'); location.reload(); return; } // контекст WebGL терялся в онлайн-бою - текстуры моделей вернёт только перезагрузка
+  if (C.reloadAfterBattle) { C.doors.carry('menu'); C.leave(); return; } // контекст WebGL терялся в онлайн-бою - текстуры моделей вернёт только перезагрузка
   C.op = null; // «Операция» прервана
   C.endScr.reset();
   if (C.ctrl && C.ctrl.stop) C.ctrl.stop();
@@ -1278,7 +1295,7 @@ C.toMenu = function () {
   for (const c of ['playing', 'flying', 'defense', 'dmap', 'oper']) document.body.classList.remove(c);
   document.body.classList.add('menuing');
   hx.setTransform(1, 0, 0, 1, 0, 0); hx.clearRect(0, 0, hc.width, hc.height);
-  if (C.G && C.G.nearScale) C.G.nearScale(1);
+  C.nsBase = 1; C.lodK = 1; C.applyNS();
   C.state = 'menu'; C.shell.play(false); C.ctrl = ctrls.hangar.has() ? ctrls.hangar : ctrls.menuBg.has() ? ctrls.menuBg : ctrls.director; C.ctrl.start(); C.menu.show(); // фон: ангар (hangar.js), без него - кадры, иначе живой бой
   resize();
 };
@@ -1353,11 +1370,12 @@ addEventListener('resize', orient); addEventListener('orientationchange', () => 
 
 // ═════════════ Кадр ═════════════
 let last = performance.now(), lastDraw = 0, last3D = 0, ms3D = 0, lastRaf = 0, rafEma = 16.7, fpsAcc = 0, fpsN = 0, fps = 0, shN = 0, capAcc = 0;
-const msWin = [], dr = { scale: perf.scale, calm: 0, prev: 0, before: 0, hold: 0, miss: 0 };
+const msWin = [], dr = { scale: perf.scale, calm: 0, prev: 0, before: 0, hold: 0, miss: 0, lodUp: 0 };
 const pf = { cpu: 0, n: 0, cpuS: 0, calls: 0, tris: 0 };
 // строка в углу (пресет · к/с · %) - только когда текст сменился: запись каждый кадр - раскладка и отрисовка страницы 60 раз в секунду (2026-10-26)
 let perfS = null; const setPerf = (x) => { if (x !== perfS) { perfS = x; $('perf').textContent = x; } };
 C.perfHud = ls.get('fortuna_airdef_perfhud') === '1';
+C.nsBase = 1; C.lodK = 1; C.applyNS = () => { if (C.G && C.G.nearScale) C.G.nearScale(C.nsBase * C.lodK); }; // радиус вблизи: режим × автоподстройка (dynRes)
 if (renderer.info) renderer.info.autoReset = false; // счётчики - за весь кадр (постобработка рисует в несколько проходов); сброс - в начале кадра
 C.gpuName = (() => { try { const gl = renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (_) { return '?'; } })();
 C.GO = GO; document.body.classList.toggle('perfhud', C.perfHud);
@@ -1377,6 +1395,13 @@ function dynRes(ms) {
   else if (med < goal * 1.08 && ++dr.calm >= 3) { s += 0.05; dr.calm = 0; }
   s = clamp(s, perf.min, perf.scale);
   if (Math.abs(s - dr.scale) >= 0.01) { dr.scale = s; if (pipe) pipe.setScale(s); else renderer.setPixelRatio(basePR * s); resize(); }
+  // детализация вблизи (Mark 2026-11-29: «низкие, средние и высокие - стабильнее, чтобы на слабых устройствах тоже хорошо»): разрешение уже на пределе
+  // или его снижение не помогло, а кадр долгий - радиус подробных домов, деревьев и травы на 7 % меньше (не меньше 55 %); запас ~3 с - обратно
+  if (C.state === 'play' && !C.paused && C.G && C.G.nearScale && performance.now() - (C.playT0 || 0) > 10000) { // первые 10 с боя - догрузка и сборка шейдеров, не по ним
+    const stuck = dr.scale <= perf.min + 0.01 || dr.hold > 0 || dr.miss > 0;
+    if (med > goal * 1.12 && stuck && C.lodK > 0.55) { C.lodK = Math.max(0.55, C.lodK - 0.07); dr.lodUp = 0; C.applyNS(); }
+    else if (med < goal * 1.04 && C.lodK < 1 && ++dr.lodUp >= 5) { C.lodK = Math.min(1, C.lodK + 0.05); dr.lodUp = 0; C.applyNS(); }
+  }
 }
 const view = Q.get('view') ? Q.get('view').split(',').map(Number) : null;
 // неподвижный кадр (Mark 2026-10-26, нагрев): пауза одиночного боя, урок и итог боя рисовали один и тот же кадр 30 раз в секунду - половина
@@ -1581,8 +1606,9 @@ setInterval(() => {
 (async () => {
   await ldStep(tr('Строим улицы, дома и реку…'), 0.15);
   const t0 = performance.now();
-  P.tin = await loadTin(city.kind === 'winter' ? 'winter' : city.kind === 'autumn' ? 'autumn' : 'city', IS_TOUCH ? 'lo' : 'hi'); // земля «по форме» (terrain-tin.js): нет за 6 с - прежняя сетка
-  C.G = buildCityScene(scene, city, P, renderer, W_KEY); P.tin = null; // форма земли уже в геометрии
+  const tT = performance.now(); P.tin = await loadTin(city.kind === 'winter' ? 'winter' : city.kind === 'autumn' ? 'autumn' : 'city', IS_TOUCH ? 'lo' : 'hi'); // земля «по форме» (terrain-tin.js): нет за 6 с - прежняя сетка
+  C.tinMs = Math.round(performance.now() - tT); const tB = performance.now();
+  C.G = buildCityScene(scene, city, P, renderer, W_KEY); P.tin = null; C.sceneMs = Math.round(performance.now() - tB); // замеры загрузки (?diag) // форма земли уже в геометрии
   // запечённая земля - после загрузки моделей и текстур и возврата их после потери контекста: в разгар загрузки сжатых текстур графический процесс
   // Safari в симуляторе iPhone падал 3 раза из 4 (с ожиданием - 0 из 3, 2026-10-27)
   if (C.G.bake) C.G.bake.gate = () => C.assetsDone === true && !ktxBusy();

@@ -213,10 +213,15 @@ function zoneTexture(size) {
   const data = new Uint8Array(size * size * 4), c = new THREE.Color();
   // SCAN: не цвет района, а доли покрова (поле, мощёное, лес, промзона; остаток - жилые дворы и газоны): у всех зон одна палитра материалов, границы - пятнами
   const ZM = { [ZONE.FIELD]: [255, 0, 0, 0], [ZONE.CBD]: [0, 255, 0, 0], [ZONE.PORT]: [0, 255, 0, 0], [ZONE.PARK]: [0, 0, 255, 0], [ZONE.IND]: [0, 0, 0, 255], [ZONE.WATER]: [128, 0, 0, 0] };
+  // газоны объектов - маской по их прямоугольникам, один раз (было: перебор всех газонов на каждый из миллиона текселей - сотни мс загрузки на телефоне)
+  const st = 2 * CITY.HALF / size, lawn = new Uint8Array(size * size), Z0 = [0, 0, 0, 0];
+  for (const o of LAWNS) { const cx = o.x + (o.rx || 0), cz = o.z + (o.rz || 0), hw = o.w / 2 + 10, hd = o.d / 2 + 10;
+    const i0 = Math.max(0, Math.ceil((cx - hw + CITY.HALF) / st - 0.5)), i1 = Math.min(size - 1, Math.floor((cx + hw + CITY.HALF) / st - 0.5)), j0 = Math.max(0, Math.ceil((cz - hd + CITY.HALF) / st - 0.5)), j1 = Math.min(size - 1, Math.floor((cz + hd + CITY.HALF) / st - 0.5));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = -CITY.HALF + (i + 0.5) * st, z = -CITY.HALF + (j + 0.5) * st; if (Math.abs(x - cx) < hw && Math.abs(z - cz) < hd) lawn[j * size + i] = 1; } }
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
-    const x = -CITY.HALF + (i + 0.5) * 2 * CITY.HALF / size, z = -CITY.HALF + (j + 0.5) * 2 * CITY.HALF / size;
-    if (SCAN) { data.set(LAWNS.some((o) => Math.abs(x - o.x - (o.rx || 0)) < o.w / 2 + 10 && Math.abs(z - o.z - (o.rz || 0)) < o.d / 2 + 10) ? [0, 0, 0, 0] : ZM[ZA(x, z)] || [0, 0, 0, 0], (j * size + i) * 4); continue; }
-    const [hex, urb] = LAWNS.some((o) => Math.abs(x - o.x - (o.rx || 0)) < o.w / 2 + 10 && Math.abs(z - o.z - (o.rz || 0)) < o.d / 2 + 10) ? LAWN : ZCOL[ZA(x, z)];
+    const x = -CITY.HALF + (i + 0.5) * 2 * CITY.HALF / size, z = -CITY.HALF + (j + 0.5) * 2 * CITY.HALF / size, L = lawn[j * size + i];
+    if (SCAN) { const m = L ? Z0 : ZM[ZA(x, z)] || Z0, q = (j * size + i) * 4; data[q] = m[0]; data[q + 1] = m[1]; data[q + 2] = m[2]; data[q + 3] = m[3]; continue; }
+    const [hex, urb] = L ? LAWN : ZCOL[ZA(x, z)];
     c.set(hex);
     const v = 0.9 + 0.2 * Math.sin(x * 0.0021 + Math.sin(z * 0.0013) * 2) * Math.sin(z * 0.0019 + 0.5); // поля и кварталы - пятнами
     const q = (j * size + i) * 4;
@@ -1702,8 +1707,9 @@ function nearHouses(G, scene, B, near, P, sh) {
     return Math.max(1, Math.min(S.n, best + 8));
   };
   const ibuf = (cap) => { const b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16); b.setUsage(THREE.DynamicDrawUsage); return b; };
-  const fitBuf = (S, name, cap, meshes) => { const o = S[name]; if (o && o.count >= cap && o.count <= cap * 2 + 64) return; const b = ibuf(cap); S[name] = b; if (meshes) for (const m of meshes) m.instanceMatrix = b; }; // старый буфер видеокарты three не удаляет - пересчёт только при смене радиуса
-  const fitSet = (S, fk) => { S.fitK = fk; fitBuf(S, 'im', capIn(S, S.R), S.meshes); if (S.lo && S.imLo) fitBuf(S, 'imLo', capIn(S, S.R), S.lo); if (S.far && S.imFar) fitBuf(S, 'imFar', capIn(S, S.far ? S.Rf : S.R), S.far); };
+  // после первой подгонки - только рост: автоподстройка радиуса (main.js dynRes) не пересоздаёт буферы
+  const fitBuf = (S, name, cap, meshes) => { const o = S[name]; if (o && o.count >= cap && (o.count <= cap * 2 + 64 || S.fitDone)) return; const b = ibuf(cap); S[name] = b; if (meshes) for (const m of meshes) m.instanceMatrix = b; }; // старый буфер видеокарты three не удаляет - пересчёт только при смене радиуса
+  const fitSet = (S, fk) => { const first = !S.fitDone; S.fitK = fk; fitBuf(S, 'im', capIn(S, S.R), S.meshes); if (S.lo && S.imLo) fitBuf(S, 'imLo', capIn(S, S.R), S.lo); if (S.far && S.imFar) fitBuf(S, 'imFar', capIn(S, S.far ? S.Rf : S.R), S.far); if (first && S.meshes.length) S.fitDone = true; };
   G.addNear = (key, slot, name, Rs, xz, mats, o = {}) => {
     const n = xz.length / 2; if (!n) return;
     // сетка ячеек GC × GC м: отбор перебирает только ячейки в радиусе, а не все экземпляры города
@@ -1757,7 +1763,7 @@ function nearHouses(G, scene, B, near, P, sh) {
   const freeUp = function () { this.array = new this.array.constructor(0); };
   const freeOnUpload = (g) => { if (!GFREE || !g || g.userData.freeUp) return; g.userData.freeUp = 1; if (!g.boundingSphere) g.computeBoundingSphere(); for (const k in g.attributes) { const q = g.attributes[k]; if (!q.isInterleavedBufferAttribute && q.onUpload) q.onUpload(freeUp); } if (g.index) g.index.onUpload(freeUp); };
   const kitAttach = (S, key, group) => {
-    if (KITGS.get(S.name) !== group) { KITGS.set(S.name, group); group.traverse((q) => { if (q.isMesh && !q.material.userData.kitM) { q.material.userData.kitM = 1; q.material.specular.setHex(0x0c0c0c); q.material.shininess = 10; if (G.winter) snowify(q.material); kitGlass(q.material); } }); if (dmgB.size || dmgH.size) kitDirty = true; } // все модули серии: матовые, зимой со снегом; задетые до прихода модели - дорисовать
+    if (KITGS.get(S.name) !== group) { KITGS.set(S.name, group); group.traverse((q) => { if (q.isMesh && !q.material.userData.kitM) { q.material.userData.kitM = 1; q.material.specular.setHex(0x0c0c0c); q.material.shininess = 10; const far = TOUCH_GT && /_lod1/.test(q.name) && !/[?&]kitfar=0/.test(typeof location !== 'undefined' ? location.search : ''); if (far && q.material.normalMap) { q.material.normalMap = null; q.material.needsUpdate = true; } if (G.winter) snowify(q.material); if (!far) kitGlass(q.material); } /* телефон: упрощённые модули (с 80 м) - без отражений в стёклах и без карты нормалей (Mark 2026-11-29: шейдер фасадов +2 к/с; вдали меньше пикселя), ?kitfar=0 - как было */ }); if (dmgB.size || dmgH.size) kitDirty = true; } // все модули серии: матовые, зимой со снегом; задетые до прихода модели - дорисовать
     let c;
     if (S.part.startsWith('C:')) c = { geometry: ofCardGeo(), material: ofCardMat(S.part.slice(2), group), varM: true }; // плоскость фасада офиса / стекла
     else if (S.part.startsWith('V:')) { // варианты этажа одним набором: номер варианта экземпляра - в ячейке [0][3] матрицы (kitVarMat), чужие варианты - в точку
@@ -2222,7 +2228,9 @@ function nearHouses(G, scene, B, near, P, sh) {
   };
   if (PH_ON && Object.keys(PH).some((v) => near[v] && near[v].length)) phHouses(R); // частный сектор - свои дома и дворы
   if (KIT_ON && OF_ON && near[OFV].length) ofHouses(R); // офисы и стеклянные башни Сити - из деталей
-  if (KIT_ON && KIT_SER.some((q) => near[q.v] && near[q.v].length)) kitHouses(G, B, R, TOUCH_GT ? R * (+((typeof location !== 'undefined' && /[?&]kitrf=([\d.]+)/.exec(location.search)) || [0, 2])[1]) : Math.max(R * 1.5, P.bldFar || 0)); // телефон: упрощённые модули - до 2 R (дальше коробки; до bldFar кадр «Среднего» +25 %); ?kitrf= - проба
+  // ?k0=<м> (проба, телефон): подробные модули только в ближних K0 м, дальше упрощённые до прежних 2 R (ios-bench set6: подробные +2 к/с)
+  const K0q = typeof location !== 'undefined' && /[?&]k0=([\d.]+)/.exec(location.search), K0 = TOUCH_GT && K0q ? +K0q[1] || R : R; // по умолчанию - как было: упрощённые модули грубые (на 100 м пропадают надстройки крыш, балконы - пёстрой рябью), проба 80 м отклонена
+  if (KIT_ON && KIT_SER.some((q) => near[q.v] && near[q.v].length)) kitHouses(G, B, K0, TOUCH_GT ? R * (+((typeof location !== 'undefined' && /[?&]kitrf=([\d.]+)/.exec(location.search)) || [0, 2])[1]) : Math.max(R * 1.5, P.bldFar || 0)); // телефон: упрощённые модули - до 2 R (дальше коробки; до bldFar кадр «Среднего» +25 %); ?kitrf= - проба
   // породы деревьев из набора: уровни 0 / 1 / 2 (телефоны - с первого), дальше - снимки леса
   const tree2Attach = (S, key, group) => {
     const L = [0, 1, 2].map((l) => group.getObjectByName(`${S.name}@${l}`)); if (L.some((q) => !q)) { console.warn('нет дерева', S.name); return; } if (G.tf) G.tf.model(S.name, L[1]);

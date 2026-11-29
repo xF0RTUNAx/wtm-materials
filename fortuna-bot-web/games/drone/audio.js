@@ -333,6 +333,7 @@ export function createAudio() {
     get state() { return ctx ? ctx.state : 'none'; },
     get muted() { return muted; },
     resume() { if (ctx && ctx.state === 'suspended') ctx.resume(); },
+    close() { try { if (ctx) ctx.close(); } catch (_) { /* нет */ } ctx = null; for (const k in SAMPLES) if (SAMPLES[k]) SAMPLES[k].buf = null; }, // уход со страницы («Воздушное превосходство» C.leave): звуковая память - сразу
     setMuted(m) { muted = m; if (out) set(out.gain, m ? 0 : volume, 0.05); },
     setVolume(v) { volume = v; if (out && !muted) set(out.gain, v, 0.05); },
     silence() { if (!ctx) return; frame(0, { on: false }); for (const v of voices) set(v.g.gain, 0, 0.05); },

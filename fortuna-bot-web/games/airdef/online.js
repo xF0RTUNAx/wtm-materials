@@ -244,7 +244,7 @@ export function createOnline(C, ctrls) {
     mapGo = true; N.quit = true; // уходящая страница не переподключается (иначе две вкладки одного аккаунта отнимают место друг у друга)
     N.clog('map_reload', k); C.say(tr('Загружаем карту комнаты…'), 5);
     const u = new URL(location.href); u.searchParams.delete('ad'); u.searchParams.set('mp', '1'); if (k === 'air') u.searchParams.set('omap', ls.get('fortuna_ad_omap') || map || 'city'); else u.searchParams.delete('omap');
-    if (doors) C.doors.run(() => { C.doors.carry('online'); location.replace(u.href); }, true); else location.replace(u.href);
+    if (doors) C.doors.run(() => { C.doors.carry('online'); C.leave(u.href); }, true); else C.leave(u.href);
     return true;
   }
   // бой нашёлся: створки (doors.js) - экран подбора уходит за ними; повторный вызов, пока створки идут, - сразу (бой уже на сервере)
