@@ -11,18 +11,18 @@
 //    у домов (запечённое из сетки высот застройки); шум, чтобы не было плоской заливки.
 //  • Река с волнами и отражением неба, деревья в парках и вдоль улиц, облака-«пуховки» (один вызов отрисовки).
 /* global THREE */
-import { CITY, ZONE, KIND, AIRPORT, groundH, zoneAt, riverX, mulberry32, lineW, RN, RS, RURAL_HW, SITES, RELIEF, slopeAt, siteKeep } from './city.js?v=20261127a';
-import { part, mergeParts, M } from '../drone/models.js?v=20261127a';
-import { WEATHERS, ATMO, skyMaterial, skyUniforms, skyPano, SKY, FXU, FX_LAYER, FX_ADD_LAYER } from '../drone/world.js?v=20261127a';
-import { bakeTerrain, ROUGH_GLSL, groundLit } from './terrain-bake.js?v=20261127a';
-import { BU, BLAST_GLSL, tickBlast } from './blast.js?v=20261127a';
-import { createCliffs } from './cliffs.js?v=20261127a';
-import { createTreeFall, TF_ON } from './treefall.js?v=20261127a';
-import { setAir, tickAir, airUniforms, CLD_ON } from './atmo.js?v=20261127a';
-import { setPaintSky } from './paint.js?v=20261127a';
-import { ktxOn, ktxLoad, ktxMeta } from './ktx.js?v=20261127a';
-import { winterWeathers, winterZoneTex, winterNormalTex, winterTextures, winterGroundMaterial, winterTrees, makeSnowfall, winterRoads } from './winter-render.js?v=20261127a';
-import { autumnWeathers, autumnZoneTex, autumnTextures, autumnGroundMaterial, autumnTrees, autumnRoads, autumnWaterMask, autumnProps } from './autumn-render.js?v=20261127a';
+import { CITY, ZONE, KIND, AIRPORT, groundH, zoneAt, riverX, mulberry32, lineW, RN, RS, RURAL_HW, SITES, RELIEF, slopeAt, siteKeep } from './city.js?v=20261130a';
+import { part, mergeParts, M } from '../drone/models.js?v=20261130a';
+import { WEATHERS, ATMO, skyMaterial, skyUniforms, skyPano, SKY, FXU, FX_LAYER, FX_ADD_LAYER } from '../drone/world.js?v=20261130a';
+import { bakeTerrain, ROUGH_GLSL, groundLit } from './terrain-bake.js?v=20261130a';
+import { BU, BLAST_GLSL, tickBlast } from './blast.js?v=20261130a';
+import { createCliffs } from './cliffs.js?v=20261130a';
+import { createTreeFall, TF_ON } from './treefall.js?v=20261130a';
+import { setAir, tickAir, airUniforms, CLD_ON } from './atmo.js?v=20261130a';
+import { setPaintSky } from './paint.js?v=20261130a';
+import { ktxOn, ktxLoad, ktxMeta } from './ktx.js?v=20261130a';
+import { winterWeathers, winterZoneTex, winterNormalTex, winterTextures, winterGroundMaterial, winterTrees, makeSnowfall, winterRoads } from './winter-render.js?v=20261130a';
+import { autumnWeathers, autumnZoneTex, autumnTextures, autumnGroundMaterial, autumnTrees, autumnRoads, autumnWaterMask, autumnProps } from './autumn-render.js?v=20261130a';
 Object.assign(WEATHERS, winterWeathers(WEATHERS), autumnWeathers(WEATHERS)); // зимние и осенние погоды - только в «Воздушном превосходстве»
 // свет погод по стенду Mark (?lab=1, 2026-11-16, tools/airdef-light/lab-values.json): множители силы солнца (sunI) и неба (hemiI), плотности дымки (fogD),
 // цвета. Только здесь - общие погоды «Летки» (drone/world.js) не меняются: правки - копией объекта
@@ -38,16 +38,16 @@ Object.assign(WEATHERS, winterWeathers(WEATHERS), autumnWeathers(WEATHERS)); // 
     WEATHERS[k] = n; } }
 // высота земли и районы - у текущей карты (город - city.js, зима - map-winter.js); выставляет buildCityScene
 let GH = groundH, ZA = zoneAt, LAWNS = []; // LAWNS - объекты с травой на своём участке (o.lawn: склад боеприпасов)
-import { MeshoptSimplifier } from './vendor/meshopt_simplifier.module.js?v=20261127a'; // MIT, meshoptimizer 0.21
-import { bakeGroup, mergeLocal } from './merge.js?v=20261127a';
-import { NOISE_ON, NOISE_GLSL, noiseTex } from './noise-tex.js?v=20261127a';
-import { FAR_U, groundShadowChunk } from './ground-far.js?v=20261127a';
-import { FAC_ON, FAC_MAX, FACU, FAC_GLSL, FAC_MAIN, facadeRow, surfColors } from './facade.js?v=20261127a';
-import { NS_ON, NS_K, nearShadow, treeShadowGeo, tuftShadowGeo, shadowOnly } from './near-shadow.js?v=20261127a';
-import { tinBuild } from './terrain-tin.js?v=20261127a';
-import { BAKE_ON, createGroundBake } from './ground-bake.js?v=20261127a';
-import { GTILES as GT_OWN } from './ground-tiles.js?v=20261127a';
-import { GTILES_S } from './ground-tiles-scan.js?v=20261127a';
+import { MeshoptSimplifier } from './vendor/meshopt_simplifier.module.js?v=20261130a'; // MIT, meshoptimizer 0.21
+import { bakeGroup, mergeLocal } from './merge.js?v=20261130a';
+import { NOISE_ON, NOISE_GLSL, noiseTex } from './noise-tex.js?v=20261130a';
+import { FAR_U, groundShadowChunk } from './ground-far.js?v=20261130a';
+import { FAC_ON, FAC_MAX, FACU, FAC_GLSL, FAC_MAIN, facadeRow, surfColors } from './facade.js?v=20261130a';
+import { NS_ON, NS_K, nearShadow, treeShadowGeo, tuftShadowGeo, shadowOnly } from './near-shadow.js?v=20261130a';
+import { tinBuild } from './terrain-tin.js?v=20261130a';
+import { BAKE_ON, createGroundBake } from './ground-bake.js?v=20261130a';
+import { GTILES as GT_OWN } from './ground-tiles.js?v=20261130a';
+import { GTILES_S } from './ground-tiles-scan.js?v=20261130a';
 // проба «земля по сканам» (Mark 2026-11-25: сравнение Watch Dogs 2 и GTA 6): ?scan=1 - плитки сканов CC0 (tools/airdef-tex/scan-atlas.py), нормали в свете (а не
 // множителем цвета), тень мелочи от солнца, тон асфальта и травы - как у настоящих. Только город
 export const SCAN = typeof location === 'undefined' || !/[?&]scan=0/.test(location.search); // по умолчанию (Mark 2026-11-29: «дай воду, и новую землю тоже включим по умолчанию»); ?scan=0 - прежние земля и вода
@@ -137,7 +137,7 @@ function loadCityTextures(aniso, hi, hills) {
     jpg(u, f, t);
   }
   function jpg(u, f, t) {
-    fetch(new URL(`./tex/${f}.jpg?v=20261127a`, import.meta.url)).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(f))))
+    fetch(new URL(`./tex/${f}.jpg?v=20261130a`, import.meta.url)).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(f))))
       .then((b) => createImageBitmap(b)).then((bmp) => { TEX[u].value = t; t.image = bmp; t.needsUpdate = true; const av = TEX['uAvg' + u.slice(1)]; if (av && !viaKtx) av.value.copy(avgColor(bmp)); done(); })
       .catch((e) => { texStats.done++; console.warn('текстура не загрузилась:', e.message); });
   }
@@ -1702,9 +1702,10 @@ function nearHouses(G, scene, B, near, P, sh) {
     const g = S.gb, W = g[1] - g[0] + 1, H = g[3] - g[2] + 1; if (!(W > 0 && H > 0)) return S.n;
     if (!S.ps) { const ps = new Int32Array((W + 1) * (H + 1)); for (const [k, c] of S.grid) { const ix = Math.floor(k / 4096) - 2048 - g[0], iz = (k % 4096) - 2048 - g[2]; ps[(ix + 1) * (H + 1) + iz + 1] += c.length; }
       for (let i = 1; i <= W; i++) for (let j = 1; j <= H; j++) ps[i * (H + 1) + j] += ps[(i - 1) * (H + 1) + j] + ps[i * (H + 1) + j - 1] - ps[(i - 1) * (H + 1) + j - 1]; S.ps = ps; }
-    const ps = S.ps, w = Math.ceil(R / GC), at = (i, j) => ps[Math.max(0, Math.min(W, i)) * (H + 1) + Math.max(0, Math.min(H, j))]; let best = 0;
+    const w = Math.ceil(R / GC); if (!S.capW) S.capW = new Map(); { const c = S.capW.get(w); if (c !== undefined) return c; } // ответ зависит только от окна клеток - запомнить (окно ТВ спрашивает каждый кадр, ревью 2026-11-30)
+    const ps = S.ps, at = (i, j) => ps[Math.max(0, Math.min(W, i)) * (H + 1) + Math.max(0, Math.min(H, j))]; let best = 0;
     for (let ix = 0; ix < W; ix++) for (let iz = 0; iz < H; iz++) { const v = at(ix + w + 1, iz + w + 1) - at(ix - w, iz + w + 1) - at(ix + w + 1, iz - w) + at(ix - w, iz - w); if (v > best) best = v; }
-    return Math.max(1, Math.min(S.n, best + 8));
+    const cap = Math.max(1, Math.min(S.n, best + 8)); S.capW.set(w, cap); return cap;
   };
   const ibuf = (cap) => { const b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16); b.setUsage(THREE.DynamicDrawUsage); return b; };
   // после первой подгонки - только рост: автоподстройка радиуса (main.js dynRes) не пересоздаёт буферы
@@ -2564,7 +2565,7 @@ function cloudTex(f, done) { // → uniform { value }: KTX2, иначе WebP
   if (typeof createImageBitmap !== 'function' || typeof fetch !== 'function') return U;
   texStats.req++;
   webp(); return U; // облака - WebP: в KTX2 светотень в кадре выходила площе (данные те же - разница в выборке мипов; не разобрались)
-  function webp() { fetch(new URL(`./tex/${f}.webp?v=20261127a`, import.meta.url)).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(f))))
+  function webp() { fetch(new URL(`./tex/${f}.webp?v=20261130a`, import.meta.url)).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(f))))
     .then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then((bmp) => { t.image = bmp; t.needsUpdate = true; texStats.done++; done(); })
     .catch((e) => { texStats.done++; console.warn('облака не загрузились:', e.message); }); }
 }

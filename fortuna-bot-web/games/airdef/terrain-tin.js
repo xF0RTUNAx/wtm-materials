@@ -3,15 +3,16 @@
 // город - крупными треугольниками, склоны и силуэты гор - с изгибами. В файле только форма (узлы густой сетки 1024² и треугольники),
 // высоты - формулой карты здесь же; формула разъехалась с файлом (контрольные точки) - null, остаётся прежняя сетка. ?tin=0 - без неё.
 /* global THREE */
-import { assetsBase, cachedFetch } from './offline.js?v=20261127a';
+import { assetsBase, cachedFetch } from './offline.js?v=20261130a';
 const TIN_ON = typeof location === 'undefined' || !/[?&]tin=0/.test(location.search);
 
 // загрузить форму для карты (lod: 'lo' - телефон, 'hi' - ПК); не пришла за ms - null
+export const tinUrl = (file) => assetsBase() + `terrain/${file}?v=20261129a`; // тот же адрес, что у loadTin («Скачать всё заранее»)
 export async function loadTin(map, lod, ms = 6000) {
   if (!TIN_ON) return null;
   const job = (async () => {
-    const J = await (await cachedFetch(assetsBase() + 'terrain/tin.json?v=20261129a')).json(), E = J[map], L = E && E.lods[lod]; if (!L) return null;
-    const r = await cachedFetch(assetsBase() + `terrain/${L.file}?v=20261129a`); if (!r.ok) return null;
+    const J = await (await cachedFetch(tinUrl('tin.json'))).json(), E = J[map], L = E && E.lods[lod]; if (!L) return null;
+    const r = await cachedFetch(tinUrl(L.file)); if (!r.ok) return null;
     const buf = await r.arrayBuffer(), h = new Uint32Array(buf, 0, 4); if (h[0] !== 0x4e495431) return null;
     const nv = h[1], ni = h[2];
     return { seg: E.seg, half: E.half, check: E.check, nv, gi: new Uint16Array(buf, 16, nv), gj: new Uint16Array(buf, 16 + nv * 2, nv), idx: h[3] ? new Uint32Array(buf, 16 + nv * 4, ni) : new Uint16Array(buf, 16 + nv * 4, ni) };

@@ -6,8 +6,8 @@
 //  • Браузер: полный экран (без адресной строки) по первому касанию и при старте боя - если включено в настройках;
 //    экран не гаснет (Wake Lock); «Назад» в бою - пауза, а не выход; закрытие вкладки в бою - с подтверждением.
 //    iPhone Safari полный экран страницам не даёт - там помогает «На экран „Домой“»; iPad и Android - дают.
-import { tr } from './i18n.js?v=20261127a';
-import { ico } from './icons.js?v=20261127a';
+import { tr } from './i18n.js?v=20261130a';
+import { ico } from './icons.js?v=20261130a';
 export function createShell(C, { IS_TOUCH, ls }) {
   const TG = (() => {
     try {
@@ -117,7 +117,7 @@ export function createShell(C, { IS_TOUCH, ls }) {
   }
   // «Назад» (жест или кнопка) в бою - пауза; закрытие вкладки в бою - с подтверждением
   addEventListener('popstate', () => { if (S.playing && C.state === 'play') { if (!C.paused && C.togglePause) C.togglePause(); try { history.pushState({ airdef: 1 }, ''); } catch (_) { /* нет */ } } });
-  addEventListener('beforeunload', (e) => { if (S.playing && C.state === 'play') { e.preventDefault(); e.returnValue = ''; } });
+  addEventListener('beforeunload', (e) => { if (S.playing && C.state === 'play' && !C.leaving) { e.preventDefault(); e.returnValue = ''; } });
 
   return {
     TG, play, applySafeArea,

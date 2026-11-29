@@ -18,7 +18,13 @@ for (const e of Deno.readDirSync(root + 'models')) if (e.name.endsWith('.glb')) 
 const ktx = {};
 try { for (const e of Deno.readDirSync(root + 'models/ktx')) { if (e.name.endsWith('.ktx2')) ktx[e.name.slice(0, -5)] = Deno.statSync(root + 'models/ktx/' + e.name).size; else if (e.name === 'index.json') ktx.index = Deno.statSync(root + 'models/ktx/' + e.name).size; } } catch (_) { /* нет папки */ }
 files.sort((a, b) => a[0].localeCompare(b[0]));
-Deno.writeTextFileSync(root + 'assets.json', JSON.stringify(Object.keys(ktx).length ? { files, models, ktx } : { files, models }) + '\n');
+// из хранилища R2 (assets.fortunawtm.com): атласы земли по сканам tex/s[gp][atw]_* и земля «по форме» terrain/* (Mark 2026-11-30: «почему не добавил новую землю и атласы»);
+// устройство берёт своё - телефон *_lo, ПК *_hi (offline.js prefetchJobs)
+const r2 = [];
+for (const e of Deno.readDirSync(root + 'tex')) if (/^s[gp][atw]_.*\.ktx2$/.test(e.name)) r2.push([`tex/${e.name}`, Deno.statSync(root + 'tex/' + e.name).size]);
+try { for (const e of Deno.readDirSync(root + 'terrain')) if (/^tin.*\.(bin|json)$/.test(e.name)) r2.push([`terrain/${e.name}`, Deno.statSync(root + 'terrain/' + e.name).size]); } catch (_) { /* нет */ }
+r2.sort((a, b) => a[0].localeCompare(b[0]));
+Deno.writeTextFileSync(root + 'assets.json', JSON.stringify({ files, models, ...(Object.keys(ktx).length ? { ktx } : {}), r2 }) + '\n');
 const mb = (b) => (b / 1048576).toFixed(1);
 console.log(`файлов ${files.length} (${mb(files.reduce((s, f) => s + f[1], 0))} МБ), моделей ${Object.keys(models).length} (${mb(Object.values(models).reduce((s, v) => s + v, 0))} МБ)` + (Object.keys(ktx).length ? `, сжатых текстур ${Object.keys(ktx).length - 1} (${mb(Object.values(ktx).reduce((s, v) => s + v, 0))} МБ)` : '') + ' → games/airdef/assets.json');
 // проверка перед деплоем: версия сжатых текстур (models/ktx/index.json) = версия файла модели в models.js (GLB_V, как в ktx-models.js). Расхождение -

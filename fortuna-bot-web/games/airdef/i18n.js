@@ -38,7 +38,7 @@ export function askLang() {
 #langAsk b{font:500 17px 'Oswald',sans-serif;margin-bottom:4px}#langAsk button{padding:12px;border:1px solid rgba(233,230,220,.25);background:rgba(255,255,255,.06);color:inherit;font:500 16px 'Oswald',sans-serif;cursor:pointer}
 #langAsk button.on{background:#e8b04a;color:#17190f;border-color:#e8b04a}`;
   (document.head || document.body).appendChild(css); document.body.appendChild(el);
-  el.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-l]'); if (!b) return; setLang(b.dataset.l); if (b.dataset.l !== LANG) location.reload(); else el.remove(); });
+  el.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-l]'); if (!b) return; setLang(b.dataset.l); if (b.dataset.l !== LANG) { if (typeof window !== 'undefined' && window.airdefLeave) window.airdefLeave(); else location.reload(); } else el.remove(); });
 }
 export function setLang(l) { try { globalThis.localStorage.setItem(LS_KEY, l); } catch (_) { /* приватный режим */ } }
 
@@ -46,9 +46,9 @@ export const XL = LANG !== 'ru'; // язык не русский - строки 
 export const LOCALE = { ru: 'ru-RU', uk: 'uk-UA', en: 'en-US', de: 'de-DE', es: 'es-ES', fr: 'fr-FR' }[LANG] || 'ru-RU'; // числа: разделитель тысяч
 async function loadDict(l) {
   if (l === 'ru') return {};
-  const en = (await import('./lang/en.js?v=20261127a')).default;
+  const en = (await import('./lang/en.js?v=20261130a')).default;
   if (l === 'en') return en;
-  let d = {}; try { d = (await import(`./lang/${l}.js?v=20261127a`)).default; } catch (_) { /* словаря ещё нет - английский */ }
+  let d = {}; try { d = (await import(`./lang/${l}.js?v=20261130a`)).default; } catch (_) { /* словаря ещё нет - английский */ }
   return { ...en, ...d };
 }
 export const DICT = await loadDict(LANG);
