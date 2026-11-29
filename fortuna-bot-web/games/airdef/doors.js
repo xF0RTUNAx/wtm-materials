@@ -52,6 +52,7 @@ export function createDoors() {
   function carry(k) { if (!busy && !held) return; leaving = true; setTimeout(() => { if (leaving) { leaving = false; open().then(clean, clean); } }, 10000); try { sessionStorage.setItem(KEY, JSON.stringify({ s: cur, t: Date.now(), k })); } catch (_) { /* нет хранилища - без створок */ } }
   // расход: рывок замка, створки уезжают
   async function open() {
+    if (api.onOpen) try { api.onOpen(); } catch (_) { /* нет */ } // музыка ожидания боя (main.js) - уходит
     el.classList.remove('wait');
     await Promise.all([
       A(L, [{ transform: 'translateX(0)' }, { transform: 'translateX(-0.8%)' }], { duration: 220, easing: 'ease-in-out' }),

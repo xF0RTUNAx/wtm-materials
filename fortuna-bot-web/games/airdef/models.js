@@ -843,9 +843,10 @@ async function load(name, base) {
   const pg = parseGlb(await r.arrayBuffer()), { images, hashes, textures, nrm } = pg;
   const meshes = mergeSame(pg.meshes, mOf(name) || {});
   const tmax = TOUCH ? (/^h_/.test(name) ? 512 : /@hi$/.test(name) ? 2048 : 1024) : 0, MM0 = mOf(name) || {}; // телефон: большие текстуры - до 2048
+  const SMALL_T = /^(w_|mp_|msl_|crew_)/.test(name) && !/^w_pod/.test(name); // оружие, ракеты, ПЗРК, расчёты: на экране телефона - сотни пикселей
   const texKeys = new Set(), KI = ktxOn() && !CAMO_R[name] && !name.includes('@') ? await ktxIndex(base) : null; // здания и объекты - тоже (их цвет вдали берётся с уменьшенной копии, mkKtx → small); модель с окраской - картинки из своего glb
   const tex = await Promise.all(textures.map((t, ti) => {
-    const isN = nrm.has(ti), tm = isN && TOUCH ? Math.min(tmax, 512) : tmax; // карта нормалей - линейная (не цвет); на телефоне вдвое меньше
+    const isN = nrm.has(ti), tm = (isN || SMALL_T) && TOUCH ? Math.min(tmax, 512) : tmax; // SMALL_T: мелочь на телефоне - не больше 512 (Mark 2026-11-29: память iPhone; 103 МБ текстур оружия, ПЗРК и расчётов ждали в памяти) // карта нормалей - линейная (не цвет); на телефоне вдвое меньше
     if (MM0.bld && !KI) return mkTex(t, isN, tm); // без сжатых: у зданий картинку читает дальняя «коробка» (city-render modelColor) - свои копии, как было
     const mk = () => (KI ? mkKtx(t, isN, tm).then((x) => x || mkTex(t, isN, tm)) : mkTex(t, isN, tm)); // сжатая; не вышло - JPEG из glb
     const k = `${hashes[t.source]}|${isN ? 1 : 0}|${tm}`; // та же картинка, тот же вид и предел размера - одна текстура на все модели
@@ -1099,6 +1100,7 @@ let BASE = '', READY = null; const LOADING = new Set();
 // счёт загрузки (статус «Загружаем город» в меню): сколько моделей запрошено и сколько пришло (или не пришло)
 const LSTAT = { req: 0, done: 0 };
 export const modelStats = () => LSTAT;
+export const loadedModels = () => LOADED; // замеры памяти (tools, ?diag)
 const FAIL_T = new Map(), FAIL_WAIT = 30000; // упавшую модель - не чаще раза в 30 с: иначе вызов каждый кадр (вертолёт, цель, объект) без сети давал поток запросов
 function start(name) {
   if (LOADING.has(name)) return;

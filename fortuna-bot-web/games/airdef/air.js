@@ -318,6 +318,15 @@ export function createAir(C) {
     renderer.autoClear = false; renderer.render(podQS, podQC);
     renderer.autoClear = true; renderer.setScissorTest(false); renderer.setViewport(0, 0, C.VW, VH);
   }
+  // прогрев шейдеров окна ТВ (Mark 2026-11-29: «очень заметный и сильный фриз при включении ТВ»): окно рисует сцену в свою 8-битную цель с ACES -
+  // у three это другие варианты шейдеров всех материалов, и при первом открытии они собирались все разом. main.js prewarm зовёт это вместе с основным кадром
+  C.podWarm = () => {
+    if (!hasPod || !renderer.compile) return; const tm = renderer.toneMapping, rt = renderer.getRenderTarget();
+    try {
+      renderer.setRenderTarget(podRT); renderer.toneMapping = tm === THREE.CineonToneMapping ? THREE.CineonToneMapping : THREE.ACESFilmicToneMapping;
+      renderer.compile(scene, podCam); renderer.toneMapping = tm; renderer.setRenderTarget(podSt[0]); renderer.compile(statQS, podQC); renderer.setRenderTarget(null); renderer.compile(podQS, podQC);
+    } catch (_) { /* без WebGL - нет */ } finally { renderer.toneMapping = tm; renderer.setRenderTarget(rt); }
+  };
   function drawPod(target) {
     podCam.fov = ZOOMS[pod.zi]; podCam.aspect = pod.rect.w / Math.max(1, pod.rect.h); podCam.updateProjectionMatrix();
     podCam.position.copy(pod.pos); podCam.up.set(0, 1, 0); podCam.lookAt(LQ.copy(pod.pos).add(pod.dir));

@@ -20,7 +20,9 @@ function list(dir = 'models', out = []) {
 }
 const hash = async (p) => [...new Uint8Array(await crypto.subtle.digest('SHA-1', Deno.readFileSync(new URL(p, ROOT))))].map((b) => b.toString(16).padStart(2, '0')).join('');
 const pool = async (items, n, fn) => { let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; await fn(items[k], k); } })); };
-const files = list().sort();
+// атласы земли по сканам (games/airdef/tex/s[gp][atw]_*.ktx2) - тоже в хранилище: путь tex/... (ktx.js ktxLoad)
+const scanTex = () => [...Deno.readDirSync(new URL('tex/', ROOT))].filter((e) => /^s[gp][atw]_.*\.ktx2$/.test(e.name)).map((e) => `tex/${e.name}`);
+const files = [...list(), ...scanTex()].sort();
 
 if (CHECK) {
   const { crypto: std } = await import('jsr:@std/crypto@1'); // MD5 в обычном WebCrypto нет, а ETag в R2 при закачке одним куском - это MD5 файла

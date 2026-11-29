@@ -14,7 +14,10 @@ import { orientGate } from '../orient-warn.js?v=20261011a';
 // решение Mark 2026-10-20: событие идёт 2 месяца; после конца кнопка входа скрыта
 export const EVENT_END = new Date('2026-12-20T23:59:59+03:00');
 export const eventLeft = () => Math.max(0, EVENT_END.getTime() - Date.now());
-export const eventOn = () => eventLeft() > 0;
+// «Туманная топь» временно закрыта (Mark 2026-11-29: «временно отключим доступ к туманной топи… будем заниматься только двумя картами»):
+// событие скрыто, урок вертолёта и вертолётные вылеты не ведут на осеннюю карту (main.js wantMap, menu.js). Открыть - false; ?map=autumn работает всегда
+export const AUTUMN_OFF = true;
+export const eventOn = () => !AUTUMN_OFF && eventLeft() > 0;
 // вкладка «Оборона от вертолётов»: false - видна с пометкой «скоро» и неактивна (проверено 2026-10-20: все 6 волн доходят до конца, см. defense.js, сторожок вертолётов)
 const DEF_READY = true;
 const WX = { a_eve: tr('Вечер'), a_dusk: tr('Поздний вечер'), a_fog: tr('Туман') };

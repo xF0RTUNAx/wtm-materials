@@ -3,6 +3,8 @@
 // Нет поддержки, ?ktx=0 или ошибка загрузки - вызывающий берёт прежний JPEG/WebP.
 /* global THREE */
 import { KTX2Loader } from './vendor/basis/KTX2Loader.js?v=20261127a';
+import { zstdReset } from './vendor/basis/zstddec.module.js';
+import { assetsBase } from './offline.js?v=20261127a';
 const V = '20261022c';
 // своя версия у перепечённых текстур (остальные игрокам заново не качать): импосторы деревьев - свои деревья, 2026-11-08
 const VN = Object.fromEntries(['tr_city_a', 'tr_city_n', 'tr_city_a_lo', 'tr_city_n_lo', 'tr_winter_a', 'tr_winter_n', 'tr_winter_a_lo', 'tr_winter_n_lo'].map((n) => [n, '20261108h']).concat(['city2', 'winter2', 'autumn2'].flatMap((n) => ['a', 'n', 'a_lo', 'n_lo'].map((q) => [`tr_${n}_${q}`, '20261125d']))).concat(['sgt_c', 'sgt_n', 'spt_c', 'spt_n', 'sga_c', 'sga_n', 'sgw_c', 'sgw_n'].flatMap((n) => [`${n}_hi`, `${n}_lo`]).map((n) => [n, '20261125f'])).concat(['gt_c', 'gt_n', 'pt_c', 'pt_n', 'dc', 'dn', 'mt'].flatMap((n) => [`${n}_hi`, `${n}_lo`]).map((n) => [n, '20261116a']))); // свои атласы земли и дорог (city-render.js GT_V)
@@ -50,11 +52,15 @@ export async function ktxRestore(renderer) {
   } finally { restoring = false; }
   if (rerun) { rerun = false; ktxRestore(renderer); }
 }
-const raw = (url) => new Promise((ok, no) => L.load(url, (t) => { t.encoding = THREE.LinearEncoding; ok(t); }, undefined, no));
+let PEND = 0, LAST = 0, USED = false; const track = (p) => { PEND++; USED = true; const f = () => { PEND--; LAST = performance.now(); }; p.then(f, f); return p; };
+// память распаковщика ZSTD (до 30+ МБ после атласов земли) - вернуть, когда 8 с ничего не грузится (main.js - раз в 10 с в бою)
+export function ktxTrim() { if (USED && PEND === 0 && performance.now() - LAST > 8000) { zstdReset(); USED = false; return true; } return false; }
+const raw = (url) => track(new Promise((ok, no) => L.load(url, (t) => { t.encoding = THREE.LinearEncoding; ok(t); }, undefined, no)));
 // текстура tex/<name>.ktx2 (картинка - сверху вниз, как ImageBitmap без переворота); шейдеры игры сами переводят sRGB
 export function ktxLoad(name) {
   if (!L) return Promise.reject(new Error('KTX2 выключен'));
-  const u = new URL(`./tex/${name}.ktx2?v=${VN[name] || V}`, import.meta.url).href; return raw(u).then((t) => ktxFree(t, () => raw(u)));
+  // атласы земли по сканам (s[gp][atw]_*, 131 МБ) - в хранилище R2 рядом с моделями, на GitHub Pages их нет (tools/airdef-models/r2-sync.js)
+  const u = (/^s[gp][atw]_/.test(name) ? assetsBase() + `tex/${name}.ktx2?v=${VN[name] || V}` : new URL(`./tex/${name}.ktx2?v=${VN[name] || V}`, import.meta.url).href); return raw(u).then((t) => ktxFree(t, () => raw(u)));
 }
 // текстура по адресу (раскадровки эффектов, flipbook.js): как ktxLoad - сырые значения, шейдер сам переводит sRGB
 export function ktxLoadUrl(url) {
@@ -84,5 +90,5 @@ export function ktxAllUrls(base, idx, verOf) {
 // разбор файла из памяти (cachedFetch → arrayBuffer): текстура с уровнями не больше maxSize (0 - все)
 export function ktxParse(buffer, maxSize = 0) {
   if (!L) return Promise.reject(new Error('KTX2 выключен'));
-  return new Promise((ok, no) => { try { L.parse(buffer, ok, no, maxSize); } catch (e) { no(e); } });
+  return track(new Promise((ok, no) => { try { L.parse(buffer, ok, no, maxSize); } catch (e) { no(e); } }));
 }

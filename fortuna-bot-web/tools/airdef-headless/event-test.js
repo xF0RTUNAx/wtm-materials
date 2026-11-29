@@ -51,7 +51,7 @@ const check = (name, ok) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}`); if
 
 const C2 = C;
 const { HELI_LOADOUTS, PLANES, LOADOUTS } = await import('../../games/airdef/arsenal.js?v=20261127a');
-const { EVENT_END, eventLeft } = await import('../../games/airdef/event.js?v=20261127a');
+const { EVENT_END, eventLeft, AUTUMN_OFF } = await import('../../games/airdef/event.js?v=20261127a');
 check(`конец события - 2026-12-20 23:59:59 МСК (${EVENT_END.toISOString()}), осталось ${Math.round(eventLeft() / 864e5)} дн.`, EVENT_END.toISOString() === '2026-12-20T20:59:59.000Z');
 check(`карта «Туманная топь», погода ${C.W_KEY}`, C.MAP === 'autumn' && C.W_KEY === 'a_dusk');
 // 1. «Вылет» и «Съёмка» без вертолётных подвесок; сохранённая вертолётная подвеска заменяется самолётной
@@ -66,6 +66,10 @@ check(`карта «Туманная топь», погода ${C.W_KEY}`, C.MAP
 const root = made.find((e) => e.id === 'event'), ev = C.event;
 const click = (dataset, par) => { const t = { dataset, parentNode: par || {}, closest: () => t }; root._ev.click({ target: t }); };
 Object.assign(C.setup, { game: 'air', diff: 'arcade' }); ev.open(); frames(2);
+if (AUTUMN_OFF) { // «Туманная топь» временно выключена (Mark 2026-11-29): экран события не открывается - остальное не проверяем
+  check('событие выключено (AUTUMN_OFF): экран не открывается', !ev.isOpen());
+  console.error = origErr; console.log(errors.length ? `\nОШИБКИ (${errors.length}):\n${errors.slice(0, 12).join('\n')}` : '\nошибок нет'); Deno.exit(errors.length ? 1 : 0);
+}
 check('событие: экран открыт, вкладка «Вылет на вертолёте», в разметке вертолёты и «Взлёт»', ev.isOpen() && root.innerHTML.includes('Вылет на вертолёте') && root.innerHTML.includes('Взлёт') && root.innerHTML.includes('Ми-24В'));
 click({ tab: 'def' }); check('событие: вкладка «Оборона» - «К расстановке»', root.innerHTML.includes('К расстановке')); click({ tab: 'fly' });
 click({ v: 'west' }, { dataset: { seg: 'hside' } }); check('событие: сторона «Запад» - AH-64D в ленте', root.innerHTML.includes('AH-64D') && !root.innerHTML.includes('Ми-28Н'));

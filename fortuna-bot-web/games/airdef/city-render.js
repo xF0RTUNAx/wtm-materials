@@ -49,7 +49,7 @@ import { GTILES as GT_OWN } from './ground-tiles.js?v=20261127a';
 import { GTILES_S } from './ground-tiles-scan.js?v=20261127a';
 // проба «земля по сканам» (Mark 2026-11-25: сравнение Watch Dogs 2 и GTA 6): ?scan=1 - плитки сканов CC0 (tools/airdef-tex/scan-atlas.py), нормали в свете (а не
 // множителем цвета), тень мелочи от солнца, тон асфальта и травы - как у настоящих. Только город
-export const SCAN = typeof location !== 'undefined' && /[?&]scan=1/.test(location.search);
+export const SCAN = typeof location === 'undefined' || !/[?&]scan=0/.test(location.search); // по умолчанию (Mark 2026-11-29: «дай воду, и новую землю тоже включим по умолчанию»); ?scan=0 - прежние земля и вода
 const GTILES = SCAN ? { ...GT_OWN, ...GTILES_S } : GT_OWN;
 const GK = typeof location === 'undefined' ? 0.9 : +(/[?&]gk=([0-9.]+)/.exec(location.search) || [0, 0.9])[1]; // яркость земли города до дорог (?gk=1 - как раньше)
 const SKV = typeof location === 'undefined' || !/[?&]skv=0/.test(location.search); // небо у домов закрыто (?skv=0 - как раньше)
@@ -366,7 +366,7 @@ function gcMat(m0, key, wind, card, U, atl, mk) {
 }
 function groundCover(scene, city, sh, P) {
   // радиус: «Ультра» 100 м, «Высокий» 80, «Средний» (телефоны) 40 и плотность 0,6. Дальше - зерно травы шейдером земли (ENV.uGCR, город)
-  const R = P.bldNear >= 650 ? 100 : P.bldNear >= 450 ? 80 : 40, DK = P.bldNear >= 450 ? 1 : 0.6, U = { R: { value: R } };
+  const R = P.gcR || (P.bldNear >= 650 ? 100 : P.bldNear >= 450 ? 80 : 40), DK = P.gcK || (P.bldNear >= 450 ? 1 : 0.6), U = { R: { value: R } }; // телефон - свои (main.js touchGfx)
   const MK = city.kind === 'winter' ? 'w' : city.kind === 'autumn' ? 'a' : 'c', HL = MK !== 'c';
   const CTX = Object.keys(GC_SET).filter((k) => (MK === 'c' ? !/^[wa]_/.test(k) : k.startsWith(MK + '_')));
   const kinds = new Map(), cells = new Map(), EMPTY = new Float32Array(0), CMAX = Math.ceil(4 * Math.PI * (R / GC_C) ** 2); // кэш раскладки - на ~4 окна; дальние клетки выкидываются
@@ -437,13 +437,19 @@ function groundCover(scene, city, sh, P) {
   let lx = 1e9, lz = 1e9, on = false;
   const hideAll = () => { for (const K of KL) { for (const m of K.meshes) { m.count = 0; m.visible = false; } if (K.px) K.px.count = 0; } on = false; };
   let off = false;
-  const tick = (p) => {
+  // только в поле зрения (Mark 2026-11-29: «красиво только там, где игрок видит»; раньше - полный круг, половина травы рисовалась за спиной):
+  // сектор взгляда камеры + 20° запаса, ближе 8 м - вся; камера смотрит вниз (|y| > 0,75) - без отсева. Поворот больше 8° - перезаполнить
+  let lyaw = 1e9;
+  const tick = (p, cam) => {
     if (!KL.some((K) => K.meshes.length)) return;
+    let fx = 0, fz = 0, cosL = -2;
+    if (cam) { const e = cam.matrixWorld.elements, dx = -e[8], dy = -e[9], dz = -e[10], h = Math.hypot(dx, dz); if (Math.abs(dy) < 0.75 && h > 1e-3) { fx = dx / h; fz = dz / h; const hf = Math.atan(Math.tan((cam.fov || 60) * Math.PI / 360) * (cam.aspect || 1.8)); cosL = Math.cos(Math.min(Math.PI, hf + 0.35)); } }
+    const yaw = cosL > -2 ? Math.atan2(fx, fz) : 0, turned = Math.abs(Math.atan2(Math.sin(yaw - lyaw), Math.cos(yaw - lyaw))) > 0.14;
     if (off) { if (on) hideAll(); ENV.uGCR.value = 0; return; }
     const ph = p.y - GH(p.x, p.z); ENV.uGCR.value = HL ? 0 : R; // зерно травы шейдером земли - и с высоты (его гасит сам шейдер по размеру пикселя)
     if (ph > GC_HMAX) { if (on) hideAll(); lx = 1e9; ENV.uGCR.value = HL ? 0 : R; return; } // высоко - пучков не видно
     const ph2 = ph * ph;
-    if (on && Math.abs(p.x - lx) < 3 && Math.abs(p.z - lz) < 3) return; lx = p.x; lz = p.z; on = true;
+    if (on && !turned && Math.abs(p.x - lx) < 3 && Math.abs(p.z - lz) < 3) return; lx = p.x; lz = p.z; lyaw = yaw; on = true;
     for (const K of KL) K.n = 0;
     const i0 = Math.floor((p.x - R) / GC_C), i1 = Math.floor((p.x + R) / GC_C), j0 = Math.floor((p.z - R) / GC_C), j1 = Math.floor((p.z + R) / GC_C), R2 = (R + GC_C) ** 2;
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
@@ -451,6 +457,7 @@ function groundCover(scene, city, sh, P) {
       const c = cellOf(i, j);
       for (let o = 0; o < c.length; o += 10) {
         const x = c[o + 1], z = c[o + 3], d = Math.sqrt((x - p.x) ** 2 + (z - p.z) ** 2 + ph2); if (d > R) continue; // по наклонной: с высоты мелкая трава редеет раньше
+        if (cosL > -2 && d > 8 && ((x - p.x) * fx + (z - p.z) * fz) < cosL * Math.hypot(x - p.x, z - p.z)) continue; // вне сектора взгляда
         const K = KL[c[o]], sc = c[o + 5], h = (K.h || 0.4) * sc, keep = (c[o + 4] * 9.13) % 1; // мелкое вдали не видно: низкая трава редеет раньше высокой
         const kp = DK * gcKeep(d, R); if (d > 25 + 120 * h || keep > kp) continue;
         if (K.n >= K.cap) { K.cap *= 2; const a = new Float32Array(K.cap * 16), cl = new Float32Array(K.cap * 3); a.set(K.arr); cl.set(K.col); K.arr = a; K.col = cl; K.grow = true; }
@@ -1040,7 +1047,7 @@ function buildingMaterial() {
     vec3 wallC = base * detail;
     float w = mix(win, avg, far);
     if (vMdl > 0.5 && uMdlCol[int(vMdl + 0.5)].w > 1.5) { // средний цвет модели уже с окнами и затенением: стена - такая, чтобы вместе с ними вышло столько же
-      float aoM = (1.0 - 0.225 * min(9.0, H) / H) * 0.97; wallC = max((base / aoM - vec3(0.06, 0.065, 0.07) * avg) / (1.0 - avg), vec3(0.01)) * detail; }
+      float aoM = (1.0 - 0.225 * min(9.0, H) / H) * 0.97; wallC = max((base / aoM - vec3(0.06, 0.065, 0.07) * avg) / (1.0 - avg), base * 0.55) * detail; } // не темнее половины среднего цвета модели (иначе у тёмных моделей стены вдали - чёрные)
     diffuseColor.rgb = mix(mix(wallC, glassC, win), mix(wallC, glassC, avg), far) * ao;
     // издали окна уже меньше пикселя, а этажи ещё различимы - ряды окон и простенки полосами вместо ровной заливки
     // (иначе высотки Сити вдали - ровные белые и серые коробки)
@@ -1088,7 +1095,7 @@ function buildingMaterial() {
     float tr = uTexOn > 0.5 ? 1.0 - smoothstep(0.1, 0.8, px) : 0.0;
     if (k == ${ROOF}) diffuseColor.rgb = base * mix(0.85 + 0.15 * step(0.5, fract(y * 2.5)), dl(tRoof, vec2(vObj.x * vSize.x, vObj.z * vSize.z * 1.4) / 3.2, 0.319), tr) * (0.9 + 0.2 * nn);
     else if (k == ${KIND.WAREHOUSE}) diffuseColor.rgb = base * 0.8 * (0.85 + 0.3 * nn) * mix(1.0, dl(tIron, vec2(vObj.x * vSize.x, vObj.z * vSize.z) / 3.0, 0.208), tr); // цеха и склады - ржавый профнастил
-    else diffuseColor.rgb = base * mix(0.42, 0.75, step(edge, 0.6)) * (0.85 + 0.3 * nn) * mix(1.0, dl(tConc, vWp.xz / 6.0, 0.364), tr);
+    else diffuseColor.rgb = mix(base * mix(0.42, 0.75, step(edge, 0.6)), vec3(0.085, 0.083, 0.078) * mix(1.0, 1.6, step(edge, 0.6)), 0.6) * (0.85 + 0.3 * nn) * mix(1.0, dl(tConc, vWp.xz / 6.0, 0.364), tr); // плоская крыша - серый гравий с оттенком дома (Mark 2026-11-29: у тёмных домов крыша была чёрной)
     if (vMdl > 0.5 && k != ${ROOFX}) { vec4 rc = uMdlRf[int(vMdl + 0.5)]; if (rc.w > 0.5) diffuseColor.rgb = rc.rgb * (0.93 + 0.14 * nn); } // крыша - в цвет крыши своей модели
   }
 ${FAC_MAIN}`).replace('#include <specularmap_fragment>', '#include <specularmap_fragment>\n specularStrength = bSpec;')
@@ -1142,7 +1149,7 @@ function treeImpMat(set, hi, hemi, sunL, a2c = false) {
   const mat = new THREE.ShaderMaterial({
     uniforms: { ...THREE.UniformsLib.fog, ...airUniforms(), atmoSunDir: { value: ATMO.sunDir }, atmoSunCol: { value: ATMO.sunCol }, atmoP: { value: ATMO.p }, /* воздушная перспектива как у земли (world.js): без них высота тумана = 0 → туман ×2,2 - деревья вдали белые */ uCam: ENV.uCam, uHide: ENV.uHide, uMdl: ENV.uMdl, uSun: ENV.uSun, uTime: ENV.uTime, ...BU,
       tA: treeImpTex(`tr_${I.tr2 ? set : atl}_a${sfx}`), tN: treeImpTex(`tr_${I.tr2 ? set : atl}_n${sfx}`), uSp: { value: sp }, uRec: { value: I.recolor || 0 },
-      uHS: { value: hemi.color.clone().multiplyScalar(hemi.intensity) }, uHG: { value: hemi.groundColor.clone().multiplyScalar(hemi.intensity) },
+      uHS: { value: hemi.color.clone().multiplyScalar(hemi.intensity) }, uHG: { value: hemi.groundColor.clone().multiplyScalar(hemi.intensity) }, uAzC: AZC, uAzD: AZD, uAzF: AZF,
       uSL: { value: sunL.color.clone().multiplyScalar(sunL.intensity) }, uTint: { value: new THREE.Vector3(...I.tint) }, uKA: { value: new THREE.Vector3(...(TREE_CAL && I.kA || [1, 1, 1])) }, uKD: { value: new THREE.Vector3(...(TREE_CAL && I.kD || [1, 1, 1])) }, uSnow: { value: I.snow } },
     vertexShader: `${BLAST_GLSL}attribute float aKind, aMdl; uniform vec3 uCam, uHide; uniform float uMdl[32], uTime; uniform vec4 uSp[8]; varying float vTF; varying vec3 vWPos;
       varying vec2 vUv, vG0, vG1, vF; varying vec3 vAx, vAz, vCol; varying float vSp, vTint, vVar;
@@ -1168,7 +1175,7 @@ function treeImpMat(set, hi, hemi, sunL, a2c = false) {
         #endif
         #include <fog_vertex>
       }`,
-    fragmentShader: `varying float vTF; varying vec3 vWPos; uniform vec3 uCam; uniform sampler2D tA, tN; uniform vec3 uHS, uHG, uSL, uSun, uTint, uKA, uKD; uniform float uSnow, uRec;
+    fragmentShader: `varying float vTF; varying vec3 vWPos; uniform vec3 uCam; uniform sampler2D tA, tN; uniform vec3 uHS, uHG, uSL, uSun, uTint, uKA, uKD, uAzC, uAzD, uAzF; uniform float uSnow, uRec;
       varying vec2 vUv, vG0, vG1, vF; varying vec3 vAx, vAz, vCol; varying float vSp, vTint, vVar;
       #include <fog_pars_fragment>
       vec2 at(vec2 c) { float s = floor(vSp + 0.5); vec2 o = vec2(mod(s, ${CC.toFixed(1)}), floor(s / ${CC.toFixed(1)})) * ${I.G.toFixed(1)};
@@ -1192,7 +1199,7 @@ function treeImpMat(set, hi, hemi, sunL, a2c = false) {
         vec3 nl = normalize(Nn.rgb / max(A.a, 0.05) * 2.0 - 1.0), n = normalize(vAx * nl.x + vec3(0.0, nl.y, 0.0) + vAz * nl.z);
         float ao = clamp(Nn.a / max(A.a, 0.05), 0.0, 1.0);
         float ny0 = n.y; n = normalize(mix(n, vec3(0.0, 0.6, 0.0) + normalize(uSun) * 0.25, ${I.tr2 ? '0.25 + lk * 0.4' : 'lk * 0.6'})); // вдали мелкий рельеф кроны не виден - свет ровнее (без искр)
-        vec3 lt = mix(uHG, uHS, n.y * 0.5 + 0.5) * ao * uKA${set === 'city2' ? ' * mix(1.7, 1.0, smoothstep(0.08, 0.5, uSun.y))' : ''} + uKD * uSL * max(dot(n, normalize(uSun)) * 0.8 + 0.2, 0.0) * mix(0.6, 1.0, ao)${CLD_ON ? ' * vCld' : ''};
+        vec3 lt = (mix(uHG, uHS, n.y * 0.5 + 0.5) + uAzC * dot(n, uAzD) + uAzF) * ao * uKA${set === 'city2' ? ' * mix(1.7, 1.0, smoothstep(0.08, 0.5, uSun.y))' : ''} + uKD * uSL * max(dot(n, normalize(uSun)) * 0.8 + 0.2, 0.0) * mix(0.6, 1.0, ao)${CLD_ON ? ' * vCld' : ''};
         ${TREE_CAL && !I.tr2 ? 'if (uRec < 0.5) { lt *= mix(1.0, 0.5, lk); alb = mix(alb, vec3(dot(alb, vec3(0.3, 0.59, 0.11))), 0.35 * lk); } // вдали крона - в тени самой себя: темнее и спокойнее (светлые «конфетти» на дальних склонах)' : ''}
         ${I.tr2 ? `{ float fd = smoothstep(150.0, 900.0, distance(uCam, vWPos)); lt *= mix(1.0, ${set === 'city2' ? '0.9' : '0.8'}, max(fd, lk * 0.7)); alb = mix(alb, vec3(dot(alb, vec3(0.3, 0.59, 0.11))) * vec3(0.95, 1.02, 0.86), ${set === 'city2' ? '0.25' : '0.2'} * max(fd, lk)); }` : ''}
         vec3 col = alb * lt;
@@ -1574,7 +1581,7 @@ function tree2Mat(m0, H, slot, tone) {
   };
   m.customProgramCacheKey = () => 'tr2' + (leaf ? 'l' : 'b') + (slot || 0) + (tone ? 't' : ''); M.set(H, m); return m;
 }
-const T2SUN = { value: new THREE.Color(0, 0, 0) };
+const T2SUN = { value: new THREE.Color(0, 0, 0) }; const AZC = { value: new THREE.Color(0, 0, 0) }, AZD = { value: new THREE.Vector3() }, AZF = { value: new THREE.Color(0, 0, 0) }; // направленный рассеянный свет (G.azSet) - и в дальних деревьях
 function windMat(m0, H, slot, leafy) {
   let m = WINDM.get(m0); if (m) return m;
   m = m0.clone(); if (TREE_CAL && m.alphaTest > 0 && leafy) { m.color = m.color.clone(); m.color.r *= 0.6; m.color.g *= 0.6; m.color.b *= 0.72; } // листва города - не неоновая (альбедо 0,05-0,1)
@@ -1683,9 +1690,21 @@ function nearHouses(G, scene, B, near, P, sh) {
   // набор моделей вблизи: slot - номер в uMdl (коробки / процедурные деревья с этим aMdl прячутся в радиусе), 0 - прятать нечего
   // (фонари); xz - центры (по ним видимость), mats - готовые матрицы
   // o.col - цвет контейнера (сдвиг u атласа на col/8, colMat); o.wind - высота модели дерева (покачивание, windMat)
+  // буферы матриц набора - не на все экземпляры города, а на столько, сколько может оказаться в круге R (Mark 2026-11-29: память на iPhone - было ~100 МБ
+  // в JS и столько же на видеокарте): по каждой клетке - сумма в квадрате клеток со стороной 2R (префиксные суммы), максимум - верхняя граница
+  const capIn = (S, R) => {
+    const g = S.gb, W = g[1] - g[0] + 1, H = g[3] - g[2] + 1; if (!(W > 0 && H > 0)) return S.n;
+    if (!S.ps) { const ps = new Int32Array((W + 1) * (H + 1)); for (const [k, c] of S.grid) { const ix = Math.floor(k / 4096) - 2048 - g[0], iz = (k % 4096) - 2048 - g[2]; ps[(ix + 1) * (H + 1) + iz + 1] += c.length; }
+      for (let i = 1; i <= W; i++) for (let j = 1; j <= H; j++) ps[i * (H + 1) + j] += ps[(i - 1) * (H + 1) + j] + ps[i * (H + 1) + j - 1] - ps[(i - 1) * (H + 1) + j - 1]; S.ps = ps; }
+    const ps = S.ps, w = Math.ceil(R / GC), at = (i, j) => ps[Math.max(0, Math.min(W, i)) * (H + 1) + Math.max(0, Math.min(H, j))]; let best = 0;
+    for (let ix = 0; ix < W; ix++) for (let iz = 0; iz < H; iz++) { const v = at(ix + w + 1, iz + w + 1) - at(ix - w, iz + w + 1) - at(ix + w + 1, iz - w) + at(ix - w, iz - w); if (v > best) best = v; }
+    return Math.max(1, Math.min(S.n, best + 8));
+  };
+  const ibuf = (cap) => { const b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16); b.setUsage(THREE.DynamicDrawUsage); return b; };
+  const fitBuf = (S, name, cap, meshes) => { const o = S[name]; if (o && o.count >= cap && o.count <= cap * 2 + 64) return; const b = ibuf(cap); S[name] = b; if (meshes) for (const m of meshes) m.instanceMatrix = b; }; // старый буфер видеокарты three не удаляет - пересчёт только при смене радиуса
+  const fitSet = (S, fk) => { S.fitK = fk; fitBuf(S, 'im', capIn(S, S.R), S.meshes); if (S.lo && S.imLo) fitBuf(S, 'imLo', capIn(S, S.R), S.lo); if (S.far && S.imFar) fitBuf(S, 'imFar', capIn(S, S.far ? S.Rf : S.R), S.far); };
   G.addNear = (key, slot, name, Rs, xz, mats, o = {}) => {
     const n = xz.length / 2; if (!n) return;
-    const im = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16); im.setUsage(THREE.DynamicDrawUsage);
     // сетка ячеек GC × GC м: отбор перебирает только ячейки в радиусе, а не все экземпляры города
     const cells = new Map(), gb = [1e9, -1e9, 1e9, -1e9]; // gb - занятые ячейки (радиус на всю карту, ?full=1, не перебирает пустые)
     for (let j = 0; j < n; j++) {
@@ -1693,7 +1712,8 @@ function nearHouses(G, scene, B, near, P, sh) {
       gb[0] = Math.min(gb[0], ix); gb[1] = Math.max(gb[1], ix); gb[2] = Math.min(gb[2], iz); gb[3] = Math.max(gb[3], iz);
     }
     const grid = new Map(); for (const [k, c] of cells) grid.set(k, Int32Array.from(c));
-    sets.set(key, { slot, name, xz, mats, im, n, meshes: [], R: Rs, grid, gb, col: o.col ?? null, wind: o.wind || 0, part: o.part || null, rIn: o.rIn || 0, kit: o.kit || 0, kitR: o.kitR || 0, pack: o.pack || null });
+    const S0 = { slot, name, xz, mats, im: null, n, meshes: [], R: Rs, grid, gb, col: o.col ?? null, wind: o.wind || 0, part: o.part || null, rIn: o.rIn || 0, kit: o.kit || 0, kitR: o.kitR || 0, pack: o.pack || null };
+    S0.im = ibuf(capIn(S0, Math.max(Rs, o.kitR || 0))); sets.set(key, S0);
   };
   for (let v = 1; v < BLD.length; v++) {
     if (!BLD[v] || !near[v].length || (KIT_ON && KIT_SER.some((q) => q.v === v)) || (PH_ON && PH[v])) continue;
@@ -1729,6 +1749,12 @@ function nearHouses(G, scene, B, near, P, sh) {
   // модуль набора пришёл: один меш (часть модели по имени), без упрощения и импостора - у набора свои *_lod1 (кольцо rIn…R)
   const LOD1_K = FAC_ON ? { bld_tw_b: 0.85, bld_tw_g: 0.85, bld_tw_t: 0.85, bld_d12_b: 0.88, bld_d12_g: 0.95, bld_d12_t: 0.97, bld_hr_c: 0.81, bld_ii49: 0.98, bld_d16_b: 0.96, bld_d16_t: 0.97 } : {}, L1M = new Map();
   const lod1Mat = (m0, k) => { let m = L1M.get(m0.uuid + k); if (!m) { m = m0.clone(); m.onBeforeCompile = m0.onBeforeCompile; m.customProgramCacheKey = m0.customProgramCacheKey; m.color.multiplyScalar(k); L1M.set(m0.uuid + k, m); } return m; };
+  // массивы геометрии домов из модулей - отпустить после загрузки на видеокарту (Mark 2026-11-29: память iPhone; модули собираются при загрузке
+  // модели за один проход, позже их массивы никто не читает; число вершин (count) остаётся - отрисовка идёт из буфера видеокарты). Как у объектов
+  // целей (siteMerged). ?gf=0 - не отпускать
+  const GFREE = typeof location === 'undefined' || !/[?&]gf=0/.test(location.search);
+  const freeUp = function () { this.array = new this.array.constructor(0); };
+  const freeOnUpload = (g) => { if (!GFREE || !g || g.userData.freeUp) return; g.userData.freeUp = 1; if (!g.boundingSphere) g.computeBoundingSphere(); for (const k in g.attributes) { const q = g.attributes[k]; if (!q.isInterleavedBufferAttribute && q.onUpload) q.onUpload(freeUp); } if (g.index) g.index.onUpload(freeUp); };
   const kitAttach = (S, key, group) => {
     if (KITGS.get(S.name) !== group) { KITGS.set(S.name, group); group.traverse((q) => { if (q.isMesh && !q.material.userData.kitM) { q.material.userData.kitM = 1; q.material.specular.setHex(0x0c0c0c); q.material.shininess = 10; if (G.winter) snowify(q.material); kitGlass(q.material); } }); if (dmgB.size || dmgH.size) kitDirty = true; } // все модули серии: матовые, зимой со снегом; задетые до прихода модели - дорисовать
     let c;
@@ -1742,6 +1768,7 @@ function nearHouses(G, scene, B, near, P, sh) {
     }
     const lk = /_lod1/.test(S.part) && LOD1_K[S.name]; // упрощённая половина света не теряет (нет балконов и ниш) - чуть темнее, чтобы смена не мигала (замер tools: средний цвет фасада с одной камеры)
     const fd = FD_ON && S.kit; if (fd && !S.fd) S.fd = fdAttr(S.n); if (fd && !c.geometry.boundingSphere) c.geometry.computeBoundingSphere();
+    freeOnUpload(c.geometry);
     const mt0 = lk ? lod1Mat(c.material, lk) : c.material, m = new THREE.InstancedMesh(fd ? fdGeo(c.geometry, S.fd) : c.geometry, fd ? fdMat(mt0) : mt0, S.n); if (c.varM) m.customDepthMaterial = c.material.userData.depthM; m.instanceMatrix = S.im; m.count = 0; m.frustumCulled = false; m.userData.set = key;
     m.castShadow = !!sh.cast && !S.rIn; m.receiveShadow = !!sh.receive; scene.add(m); S.meshes.push(m); // упрощённые (кольцо дали) - без тени: за коробкой теней
     if (!c.geometry.boundingSphere) c.geometry.computeBoundingSphere();
@@ -2209,10 +2236,19 @@ function nearHouses(G, scene, B, near, P, sh) {
     const bb = new THREE.Box3().setFromObject(L[0]); let r0 = 0; for (const x of [bb.min.x, bb.max.x]) for (const y of [bb.min.y, bb.max.y]) for (const z of [bb.min.z, bb.max.z]) r0 = Math.max(r0, Math.hypot(x, y, z));
     S.rad = new Float32Array(S.n); S.cxyz = new Float32Array(S.n * 3);
     for (let j = 0, e = S.mats; j < S.n; j++) { const o = j * 16; S.rad[j] = r0 * Math.hypot(e[o], e[o + 1], e[o + 2]) + (sh.cast ? 45 : 15); S.cxyz[j * 3] = e[o + 12]; S.cxyz[j * 3 + 1] = e[o + 13]; S.cxyz[j * 3 + 2] = e[o + 14]; }
-    S.imPod = buf(); const k = G.kitK || 1; if (k !== 1) { S.R = S.R0 * k; S.Rf = S.Rf0 * k; if (S.R10) S.R1 = S.R10 * k; } ENV.uMdl.value[S.slot] = S.Rf; lx = 1e9;
+    S.imPod = null; const k = G.kitK || 1; if (k !== 1) { S.R = S.R0 * k; S.Rf = S.Rf0 * k; if (S.R10) S.R1 = S.R10 * k; } ENV.uMdl.value[S.slot] = S.Rf; lx = 1e9;
   };
   G.attachBld = (name, group) => {
     if (name === 'trees_x') { if (G.tf) G.tf.broken(group); return; }
+    if (/^bld_/.test(name) && !group.userData.roofK) { // крыши и стены не темнее нормы (Mark 2026-11-29: «крыши и теневая сторона слишком тёмные»; у II-49 и хрущёвок крыша в текстуре ~0,02
+      // при норме битума с гравием 0,05-0,07, стены 0,08-0,1 при 0,2-0,25 у других серий): средний цвет - снимком, множитель цвета материалов; ?wk=0 - стены как были
+      const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], WK = typeof location === 'undefined' || !/[?&]wk=0/.test(location.search);
+      const part = (f) => { const rs = []; group.traverse((o) => { if (o.isMesh && f(o.name) && o.material && !Array.isArray(o.material)) rs.push(o); }); return rs; };
+      const shot = (rs) => { const gr = new THREE.Group(); for (const o of rs.slice(0, 6)) { const q = new THREE.Mesh(o.geometry, o.material); q.matrix.copy(o.matrix); q.matrixAutoUpdate = false; gr.add(q); } return rs.length ? surfColors(G.renderer, gr) : null; };
+      const lift = (rs, Y, want, max) => { const k = Y > 0.002 ? Math.min(max, Math.max(1, want / Y)) : 1; if (k > 1.01) for (const o of rs) if (o.material.color) o.material.color.multiplyScalar(k); return k; };
+      const isRoof = (n) => /^(cor_)?roof_/.test(n), r0 = part((n) => isRoof(n) && !/_lod1$/.test(n)), r1 = part((n) => isRoof(n) && /_lod1$/.test(n));
+      const s0 = shot(r0), s1 = shot(r1); group.userData.roofK = lift(r0, s0 && s0.roof ? lum(s0.roof) : 0, 0.06, 3); lift(r1, s1 && s1.roof ? lum(s1.roof) : 0, 0.06, 3);
+      if (WK) { const w0 = part((n) => /^(sec|cor)_/.test(n) && !isRoof(n)), sw = shot(w0.filter((o) => /floor/.test(o.name) && !/_lod1$/.test(o.name))); if (sw) group.userData.wallK = lift(w0, lum(sw.wall), 0.13, 1.8); } }
     for (const [key, S] of sets) {
       if ((S.pack || S.name) !== name || S.meshes.length) continue;
       let cast = false;
@@ -2237,7 +2273,7 @@ function nearHouses(G, scene, B, near, P, sh) {
         S.rad[j] = r0 * k + (cast ? 45 : 15); // запас 15 м: отбор - через кадр
         S.cxyz[j * 3] = e[o + 12]; S.cxyz[j * 3 + 1] = e[o + 13]; S.cxyz[j * 3 + 2] = e[o + 14];
       }
-      S.imPod = new THREE.InstancedBufferAttribute(new Float32Array(S.n * 16), 16); S.imPod.setUsage(THREE.DynamicDrawUsage);
+      S.imPod = null; // окно ТВ - по потребности (nearPod)
       if (S.slot) { ENV.uMdl.value[S.slot] = S.R; const sf = S.slot === YARD || (S.slot >= 14 && S.slot <= 17) ? null : surfColors(G.renderer, group), mc = S.slot === YARD || WH.includes(S.slot) || sf ? null : modelColor(group); if (sf) { ENV.uMdlCol.value[S.slot].set(...sf.wall, 2); if (sf.roof) ENV.uMdlRf.value[S.slot].set(...sf.roof, 1); } if (mc) ENV.uMdlCol.value[S.slot].set(mc.r, mc.g, mc.b, 1); if (S.slot === YARD) ENV.uMdlCol.value[YARD].set(0.2, 0.16, 0.15, 1); } // площадки вдали - один пёстро-ржавый цвет (наборов много, порядок прихода любой); цеха - своя палитра коробок
       lx = 1e9;
       // тяжёлая модель (больше 2500 треугольников) - на средней дальности упрощённой копией (~ четверть треугольников)
@@ -2304,6 +2340,7 @@ function nearHouses(G, scene, B, near, P, sh) {
     for (let i = 0; i < nf; i++) { const c = cams[i]; c.updateMatrixWorld(); PM.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse.copy(c.matrixWorld).invert()); FR[i].setFromProjectionMatrix(PM); }
     for (const S of sets.values()) {
       if (!S.meshes.length) continue;
+      { const fk = `${S.R}|${S.R1 || 0}|${S.Rf || 0}|${S.lo ? 1 : 0}|${S.far ? 1 : 0}`; if (S.fitK !== fk) fitSet(S, fk); } // буферы под радиусы (capIn)
       const a = S.im.array, R2 = S.R * S.R, C3 = S.cxyz, al = S.lo ? S.imLo.array : null, R12 = al ? S.R1 * S.R1 : R2; let c = 0, cl = 0, cf = 0, cn = 0;
       const af = S.far ? S.imFar.array : null, RM = af ? S.Rf : S.R, RM2 = RM * RM, fa = S.fd ? S.fd.array : null, fl = S.fdLo && al ? S.fdLo.array : null, ff = S.fdFar && af ? S.fdFar.array : null, T1 = al ? S.R1 : S.R, w1 = fdW(T1), wR = fdW(S.R), wF = af ? fdW(S.Rf) : 0, rI = S.rIn && fa ? S.rIn - fdW(S.rIn) : S.rIn, T1n = T1 - w1, TRn = S.R - wR; // вдали - упрощённая копия (до Rf)
       const g = S.gb, ix0 = Math.max(g[0], Math.floor((p.x - RM) / GC)), ix1 = Math.min(g[1], Math.floor((p.x + RM) / GC)), iz0 = Math.max(g[2], Math.floor((p.z - RM) / GC)), iz1 = Math.min(g[3], Math.floor((p.z + RM) / GC));
@@ -2334,7 +2371,7 @@ function nearHouses(G, scene, B, near, P, sh) {
       if (al) { if (cl || S.cl0) { S.imLo.updateRange.count = Math.max(cl, 1) * 16; S.imLo.needsUpdate = true; if (fl) { S.fdLo.updateRange.count = Math.max(cl, 1); S.fdLo.needsUpdate = true; } } S.cl0 = cl; for (const m of S.lo) { m.count = cl; m.visible = cl > 0; m.userData.nsN = S.tr ? cl : 0; m.userData.nsC = undefined; } }
       if (af) { if (cf || S.cf0) { S.imFar.updateRange.count = Math.max(cf, 1) * 16; S.imFar.needsUpdate = true; if (ff) { S.fdFar.updateRange.count = Math.max(cf, 1); S.fdFar.needsUpdate = true; } } S.cf0 = cf; for (const m of S.far) { m.count = cf; m.visible = cf > 0; } }
     }
-    if (G.grassT) G.grassT(cam.position);
+    if (G.grassT) G.grassT(cam.position, cam);
     if (G.yardL) { // площадки порта: коробку не рисуем - дальние ступени контейнеров (yardLayer) от края моделей
       let nr = 1e9; for (const S of sets.values()) if (S.slot === YARD && S.name !== 'c_rtg' && S.name !== 'c_reach' && S.meshes.length) nr = Math.min(nr, S.far ? S.Rf : S.R); // только пришедшие виды: не пришёл один - остальные всё равно моделями
       ENV.uMdl.value[YARD] = 1e7; G.yardL.tick(p, nr < 1e9 ? nr : 0);
@@ -2351,7 +2388,7 @@ function nearHouses(G, scene, B, near, P, sh) {
       if (!S.meshes.length) continue;
       if (S.rIn) { for (const m of S.meshes) { keep.push(m, m.count, m.visible); m.visible = false; } continue; } // упрощённые модули домов - не в окне ТВ
       if (S.kit) U[S.kit] = R;
-      if (!S.imPod) { S.imPod = new THREE.InstancedBufferAttribute(new Float32Array(S.n * 16), 16); S.imPod.setUsage(THREE.DynamicDrawUsage); } // свои дома: буфер окна ТВ - когда понадобился
+      { const pc = capIn(S, R); if (!S.imPod || S.imPod.count < pc) S.imPod = ibuf(pc); } // буфер окна ТВ - когда понадобился, по радиусу окна (capIn)
       const a = S.imPod.array, C3 = S.cxyz; let c = 0;
       const ix0 = Math.floor((at.x - R) / GC), ix1 = Math.floor((at.x + R) / GC), iz0 = Math.floor((at.z - R) / GC), iz1 = Math.floor((at.z + R) / GC);
       for (let ix = ix0; ix <= ix1; ix++) for (let iz = iz0; iz <= iz1; iz++) {
@@ -2687,7 +2724,7 @@ export function buildCityScene(scene, city, P, renderer, weatherKey = 'day') {
   PH_ON = KIT_ON && !HILLS;
   const W = WEATHERS[weatherKey] || WEATHERS.day;
   const G = { tiles: [], W, renderer, winter: WINT }; // renderer - снимки моделей для дальних копий домов (makeImpostor)
-  if (P.roofDetail) loadCityTextures(renderer ? Math.min(P.aniso || 4, renderer.capabilities.getMaxAnisotropy()) : 1, (P.zoneTex || 1024) >= 2048 || ((P.aniso || 4) >= 8 && !TOUCH_GT), HILLS); // на «Низком» - без текстур; атласы земли 4096 - «Ультра» и ПК
+  if (P.roofDetail) loadCityTextures(renderer ? Math.min(P.aniso || 4, renderer.capabilities.getMaxAnisotropy()) : 1, !TOUCH_GT && ((P.zoneTex || 1024) >= 2048 || (P.aniso || 4) >= 8), HILLS); // на «Низком» - без текстур; атласы земли 4096 - ПК («Ультра»), телефон - 2048 (Mark 2026-11-29: память iPhone, четыре атласа 4096 - 90 МБ видеопамяти)
   else for (const u of Object.keys(TEX_FILES)) if (!TEX[u]) TEX[u] = { value: null };
   // солнце и атмосфера по погоде (как setWeather в «Летке»)
   const e = W.el * Math.PI / 180, a = W.az * Math.PI / 180;
@@ -2704,7 +2741,7 @@ export function buildCityScene(scene, city, P, renderer, weatherKey = 'day') {
   sky.renderOrder = typeof location !== 'undefined' && /[?&]sko=0/.test(location.search) ? -2 : 2; sky.frustumCulled = false; scene.add(sky); G.sky = sky;
   // дымка: не реже, чем нужно, чтобы дальние плитки растворялись до того, как пропадут
   const LT = !HILLS && LIGHTS[LIGHT] && !W.night ? LIGHTS[LIGHT] : null; // проба света (?light=)
-  scene.fog = new THREE.FogExp2(lin(LT ? LT.fog : W.fog), setAir(W, P.draw, W.fogD * (LT ? LT.fogD : LOOK && !HILLS ? 0.6 : 1) * (ALT && !HILLS ? 0.8 : 1), sunDir.y));
+  scene.fog = new THREE.FogExp2(lin(LT ? LT.fog : W.fog), setAir(W, P.draw, Math.max(P.fogTight ? 1.15 / P.draw : 0, W.fogD * (LT ? LT.fogD : LOOK && !HILLS ? 0.6 : 1) * (ALT && !HILLS ? 0.8 : 1)), sunDir.y));
   if (ALT && !HILLS && !W.night) scene.fog.color.copy(lin(W.horizon)).multiplyScalar(0.93); // ?alt=1: цвет дымки - небо у горизонта чуть темнее: дальний рельеф (холмы на краю карты) растворяется в небе силуэтом, а не стоит сплошной полосой своего цвета
   ATMO.sunDir.x = sunDir.x; ATMO.sunDir.y = sunDir.y; ATMO.sunDir.z = sunDir.z;
   const sc = lin(W.sun), fc = lin(LT ? LT.fog : W.fog), lowSun = 1 - THREE.MathUtils.smoothstep(sunDir.y, 0.1, 0.6);
@@ -2721,12 +2758,26 @@ export function buildCityScene(scene, city, P, renderer, weatherKey = 'day') {
   sunL.position.copy(sunDir).multiplyScalar(5000); scene.add(sunL); scene.add(sunL.target);
   // свет - и на слоях облаков, дыма и огня (2026-10-26): они рисуются отдельными проходами (post.js) - без света в слоях число источников в ключе
   // шейдера было 0, а прогрев (main.js prewarm) собирал вариант с 1 + 1 → первый взрыв собирал шейдеры заново (рывок). Сами они свет не используют
+  // направленный рассеянный свет (Mark 2026-11-29: «свет достаточно плоский, в реальности он переотражается»): небо у солнца и освещённые стены вокруг светят
+  // на обращённую к солнцу сторону ярче и теплее, теневая сторона видит холодное небо - темнее. Слой 1 сферических гармоник по горизонтали, среднее по кругу - 0:
+  // общая яркость стенда света не меняется, появляется объём. В шейдерах three.js зонд считается всегда (lightProbe) - лишней работы видеокарте нет. ?az=0 - как было
+  { const qa = typeof location !== 'undefined' && /[?&]az=([0-9.]+)/.exec(location.search), h = Math.hypot(sunDir.x, sunDir.z);
+    const K = qa ? +qa[1] : W.night ? 0 : W.sunVis === false || W.sunI < 0.6 ? 0.1 : 0.25;
+    const qf = typeof location !== 'undefined' && /[?&]azf=([0-9.]+)/.exec(location.search), F = qf ? +qf[1] : W.night ? 0 : 0.3; // подсветка теней и крыш отражённым светом (Mark: «крыши и теневая сторона слишком тёмные»), ?azf=…
+    G.azF = F;
+    G.azD = AZD.value.set(h > 1e-3 ? sunDir.x / h : 0, 0, h > 1e-3 ? sunDir.z / h : 0); G.azC = AZC.value; G.azK = K;
+    const probe = new THREE.LightProbe(); probe.layers.enable(FX_LAYER); probe.layers.enable(FX_ADD_LAYER); scene.add(probe); G.probe = probe;
+    G.azSet = (k = G.azK) => { G.azK = k; G.azC.copy(hemi.color).lerp(sunL.color, 0.5).multiplyScalar(hemi.intensity * k); // цвет - между небом и солнцем
+      const c = probe.sh.coefficients, f = Math.PI / 1.023328; for (const v of c) v.set(0, 0, 0); // в three.js полусфера ×π, зонд - без
+      c[3].set(G.azC.r, G.azC.g, G.azC.b).multiplyScalar(f * G.azD.x); c[2].set(G.azC.r, G.azC.g, G.azC.b).multiplyScalar(f * G.azD.z);
+      const fc = hemi.color.clone().lerp(hemi.groundColor, 0.35).multiplyScalar(hemi.intensity * G.azF * Math.PI / 0.886227); c[0].set(fc.r, fc.g, fc.b); AZF.value.copy(hemi.color).lerp(hemi.groundColor, 0.35).multiplyScalar(hemi.intensity * G.azF); }; // равномерная добавка: тень не темнее, чем была
+    G.azSet(K); }
   for (const l of [hemi, sunL]) { l.layers.enable(FX_LAYER); l.layers.enable(FX_ADD_LAYER); }
   if (P.shadows && W.shadows) {
     sunL.castShadow = true; sunL.shadow.mapSize.set(P.shadowMap || 2048, P.shadowMap || 2048);
     const b = P.shadowBox || 700, c = sunL.shadow.camera; c.left = -b; c.right = b; c.top = b; c.bottom = -b; c.near = 100; c.far = 12000; c.updateProjectionMatrix();
     sunL.shadow.bias = -0.0004; sunL.shadow.normalBias = 1.5;
-    const N = P.shadowMap > 2048 ? 3072 : P.shadowMap || 2048; // две половины (near-shadow.js): 2 × 3072² вместо 4096² - памяти чуть больше, дальняя тень чуть мягче
+    const N = TOUCH_GT && !P.shadowFull ? Math.min(1536, P.shadowMap || 2048) : P.shadowMap > 2048 ? 3072 : P.shadowMap || 2048; // телефон: 2 × 1536² (Mark 2026-11-29: память iPhone - атлас 4096×2048 с глубиной 67 МБ) // две половины (near-shadow.js): 2 × 3072² вместо 4096² - памяти чуть больше, дальняя тень чуть мягче
     if (NS_ON) { nearShadow(sunL, N, b, sunDir.y, G, renderer, !!P.shadowLite); G.ns = { f: new THREE.Vector3(1e9, 0, 0), R: b / NS_K }; }
     G.shTexel = 2 * b / (NS_ON ? N : P.shadowMap || 2048);
   }
@@ -2739,7 +2790,7 @@ export function buildCityScene(scene, city, P, renderer, weatherKey = 'day') {
   // земля
   if (GC_ON && P.bldNear > 0) G.grassT = groundCover(scene, city, sh, P); // покров земли вблизи (свои gc_*, models/gc.glb): модель - G.gcAttach (main.js)
   G.gcAttach = G.grassT ? (g) => { G.grassT.attach(g); if (G.nearDirty) G.nearDirty(); } : null;
-  const seg = HILLS || RELIEF ? Math.min(640, Math.round(P.groundSeg * 1.6)) : P.groundSeg; // горы и холмы - сетка гуще (город с рельефом - тоже)
+  const seg = Math.min(P.groundSegMax || 1e9, HILLS || RELIEF ? Math.min(640, Math.round(P.groundSeg * 1.6)) : P.groundSeg); // телефон - не гуще groundSegMax (main.js touchGfx) // горы и холмы - сетка гуще (город с рельефом - тоже)
   const gg = new THREE.PlaneGeometry(2 * CITY.HALF, 2 * CITY.HALF, seg, seg); gg.rotateX(-Math.PI / 2);
   const pa = gg.attributes.position, uv = gg.attributes.uv;
   for (let i = 0; i < pa.count; i++) {
@@ -3118,7 +3169,7 @@ export function updateCityScene(G, camera, P, focus, t, extra) {
   if (G.cliffs) G.cliffs.update(camera);
   if (G.near) { camera.updateMatrixWorld(); const cs = extra ? CAM2 : CAM1; cs[0] = camera; if (extra) cs[1] = extra; G.near(camera, cs); }
   if (G.kitTick) G.kitTick(camera); // свои дома: руины
-  const cx = camera.position.x, cz = camera.position.z, D = P.draw + TILE;
+  const cx = camera.position.x, cz = camera.position.z, D = (P.tileDraw || P.draw) + TILE; // телефон: плитки ближе дальности камеры (main.js touchGfx)
   for (const m of G.tiles) {
     const u = m.userData, d = Math.hypot(u.cx - cx, u.cz - cz);
     m.visible = d < D * u.drawK * (u.maxH > 120 ? 1.6 : 1);

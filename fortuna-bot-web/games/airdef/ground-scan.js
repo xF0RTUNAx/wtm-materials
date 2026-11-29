@@ -4,7 +4,7 @@
 /* global THREE */
 import { ktxLoad } from './ktx.js?v=20261127a';
 import { GTILES_SEASON } from './ground-tiles-season.js?v=20261127a';
-export const SCAN_S = typeof location !== 'undefined' && /[?&]scan=1/.test(location.search); // проба - только где есть KTX2
+export const SCAN_S = typeof location === 'undefined' || !/[?&]scan=0/.test(location.search); // по умолчанию с 2026-11-29; ?scan=0 - прежняя земля // проба - только где есть KTX2
 export function scanTextures(k, aniso, hi, stats) {
   const U = {};
   for (const [u, f] of [['tSC', 'c'], ['tSN', 'n']]) {

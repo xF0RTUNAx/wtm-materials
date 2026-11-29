@@ -12,7 +12,7 @@ import { NS_ON, shadowPatch } from './near-shadow.js?v=20261127a';
 import { localizeTree } from './lang/data.js?v=20261127a'; // язык: названия и описания из данных (arsenal, flight, heli) - до progress.js, который строит по ним дерево
 import { TREE, BRANCHES } from './progress.js?v=20261127a';
 import { trDom, tr, trIf, LANG, XL, askLang } from './i18n.js?v=20261127a';
-import { ktxInit, ktxRestore, ktxBusy } from './ktx.js?v=20261127a';
+import { ktxInit, ktxRestore, ktxBusy, ktxTrim } from './ktx.js?v=20261127a';
 import { buildCity, CITY, SITES, bldMask } from './city.js?v=20261127a';
 import { buildWinter } from './map-winter.js?v=20261127a';
 import { WINTER_KEYS } from './winter-render.js?v=20261127a';
@@ -34,6 +34,7 @@ import { makeBay, bayHold } from './bay.js?v=20261127a';
 import { spinProps as spinRotors, spinSails, tipPods, modelStats, loadModels, FLY, planeModel, heliModel, classOfRole, weaponMesh, pylonMesh, seatStores, unitModelGlb, unitMissileGlb, samMissileLo, samNose, launcherGlb, isUnitModel, isObjModel, objModel, wantUnit, wantUnitNear, bldModel, wantBuildings, wantModel, wantWeapon, weaponPending, anyModel, setWings, glideWings, spinVanes, planeMeta , stOrder } from './models.js?v=20261127a';
 import { planeDamageVis, updateDebris, clearDebris } from './plane-damage.js?v=20261127a';
 import { createSound } from './sound.js?v=20261127a';
+import { createWaitMusic } from './music.js?v=20261127a';
 import { ico, iconize } from './icons.js?v=20261127a';
 import { createAir } from './air.js?v=20261127a';
 import { createDefense } from './defense.js?v=20261127a';
@@ -44,7 +45,7 @@ import { createOnline } from './online.js?v=20261127a';
 import { createProgress } from './progress-net.js?v=20261127a';
 import { createDifficulty } from './difficulty.js?v=20261127a';
 import { createResearch } from './research.js?v=20261127a';
-import { createEvent } from './event.js?v=20261127a';
+import { createEvent, AUTUMN_OFF } from './event.js?v=20261127a';
 import { createAccount } from './account-ui.js?v=20261127a';
 import { createRating } from './rating-ui.js?v=20261127a';
 import { createSupport } from './support-ui.js?v=20261127a';
@@ -162,7 +163,9 @@ function applyGfx(base, o) {
 function touchGfx(P, custom) {
   if (!IS_TOUCH) return P;
   if (P.shadowMap > 2048) Object.assign(P, { shadowMap: 2048, shadowBox: Math.min(P.shadowBox, 600) });
-  if (!custom && P.perf.aa === 'msaa') P.perf.aa = 'fxaa';
+  if (!custom && P.perf.aa === 'msaa' && gfxKey !== 'ultra' && gfxKey !== 'high') P.perf.aa = 'fxaa'; // «Ультра» и «Высокий» - MSAA ×2 и на телефоне (Mark 2026-11-29: «мыльно»; FXAA размывает всё, а MSAA на плиточной видеокарте почти бесплатен)
+  { const qa = /[?&]aa=(msaa|fxaa|off)/.exec(location.search); if (qa) P.perf.aa = qa[1]; } // замер на iPhone: ?aa=…
+  if (!custom) P.perf.min = Math.max(P.perf.min || 0.7, 0.85); // автоподстройка - не ниже 85 %: на iPhone разрешение почти ничего не стоит (видеочип упирается в геометрию), а мыло видно
   if (!custom && P.shadows && !(P.shEvery > 1)) { P.shEvery = 2; P.shAuto = true; } // тени через кадр (main.js frame: камера низко - каждый кадр)
   if (gfxKey === 'medium' && GPU.score < 2000) P.shadows = false; // слабые видеочипы - как раньше, пятно под машиной
   if (/[?&]sh0=1/.test(location.search)) P.shadows = false; // замер: без теней
@@ -171,12 +174,24 @@ function touchGfx(P, custom) {
   // пролёты мостов и огни подхода ~0,45 млн - рисовались всегда): сетка земли ×0,75 (ячейка ~70 м вместо ~52), мосты моделью ближе 1 км (на ПК 1,6 км).
   // Дальние деревья и так импосторы (плоскости) - их не трогаем. ?lite=0 - как раньше
   if (!/[?&]lite=0/.test(location.search)) { P.groundSeg = Math.round(P.groundSeg * 0.75); P.brNear = 1000; }
+  // бюджет треугольников телефона (Mark 2026-11-29: «число полигонов не должно превышать 0,5 млн… туман, дальние упрощать, меньше домов и деревьев»;
+  // замер на iPhone 14: «Оборона» «Ультра» 3,3 млн - ближние дома модулями ~0,8 млн, трава ~0,6 млн, земля ~0,43 млн, подставные 0,3 млн):
+  // подробные дома - ближе 160 м (дальше - упрощённые), деревья моделями - ближе 90 м, дальность прорисовки и туман - 9 км, сетка земли ≤ 280,
+  // трава - свой радиус и плотность (city-render.js groundCover; только в секторе взгляда). ?lite=0 - как раньше, «Кастомный» - как выбрано
+  if (!custom && !/[?&]lite=0/.test(location.search)) {
+    const U = gfxKey === 'ultra', H = gfxKey === 'high';
+    Object.assign(P, { bldNear: Math.min(P.bldNear || 0, U ? 180 : H ? 150 : 120), treeNear: Math.min(P.treeNear || 0, U ? 100 : H ? 80 : 60), bldFar: Math.min(P.bldFar || 0, U ? 2400 : H ? 2000 : 1400),
+      treeFar: Math.min(P.treeFar || 0, U ? 600 : H ? 500 : 400), trees: Math.min(P.trees, U ? 10000 : H ? 8000 : 3500), tileDraw: Math.min(P.draw, U || H ? 8000 : 7000), /* только плитки домов и деревьев; дымка и дальность камеры - как у пресета (Mark 2026-11-29: плотная дымка делала горы плоскими силуэтами и выдавала край карты) */ lodObj: Math.min(P.lodObj, 4500),
+      groundSegMax: 280, gcR: U ? 70 : H ? 60 : 40, gcK: U ? 1 : H ? 0.9 : 0.6, siteFar: 3000 });
+    for (const [k, f] of [['bn', 'bldNear'], ['bf', 'bldFar'], ['tn', 'treeNear'], ['tf', 'treeFar'], ['td', 'tileDraw'], ['gs', 'groundSegMax']]) { const v = /[?&]/.test(location.search) && new URLSearchParams(location.search).get(k); if (v) P[f] = +v; } // подбор бюджета на iPhone: ?bn=…&tf=… (отладка)
+  }
   const b = PRESETS[gfxKey].prCap; // по пресету, а не по P: applyGfx уже срезал до 1,5 - «Высокий» и «Ультра» выходили ×1,25 (ревью 2026-10-23)
   // «Обычная» - по баллам видеочипа (2026-10-23): слабые - как было (×1,25 / ×1,5), дальше ступени до ×2; не тянет - динамическое разрешение само
   // опустит (perf.min)
   const RAW = sharpFor(GPU.score), CEIL = sharpCeil(), AUTO = {}; // ступень по баллам видеочипа (gpu.js): ниже прежнего не опускаем
   for (const k in RAW) AUTO[k] = Math.min(RAW[k], CEIL); // «Обычная» - не выше, чем различит глаз на этом экране (телефон ×1,75, планшет ×1,5; ?prtest=1 - проверка)
-  if (!custom) P.prCap = SHARP === 'native' ? 4 : SHARP === 'high' ? Math.max(RAW[gfxKey] || 0, b > 1.5 ? 2 : 1.75) : (AUTO[gfxKey] || Math.min(P.prCap, b > 1.5 ? 1.5 : 1.25));
+  if (!custom) P.prCap = SHARP === 'native' ? (IS_TOUCH ? 2 : 4) /* телефон: выше ×2 - вылет по памяти (замер iPhone 14, 2026-11-29) */ : SHARP === 'high' ? Math.max(RAW[gfxKey] || 0, b > 1.5 ? 2 : 1.75) : (AUTO[gfxKey] || Math.min(P.prCap, b > 1.5 ? 1.5 : 1.25));
+  { const q = /[?&]prc=([\d.]+)/.exec(location.search); if (q) P.prCap = +q[1]; } // замер на iPhone: ?prc=2.5 - предел чёткости
   // ?fsrout=1 (проба): холст - в разрешении экрана, 3D - во внутреннем буфере той же чёткости, до экрана - FSR (края чётче, чем растяжка браузера)
   if (!custom && /[?&]fsrout=1/.test(location.search) && P.prCap < 4) {
     const native = (window.devicePixelRatio || 1) * (P.prMul || 1), k = Math.min(1, P.prCap / native);
@@ -211,11 +226,15 @@ function rerollMap() { nextM = RAND_MAPS[Math.floor(Math.random() * RAND_MAPS.le
 // вылет на вертолёте (подвеска heli) - тоже на «Туманной топи»
 function wantMap(game, pmap, era, lo, evd, tside) {
   if (MAPS.includes(Q.get('map'))) return Q.get('map');
+  if (AUTUMN_OFF) { // осенняя карта временно закрыта (event.js): обучение и вылеты - на двух картах
+    if (game === 'training') return tside === 'matk' || tside === 'mdef' ? 'winter' : 'city';
+    if (game === 'photo') return pmap === 'city' ? 'city' : 'winter';
+  }
   if (game === 'training') return tside === 'heli' ? 'autumn' : tside === 'matk' || tside === 'mdef' ? 'winter' : 'city'; // обучение: вертолёт - «Туманная топь», «Мульти-волна» - «Северный рубеж», как сами режимы (Mark 2026-10-21)
-  if (game === 'air' && LOADOUTS[era] && LOADOUTS[era][lo] && LOADOUTS[era][lo].heli) return 'autumn';
-  if (game === 'defense' && evd) return 'autumn'; // оборона события «Туманная топь» (event.js)
+  if (!AUTUMN_OFF && game === 'air' && LOADOUTS[era] && LOADOUTS[era][lo] && LOADOUTS[era][lo].heli) return 'autumn';
+  if (!AUTUMN_OFF && game === 'defense' && evd) return 'autumn'; // оборона события «Туманная топь» (event.js)
   if (game === 'photo') return pmap === 'city' || pmap === 'autumn' ? pmap : 'winter';
-  if (Q.get('heli')) return 'autumn';
+  if (Q.get('heli') && !AUTUMN_OFF) return 'autumn';
   if (game === 'air' || game === 'defense') return nextMap();
   const online = game === 'online' || Q.get('ad') || Q.get('mp') === '1';
   if (game === 'multi' || (online && ls.get('fortuna_ad_kind') === 'multi')) return 'winter';
@@ -255,6 +274,7 @@ const MILLS = city.objects.filter((o) => (o.models || []).some((m) => m.m === 'o
 setGround(city.groundH);
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+if (Q.get('test') !== '1') renderer.debug.checkShaderErrors = false; // без синхронного ожидания сборки каждого шейдера (рывки при первом показе; three r128 WebGLProgram) - ошибки шейдеров ловят проверки (?test=1)
 diagEarly(renderer, Q.get('diag')); ktxInit(renderer); // сжатые текстуры (ktx.js): нужен рендерер - какие форматы есть у устройства
 // телефон: текстуры после загрузки на видеокарту освобождаются (models.js, ktx.js) - в бою (онлайн и одиночном) не выбрасывать игрока: сжатые
 // текстуры (модели, земля, листы взрывов) грузятся заново из кэша (ktxRestore - иначе до конца боя чёрные), бой доигрывается, перезагрузка - при выходе в меню
@@ -294,6 +314,7 @@ if (P.post || perf.aa !== 'off' || perf.up !== 'off') {
 } else renderer.setPixelRatio(basePR * perf.scale);
 renderer.toneMapping = sceneTM;
 const snd = createSound();
+const waitMusic = createWaitMusic('airdef/sounds/wait_elevator.mp3?v=20261127a', () => snd.muted, () => { const v = +(ls.get('fortuna_airdef_vol') ?? 0.8); return v >= 0 && v <= 1 ? v : 0.8; }); // пока закрыты створки перед боем
 // настройки управления из хранилища: ступени газа - кратные 10 %, не меньше двух; режимы - только допустимые значения
 function normSens(s) {
   const st = Array.isArray(s.thrSteps) ? [...new Set(s.thrSteps.map(Number).filter((v) => Number.isFinite(v) && v >= 0 && v <= 100).map((v) => Math.round(v / 10) * 10))].sort((a, b) => a - b) : [];
@@ -307,7 +328,7 @@ function normSens(s) {
 // NIGHT - темнота для правил боя (ТВ-головки не видят, контейнер в ИК, оптика ЗРК хуже): только у ночи. Ночь убрана (Mark 2026-10-18), а у заката
 // W.night 0,6 - вылет на закате запрещал захват ТВ-бомбой «ночь» (Mark 2026-10-29); вид неба и света (W.night) - как был; онлайн-сервер - тоже 0
 const C = {
-  $, Q, IS_TOUCH, ls, LIVE, P, W, W_KEY, weatherKey, gfxKey, NIGHT: W_KEY === 'night' ? W.night || 0 : 0, city, scene, camera, renderer, snd, setup, MAP, wantMap, RAND_MAPS, GPU_NAME,
+  $, Q, IS_TOUCH, ls, LIVE, P, W, W_KEY, weatherKey, gfxKey, NIGHT: W_KEY === 'night' ? W.night || 0 : 0, city, scene, camera, renderer, snd, setup, MAP, wantMap, RAND_MAPS, AUTUMN_OFF, GPU_NAME,
   get pipe() { return pipe; }, get sceneTM() { return sceneTM; },
   SHARP, get fps() { return fps; }, get fpsCap() { return fpsCap; }, setFpsCap(v) { fpsCap = v === 'auto' ? 'auto' : +v; ls.set('fortuna_airdef_fps', String(fpsCap)); },
   VW: 1, VH: 1, fx: null, G: null, S: null, raid: null, player: null, ctrl: null, state: 'loading', paused: false, t: 0,
@@ -677,8 +698,8 @@ const lodFov = (fov) => Math.min(2.5, Math.max(1, Math.tan(27.5 * D2R) / Math.ta
 function siteLod(o, g, c, p, D, at) {
   const G = C.G, f = G.objFar && G.objFar[o.id], b = G.objBox[o.id], d = Math.hypot(c.x - p.x, c.z - p.z) - c.r, Ds = D > 1e8 ? D : Math.min(D, SITE_NEAR * LK) * (g.visible ? 1.06 : 1);
   if (SITE_HI && !g.userData.want && (d < SITE_NEAR * 1.6 * LK || (at && Math.hypot(c.x - at.x, c.z - at.z) - c.r < 300))) { g.userData.want = true; wantModel(o.site); }
-  const fr = !!(f && f.userData.site), full = !!g.userData.site && d < Ds;
-  g.visible = full; if (f) f.visible = !full && fr; if (b) b.visible = !full && !fr; // заглушка - пока нет ни подробной, ни дальней
+  const fr = !!(f && f.userData.site), full = !!g.userData.site && d < Ds, far = P.siteFar && d > P.siteFar * LK; // телефон: дальше siteFar - коробка вместо дальней копии (она ~10 тыс. треугольников на здание)
+  g.visible = full; if (f) f.visible = !full && fr && !far; if (b) b.visible = !full && (!fr || far); // заглушка - пока нет ни подробной, ни дальней
   if (full && !g.userData.placeDone) sitePlace(o, g);
 }
 function objLod(p, D, at) {
@@ -1027,11 +1048,12 @@ function syncWorld(dt, t) {
       if (g.userData.wings) glideWings(g, dt, w.vel.lengthSq() > 1e-4); if (g.userData.vanes) spinVanes(g, dt); } } // крылья раскрываются через 0,3 с после сброса (УМПК: сперва переворот на 180°, см. models.js); крыльчатки взрывателей (AN-M65A1) крутятся
   syncEv();
   const pxK = VH / 2 / Math.tan(camera.fov * D2R / 2); // пикселей на метр на расстоянии 1 м
+  const fpU = C.ctrl && C.ctrl.fpUnit ? C.ctrl.fpUnit() : null; // «Оборона», вид от первого лица: камера в самом комплексе - его модель не рисуем (Mark 2026-11-29: «не рисовать только когда камера от 1 лица»)
   for (const u of S.units) {
     const g = unitMeshes.get(u.id); if (!g) continue;
     // машина на экране меньше ~1,5 пикселя - не рисуем (детальные модели тяжёлые, а вдали их не видно)
     if (g.userData.R === undefined) g.userData.R = Math.max(2, new THREE.Box3().setFromObject(g).getSize(LP).length() * 0.5);
-    g.visible = g.userData.R * pxK > 1.5 * camera.position.distanceTo(u.pos);
+    g.visible = u !== fpU && g.userData.R * pxK > (IS_TOUCH ? 4 : 1.5) * camera.position.distanceTo(u.pos); // телефон - от 4 пикселей
     if (g.visible && camera.position.distanceTo(u.pos) < 1500) wantUnitNear(u.key); // телефон: подробная модель - когда камера подлетела (models.js), до того - дальняя копия
     // подробная модель или дальняя копия (models.js: THREE.LOD по частям) - по расстоянию с поправкой на поле зрения
     // (у узкого окна ТВ и прицела оператора «ближе»); конвейер кадра сам LOD не переключает
@@ -1209,6 +1231,8 @@ C.setFov = (f) => { if (Math.abs(camera.fov - f) < 0.01) return; camera.fov = f;
 C.shell = createShell(C, { IS_TOUCH, ls });
 // створки при входе в бой и выходе в меню (doors.js): стиль - случайно на каждый переход; картинки - заранее, через 4 с после загрузки
 C.doors = createDoors(); setTimeout(() => C.doors.preload(), 4000);
+setInterval(() => { if (C.state === 'play') ktxTrim(); }, 10000); // память распаковщика текстур - вернуть, когда загрузки кончились (ktx.js)
+C.doors.onOpen = () => waitMusic.stop(); if (C.doors.held && C.doors.held.k === 'go') waitMusic.start(); // новая страница под карту: без нажатия Safari звук не даст - тогда тихо
 setPuffCam(camera); // клубы следов ракет: вдали от камеры - реже (plume.js)
 C.doors.gate = () => C.assetsDone === true; // после перезагрузки под карту створки расходятся, когда модели и текстуры пришли (не дольше 8 с)
 C.crash = createCrashRep(C); // прошлый бой оборвался без выхода (вылет вкладки) - после меню предложим отправить отчёт
@@ -1219,6 +1243,7 @@ document.body.classList.toggle('nobino', C.sens.bino === false); // «Бинок
 // ═════════════ Режимы: вход, пауза, итоги ═════════════
 const ctrls = {};
 C.start = function (game) {
+  if (C.doors && C.doors.busy && game !== 'online' && game !== 'photo') waitMusic.start(); // «В бой»: створки закрыты - тихая музыка до их расхода (music.js)
   if (game === 'online') { C.online.again(); return; } // «Ещё раз» после онлайн-боя - снова в поиск
   // самолёт ↔ вертолёт: у них разные карты (город / «Туманная топь») - карта строится при загрузке: перезагрузка сразу в вылет
   // «Ещё раз» после потери контекста WebGL (текстуры моделей не вернуть): новый бой - с перезагрузкой, адрес страницы тот же (карта, вертолёт - как были)
@@ -1458,6 +1483,7 @@ function frame(now) {
   syncWorld(C.paused ? 0 : dts, t3);
   if (still && draw3D) { const mv = stillMoved(); if (mv || now < stillDirty || now - stillT > 2000 || stillN < 6) { stillT = now; stillN = mv ? 0 : stillN + 1; } else { hold = true; draw3D = false; } } else if (!still) stillN = 0;
   if (draw3D) { LK = lodFov(camera.fov); objLod(camera.position, P.lodObj); }
+  if (window.__fix) window.__fix(); // ?diag: снимки с заданной точки (камера ставится до набора моделей вблизи)
   if (draw3D) updateCityScene(C.G, camera, P, ctrl && ctrl.focus ? ctrl.focus() : camera.position, t3); // окно ТВ - свой набор моделей вблизи (C.podPass)
   // тактическая карта обороны закрывает весь экран - 3D-кадр не рисуем (телефон не греется)
   // «Тени через кадр»: карта теней перерисовывается раз в P.shEvery кадров (город стоит, тени техники чуть запаздывают). На телефоне у пресетов
@@ -1499,6 +1525,7 @@ function frame(now) {
 function prewarm() {
   if (!renderer.compile) return; const rt = renderer.getRenderTarget();
   try { if (pipe) renderer.setRenderTarget(pipe.target); renderer.compile(scene, camera); } catch (_) { /* в проверках без WebGL - нет */ } finally { try { renderer.setRenderTarget(rt); } catch (_) { /* нет */ } }
+  if (C.podWarm && C.state === 'play') C.podWarm(); // окно ТВ (air.js): свои варианты шейдеров - тоже заранее
 }
 // после прихода моделей и в начале боя - собрать шейдеры того, что ещё не рисовалось (2026-10-26: модель цели вблизи и первая ракета комплекса
 // собирались посреди боя - рывок 0,1-0,7 с); ракеты комплексов этого боя - на время сборки в сцене невидимыми. Повторно, когда всё собрано, ≈ 3 мс
@@ -1617,5 +1644,5 @@ setInterval(() => {
   setTimeout(() => C.crash.offer(), 2000); // окно «Игра закрылась с ошибкой» - когда меню уже на экране
 })();
 diagStart(C, renderer);
-if (Q.get('diag')) { window.__a = C; window.__r = renderer; window.__scene = scene; window.__perf = perf; window.__dyn = () => dr; Object.defineProperty(C, 'pipe', { get: () => pipe, configurable: true }); } // ?diag - замеры на телефоне через веб-инспектор (tools/airdef-headless/ios-bench.js)
+if (Q.get('diag')) { window.__a = C; window.__r = renderer; window.__scene = scene; window.__perf = perf; window.__dyn = () => dr; window.__cam = camera; Object.defineProperty(C, 'pipe', { get: () => pipe, configurable: true }); } // ?diag - замеры на телефоне через веб-инспектор (tools/airdef-headless/ios-bench.js)
 if (Q.get('test') === '1') { window.__a = C; window.__frame = frame; C.ctrls = ctrls; C.resize = resize; C.lessons = LESSONS; if (!Object.getOwnPropertyDescriptor(C, 'pipe')) Object.defineProperty(C, 'pipe', { get: () => pipe }); } // проверка: доступ к игре и шаг кадра вручную (страница в фоне)

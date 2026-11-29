@@ -3,6 +3,9 @@
  */
 
 let init, instance, heap;
+// «Воздушное превосходство» (2026-11-29, память iPhone): память WebAssembly растёт под самый большой уровень и не уменьшается -
+// сброс, когда загрузок нет (ktx.js ktxTrim); следующая распаковка создаст декодер заново
+export function zstdReset() { init = undefined; instance = undefined; heap = undefined; }
 
 const importObject = {
 
