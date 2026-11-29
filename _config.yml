@@ -15,6 +15,7 @@ exclude:
   - fortuna-bot-web/games/airdef/models/*.glb
   - fortuna-bot-web/games/airdef/models/ktx
   - fortuna-bot-web/games/airdef/models/camo
+  - fortuna-bot-web/games/airdef/terrain/*.bin
   - fortuna-bot-web/tools/airdef-models/own
 include:
   - .htaccess

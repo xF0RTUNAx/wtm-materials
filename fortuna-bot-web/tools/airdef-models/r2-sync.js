@@ -22,7 +22,8 @@ const hash = async (p) => [...new Uint8Array(await crypto.subtle.digest('SHA-1',
 const pool = async (items, n, fn) => { let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; await fn(items[k], k); } })); };
 // атласы земли по сканам (games/airdef/tex/s[gp][atw]_*.ktx2) - тоже в хранилище: путь tex/... (ktx.js ktxLoad)
 const scanTex = () => [...Deno.readDirSync(new URL('tex/', ROOT))].filter((e) => /^s[gp][atw]_.*\.ktx2$/.test(e.name)).map((e) => `tex/${e.name}`);
-const files = [...list(), ...scanTex()].sort();
+const terrain = () => { try { return [...Deno.readDirSync(new URL('terrain/', ROOT))].filter((e) => /^tin.*\.(bin|json)$/.test(e.name)).map((e) => `terrain/${e.name}`); } catch (_) { return []; } }; // земля «по форме» (tools/airdef-terrain/tin-bake.js)
+const files = [...list(), ...scanTex(), ...terrain()].sort();
 
 if (CHECK) {
   const { crypto: std } = await import('jsr:@std/crypto@1'); // MD5 в обычном WebCrypto нет, а ETag в R2 при закачке одним куском - это MD5 файла

@@ -35,6 +35,7 @@ import { spinProps as spinRotors, spinSails, tipPods, modelStats, loadModels, FL
 import { planeDamageVis, updateDebris, clearDebris } from './plane-damage.js?v=20261127a';
 import { createSound } from './sound.js?v=20261127a';
 import { createWaitMusic } from './music.js?v=20261127a';
+import { loadTin } from './terrain-tin.js?v=20261127a';
 import { ico, iconize } from './icons.js?v=20261127a';
 import { createAir } from './air.js?v=20261127a';
 import { createDefense } from './defense.js?v=20261127a';
@@ -1580,7 +1581,8 @@ setInterval(() => {
 (async () => {
   await ldStep(tr('Строим улицы, дома и реку…'), 0.15);
   const t0 = performance.now();
-  C.G = buildCityScene(scene, city, P, renderer, W_KEY);
+  P.tin = await loadTin(city.kind === 'winter' ? 'winter' : city.kind === 'autumn' ? 'autumn' : 'city', IS_TOUCH ? 'lo' : 'hi'); // земля «по форме» (terrain-tin.js): нет за 6 с - прежняя сетка
+  C.G = buildCityScene(scene, city, P, renderer, W_KEY); P.tin = null; // форма земли уже в геометрии
   // запечённая земля - после загрузки моделей и текстур и возврата их после потери контекста: в разгар загрузки сжатых текстур графический процесс
   // Safari в симуляторе iPhone падал 3 раза из 4 (с ожиданием - 0 из 3, 2026-10-27)
   if (C.G.bake) C.G.bake.gate = () => C.assetsDone === true && !ktxBusy();

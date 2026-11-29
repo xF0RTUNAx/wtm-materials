@@ -43,6 +43,28 @@ const V4 = [
   ['без прочих инстансов', 'window.__ih = []; __scene.traverse((o) => { if (o.isInstancedMesh && o.visible && (!(o.userData && (o.userData.set || o.userData.drawK !== undefined)))) { o.visible = false; __ih.push(o); } })', '__ih.forEach((o) => { o.visible = true; })'],
 ];
 if (Deno.args[3] === 'set4') V.splice(0, V.length, ...V4);
+// набор 5 (2026-11-29, после земли «по форме»): что держит кадры - дома вблизи, деревья вблизи, трава и покров, прочие наборы
+const hide = (f) => `window.__ih = []; __scene.traverse((o) => { if (o.isMesh && o.visible && (${f})) { o.__lm = o.layers.mask; o.layers.mask = 0; __ih.push(o); } })`, show = '__ih.forEach((o) => { o.layers.mask = o.__lm; })';
+const V5 = [
+  ['база', '1', '1'],
+  ['без домов вблизи (наборы, кроме деревьев)', hide("o.isInstancedMesh && o.userData && o.userData.set && !/tr2_|^tr_|trees/.test(o.userData.set)"), show],
+  ['без деревьев вблизи', hide("o.isInstancedMesh && o.userData && o.userData.set && /tr2_|^tr_|trees/.test(o.userData.set)"), show],
+  ['без травы и покрова (gc)', hide("o.isInstancedMesh && o.userData && o.userData.gc"), show],
+  ['без прочих инстансов', hide("o.isInstancedMesh && !(o.userData && (o.userData.set || o.userData.gc || o.userData.drawK !== undefined))"), show],
+  ['без земли', 'C.G.ground.visible = false', 'C.G.ground.visible = true'],
+  ['без теней (обновление)', '__r.shadowMap.autoUpdate = false', '__r.shadowMap.autoUpdate = true'],
+];
+if (Deno.args[3] === 'set5') V.splice(0, V.length, ...V5);
+// набор 6: что в домах вблизи дорого - подробные модули, упрощённые, шейдер
+const isH = "o.isInstancedMesh && o.userData && o.userData.set && !/tr2_|^tr_|trees/.test(o.userData.set)";
+const V6 = [
+  ['база', '1', '1'],
+  ['без подробных модулей (не lod1)', hide(isH + " && !/_lod1/.test(o.userData.set)"), show],
+  ['без упрощённых модулей (lod1)', hide(isH + " && /_lod1/.test(o.userData.set)"), show],
+  ['дома вблизи - простой материал', `window.__mm = []; __scene.traverse((o) => { if (${isH}) { __mm.push([o, o.material]); o.material = window.__simpleM || (window.__simpleM = new THREE.MeshLambertMaterial({ color: 0x888888 })); } })`, '__mm.forEach(([o, m]) => { o.material = m; })'],
+  ['дома вблизи без теней (отбрасывают)', `window.__cs = []; __scene.traverse((o) => { if (${isH} && o.castShadow) { __cs.push(o); o.castShadow = false; } })`, '__cs.forEach((o) => { o.castShadow = true; })'],
+];
+if (Deno.args[3] === 'set6') V.splice(0, V.length, ...V6);
 const pg = (await (await fetch('http://localhost:9222/json')).json()).find((x) => (x.url || '').includes('diag='));
 if (!pg) { console.log('нет страницы игры с ?diag'); Deno.exit(1); }
 const ws = new WebSocket(pg.webSocketDebuggerUrl); let target = null, id = 1; const wait = new Map();

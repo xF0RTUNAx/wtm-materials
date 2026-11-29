@@ -44,6 +44,7 @@ import { NOISE_ON, NOISE_GLSL, noiseTex } from './noise-tex.js?v=20261127a';
 import { FAR_U, groundShadowChunk } from './ground-far.js?v=20261127a';
 import { FAC_ON, FAC_MAX, FACU, FAC_GLSL, FAC_MAIN, facadeRow, surfColors } from './facade.js?v=20261127a';
 import { NS_ON, NS_K, nearShadow, treeShadowGeo, tuftShadowGeo, shadowOnly } from './near-shadow.js?v=20261127a';
+import { tinBuild } from './terrain-tin.js?v=20261127a';
 import { BAKE_ON, createGroundBake } from './ground-bake.js?v=20261127a';
 import { GTILES as GT_OWN } from './ground-tiles.js?v=20261127a';
 import { GTILES_S } from './ground-tiles-scan.js?v=20261127a';
@@ -486,7 +487,7 @@ function groundCover(scene, city, sh, P) {
       K.im = new THREE.InstancedBufferAttribute(K.arr, 16); K.im.setUsage(THREE.DynamicDrawUsage); K.ic = new THREE.InstancedBufferAttribute(K.col, 3); K.ic.setUsage(THREE.DynamicDrawUsage);
       part.traverse((c) => {
         if (!c.isMesh) return; const card = !!c.material.alphaTest, wind = GC_OBJ.test(K.key) || GC_FLAT.test(K.key) ? 0 : K.h;
-        const m = new THREE.InstancedMesh(c.geometry, gcMat(c.material, K.key, wind, card, U, (c.name.split('|gc_')[1] || ''), MK), K.cap); m.instanceMatrix = K.im; m.instanceColor = K.ic; m.count = 0; m.visible = false;
+        const m = new THREE.InstancedMesh(c.geometry, gcMat(c.material, K.key, wind, card, U, (c.name.split('|gc_')[1] || ''), MK), K.cap); m.instanceMatrix = K.im; m.instanceColor = K.ic; m.count = 0; m.visible = false; m.userData.gc = K.key; // gc - для стендов (ios-bench set5)
         m.frustumCulled = false; m.castShadow = false; m.receiveShadow = !!sh.receive; m.name = K.key; scene.add(m); K.meshes.push(m);
       });
       if (sh.proxy && sh.proxy() && !GC_OBJ.test(K.key) && !GC_FLAT.test(K.key) && K.h > 0.12) { // тень куста - подставными лепестками (near-shadow.js)
@@ -2791,13 +2792,16 @@ export function buildCityScene(scene, city, P, renderer, weatherKey = 'day') {
   if (GC_ON && P.bldNear > 0) G.grassT = groundCover(scene, city, sh, P); // покров земли вблизи (свои gc_*, models/gc.glb): модель - G.gcAttach (main.js)
   G.gcAttach = G.grassT ? (g) => { G.grassT.attach(g); if (G.nearDirty) G.nearDirty(); } : null;
   const seg = Math.min(P.groundSegMax || 1e9, HILLS || RELIEF ? Math.min(640, Math.round(P.groundSeg * 1.6)) : P.groundSeg); // телефон - не гуще groundSegMax (main.js touchGfx) // горы и холмы - сетка гуще (город с рельефом - тоже)
-  const gg = new THREE.PlaneGeometry(2 * CITY.HALF, 2 * CITY.HALF, seg, seg); gg.rotateX(-Math.PI / 2);
-  const pa = gg.attributes.position, uv = gg.attributes.uv;
-  for (let i = 0; i < pa.count; i++) {
-    pa.setY(i, GH(pa.getX(i), pa.getZ(i)));
-    uv.setXY(i, (pa.getX(i) + CITY.HALF) / (2 * CITY.HALF), (pa.getZ(i) + CITY.HALF) / (2 * CITY.HALF));
+  const TIN = P.tin ? tinBuild(P.tin, city.groundH, CITY.HALF) : null; G.tinTris = TIN ? TIN.tris : 0; // земля «по форме» (terrain-tin.js; main.js грузит до построения)
+  const gg = TIN ? TIN.g : new THREE.PlaneGeometry(2 * CITY.HALF, 2 * CITY.HALF, seg, seg); if (!TIN) gg.rotateX(-Math.PI / 2);
+  if (!TIN) {
+    const pa = gg.attributes.position, uv = gg.attributes.uv;
+    for (let i = 0; i < pa.count; i++) {
+      pa.setY(i, GH(pa.getX(i), pa.getZ(i)));
+      uv.setXY(i, (pa.getX(i) + CITY.HALF) / (2 * CITY.HALF), (pa.getZ(i) + CITY.HALF) / (2 * CITY.HALF));
+    }
+    gg.computeVertexNormals();
   }
-  gg.computeVertexNormals();
   const zt = HILLS ? null : zoneTexture(P.zoneTex || 1024); if (zt) zt.flipY = false;
   if (renderer && zt) zt.anisotropy = Math.min(P.aniso || 4, renderer.capabilities.getMaxAnisotropy());
   const aniso = renderer ? Math.min(P.aniso || 4, renderer.capabilities.getMaxAnisotropy()) : 1;
@@ -2821,9 +2825,9 @@ export function buildCityScene(scene, city, P, renderer, weatherKey = 'day') {
   if (!/[?&]gro=0/.test(typeof location !== 'undefined' ? location.search : '')) ground.renderOrder = 1;
   { // высота самой сетки земли (треугольники через 2·HALF/seg м), а не точная высота карты: на выпуклом склоне сетка выше на метры,
     // у берега реки в городе (спуск к воде ~60 м, клетка сетки - больше) - ниже или выше. По ней ставятся машины ПВО (main.js seat)
-    const st = 2 * CITY.HALF / seg, gH = city.groundH, n1 = seg + 1, hv = new Float32Array(n1 * n1);
-    for (let j = 0; j < n1; j++) for (let i = 0; i < n1; i++) hv[j * n1 + i] = gH(-CITY.HALF + i * st, -CITY.HALF + j * st);
-    G.meshH = (x, z) => {
+    const st = 2 * CITY.HALF / seg, gH = city.groundH, n1 = TIN ? 1 : seg + 1, hv = new Float32Array(n1 * n1);
+    if (!TIN) for (let j = 0; j < n1; j++) for (let i = 0; i < n1; i++) hv[j * n1 + i] = gH(-CITY.HALF + i * st, -CITY.HALF + j * st);
+    if (TIN) G.meshH = TIN.H; else G.meshH = (x, z) => {
       const fx = Math.min(seg - 1e-4, Math.max(0, (x + CITY.HALF) / st)), fz = Math.min(seg - 1e-4, Math.max(0, (z + CITY.HALF) / st)), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
       const a = hv[j * n1 + i], b = hv[(j + 1) * n1 + i], c = hv[(j + 1) * n1 + i + 1], d = hv[j * n1 + i + 1]; // как PlaneGeometry: (a, b, d) и (b, c, d)
       return u + v <= 1 ? a + (d - a) * u + (b - a) * v : c + (b - c) * (1 - u) + (d - c) * (1 - v);
