@@ -40,17 +40,21 @@ void main() {
 const DVS = `uniform vec3 uCam; varying float vV; varying vec2 vP;
 void main() { vec3 o = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz, ax = normalize(mat3(modelMatrix) * vec3(0.0, 0.0, 1.0)); vV = max(0.0, dot(ax, normalize(uCam - o))); vP = position.xy;
   gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }`;
-const DFS = `uniform float uAB, uThr, uLight, uT, uSeed, uFill; varying float vV; varying vec2 vP;
+const DFS = `uniform float uAB, uThr, uLight, uT, uSeed, uFill, uDR; varying float vV; varying vec2 vP;
 float hh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7)) + uSeed) * 43758.5453); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1.0, 0.0)), f.x), mix(hh(i + vec2(0.0, 1.0)), hh(i + vec2(1.0, 1.0)), f.x), f.y); }
 void main() { /* срез на форсаже - кипящий оранжево-жёлтый огонь (ролики Mark), по нижней кромке - яркие точки; без форсажа - тёмно-красное нутро */
-  vec2 q = vP / max(length(vP) > 0.0 ? 1.0 : 1.0, 1.0); float r = length(vP) * 2.0;
-  float boil = vn(vP * 9.0 + vec2(uT * 1.7, -uT * 2.3)) * 0.6 + vn(vP * 23.0 - uT * 3.1) * 0.4;
-  float rim = smoothstep(0.75, 0.95, r) * smoothstep(0.0, -0.4, vP.y / max(length(vP), 1e-3)) * step(0.82, vn(vec2(atan(vP.y, vP.x) * 6.0, uT * 4.0)));
+  vec2 Q = vP / uDR; float r = length(Q); /* 0 - центр, 1 - край огня (радиус диска uDR) */
+  float boil = vn(Q * 3.5 + vec2(uT * 1.7, -uT * 2.3)) * 0.6 + vn(Q * 9.0 - uT * 3.1) * 0.4;
+  float rim = smoothstep(0.75, 0.95, r) * smoothstep(0.0, -0.4, Q.y / max(r, 1e-3)) * step(0.82, vn(vec2(atan(Q.y, Q.x) * 6.0, uT * 4.0)));
   float fk = clamp(uFill, 0.0, 1.0); /* пока заливается - тусклее и краснее, к полному - оранжево-жёлтый */
-  vec3 hot = mix(vec3(0.9, 0.28, 0.06) * 0.55, mix(vec3(1.0, 0.45, 0.1), vec3(1.0, 0.82, 0.45), boil) * 1.5, fk * fk) + vec3(1.0, 0.9, 0.6) * rim * 2.0;
+  /* цвета - замер по кадрам ролика Mark (sRGB): разгорание - оранжевый (0,91 0,51 0,31), полный - персиково-жёлтый (1,0 0,84 0,59),
+     пятно жара сверху - почти белое (1,0 0,96 0,8); огонь в глубине сопла, у кромки темнее */
+  float top = smoothstep(-0.2, 0.7, Q.y);
+  vec3 hot = mix(vec3(0.95, 0.38, 0.14) * 1.7, mix(vec3(1.0, 0.45, 0.16), vec3(1.0, 0.68, 0.36), boil) * 1.45, fk * fk) * (0.7 + 0.4 * top)
+           + vec3(1.0, 0.8, 0.55) * top * fk * 0.25 + vec3(1.0, 0.8, 0.5) * rim * 1.6; /* полный - насыщенно-оранжевый, светлее к верху (не белый: ролик) */
   /* розжиг (ролик Mark, 6 к/с): сначала ровное оранжевое кольцо по внутренней стенке, равномерно утолщается к центру; искры по нижней кромке */
-  float front = 1.0 - uFill + 0.06 * (vP.y / max(length(vP), 1e-3)) * (1.0 - uFill), fill = smoothstep(front - 0.12, front + 0.12, r); /* ровное кольцо по стенке, чуть раньше сверху (ролик) */
+  float front = 1.0 - uFill + 0.06 * (Q.y / max(r, 1e-3)) * (1.0 - uFill), fill = smoothstep(front - 0.12, front + 0.12, r); /* ровное кольцо по стенке, чуть раньше сверху (ролик) */
   vec3 c = mix(vec3(0.6, 0.16, 0.04) * 0.35 * uThr, hot, uAB * fill) * (1.0 - r * r * 0.6) * smoothstep(0.15, 0.6, vV) / uLight;
   gl_FragColor = vec4(c, clamp(max(c.r, c.g), 0.0, 1.0)); }`;
 
@@ -63,13 +67,13 @@ export function sceneLight(U) { const s = U.uSunL.value, a = U.uAmb.value, sun =
 
 // root - модель самолёта; nozzles - точки сопел (оси модели, срез), nr - радиус среза, м
 export function createFlames(root, nozzles, nr, U0) {
-  const U = { uCam: U0.uCam, uT: { value: 0 }, uAB: { value: 0 }, uGrow: { value: 0 }, uFill: { value: 0 }, uThr: { value: 0 }, uLight: { value: 1 }, uSeed: { value: Math.random() * 100 }, uLen: { value: nr * 14 }, uR: { value: nr } };
+  const U = { uCam: U0.uCam, uDR: { value: nr * 0.84 }, uT: { value: 0 }, uAB: { value: 0 }, uGrow: { value: 0 }, uFill: { value: 0 }, uThr: { value: 0 }, uLight: { value: 1 }, uSeed: { value: Math.random() * 100 }, uLen: { value: nr * 14 }, uR: { value: nr } };
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const dmat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: DVS, fragmentShader: DFS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const items = [];
   for (const n of nozzles || []) {
     const m = new THREE.Mesh(QG, mat); m.position.copy(n); m.frustumCulled = false; m.renderOrder = 270; root.add(m);
-    const d = new THREE.Mesh(new THREE.CircleGeometry(nr * 0.95, 20), dmat); d.position.copy(n).add(new THREE.Vector3(0, 0, -0.05)); d.frustumCulled = false; d.renderOrder = 269; root.add(d);
+    const d = new THREE.Mesh(new THREE.CircleGeometry(nr * 0.84, 24), dmat); d.position.copy(n).add(new THREE.Vector3(0, 0, -0.06 * nr)); /* огонь чуть в глубине сопла, меньше среза - кромка остаётся тёмной (ролик) */ d.frustumCulled = false; d.renderOrder = 269; root.add(d);
     items.push(m, d);
   }
   let ab = 0, grow = 0, fill = 0, tI = 0;
