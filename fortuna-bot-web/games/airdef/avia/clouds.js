@@ -95,10 +95,11 @@ export function createClouds(U0, { R = 10, tNoise = null } = {}) { // R - кле
   g.index = quad.index; g.setAttribute('position', quad.getAttribute('position'));
   g.setAttribute('aId', new THREE.InstancedBufferAttribute(id, 2)); g.instanceCount = cells.length;
   const tex = () => ({ value: null });
-  const U = { ...U0, tNoise: { value: tNoise }, uRF: { value: R * 2500 }, uGC: { value: new THREE.Vector2() }, tA0: tex(), tB0: tex(), tA1: tex(), tB1: tex(), tA2: tex(), tB2: tex() };
+  const U = { ...U0, tNoise: { value: tNoise }, uRF: { value: R * 2500 }, uGC: { value: new THREE.Vector2() }, tA0: tex(), tB0: tex(), tA1: tex(), tB1: tex(), tA2: tex(), tB2: tex(), uCDbg: { value: +(new URLSearchParams(location.search).get('cdbg') || 0) } };
   const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, vertexShader: `
 uniform vec3 uCam; uniform vec2 uGC; uniform vec4 uCR[12]; uniform float uRF; attribute vec2 aId;
-varying vec2 vU0, vU1, vU2, vU3, vG0, vG1, vF, vQ; varying vec3 vRt, vUp, vV, vSunL, vAT, vAL, vSunC; varying float vR, vAt, vBl, vFade, vWY, vLife, vSeed;
+varying vec2 vU0, vU1, vU2, vU3, vG0, vG1, vF, vQ; varying vec3 vRt, vUp, vV, vSunL, vAT, vAL, vSunC; varying float vR, vAt, vBl, vFade, vWY, vLife, vSeed; varying vec4 vPh; varying float vSil;
+float hg(float c, float g) { return (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5); }
 ${ATMO_GLSL}
 ${CLOUD_GLSL}
 float sgn(float x) { return x >= 0.0 ? 1.0 : -1.0; }
@@ -123,6 +124,8 @@ void main() {
   vG0 = clamp(floor(g), 0.0, 7.0); vG1 = min(vG0 + 1.0, 7.0); vF = clamp(g - vG0, 0.0, 1.0);
   vec3 rt, up; basis(Vl, rt, up); vRt = rt; vUp = up; vV = Vl;
   vSunL = vec3(dot(uSun, ax), uSun.y, dot(uSun, az));
+  { float cth = -dot(normalize(vSunL), Vl); /* фазовые функции зависят только от угла солнце - взгляд: один раз на облако, не в каждом пикселе */
+    vPh = vec4(0.7 * hg(cth, 0.6) + 0.3 * hg(cth, -0.25), 0.7 * hg(cth, 0.3) + 0.3 * hg(cth, -0.125), 0.7 * hg(cth, 0.15) + 0.3 * hg(cth, -0.0625), 0.7 * hg(cth, 0.075) + 0.3 * hg(cth, -0.03125)); vSil = hg(cth, 0.85); }
   vec3 pL = (rt * position.x + up * position.y) * 2.0 * CR.w;
   vU0 = frameUv(vG0, camL, pL, CR.w); vU1 = frameUv(vec2(vG1.x, vG0.y), camL, pL, CR.w);
   vU2 = frameUv(vec2(vG0.x, vG1.y), camL, pL, CR.w); vU3 = frameUv(vG1, camL, pL, CR.w);
@@ -134,23 +137,23 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(wq, 1.0);
 }`,
     fragmentShader: `
-uniform sampler2D tA0, tB0, tA1, tB1, tA2, tB2, tNoise; uniform vec3 uSun, uAmb; uniform float uOvc, uDeck;
-varying vec2 vU0, vU1, vU2, vU3, vG0, vG1, vF, vQ; varying vec3 vRt, vUp, vV, vSunL, vAT, vAL, vSunC; varying float vR, vAt, vBl, vFade, vWY, vLife, vSeed;
+uniform sampler2D tA0, tB0, tA1, tB1, tA2, tB2, tNoise; uniform vec3 uSun, uAmb; uniform float uOvc, uDeck, uCDbg; /* uCDbg - отладка цены (?cdbg=): 1 один кадр без смешивания, 2 только плотность без света */
+varying vec2 vU0, vU1, vU2, vU3, vG0, vG1, vF, vQ; varying vec3 vRt, vUp, vV, vSunL, vAT, vAL, vSunC; varying float vR, vAt, vBl, vFade, vWY, vLife, vSeed; varying vec4 vPh; varying float vSil;
 vec2 at(vec2 g, vec2 uv) { vec2 f = (g + vec2(uv.x, 1.0 - uv.y)) / 8.0; return (vQ + clamp(f, g / 8.0 + 0.001, (g + 1.0) / 8.0 - 0.001)) * 0.5; }
 vec4 SA(vec2 u) { if (vAt < 0.5) return texture2D(tA0, u); if (vAt < 1.5) return texture2D(tA1, u); return texture2D(tA2, u); }
 vec4 SB(vec2 u) { if (vAt < 0.5) return texture2D(tB0, u); if (vAt < 1.5) return texture2D(tB1, u); return texture2D(tB2, u); }
-float hg(float c, float g) { return (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5); }
 void main() {
   vec2 a0 = at(vG0, vU0), a1 = at(vec2(vG1.x, vG0.y), vU1), a2 = at(vec2(vG0.x, vG1.y), vU2), a3 = at(vG1, vU3);
   vec2 F = smoothstep(0.5 - vBl, 0.5 + vBl, vF);
   float w0 = (1.0 - F.x) * (1.0 - F.y), w1 = F.x * (1.0 - F.y), w2 = (1.0 - F.x) * F.y, w3 = F.x * F.y;
-  vec4 A = SA(a0) * w0 + SA(a1) * w1 + SA(a2) * w2 + SA(a3) * w3;
+  vec4 A = uCDbg > 0.5 ? SA(a0) : SA(a0) * w0 + SA(a1) * w1 + SA(a2) * w2 + SA(a3) * w3;
   float al = A.a * vFade;
   /* появление и растворение: неравномерно - сначала тонкие края и клочья (толщина по лучу A.b), с рваными просветами по шуму */
   if (vLife < 0.999) { float e = 1.0 - vLife, nz = texture2D(tNoise, vU0 * 0.9 + vSeed * 7.0).r * 0.7 + texture2D(tNoise, vU0 * 2.2 + vSeed * 3.0).g * 0.3; /* крупные мягкие клочья, не рябь */
     al *= smoothstep(e - 0.32, e + 0.12, clamp(A.b / max(A.a, 0.05) * 1.6, 0.0, 1.0) * 0.55 + nz * 0.6); }
   if (al < 0.004) discard;
-  vec4 B = SB(a0) * w0 + SB(a1) * w1 + SB(a2) * w2 + SB(a3) * w3;
+  if (uCDbg > 1.5) { gl_FragColor = vec4(vec3(0.8) * vAT + vAL, al); return; }
+  vec4 B = uCDbg > 0.5 ? SB(a0) : SB(a0) * w0 + SB(a1) * w1 + SB(a2) * w2 + SB(a3) * w3;
   float ia = 1.0 / max(A.a, 1e-3);
   vec2 nxy = clamp(A.rg * ia, 0.0, 1.0) * 2.0 - 1.0; vec3 n = vRt * nxy.x + vUp * nxy.y + vV * sqrt(max(0.0, 1.0 - dot(nxy, nxy)));
   float a = clamp(B.r * ia, 0.0, 1.0); vec3 b = (clamp(B.gba * ia, 0.0, 1.0) * 2.0 - 1.0) * 1.5;
@@ -158,13 +161,12 @@ void main() {
   /* хранимое пропускание T = exp(-0.002 L) - длина пути к солнцу внутри облака, дальше свой закон */
   float Lm = -log(clamp(a + dot(b, L), 1e-4, 1.0)) / 0.002;
   /* rev 2: объёмный свет - многократное рассеяние октавами (Wrenninge 2013), нормаль - лишь 25 % (иначе вид пенопласта) */
-  float cth = -dot(L, vV), ms = 0.0, ea = 1.0, eb = 1.0, ec = 1.0;
-  for (int i = 0; i < 4; i++) { ms += eb * (0.7 * hg(cth, 0.6 * ec) + 0.3 * hg(cth, -0.25 * ec)) * exp(-0.02 * ea * Lm); ea *= 0.45; eb *= 0.5; ec *= 0.5; }
+  float ms = vPh.x * exp(-0.02 * Lm) + 0.5 * vPh.y * exp(-0.009 * Lm) + 0.25 * vPh.z * exp(-0.00405 * Lm) + 0.125 * vPh.w * exp(-0.0018225 * Lm); /* фазы - из вершин (vPh) */
   float Tb = exp(-0.02 * Lm);
   float ao = 1.0 / (1.0 + (-log(clamp(a + 0.6667 * b.y, 1e-4, 1.0)) / 0.002) / 90.0);
   float gb = 1.0 / (1.0 + (-log(clamp(a - 0.6667 * b.y, 1e-4, 1.0)) / 0.002) / 90.0);
   float wrap = clamp((dot(n, L) + 0.35) / 1.35, 0.0, 1.0); wrap = 0.6 + 0.25 * (wrap - 0.6);
-  float tau = A.b * 2.0 * vR * 0.04, silver = hg(cth, 0.85) * exp(-tau * 0.25) * sqrt(Tb) * 0.18;
+  float tau = A.b * 2.0 * vR * 0.04, silver = vSil * exp(-tau * 0.25) * sqrt(Tb) * 0.18;
   vec3 col = vSunC * (0.36 * ms * (0.45 + 0.55 * wrap) + silver)
            + uAmb * 1.1 * (0.08 + 0.92 * ao) * (0.75 + 0.0625 * n.y) + (uAmb * 0.25 + 0.12 * vSunC * max(L.y, 0.0)) * gb;
   col *= 1.0 - 0.5 * uOvc * clamp((uDeck - vWY) / 600.0, 0.0, 1.0); /* под слоем грозы облака темнее: свет сквозь толщу слоя */

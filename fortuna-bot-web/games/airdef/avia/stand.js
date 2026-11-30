@@ -2,14 +2,14 @@
 // ПК: мышь - обзор (зажать), WASD - полёт, R/F - вверх/вниз, Shift - быстрее, колесо - скорость. Телефон: облёт сам, касание с протяжкой - обзор.
 // Параметры: ?auto=1 облёт, ?pr=1.5 плотность пикселей, ?aa=0 без MSAA, ?lv=9 колец, ?G=64 клеток, ?s0=16 шаг, ?spd=250 м/с.
 /* global THREE */
-import { worldTextures, createTerrain, heightFn, setDetail, setWaves, setSat } from './terrain.js?v=20261201r3';
+import { worldTextures, createTerrain, heightFn, setDetail, setWaves, setSat } from './terrain.js?v=20261201o2';
 import { ktxInit, ktxLoad, ktxLoadUrl } from '../ktx.js?v=20261130a';
 import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261201r3';
-import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201f1';
-import { createForest } from './forest.js?v=20261201r3';
-import { createAirbase } from './airbase.js?v=20261201k2';
-import { createPlane } from './plane.js?v=20261201p5';
-import { createWeather } from './weather.js?v=20261201s1';
+import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201o2';
+import { createForest } from './forest.js?v=20261201o1';
+import { createAirbase } from './airbase.js?v=20261201o1';
+import { createPlane } from './plane.js?v=20261201o1';
+import { createWeather } from './weather.js?v=20261201o1';
 import { createCombat } from './combat.js?v=20261201p5';
 import { createSound } from '../sound.js?v=20261130a';
 import { GTILES_S } from '../ground-tiles-scan.js?v=20261130a';
@@ -71,18 +71,18 @@ const terr = createTerrain(W, T, { levels: num('lv', 9), G: num('G', 64), s0: nu
 applyAtmo();
 document.getElementById('bAtmo').onclick = () => { const k = Object.keys(ATMO_PRESETS); atmoKey = k[(k.indexOf(atmoKey) + 1) % k.length]; applyAtmo(); };
 scene.add(terr.group);
-if (WD !== 'world/') { ktxInit(renderer); ktxLoadUrl(new URL(WD + `colour_${num('sat', 4096)}.ktx2`, location.href).href).then((t) => { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; setSat(terr, t); }).catch((e) => console.warn('цвет со спутника не загрузился:', e.message)); } /* реальная местность: цвет со спутника (KTX2, строка 0 - север) */
+if (WD !== 'world/') { ktxInit(renderer); ktxLoadUrl(new URL(WD + `colour_${num('sat', 4096)}.ktx2`, location.href).href).then((t) => { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = num('an', 8); setSat(terr, t); }).catch((e) => console.warn('цвет со спутника не загрузился:', e.message)); } /* реальная местность: цвет со спутника (KTX2, строка 0 - север) */
 // детальные текстуры: атласы «Авиа: лето» по CC0-сканам (av_n - вблизи, av_f - с высоты, 16 классов); телефон - 'lo', ПК - 'hi'; ?det=0 - без них
 let tDet = 0;
 if (num('det', 1) > 0) {
   ktxInit(renderer); const lod = TOUCH ? 'lo' : 'hi', t1 = performance.now();
-  Promise.all(['av_n_c', 'av_n_n', 'av_f_c', 'av_f_n'].map((f) => ktxLoad(`${f}_${lod}`).then((t) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t; })))
+  Promise.all(['av_n_c', 'av_n_n', 'av_f_c', 'av_f_n'].map((f) => ktxLoad(`${f}_${lod}`).then((t) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = Math.min(num('an', 8), renderer.capabilities.getMaxAnisotropy()); return t; /* ?an= - отладка цены анизотропии */ })))
     .then(([C0, N0, C1, N1]) => { setDetail(terr, { C0, N0, C1, N1, n: GTILES_AV.n, f: GTILES_AV.f }); tDet = performance.now() - t1; })
     .catch((e) => console.warn('детальные текстуры не загрузились:', e.message));
 }
 const H = heightFn(W, hU16);
 // облака (clouds.js): наши запечённые импосторы (атласы cl_*; телефон - '_lo'), поле общее с землёй (тени); ?clouds=0 - без облаков и теней
-const clouds = CLOUDS ? createClouds(terr.uniforms, { tNoise: T.tNoise }) : null; // uniforms земли: в них и камера (uCam) - даль, растворение вблизи и на краю поля
+const clouds = CLOUDS ? createClouds(terr.uniforms, { tNoise: T.tNoise, R: num('cr', 10) }) : null; // uniforms земли: в них и камера (uCam) - даль, растворение вблизи и на краю поля
 if (clouds) {
   scene.add(clouds.mesh); ktxInit(renderer); const sfx = TOUCH ? '_lo' : '';
   Promise.all(CLOUD_ATLASES.map((a) => Promise.all([ktxLoad(`${a}_a${sfx}`), ktxLoad(`${a}_b${sfx}`)]))).then((t) => {

@@ -82,6 +82,8 @@ def cover(H):
     lab, nl = ndimage.label(water & (H < 3.0)); sea_ids = set(np.unique(lab[-1, :])) | set(np.unique(lab[:, -1])) | set(np.unique(lab[:, 0])); sea_ids.discard(0)
     big = np.bincount(lab.ravel()); sea_ids |= {i for i in range(1, nl + 1) if big[i] > 20000}
     sea = np.isin(lab, list(sea_ids))
+    # крошечные пресные водоёмы (пруды, бассейны, каналы < 30 клеток по 62 м) - суша: на сетке они дают лужи с неровным уровнем, а на снимке видны и так
+    fl0, nf0 = ndimage.label(water & ~sea); sz0 = np.bincount(fl0.ravel()); tiny = (sz0 < 30); tiny[0] = False; water &= ~tiny[fl0]
     C = np.full((N, N), 3, np.uint8)
     C[top == 10] = 4; C[top == 20] = 10; C[top == 40] = 11; C[top == 50] = 9; C[top == 90] = 7; C[top == 70] = 6
     C[(top == 60) & (H > 150)] = 5; C[(top == 60) & (H <= 150)] = 2
@@ -100,6 +102,9 @@ def cover(H):
             Wl[m] = med[i] if sz[i] > 400 else Hs[m]  # большие - ровное зеркало, малые (реки) - по рельефу
     Hf = H.copy(); dd = ndimage.distance_transform_edt(sea) * ST; Hf[sea] = -2.0 - 60.0 * np.clip(dd[sea] / 6000, 0, 1) ** 0.7  # дно: плавно от берега до 60 м (шум SRTM над морем - мимо)
     m = water & ~sea; Hf[m] = np.minimum(Hf[m], Wl[m] - 2.5)
+    # берег не ниже уровня соседней воды (+0,4 м): иначе вода у кромки заливает сушу или проваливается на дальних кольцах (тёмные пятна)
+    wat = Wl > -999; ring = ndimage.binary_dilation(wat, iterations=2) & ~wat; ii = ndimage.distance_transform_edt(~wat, return_distances=False, return_indices=True)
+    near = Wl[ii[0], ii[1]]; Hf[ring] = np.maximum(Hf[ring], near[ring] + 0.4)
     log(f'покрытие: море {sea.mean() * 100:.1f} %, пресная {(water & ~sea).mean() * 100:.2f} %')
     return C, Wl, Hf, fr
 
