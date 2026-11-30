@@ -14,7 +14,7 @@ export const ATMO_PRESETS = {
   clear: { name: 'Ясно', elev: 48, az: 150, mie: 9e-6, sunI: 2.9, skyK: 3.14, aerK: 1.3, ambK: 1.0, exp: 1.25, g: 0.76 },
   sunset: { name: 'Закат', elev: 2.5, az: 255, mie: 22e-6, sunI: 3.4, skyK: 3.14, aerK: 1.5, ambK: 1.1, exp: 1.8, g: 0.82 },
   // гроза: сплошной слой облаков (ovc - доля закрытого солнца под ним, deck - высота нижней кромки слоя, м), густая дымка, серый свет неба
-  storm: { name: 'Гроза', elev: 38, az: 200, mie: 30e-6, sunI: 2.9, skyK: 3.14, aerK: 1.05, ambK: 0.85, exp: 1.1, g: 0.7, ovc: 0.86, deck: 1500, deckK: 0.42, tint: [0.82, 0.92, 1.12] }, // Mark: гроза - почти ночь, но всё нужное видно (холодный сине-серый)
+  storm: { name: 'Гроза', elev: 38, az: 200, mie: 30e-6, sunI: 2.9, skyK: 3.14, aerK: 1.05, ambK: 0.6, exp: 1.1, g: 0.7, ovc: 0.97, deck: 1500, deckK: 0.42, tint: [0.82, 0.92, 1.12] }, // Mark: гроза - почти ночь, но всё нужное видно (холодный сине-серый)
 };
 
 export function atmoUniforms() {

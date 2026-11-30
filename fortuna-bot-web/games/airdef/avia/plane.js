@@ -5,7 +5,7 @@
 /* global THREE */
 import { setModelBase, wantModel, modelLoaded, anyModel, planeModel, planeMeta } from '../models.js?v=20261130a';
 import { flightModel, SPECS, accel } from '../sim/flight.js?v=20261130a';
-import { deckSun } from './atmo.js?v=20261201w2';
+import { deckSun } from './atmo.js?v=20261201r3';
 import { makeCraft, pilotStep, fwdOf, clamp } from '../../drone/sim/core.js?v=20261130a';
 
 const G = 9.81, KMH = 3.6;
