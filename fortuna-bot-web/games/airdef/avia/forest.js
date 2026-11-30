@@ -11,12 +11,13 @@ const SP = [[9.49, 5.18, 10.36], [7.396, 4.76, 9.52], [8.472, 6.355, 12.71], [5.
 const CONIFER = [2, 6]; // сосна, ель - их больше в горах
 
 // rings: [шаг клетки м, клеток по стороне, множитель высоты, внутренний радиус (м, там деревья даёт кольцо ближе)]
+const FDBG = typeof location !== 'undefined' ? +(new URLSearchParams(location.search).get('fdbg') || 0) : 0; // отладка цены леса (стенд)
 export function createForest(terrU, tA, tN, { rings = [[13.5, 90, 1.0, 0], [38, 80, 1.95, 607]], crowns = null } = {}) { // карточки: рядом до 600 м, дальше реже и крупнее до 1,5 км (кроны-«камни» и полог в земле Mark отверг) // карточки - до ~400 м, дальше до 1,5 км - объёмные кроны (замер iPhone: карточки до 1,5 км над лесом - 76 %)
   const group = new THREE.Group(), mats = [];
   // карточка - восьмиугольник по контуру кроны (углы квадрата в кадрах атласа пустые): пустых пикселей с отбросом ~20 % меньше
   const quad = new THREE.BufferGeometry(); quad.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, -0.15, -0.5, 0, 0.15, -0.5, 0, 0.5, -0.12, 0, 0.5, 0.22, 0, 0.22, 0.5, 0, -0.22, 0.5, 0, -0.5, 0.22, 0, -0.5, -0.12, 0], 3));
   quad.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 6, 0, 6, 7, 0, 7, 8, 0, 8, 1]);
-  for (const [S, N, hk, rIn] of rings) {
+  for (const [S, N, hk, rIn] of (FDBG === 3 ? rings.slice(0, 1) : rings)) {
     const g = new THREE.InstancedBufferGeometry(); g.index = quad.index; g.setAttribute('position', quad.getAttribute('position'));
     // клетки - от камеры наружу (сетка всегда вокруг камеры): ближние деревья рисуются первыми, закрытые ими дальние отсекаются по глубине
     // до расчёта цвета (у карточек с отбросом прозрачного видеокарта iPhone не отбрасывает скрытое сама)
@@ -26,7 +27,7 @@ export function createForest(terrU, tA, tN, { rings = [[13.5, 90, 1.0, 0], [38, 
     g.setAttribute('aCell', new THREE.InstancedBufferAttribute(id, 2)); g.instanceCount = N * N;
     const U = { ...terrU, tA: { value: tA }, tN: { value: tN }, uSp: { value: SP.map(([R, cy, H]) => new THREE.Vector4(R / H, cy / H, 0, 0)) },
       uGC: { value: new THREE.Vector2() }, uStep: { value: S }, uHk: { value: hk }, uRin: { value: rIn }, uRout: { value: S * N / 2 }, uInv: { value: rIn > 0 ? 1 : 0 } };
-    const m = new THREE.ShaderMaterial({ uniforms: U, vertexShader: `
+    const m = new THREE.ShaderMaterial({ uniforms: U, defines: { FDBG }, vertexShader: `
 uniform sampler2D tH, tC, tNoise; uniform float uHalf, uN, uStep, uHk, uRin, uRout; uniform vec2 uGC; uniform vec4 uSp[8]; uniform vec3 uCam;
 attribute vec2 aCell; varying vec2 vUv, vG0, vG1, vF; varying float vSp, vFade, vTone, vVy, vBack; varying vec3 vAT, vAL, vSunC;
 ${ATMO_GLSL}
@@ -84,7 +85,12 @@ void main() {
     A = texture2D(tA, a0) * w0 + texture2D(tA, a1) * w1 + texture2D(tA, a2) * w2 + texture2D(tA, a3) * w3;
     Nn = texture2D(tN, a0) * w0 + texture2D(tN, a1) * w1 + texture2D(tN, a2) * w2 + texture2D(tN, a3) * w3;
   }
+  #if FDBG != 1
   if (A.a < mix(0.3, 0.1, lk)) discard; // порог покрытия ниже на мелких мипах - кроны вдали не «облезают»
+  #endif
+  #if FDBG == 2
+  gl_FragColor = vec4(0.05, 0.08, 0.03, 1.0); return;
+  #endif
   vec3 alb = min(pow(A.rgb / max(A.a, 0.05), vec3(2.2)), vec3(0.3));
   if (abs(vSp - 4.0) < 0.5) alb *= vec3(0.6, 0.72, 0.62); // поправка тона листвы - как в игре (city-render.js treeImpMat, LEAF_TONE)
   { float ll = dot(alb, vec3(0.3, 0.59, 0.11)); alb = mix(vec3(ll) * vec3(1.0, 1.0, 0.82), alb, 0.74) / (1.0 + 5.5 * ll); }
