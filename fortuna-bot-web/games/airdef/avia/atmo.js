@@ -1,0 +1,75 @@
+// «Авиа бой»: атмосфера одной моделью для неба, света и дали (вместо плоского тумана).
+// Однократное рассеяние в плоской атмосфере: молекулы (рэлеевское - синь неба, покраснение солнца у горизонта, высота однородной
+// атмосферы 8 км) и дымка (ми - белёсый ореол вокруг солнца, плотная у земли, 1,2 км). Оптическая толщина по лучу - аналитически
+// (экспонента по высоте), длина пути у горизонта - формулой воздушной массы Кастена-Янга. Цвет солнца и рассеянный свет неба для
+// освещения считаются на процессоре теми же формулами (setAtmo) - земля, вода, самолёты освещены тем же небом, что видно.
+// Шейдерам: ATMO_GLSL - skyRad(dir, h) (небо), atmoApply(color, P, cam) (даль), uSunL (свет солнца), uAmb (свет неба).
+/* global THREE */
+
+const BR = [5.8e-6, 13.5e-6, 33.1e-6], HR = 8000, HM = 1200; // рэлеевское рассеяние на уровне моря, 1/м (R, G, B); высоты однородной атмосферы
+
+// погоды-освещение: высота солнца (°), направление (° от севера по часовой), дымка (1/м у земли), яркость солнца, усиление неба (π - согласовано
+// с освещением земли без деления на π: иначе небо ярче земли втрое и даль заливает склоны), плотность дали, свет неба, экспозиция
+export const ATMO_PRESETS = {
+  clear: { name: 'Ясно', elev: 48, az: 150, mie: 9e-6, sunI: 2.9, skyK: 3.14, aerK: 1.3, ambK: 1.0, exp: 1.25, g: 0.76 },
+  sunset: { name: 'Закат', elev: 2.5, az: 255, mie: 22e-6, sunI: 3.4, skyK: 3.14, aerK: 1.5, ambK: 1.1, exp: 1.8, g: 0.82 },
+};
+
+export function atmoUniforms() {
+  return { uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunL: { value: new THREE.Vector3(1, 1, 1) }, uAmb: { value: new THREE.Vector3(0.3, 0.4, 0.5) },
+    uBR: { value: new THREE.Vector3(...BR) }, uBM: { value: 9e-6 }, uSunAM: { value: 1 }, uOzAM: { value: 1 }, uSunI: { value: 3 }, uSkyK: { value: 9 }, uAerK: { value: 4 }, uMieG: { value: 0.76 } };
+}
+
+// воздушная масса (Кастен-Янг): относительная длина пути через атмосферу по высоте над горизонтом sinE
+const airmass = (s) => { const e = Math.asin(Math.max(-1, Math.min(1, s))) * 180 / Math.PI; return 1 / (Math.max(s, 0) + 0.50572 * Math.pow(Math.max(e, 0) + 6.07995, -1.6364)); };
+
+// пресет → значения: направление солнца, его цвет у земли (прошедший через атмосферу), свет неба для освещения
+export function setAtmo(U, p) {
+  const el = p.elev * Math.PI / 180, az = p.az * Math.PI / 180;
+  U.uSun.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
+  const m = airmass(Math.sin(el)), tr = BR.map((b) => Math.exp(-(b * HR + p.mie * HM) * m)); U.uSunAM.value = m; U.uOzAM.value = 1 / (Math.max(Math.sin(el), 0) + 0.045); const oz = [0.025, 0.04, 0.0015].map((o) => Math.exp(-o * U.uOzAM.value)); tr.forEach((t, i) => { tr[i] = t * oz[i]; });
+  U.uSunL.value.set(...tr.map((t) => t * p.sunI));
+  U.uBM.value = p.mie; U.uSunI.value = p.sunI; U.uSkyK.value = p.skyK; U.uAerK.value = p.aerK; U.uMieG.value = p.g;
+  // свет неба на горизонтальную площадку: среднее яркости неба по полусфере (грубо - зенит и горизонт пополам), с тем же цветом солнца
+  const zen = skyRadCPU([0, 1, 0], U), hor = skyRadCPU([Math.cos(az + Math.PI / 2), 0.08, Math.sin(az + Math.PI / 2)], U);
+  U.uAmb.value.set(...zen.map((z, i) => (z * 0.6 + hor[i] * 0.4) * p.ambK));
+}
+
+// то же, что skyRad в шейдере (для света неба на процессоре)
+function skyRadCPU(d, U) {
+  const s = U.uSun.value, c = d[0] * s.x + d[1] * s.y + d[2] * s.z, g = U.uMieG.value;
+  const phR = 0.0596831 * (1 + c * c), phM = 0.0795775 * (1 - g * g) / Math.pow(1 + g * g - 2 * g * c, 1.5), m = airmass(Math.max(d[1], 0));
+  const hs = 12000 * Math.min(1, Math.max(0, d[1] * 1.5)), oz = [0.025, 0.04, 0.0015], sl = BR.map((b, i) => U.uSunI.value * Math.exp(-(b * HR * Math.exp(-hs / HR) + U.uBM.value * HM * Math.exp(-hs / HM)) * U.uSunAM.value - oz[i] * U.uOzAM.value));
+  return BR.map((b, i) => { const oR = HR * m, oM = HM * m, tau = b * oR + U.uBM.value * oM; return U.uSkyK.value * sl[i] * (b * phR * oR + U.uBM.value * phM * oM) / Math.max(tau, 1e-9) * (1 - Math.exp(-tau)); });
+}
+
+export const ATMO_GLSL = `
+uniform vec3 uSun, uSunL, uAmb, uBR; uniform float uBM, uSunI, uSkyK, uAerK, uMieG, uSunAM, uOzAM;
+// свет солнца на высоте hs (прошёл атмосферу над этой высотой): высоко - белее, на закате у земли - красный, вершины - в зареве
+vec3 sunAt(float hs) { return uSunI * exp(-(uBR * 8000.0 * exp(-max(hs, 0.0) / 8000.0) + uBM * 1200.0 * exp(-max(hs, 0.0) / 1200.0)) * uSunAM - vec3(0.025, 0.04, 0.0015) * uOzAM); }
+// озон (слой на ~25 км) поглощает оранжево-зелёное: без него закатное небо жёлто-зелёное, с ним - синее вверху и оранжевое у солнца
+float phR(float c) { return 0.0596831 * (1.0 + c * c); }
+float phM(float c) { float g = uMieG, g2 = g * g; return 0.0795775 * (1.0 - g2) / pow(1.0 + g2 - 2.0 * g * c, 1.5); }
+float airmass(float s) { float e = degrees(asin(clamp(s, -1.0, 1.0))); return 1.0 / (max(s, 0.0) + 0.50572 * pow(max(e, 0.0) + 6.07995, -1.6364)); }
+// оптическая толщина отрезка от высоты h0 до h1 длиной d при высоте однородной атмосферы H (на единицу коэффициента)
+float od(float h0, float h1, float d, float H) { float a = exp(-max(h0, 0.0) / H), b = exp(-max(h1, 0.0) / H), dh = h1 - h0; return abs(dh) < 2.0 ? d * a : d * (a - b) * H / dh; }
+// рассеянный свет: доля солнечного света, рассеянная к глазу на отрезке с толщинами oR, oM (молекулы, дымка)
+vec3 inscat(float c, float oR, float oM, float K, float hs, out vec3 T) {
+  vec3 tau = uBR * oR + uBM * oM; T = exp(-tau);
+  return K * sunAt(hs) * (uBR * phR(c) * oR + uBM * phM(c) * oM) / max(tau, vec3(1e-9)) * (1.0 - T);
+}
+// небо в направлении d с высоты h; ниже горизонта - как у горизонта (дальняя земля уходит в него же)
+vec3 skyRad(vec3 d, float h) {
+  float m = airmass(max(d.y, 0.0)), c = dot(d, uSun); vec3 T;
+  vec3 L = inscat(c, 8000.0 * exp(-h / 8000.0) * m, 1200.0 * exp(-h / 1200.0) * m, uSkyK, min(h, 1200.0) + 12000.0 * clamp(d.y * 1.5, 0.0, 1.0), T); // рассеяние вверх - выше, где солнце ещё не покраснело
+  return L + uAmb * 0.04 * (1.0 - T); // многократное рассеяние - чуть света неба
+}
+// даль: цвет точки P (м) из камеры cam - ослабление по пути, а рассеянный свет - небо в том же направлении (не ниже горизонта) в доле (1 - T):
+// у горизонта дальняя земля сходится ровно с небом (без шва), вблизи дымки почти нет
+vec3 atmoApply(vec3 col, vec3 P, vec3 cam) {
+  vec3 v = P - cam; float d = length(v); vec3 dir = v / max(d, 1e-3);
+  vec3 T = exp(-(uBR * od(cam.y, P.y, d, 8000.0) + uBM * od(cam.y, P.y, d, 1200.0)) * uAerK);
+  vec3 sk = skyRad(normalize(vec3(dir.x, max(dir.y, 0.02), dir.z)), cam.y);
+  return col * T + sk * (1.0 - T);
+}
+`;

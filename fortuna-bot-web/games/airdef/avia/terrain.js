@@ -4,6 +4,7 @@
 // к сетке следующего кольца - щелей нет. Нормаль и цвет - в каждом пикселе по карте высот и карте покрытия (освещение не зависит от густоты сетки).
 // Вода (море, озёра, водохранилище, реки) - те же кольца вторым проходом: вершина на уровне воды из карты воды, где воды нет - отброс.
 /* global THREE */
+import { ATMO_GLSL } from './atmo.js?v=20261130s24';
 
 // float32 → float16 (биты), для текстур половинной точности
 const F32 = new Float32Array(1), U32 = new Uint32Array(F32.buffer);
@@ -126,9 +127,9 @@ export function setDetail(terr, { C0, N0, C1, N1, means0, means1 }) {
 // бит трафарета: пиксель, уже занятый более мелким кольцом, крупное не трогает
 function stencil(m, bit) { m.stencilWrite = true; m.stencilRef = bit; m.stencilFuncMask = bit; m.stencilWriteMask = bit; m.stencilFunc = THREE.NotEqualStencilFunc; m.stencilZPass = THREE.ReplaceStencilOp; }
 
-export function createTerrain(W, T, { levels = 9, G = 64, s0 = 16, fog = new THREE.Color(0xb8c6d4), sunDir = new THREE.Vector3(0.4, 0.6, 0.3).normalize() } = {}) {
+export function createTerrain(W, T, { levels = 9, G = 64, s0 = 16, atmo } = {}) { // atmo - atmoUniforms() (atmo.js): общие с небом и самолётами
   const group = new THREE.Group(), meshes = [], water = [], uniforms = [];
-  const U = { tH: { value: T.tH }, tW: { value: T.tW }, tC: { value: T.tC }, tNrm: { value: T.tNrm }, tCC: { value: T.tCC }, tNoise: { value: T.tNoise }, uHalf: { value: W.half }, uN: { value: W.n }, uG: { value: G }, uSun: { value: sunDir }, uFog: { value: fog }, uFogD: { value: 1 / 42000 }, uCam: { value: new THREE.Vector3() }, uTime: { value: 0 },
+  const U = { tH: { value: T.tH }, tW: { value: T.tW }, tC: { value: T.tC }, tNrm: { value: T.tNrm }, tCC: { value: T.tCC }, tNoise: { value: T.tNoise }, uHalf: { value: W.half }, uN: { value: W.n }, uG: { value: G }, ...atmo, uCam: { value: new THREE.Vector3() }, uTime: { value: 0 },
     tDC0: { value: DUMMY() }, tDN0: { value: DUMMY() }, tDC1: { value: DUMMY() }, tDN1: { value: DUMMY() }, uDet: { value: 0 }, uDM: { value: [...DET_TILES, 0].map(() => new THREE.Vector3(0.1, 0.1, 0.1)) }, uDT: { value: DET_TILES.map(([a, i]) => new THREE.Vector2(a, i)) } };
   const geos = [ringGeo(G, false), ringGeo(G, true)];
   for (let l = 0; l < levels; l++) {
@@ -137,7 +138,8 @@ export function createTerrain(W, T, { levels = 9, G = 64, s0 = 16, fog = new THR
 varying vec3 vP; varying float vMorph;
 void main() { float mo; vec2 p = ringXZ(position, mo); vMorph = mo; vP = vec3(p.x, textureLod(tH, wuv(p), max(0.0, log2(uS * (1.0 + mo) * (uN - 1.0) / (2.0 * uHalf)))).r, p.y); /* высота, сглаженная под шаг кольца (у края - под шаг следующего) */ gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }`,
       fragmentShader: `${COMMON(W)}
-uniform vec3 uSun, uFog, uCam; uniform float uFogD; varying vec3 vP; varying float vMorph;
+uniform vec3 uCam; varying vec3 vP; varying float vMorph;
+${ATMO_GLSL}
 uniform sampler2D tDC0, tDN0, tDC1, tDN1; uniform float uDet; uniform vec3 uDM[${DET_TILES.length + 1}]; uniform vec2 uDT[${DET_TILES.length}];
 // клетка атласа: плитка - 7/8 клетки, поля по 1/16 (как city-render.js atUV); след выборки не больше половины поля - соседняя клетка не просвечивает
 vec2 atUV(float s, vec2 p, float T) { return (vec2(mod(s, 4.0), floor(s * 0.25 + 0.01)) + 0.0625 + fract(p / T) * 0.875) * 0.25; }
@@ -205,10 +207,9 @@ void main() {
     if (wr > 0.01) { vec3 r2; vec2 n2; det(6, p, gx, gy, 1.0, r2, n2); r = mix(r, r2, wr); nd = mix(nd, n2, wr); }
     col *= mix(r, vec3(1.0), kFar); nrm = normalize(nrm + vec3(nd.x, 0.0, nd.y) * (1.0 - kFar));
   }
-  float dif = max(dot(nrm, uSun), 0.0), sky = 0.45 + 0.25 * nrm.y;
-  vec3 lit = col * (vec3(1.0, 0.95, 0.86) * dif * 2.4 + vec3(0.5, 0.62, 0.82) * sky * 0.9);
-  float d = distance(uCam, vP); float fg = 1.0 - exp(-pow(d * uFogD, 1.6));
-  gl_FragColor = vec4(mix(lit, uFog, fg), 1.0);
+  float dif = max(dot(nrm, uSun), 0.0), sky = 0.6 + 0.4 * nrm.y; // свет неба: склон видит меньше неба
+  vec3 lit = col * (sunAt(vP.y) * dif + uAmb * sky); // солнце на высоте точки: на закате вершины в зареве, долины в тени красноты
+  gl_FragColor = vec4(atmoApply(lit, vP, uCam), 1.0);
   #include <tonemapping_fragment>
   #include <encodings_fragment>
 }` });
@@ -217,15 +218,15 @@ void main() {
 varying vec3 vP; varying float vWet;
 void main() { float mo; vec2 p = ringXZ(position, mo); float w = wAt(p), h = hAt(p); vWet = w - h; vP = vec3(p.x, w > -500.0 ? w : h - 200.0, p.y); /* сухо - глубоко под землёй: пиксели отсекает глубина до шейдера */ gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }`,
       fragmentShader: `${COMMON(W)}
-uniform vec3 uSun, uFog, uCam; uniform float uFogD; varying vec3 vP; varying float vWet;
+uniform vec3 uCam; varying vec3 vP; varying float vWet;
+${ATMO_GLSL}
 void main() {
   float wet = vP.y - hAt(vP.xz); if (wet < 0.05) discard; // кромка - по карте высот в каждом пикселе (уровень плоский из вершины), не по углам крупных клеток
   vec3 v = normalize(uCam - vP); float fr = 0.02 + 0.98 * pow(1.0 - max(v.y, 0.0), 5.0);
-  vec3 deep = mix(vec3(0.03, 0.12, 0.17), vec3(0.06, 0.2, 0.22), smoothstep(8.0, 0.5, wet)), sky = vec3(0.6, 0.72, 0.86);
-  vec3 r = reflect(-v, vec3(0.0, 1.0, 0.0)); float sp = pow(max(dot(r, uSun), 0.0), 220.0) * 3.0;
-  vec3 col = mix(deep, sky, fr) + sp;
-  float d = distance(uCam, vP); float f = 1.0 - exp(-pow(d * uFogD, 1.6));
-  gl_FragColor = vec4(mix(col, uFog, f), 1.0);
+  vec3 r = reflect(-v, vec3(0.0, 1.0, 0.0)); float sp = pow(max(dot(r, uSun), 0.0), 220.0) * 6.0;
+  vec3 deep = mix(vec3(0.004, 0.02, 0.03), vec3(0.01, 0.045, 0.05), smoothstep(8.0, 0.5, wet)) * (uSunL * max(uSun.y, 0.0) + uAmb); // толща воды под светом
+  vec3 col = mix(deep, skyRad(r, vP.y), fr) + sp * uSunL; // отражение - то же небо
+  gl_FragColor = vec4(atmoApply(col, vP, uCam), 1.0);
   #include <tonemapping_fragment>
   #include <encodings_fragment>
 }` });

@@ -2,8 +2,9 @@
 // ПК: мышь - обзор (зажать), WASD - полёт, R/F - вверх/вниз, Shift - быстрее, колесо - скорость. Телефон: облёт сам, касание с протяжкой - обзор.
 // Параметры: ?auto=1 облёт, ?pr=1.5 плотность пикселей, ?aa=0 без MSAA, ?lv=9 колец, ?G=64 клеток, ?s0=16 шаг, ?spd=250 м/с.
 /* global THREE */
-import { worldTextures, createTerrain, heightFn, setDetail } from './terrain.js?v=20261130s17';
+import { worldTextures, createTerrain, heightFn, setDetail } from './terrain.js?v=20261130s24';
 import { ktxInit, ktxLoad } from '../ktx.js?v=20261130a';
+import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261130s24';
 import { GTILES_S } from '../ground-tiles-scan.js?v=20261130a';
 import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261130a';
 
@@ -34,18 +35,20 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 document.body.prepend(renderer.domElement);
 
-const scene = new THREE.Scene(), fogC = new THREE.Color(0xb8c6d4);
-scene.background = fogC;
+const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 3, 160000);
-const sun = new THREE.Vector3(0.45, 0.55, 0.35).normalize();
+// атмосфера (atmo.js): одно небо для неба, света и дали; ?atmo=sunset - закат
+const AU = atmoUniforms(); let atmoKey = ATMO_PRESETS[Q.get('atmo')] ? Q.get('atmo') : 'clear';
+const applyAtmo = () => { const p = ATMO_PRESETS[atmoKey]; setAtmo(AU, p); renderer.toneMappingExposure = p.exp; document.getElementById('bAtmo').textContent = p.name; };
 
-// небо: купол вокруг камеры, рисуется первым, без глубины
-const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 24, 12), new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { uFog: { value: fogC }, uSun: { value: sun } },
+// небо: купол вокруг камеры, рисуется первым, без глубины; диск солнца поверх рассеянного света
+const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { ...AU, uCamY: { value: 0 } },
   vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform vec3 uFog, uSun; varying vec3 vD;
-void main() { vec3 d = normalize(vD); float h = max(d.y, 0.0);
-  vec3 c = mix(uFog, vec3(0.32, 0.5, 0.78), pow(h, 0.55)); c += vec3(1.0, 0.9, 0.7) * pow(max(dot(d, uSun), 0.0), 600.0) * 4.0 + vec3(1.0, 0.85, 0.6) * pow(max(dot(d, uSun), 0.0), 8.0) * 0.18;
+  fragmentShader: `uniform float uCamY; varying vec3 vD;
+${ATMO_GLSL}
+void main() { vec3 d = normalize(vD);
+  vec3 c = skyRad(d, uCamY) + sunAt(uCamY) * smoothstep(0.99992, 0.99997, dot(d, uSun)) * 14.0 * step(0.0, d.y + 0.02);
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <encodings_fragment>
@@ -55,7 +58,9 @@ sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
 const tT = performance.now();
 const T = worldTextures(W, hU16, wU16, cU8);
 for (const t of [T.tH, T.tW, T.tC, T.tNrm, T.tCC]) t.onUpdate = () => { t.image = { width: t.image.width, height: t.image.height, data: null }; t.mipmaps = []; }; // после загрузки в видеокарту копия в памяти не нужна
-const terr = createTerrain(W, T, { levels: num('lv', 9), G: num('G', 64), s0: num('s0', 16), fog: fogC, sunDir: sun });
+const terr = createTerrain(W, T, { levels: num('lv', 9), G: num('G', 64), s0: num('s0', 16), atmo: AU });
+applyAtmo();
+document.getElementById('bAtmo').onclick = () => { const k = Object.keys(ATMO_PRESETS); atmoKey = k[(k.indexOf(atmoKey) + 1) % k.length]; applyAtmo(); };
 scene.add(terr.group);
 // детальные текстуры: наши атласы земли по сканам (лето + зима: скалы, снег); телефон - 'lo', ПК - 'hi'; ?det=0 - без них
 let tDet = 0;
@@ -93,7 +98,7 @@ const ft = []; let last = performance.now(), frames = 0, hudT = 0;
 const stats = () => { const now = performance.now(), a = ft.filter((f) => f.t > now - 5000).map((f) => f.d).sort((x, y) => x - y); if (!a.length) return null;
   const q = (p) => a[Math.min(a.length - 1, Math.floor(a.length * p))]; return { med: +(1000 / q(0.5)).toFixed(1), p5: +(1000 / q(0.95)).toFixed(1), min: +(1000 / a[a.length - 1]).toFixed(1), n: a.length }; };
 window.__fps = stats;
-window.__stand = { W, renderer, camera, terr, H, get pos() { return pos; }, setAuto: (v) => { auto = v; }, view: (x, y, z, yw, pt) => { auto = false; pos.set(x, y, z); yaw = yw; pitch = pt; }, info: () => ({ load: Math.round(tLoad), build: Math.round(tBuild), ...renderer.info.render, mem: renderer.info.memory }) };
+window.__stand = { W, renderer, camera, terr, H, AU, atmo: (k) => { atmoKey = k; applyAtmo(); }, get pos() { return pos; }, setAuto: (v) => { auto = v; }, view: (x, y, z, yw, pt) => { auto = false; pos.set(x, y, z); yaw = yw; pitch = pt; }, info: () => ({ load: Math.round(tLoad), build: Math.round(tBuild), ...renderer.info.render, mem: renderer.info.memory }) };
 
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), tmp = new THREE.Vector3(), tan = new THREE.Vector3();
 let tBuild = 0;
@@ -114,7 +119,7 @@ function frame(now) {
     pos.y = Math.max(pos.y, Math.max(H(pos.x, pos.z), 0) + 4);
   }
   camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld();
-  sky.position.copy(pos); terr.uniforms.uFogD.value = 1 / (42000 * (1 + Math.max(pos.y, 0) / 3500)); terr.update(camera, now / 1000); // выше - воздух прозрачнее (до настоящей атмосферы)
+  sky.position.copy(pos); sky.material.uniforms.uCamY.value = pos.y; terr.update(camera, now / 1000);
   renderer.render(scene, camera);
   if (!tBuild) tBuild = performance.now() - tT;
   if (now - hudT > 400) {
