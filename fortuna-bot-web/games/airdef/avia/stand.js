@@ -8,8 +8,9 @@ import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=2026
 import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201c2';
 import { createForest } from './forest.js?v=20261201w1';
 import { createAirbase } from './airbase.js?v=20261201k2';
-import { createPlane } from './plane.js?v=20261201k2';
+import { createPlane } from './plane.js?v=20261201b1';
 import { createWeather } from './weather.js?v=20261201w2';
+import { createCombat } from './combat.js?v=20261201b2';
 import { GTILES_S } from '../ground-tiles-scan.js?v=20261130a';
 import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261130a';
 
@@ -133,12 +134,12 @@ const stats = () => { const now = performance.now(), a = ft.filter((f) => f.t > 
 window.__fps = stats;
 const GT = num('gt', 0) > 0, GTPX = new Uint8Array(4), gts = []; let tR = 0;
 window.__gt = () => { const a = gts.slice().sort((x, y) => x - y); return a.length ? { med: +a[a.length >> 1].toFixed(2), p90: +a[Math.floor(a.length * 0.9)].toFixed(2), n: a.length } : null; };
-window.__stand = { weather, scene, tick: (ms) => frame(ms), get plane() { return plane; }, startPlane, airbases, W, renderer, camera, terr, H, AU, get forest() { return forest; }, atmo: (k) => { atmoKey = k; applyAtmo(); }, get pos() { return pos; }, setAuto: (v) => { auto = v; }, view: (x, y, z, yw, pt) => { auto = false; pos.set(x, y, z); yaw = yw; pitch = pt; }, info: () => ({ load: Math.round(tLoad), build: Math.round(tBuild), ...renderer.info.render, mem: renderer.info.memory }) };
+window.__stand = { get combat() { return combat; }, weather, scene, tick: (ms) => frame(ms), get plane() { return plane; }, startPlane, airbases, W, renderer, camera, terr, H, AU, get forest() { return forest; }, atmo: (k) => { atmoKey = k; applyAtmo(); }, get pos() { return pos; }, setAuto: (v) => { auto = v; }, view: (x, y, z, yw, pt) => { auto = false; pos.set(x, y, z); yaw = yw; pitch = pt; }, info: () => ({ load: Math.round(tLoad), build: Math.round(tBuild), ...renderer.info.render, mem: renderer.info.memory }) };
 
 // самолёт (plane.js): ?plane=mig29 (по умолчанию) / f16 / e_su27 …; кнопка «самолёт». Старт - начало северной полосы своего аэродрома, курс 90°.
 // ПК: W/S - ручка от себя / на себя, A/D - крен, Q/E - педали, Shift/Ctrl - РУД, Tab - форсаж, B - тормоз, G - шасси, Backspace - заново; мышь - обзор.
 // Телефон: ручка слева, РУД справа, кнопки форсаж / тормоз / шасси; протяжка по экрану - обзор.
-let plane = null, flying = false;
+let plane = null, flying = false, combat = null;
 const planeName = Q.get('plane') || 'mig29';
 function startPlane() {
   if (!plane) {
@@ -146,10 +147,13 @@ function startPlane() {
     const inPad = (x, z) => Math.abs(x - site.x) < site.w / 2 && Math.abs(z - site.z) < site.d / 2;
     const ground = (x, z) => (inPad(x, z) ? Math.max(H(x, z), site.h + 0.15) : Math.max(H(x, z), 0));
     plane = createPlane(planeName, scene, AU, { x: site.x - 1460, z: site.z - 600, hdg: 90 }, ground);
+    // бой против ботов (combat.js): ?bots=0 - без боя, ?bots=N - сколько ботов
+    if (num('bots', 2) > 0) combat = createCombat({ scene, camera, AU, plane, name: planeName, ground, world: { R: 96000, CEIL: 18000 }, phone: TOUCH, bots: num('bots', 2) });
   }
+  if (combat) combat.setActive(true);
   flying = true; auto = false; lookYaw = lookPitch = 0; document.body.classList.add('fly'); document.getElementById('bPlane').textContent = 'свободно';
 }
-document.getElementById('bPlane').onclick = () => { if (flying) { flying = false; document.body.classList.remove('fly'); document.getElementById('bPlane').textContent = 'самолёт'; pos.copy(camera.position); } else startPlane(); };
+document.getElementById('bPlane').onclick = () => { if (flying) { flying = false; if (combat) combat.setActive(false); document.body.classList.remove('fly'); document.getElementById('bPlane').textContent = 'самолёт'; pos.copy(camera.position); } else startPlane(); };
 const ctl = { rx: 0, ry: 0, rz: 0, thrUp: false, thrDn: false, ab: undefined, brake: false, gear: false }; let thrTouch = null, abOn = false, gearReq = false;
 const stickEl = document.getElementById('stick'), knob = stickEl.querySelector('i'); let stickId = null, stickV = [0, 0];
 stickEl.addEventListener('pointerdown', (e) => { stickId = e.pointerId; stickEl.setPointerCapture(e.pointerId); e.stopPropagation(); });
@@ -175,7 +179,7 @@ function frame(now) {
     ctl.rx = (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0) + stickV[0]; ctl.ry = (k('KeyS') ? 1 : 0) - (k('KeyW') ? 1 : 0) + stickV[1]; ctl.rz = (k('KeyE') ? 1 : 0) - (k('KeyQ') ? 1 : 0);
     ctl.thrUp = k('ShiftLeft') || k('ShiftRight'); ctl.thrDn = k('ControlLeft') || k('ControlRight'); ctl.brake = k('KeyB') || brkHold; ctl.ab = abOn; ctl.gear = gearReq; gearReq = false; ctl.turb = weather.turbAt(plane.craft.pos.y);
     if (thrTouch !== null) { plane.craft.thr = thrTouch; } thrBar.style.height = `${Math.round(plane.craft.thr * 100)}%`;
-    plane.step(dt, ctl); plane.camera(camera, dt, lookYaw, lookPitch); pos.copy(camera.position);
+    plane.step(dt, ctl); plane.camera(camera, dt, lookYaw, lookPitch); pos.copy(camera.position); if (combat) combat.update(dt);
     if (!drag) { lookYaw *= 1 - Math.min(1, dt * 2); lookPitch *= 1 - Math.min(1, dt * 2); }
   } else if (auto) {
     autoS = (autoS + spd * dt) % pathLen; const u = autoS / pathLen; path.getPointAt(u, tmp); path.getTangentAt(u, tan);

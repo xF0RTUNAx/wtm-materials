@@ -75,9 +75,10 @@ export function createBattle(ctx) {
   function radarSees(o, e) {
     const rel = T1.copy(e.pos).sub(o.pos), d = rel.length();
     const [az, el] = localAngles(o, rel);
-    if (Math.abs(az) > RADAR.az || Math.abs(el) > RADAR.el) return false;
-    if (e.jam && d > RADAR.burn) return 'jam';
-    if (d > detectR(e)) return false;
+    const RS = o.radarSpec || RADAR; // своя РЛС у самолёта игрока («Авиа бой»: aam.js AVIA_AC), иначе - «Изделия»
+    if (Math.abs(az) > RS.az || Math.abs(el) > RS.el) return false;
+    if (e.jam && d > RS.burn) return 'jam';
+    if (d > (o.radarSpec ? RS.range * Math.min(1.4, Math.pow(rcsOf(e) / RADAR.refRcs, 0.25)) : detectR(e))) return false;
     if (isNotched(o.pos, e)) return 'notch';
     return true;
   }
@@ -471,7 +472,7 @@ export function createBattle(ctx) {
     if (t) {
       // пушка на малой дистанции
       const d = e.pos.distanceTo(t.pos), ok = targetable(t) && !t.dead;
-      if (d < 1300 && e.gunT <= 0 && ok && !e.S.tailGun) {
+      if (d < 1300 && e.gunT <= 0 && ok && !e.S.tailGun && !ctx.noGuns) { // ctx.noGuns - бой без пушек («Авиа бой»)
         fwdOf(e, T2); T1.copy(t.pos).addScaledVector(t.vel, d / 1100).sub(e.pos);
         if (angleBetween(T2, T1) < 2.5 * D2R) { fireBullet(e, t, 4); e.gunT = 0.09; }
       }

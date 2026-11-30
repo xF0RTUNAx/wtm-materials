@@ -6,6 +6,7 @@
 import { setModelBase, wantModel, modelLoaded, anyModel, planeModel, planeMeta } from '../models.js?v=20261130a';
 import { flightModel, SPECS, accel } from '../sim/flight.js?v=20261130a';
 import { deckSun } from './atmo.js?v=20261201r3';
+import { cloudShadowJS } from './clouds.js?v=20261201c2';
 import { makeCraft, pilotStep, fwdOf, clamp } from '../../drone/sim/core.js?v=20261130a';
 
 const G = 9.81, KMH = 3.6;
@@ -22,10 +23,13 @@ export function createPlane(name, scene, AU, start, ground) {
   let gT = 0; const gP = [0, 1, 2, 3, 4, 5].map(() => Math.random() * 6.28);
   let model = null, gear = null, gearY = 2, gearDown = true, onGround = true, ab = false, brake = false, crashT = 0, msg = '';
   const vStall = () => craft.fm.vStall(craft), vRot = () => vStall() * 1.12;
+  let api = null;
+  function crash(m) { if (crashT > 0) return; crashT = 3; msg = m; craft.speed = 0; } // сбит в бою (combat.js) - через 3 с заново на полосе
   function reset() {
     craft.pos.set(start.x, 0, start.z); craft.pos.y = ground(start.x, start.z) + gearY;
     craft.yaw = -start.hdg * Math.PI / 180; craft.pitch = 0; craft.roll = 0; craft.speed = 0; craft.thr = 0; craft.wp = craft.wr = craft.wz = 0; craft.q = null;
     onGround = true; gearDown = true; ab = false; crashT = 0; msg = '';
+    if (api && api.onReset) api.onReset();
   }
   function build() {
     const pm = planeModel(meta.side || 'east', meta.cls || 'fighter', name); if (!pm) return false;
@@ -90,5 +94,6 @@ export function createPlane(name, scene, AU, start, ground) {
     vs: vStall() * KMH, n: craft.n, msg, crash: crashT > 0, ready: !!model });
   // проверка посадки: в воздухе над полосой на высоте agl, скорость (км/ч), тангаж (рад), шасси выпущено
   function testAir(agl, kmh, pitch) { reset(); onGround = false; craft.pos.y += agl; craft.speed = kmh / KMH; craft.pitch = pitch; craft.q = null; craft.thr = 0.3; }
-  return { craft, ship, step, camera, info, reset, testAir, get ready() { return !!model; } };
+  api = { craft, ship, step, camera, info, reset, testAir, crash, get ready() { return !!model; } };
+  return api;
 }
