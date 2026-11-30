@@ -2,9 +2,9 @@
 // ПК: мышь - обзор (зажать), WASD - полёт, R/F - вверх/вниз, Shift - быстрее, колесо - скорость. Телефон: облёт сам, касание с протяжкой - обзор.
 // Параметры: ?auto=1 облёт, ?pr=1.5 плотность пикселей, ?aa=0 без MSAA, ?lv=9 колец, ?G=64 клеток, ?s0=16 шаг, ?spd=250 м/с.
 /* global THREE */
-import { worldTextures, createTerrain, heightFn, setDetail } from './terrain.js?v=20261130s24';
+import { worldTextures, createTerrain, heightFn, setDetail } from './terrain.js?v=20261130s25';
 import { ktxInit, ktxLoad } from '../ktx.js?v=20261130a';
-import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261130s24';
+import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261130s25';
 import { GTILES_S } from '../ground-tiles-scan.js?v=20261130a';
 import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261130a';
 

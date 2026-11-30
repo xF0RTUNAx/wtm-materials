@@ -4,7 +4,7 @@
 // к сетке следующего кольца - щелей нет. Нормаль и цвет - в каждом пикселе по карте высот и карте покрытия (освещение не зависит от густоты сетки).
 // Вода (море, озёра, водохранилище, реки) - те же кольца вторым проходом: вершина на уровне воды из карты воды, где воды нет - отброс.
 /* global THREE */
-import { ATMO_GLSL } from './atmo.js?v=20261130s24';
+import { ATMO_GLSL } from './atmo.js?v=20261130s25';
 
 // float32 → float16 (биты), для текстур половинной точности
 const F32 = new Float32Array(1), U32 = new Uint32Array(F32.buffer);
@@ -135,10 +135,11 @@ export function createTerrain(W, T, { levels = 9, G = 64, s0 = 16, atmo } = {}) 
   for (let l = 0; l < levels; l++) {
     const u = { ...U, uCenter: { value: new THREE.Vector2() }, uS: { value: s0 * 2 ** l }, uFine: { value: new THREE.Vector3() } }; uniforms.push(u);
     const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: `${COMMON(W)}
-varying vec3 vP; varying float vMorph;
-void main() { float mo; vec2 p = ringXZ(position, mo); vMorph = mo; vP = vec3(p.x, textureLod(tH, wuv(p), max(0.0, log2(uS * (1.0 + mo) * (uN - 1.0) / (2.0 * uHalf)))).r, p.y); /* высота, сглаженная под шаг кольца (у края - под шаг следующего) */ gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }`,
+uniform vec3 uCam; varying vec3 vP; varying float vMorph; varying vec3 vAT, vAL, vSunC;
+${ATMO_GLSL}
+void main() { float mo; vec2 p = ringXZ(position, mo); vMorph = mo; vP = vec3(p.x, textureLod(tH, wuv(p), max(0.0, log2(uS * (1.0 + mo) * (uN - 1.0) / (2.0 * uHalf)))).r, p.y); /* высота, сглаженная под шаг кольца (у края - под шаг следующего) */ atmoVert(vP, uCam, vAT, vAL); vSunC = sunAt(vP.y); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }`,
       fragmentShader: `${COMMON(W)}
-uniform vec3 uCam; varying vec3 vP; varying float vMorph;
+uniform vec3 uCam; varying vec3 vP; varying float vMorph; varying vec3 vAT, vAL, vSunC;
 ${ATMO_GLSL}
 uniform sampler2D tDC0, tDN0, tDC1, tDN1; uniform float uDet; uniform vec3 uDM[${DET_TILES.length + 1}]; uniform vec2 uDT[${DET_TILES.length}];
 // клетка атласа: плитка - 7/8 клетки, поля по 1/16 (как city-render.js atUV); след выборки не больше половины поля - соседняя клетка не просвечивает
@@ -208,17 +209,18 @@ void main() {
     col *= mix(r, vec3(1.0), kFar); nrm = normalize(nrm + vec3(nd.x, 0.0, nd.y) * (1.0 - kFar));
   }
   float dif = max(dot(nrm, uSun), 0.0), sky = 0.6 + 0.4 * nrm.y; // свет неба: склон видит меньше неба
-  vec3 lit = col * (sunAt(vP.y) * dif + uAmb * sky); // солнце на высоте точки: на закате вершины в зареве, долины в тени красноты
-  gl_FragColor = vec4(atmoApply(lit, vP, uCam), 1.0);
+  vec3 lit = col * (vSunC * dif + uAmb * sky); // солнце на высоте точки: на закате вершины в зареве, долины в тени красноты
+  gl_FragColor = vec4(lit * vAT + vAL, 1.0); // даль - по вершинам (atmoVert)
   #include <tonemapping_fragment>
   #include <encodings_fragment>
 }` });
     stencil(m, 1); const mesh = new THREE.Mesh(geos[l ? 1 : 0], m); mesh.frustumCulled = false; mesh.renderOrder = l; group.add(mesh); meshes.push(mesh);
     const wm = new THREE.ShaderMaterial({ uniforms: u, transparent: false, vertexShader: `${COMMON(W)}
-varying vec3 vP; varying float vWet;
-void main() { float mo; vec2 p = ringXZ(position, mo); float w = wAt(p), h = hAt(p); vWet = w - h; vP = vec3(p.x, w > -500.0 ? w : h - 200.0, p.y); /* сухо - глубоко под землёй: пиксели отсекает глубина до шейдера */ gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }`,
+uniform vec3 uCam; varying vec3 vP; varying float vWet; varying vec3 vAT, vAL;
+${ATMO_GLSL}
+void main() { float mo; vec2 p = ringXZ(position, mo); float w = wAt(p), h = hAt(p); vWet = w - h; vP = vec3(p.x, w > -500.0 ? w : h - 200.0, p.y); /* сухо - глубоко под землёй: пиксели отсекает глубина до шейдера */ atmoVert(vP, uCam, vAT, vAL); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }`,
       fragmentShader: `${COMMON(W)}
-uniform vec3 uCam; varying vec3 vP; varying float vWet;
+uniform vec3 uCam; varying vec3 vP; varying float vWet; varying vec3 vAT, vAL;
 ${ATMO_GLSL}
 void main() {
   float wet = vP.y - hAt(vP.xz); if (wet < 0.05) discard; // кромка - по карте высот в каждом пикселе (уровень плоский из вершины), не по углам крупных клеток
@@ -226,7 +228,7 @@ void main() {
   vec3 r = reflect(-v, vec3(0.0, 1.0, 0.0)); float sp = pow(max(dot(r, uSun), 0.0), 220.0) * 6.0;
   vec3 deep = mix(vec3(0.004, 0.02, 0.03), vec3(0.01, 0.045, 0.05), smoothstep(8.0, 0.5, wet)) * (uSunL * max(uSun.y, 0.0) + uAmb); // толща воды под светом
   vec3 col = mix(deep, skyRad(r, vP.y), fr) + sp * uSunL; // отражение - то же небо
-  gl_FragColor = vec4(atmoApply(col, vP, uCam), 1.0);
+  gl_FragColor = vec4(col * vAT + vAL, 1.0);
   #include <tonemapping_fragment>
   #include <encodings_fragment>
 }` });
