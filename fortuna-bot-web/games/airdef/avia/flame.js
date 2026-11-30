@@ -39,7 +39,7 @@ void main() {
 const DVS = `uniform vec3 uCam; varying float vV; varying vec2 vP;
 void main() { vec3 o = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz, ax = normalize(mat3(modelMatrix) * vec3(0.0, 0.0, 1.0)); vV = max(0.0, dot(ax, normalize(uCam - o))); vP = position.xy;
   gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }`;
-const DFS = `uniform float uAB, uThr, uLight, uT, uSeed; varying float vV; varying vec2 vP;
+const DFS = `uniform float uAB, uThr, uLight, uT, uSeed, uFill; varying float vV; varying vec2 vP;
 float hh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7)) + uSeed) * 43758.5453); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1.0, 0.0)), f.x), mix(hh(i + vec2(0.0, 1.0)), hh(i + vec2(1.0, 1.0)), f.x), f.y); }
 void main() { /* срез на форсаже - кипящий оранжево-жёлтый огонь (ролики Mark), по нижней кромке - яркие точки; без форсажа - тёмно-красное нутро */
@@ -47,7 +47,9 @@ void main() { /* срез на форсаже - кипящий оранжево-
   float boil = vn(vP * 9.0 + vec2(uT * 1.7, -uT * 2.3)) * 0.6 + vn(vP * 23.0 - uT * 3.1) * 0.4;
   float rim = smoothstep(0.75, 0.95, r) * smoothstep(0.0, -0.4, vP.y / max(length(vP), 1e-3)) * step(0.82, vn(vec2(atan(vP.y, vP.x) * 6.0, uT * 4.0)));
   vec3 hot = mix(vec3(1.0, 0.45, 0.1), vec3(1.0, 0.82, 0.45), boil) * 1.5 + vec3(1.0, 0.9, 0.6) * rim * 2.0;
-  vec3 c = mix(vec3(0.6, 0.16, 0.04) * 0.35 * uThr, hot, uAB) * (1.0 - r * r * 0.6) * smoothstep(0.15, 0.6, vV) / uLight;
+  /* розжиг (Mark): огонь заливает срез от ободка к центру, неровным фронтом - не весь сразу */
+  float front = 1.0 - uFill, fill = smoothstep(front - 0.1, front + 0.06, r + (boil - 0.5) * 0.25);
+  vec3 c = mix(vec3(0.6, 0.16, 0.04) * 0.35 * uThr, hot, uAB * fill) * (1.0 - r * r * 0.6) * smoothstep(0.15, 0.6, vV) / uLight;
   gl_FragColor = vec4(c, clamp(max(c.r, c.g), 0.0, 1.0)); }`;
 
 const QG = (() => { const g = new THREE.BufferGeometry(), P = [], I = [], N = 24; // лента: x -1…1 поперёк, y 0…1 вдоль
@@ -59,7 +61,7 @@ export function sceneLight(U) { const s = U.uSunL.value, a = U.uAmb.value, sun =
 
 // root - модель самолёта; nozzles - точки сопел (оси модели, срез), nr - радиус среза, м
 export function createFlames(root, nozzles, nr, U0) {
-  const U = { uCam: U0.uCam, uT: { value: 0 }, uAB: { value: 0 }, uGrow: { value: 0 }, uThr: { value: 0 }, uLight: { value: 1 }, uSeed: { value: Math.random() * 100 }, uLen: { value: nr * 14 }, uR: { value: nr } };
+  const U = { uCam: U0.uCam, uT: { value: 0 }, uAB: { value: 0 }, uGrow: { value: 0 }, uFill: { value: 0 }, uThr: { value: 0 }, uLight: { value: 1 }, uSeed: { value: Math.random() * 100 }, uLen: { value: nr * 14 }, uR: { value: nr } };
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const dmat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: DVS, fragmentShader: DFS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const items = [];
@@ -68,12 +70,12 @@ export function createFlames(root, nozzles, nr, U0) {
     const d = new THREE.Mesh(new THREE.CircleGeometry(nr * 0.95, 20), dmat); d.position.copy(n).add(new THREE.Vector3(0, 0, -0.05)); d.frustumCulled = false; d.renderOrder = 269; root.add(d);
     items.push(m, d);
   }
-  let ab = 0, grow = 0;
+  let ab = 0, grow = 0, fill = 0;
   return {
     // thr 0…1, ab - форсаж, light - яркость сцены (≈ 1 днём, меньше в сумерках и грозу), dt - с
     update(dt, thr, abOn, light) {
       /* розжиг (ролики Mark): нутро сопла разгорается за ~0,3 с, струя выдвигается назад за ~1 с; гаснет быстрее */
-      ab += ((abOn ? 1 : 0) - ab) * Math.min(1, dt * (abOn ? 6 : 8)); grow += ((abOn ? 1 : 0) - grow) * Math.min(1, dt * (abOn ? 1.6 : 5));
+      ab += ((abOn ? 1 : 0) - ab) * Math.min(1, dt * (abOn ? 6 : 8)); fill = abOn ? Math.min(1.2, fill + dt * 2.4) : Math.max(0, fill - dt * 4); U.uFill.value = fill; /* заливка среза от ободка ~0,5 с */ grow += ((abOn ? 1 : 0) - grow) * Math.min(1, dt * (abOn ? 1.6 : 5));
       U.uT.value += dt; U.uAB.value = ab; U.uGrow.value = Math.max(grow, 0.08); U.uThr.value = thr; U.uLight.value = Math.max(0.35, light);
       U.uLen.value = nr * 18; for (const it of items) it.visible = thr > 0.05 || ab > 0.02;
     },

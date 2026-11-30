@@ -12,7 +12,7 @@ import { flightModel, SPECS } from '../sim/flight.js?v=20261130a';
 import { planeModel, wantModel, modelLoaded, planeMeta } from '../models.js?v=20261130a';
 import { initDamage, hitZones, burnRate, dmgBrief } from '../sim/damage.js?v=20261130a';
 import { planeDamageVis, updateDebris } from '../plane-damage.js?v=20261130a';
-import { createFlames, sceneLight } from './flame.js?v=20261201n4';
+import { createFlames, sceneLight } from './flame.js?v=20261201n5';
 
 const EVN = { consL: 'оторвало левую консоль', consR: 'оторвало правую консоль', tailL: 'повреждён хвост', tailR: 'повреждён хвост', tailAll: 'оторвало хвост', fire: 'ПОЖАР' };
 const NEG_Z = new THREE.Vector3(0, 0, -1), KM = (m) => `${(m / 1000).toFixed(m < 10000 ? 1 : 0).replace('.', ',')} км`;
