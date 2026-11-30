@@ -225,13 +225,13 @@ void main() {
   col = pow(col, vec3(2.2)); // палитра задана в цветах экрана, свет считается линейно
   { // лес дальше живых деревьев (forest.js, ~2 км): рисунок крон из шума - пятна размером с крону (7 и 3 м), гаснет, когда ячейка мельче пикселя
     float fw = (1.0 - step(4.5, c)) * step(3.5, c), cv = 1.0 - smoothstep(1.5, 4.0, max(length(gx), length(gy)) / 3.0);
-    fw *= 1.0 - 0.45 * (1.0 - smoothstep(330.0, 420.0, distance(vP, uCam))); /* под живыми деревьями (forest.js, до ~400 м) земля в тени крон */ col *= mix(1.0, 0.7, step(3.5, c) * (1.0 - step(4.5, c)) * (1.0 - smoothstep(330.0, 420.0, distance(vP, uCam))));
+    fw *= 1.0 - 0.45 * (1.0 - smoothstep(1250.0, 1500.0, distance(vP, uCam))); /* под живыми деревьями (forest.js, до 1,5 км) земля в тени крон */ col *= mix(1.0, 0.7, step(3.5, c) * (1.0 - step(4.5, c)) * (1.0 - smoothstep(1250.0, 1500.0, distance(vP, uCam))));
     fw *= 1.0 - clr;
     if (fw * cv > 0.01) { /* полог: купола крон (tCan), свет и тень - разница высоты купола к солнцу (сдвиг ~2 м): объём без геометрии */
       float kc = 1.0 / 256.0; vec2 so = normalize(uSun.xz + vec2(1e-4)) * 2.0;
       vec2 ch = textureGrad(tCan, p * kc, gx * kc, gy * kc).rg; float cs = textureGrad(tCan, (p + so) * kc, gx * kc, gy * kc).r;
       float lit = clamp(0.85 + (ch.x - cs) * 2.2 / max(uSun.y + 0.25, 0.3), 0.35, 1.45); /* сторона к солнцу светлее, от солнца и просветы - в тени */
-      col *= mix(1.0, (0.35 + 0.8 * ch.x) * (0.8 + 0.4 * ch.y) * lit, fw * cv); }
+      col *= mix(1.0, mix(0.75, (0.35 + 0.8 * ch.x) * (0.8 + 0.4 * ch.y) * lit, 0.45), fw * cv); } /* за 1,5 км - приглушённо: только намёк на кроны */
   }
   if (uDet > 0.5 && kFar < 0.999) { // детальные текстуры (класс + скала на крутизне); вдали их уже не видно
     vec3 r; vec2 nd;
