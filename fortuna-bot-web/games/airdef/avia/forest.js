@@ -29,8 +29,8 @@ export function createForest(terrU, tA, tN, { rings = [[13.5, 90, 1.0, 0], [38, 
     const U = { ...terrU, tA: { value: tA }, tN: { value: tN }, uSp: { value: SP.map(([R, cy, H]) => new THREE.Vector4(R / H, cy / H, 0, 0)) },
       uGC: { value: new THREE.Vector2() }, uStep: { value: S }, uHk: { value: hk }, uRin: { value: rIn }, uRout: { value: S * N / 2 }, uInv: { value: rIn > 0 ? 1 : 0 } };
     const m = new THREE.ShaderMaterial({ uniforms: U, defines: { FDBG }, vertexShader: `
-uniform sampler2D tH, tC, tNoise; uniform float uHalf, uN, uStep, uHk, uRin, uRout; uniform vec2 uGC; uniform vec4 uSp[8]; uniform vec3 uCam;
-attribute vec2 aCell; varying vec2 vUv, vG0, vG1, vF; varying float vSp, vFade, vTone, vVy, vBack; varying vec3 vAT, vAL, vSunC;
+uniform sampler2D tH, tC, tNoise, tSat; uniform float uHalf, uN, uStep, uHk, uRin, uRout, uSat; uniform vec2 uGC; uniform vec4 uSp[8]; uniform vec3 uCam;
+attribute vec2 aCell; varying vec2 vUv, vG0, vG1, vF; varying float vSp, vFade, vTone, vVy, vBack; varying vec3 vAT, vAL, vSunC, vSatK;
 ${ATMO_GLSL}
 ${CLOUD_GLSL}
 vec2 wuv(vec2 p) { return (p + uHalf) / (2.0 * uHalf) * (uN - 1.0) / uN + 0.5 / uN; }
@@ -66,13 +66,15 @@ void main() {
   vec2 gg = (o * 0.5 + 0.5) * 6.0 - 0.5; vG0 = clamp(floor(gg), 0.0, 5.0); vG1 = min(vG0 + 1.0, 5.0); vF = clamp(gg - vG0, 0.0, 1.0);
   vec3 up = vec3(0.0, 1.0, 0.0) - Vl * Vl.y; up = dot(up, up) < 1e-6 ? vec3(0.0, 0.0, -1.0) : normalize(up);
   vec3 rt = normalize(cross(up, Vl)); up = cross(Vl, rt);
+  { vec2 sq = (base + uHalf) / (2.0 * uHalf); sq = 1.0 - abs(mod(sq, 2.0) - 1.0); vec3 sc = pow(textureLod(tSat, sq, 1.0).rgb, vec3(2.2)); /* реальная местность: оттенок кроны - по цвету леса на снимке в этой точке (выгоревший Прованс - оливковый, сосняк - тёмный) */
+    vSatK = mix(vec3(1.0), clamp(pow(sc / vec3(0.08, 0.105, 0.05), vec3(0.85)), vec3(0.35), vec3(1.5)), uSat * 0.9); }
   vUv = position.xy + 0.5; vTone = r.y; vVy = Vl.y; vBack = pow(max(dot(-V, uSun), 0.0), 4.0); // против солнца - просвечивание листвы
   vec3 wp = ctr + (rt * position.x + up * position.y) * 2.0 * R;
   atmoVert(wp, uCam, vAT, vAL); vSunC = sunAt(wp.y) * (1.0 - cloudShadow(ctr, uSun));
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`,
       fragmentShader: `
-uniform sampler2D tA, tN; uniform vec3 uSun, uAmb; uniform float uInv, uRin; varying vec2 vUv, vG0, vG1, vF; varying float vSp, vFade, vTone, vVy, vBack; varying vec3 vAT, vAL, vSunC;
+uniform sampler2D tA, tN; uniform vec3 uSun, uAmb; uniform float uInv, uRin; varying vec2 vUv, vG0, vG1, vF; varying float vSp, vFade, vTone, vVy, vBack; varying vec3 vAT, vAL, vSunC, vSatK;
 vec2 at(vec2 c) { float s = floor(vSp + 0.5); vec2 o = vec2(mod(s, 4.0), floor(s / 4.0)) * 6.0; vec2 q = (o + c + clamp(vUv, 0.01, 0.99)) / vec2(24.0, 12.0); return vec2(q.x, 1.0 - q.y); }
 void main() {
   float hd = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
@@ -96,7 +98,7 @@ void main() {
   vec3 alb = min(pow(A.rgb / max(A.a, 0.05), vec3(2.2)), vec3(0.3));
   if (abs(vSp - 4.0) < 0.5) alb *= vec3(0.6, 0.72, 0.62); // поправка тона листвы - как в игре (city-render.js treeImpMat, LEAF_TONE)
   { float ll = dot(alb, vec3(0.3, 0.59, 0.11)); alb = mix(vec3(ll) * vec3(1.0, 1.0, 0.82), alb, 0.74) / (1.0 + 5.5 * ll); }
-  alb *= (0.8 + 0.4 * vTone) * vec3(0.42, 0.47, 0.38); // калибровка атласа под наш свет
+  alb *= (0.8 + 0.4 * vTone) * vec3(0.42, 0.47, 0.38) * vSatK; // калибровка атласа под наш свет; vSatK - тон по снимку (реальная местность)
   vec3 nl = normalize(Nn.rgb / max(A.a, 0.05) * 2.0 - 1.0); float ao = clamp(Nn.a / max(A.a, 0.05), 0.0, 1.0);
   vec3 n = normalize(mix(nl, vec3(0.0, 1.0, 0.0), 0.3 + lk * 0.4));
   float sh = mix(1.0, mix(0.5, 1.0, smoothstep(0.1, 0.7, vUv.y)), 1.0 - vVy); // сбоку низ кроны - в тени соседей и своей

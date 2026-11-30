@@ -2,11 +2,11 @@
 // ПК: мышь - обзор (зажать), WASD - полёт, R/F - вверх/вниз, Shift - быстрее, колесо - скорость. Телефон: облёт сам, касание с протяжкой - обзор.
 // Параметры: ?auto=1 облёт, ?pr=1.5 плотность пикселей, ?aa=0 без MSAA, ?lv=9 колец, ?G=64 клеток, ?s0=16 шаг, ?spd=250 м/с.
 /* global THREE */
-import { worldTextures, createTerrain, heightFn, setDetail, setWaves } from './terrain.js?v=20261201t3';
-import { ktxInit, ktxLoad } from '../ktx.js?v=20261130a';
+import { worldTextures, createTerrain, heightFn, setDetail, setWaves, setSat } from './terrain.js?v=20261201r3';
+import { ktxInit, ktxLoad, ktxLoadUrl } from '../ktx.js?v=20261130a';
 import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261201r3';
 import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201f1';
-import { createForest } from './forest.js?v=20261201w1';
+import { createForest } from './forest.js?v=20261201r3';
 import { createAirbase } from './airbase.js?v=20261201k2';
 import { createPlane } from './plane.js?v=20261201p5';
 import { createWeather } from './weather.js?v=20261201s1';
@@ -28,11 +28,12 @@ async function load(url, onp) {
 }
 
 const t0 = performance.now();
-const W = await (await fetch('world/world.json')).json();
+const WD = (new URLSearchParams(location.search).get('world') || '') === 'provence' ? 'world-provence/' : 'world/'; /* ?world=provence - реальная местность (tools/avia/world-real.py) */
+const W = await (await fetch(WD + 'world.json')).json();
 const prog = { h: 0, w: 0, c: 0 }, total = W.n * W.n * 5;
 const show = () => { hud.textContent = `загрузка мира… ${Math.round((prog.h + prog.w + prog.c) / total * 100)} %`; };
 const [hb, wb, cb] = await Promise.all([
-  load('world/height.bin', (g) => { prog.h = g; show(); }), load('world/water.bin', (g) => { prog.w = g; show(); }), load('world/cover.bin', (g) => { prog.c = g; show(); })]);
+  load(WD + 'height.bin', (g) => { prog.h = g; show(); }), load(WD + 'water.bin', (g) => { prog.w = g; show(); }), load(WD + 'cover.bin', (g) => { prog.c = g; show(); })]);
 const tLoad = performance.now() - t0;
 // файлы с заголовком? world-bake пишет ровно n² значений (возможен небольшой заголовок - берём хвост)
 const hU16 = new Uint16Array(hb, hb.byteLength - W.n * W.n * 2), wU16 = new Uint16Array(wb, wb.byteLength - W.n * W.n * 2), cU8 = new Uint8Array(cb, cb.byteLength - W.n * W.n);
@@ -70,6 +71,7 @@ const terr = createTerrain(W, T, { levels: num('lv', 9), G: num('G', 64), s0: nu
 applyAtmo();
 document.getElementById('bAtmo').onclick = () => { const k = Object.keys(ATMO_PRESETS); atmoKey = k[(k.indexOf(atmoKey) + 1) % k.length]; applyAtmo(); };
 scene.add(terr.group);
+if (WD !== 'world/') { ktxInit(renderer); ktxLoadUrl(new URL(WD + `colour_${num('sat', 4096)}.ktx2`, location.href).href).then((t) => { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; setSat(terr, t); }).catch((e) => console.warn('цвет со спутника не загрузился:', e.message)); } /* реальная местность: цвет со спутника (KTX2, строка 0 - север) */
 // детальные текстуры: атласы «Авиа: лето» по CC0-сканам (av_n - вблизи, av_f - с высоты, 16 классов); телефон - 'lo', ПК - 'hi'; ?det=0 - без них
 let tDet = 0;
 if (num('det', 1) > 0) {

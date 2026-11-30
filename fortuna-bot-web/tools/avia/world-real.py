@@ -1,0 +1,206 @@
+# «Авиа бой»: мир по реальной местности (Mark 2026-11-30: «первый путь» - Прованс). Квадрат 192 × 192 км вокруг (5,45° в. д., 43,65° с. ш.),
+# поперечная проекция Меркатора с центром в середине: x - на восток, z - на юг (как в world-bake.js), метры.
+# Источники (лицензии - в world.json → credits):
+#   рельеф - SRTM через AWS Terrain Tiles (skadi), ~30 м;
+#   классы покрытия - ESA WorldCover 10 m 2021 v200 (CC BY 4.0);
+#   цвет - своя безоблачная мозаика из снимков Copernicus Sentinel-2 L2A лета 2023-2024 (TCI), медиана по датам, облака по маске SCL.
+# Пишет games/airdef/avia/world-provence/: height.bin, water.bin, cover.bin (формат world-bake.js), colour_<S>.png, world.json, preview.png
+#   /usr/bin/python3 tools/avia/world-real.py dem|cover|colour [S=4096]|all   (данные кэшируются в ~/Downloads/Воздушное превосходство/Мир Прованс)
+import sys, os, gzip, json, math, time
+import numpy as np
+import rasterio
+from rasterio.warp import reproject, Resampling
+from rasterio.transform import Affine
+from rasterio.crs import CRS
+
+LAT0, LON0, HALF, PLAY, N = 43.65, 5.45, 96000.0, 64000.0, 3073
+ST = 2 * HALF / (N - 1)
+CRS_W = CRS.from_proj4(f'+proj=tmerc +lat_0={LAT0} +lon_0={LON0} +k=1 +x_0=0 +y_0=0 +ellps=WGS84 +units=m +no_defs')
+SRC = os.path.expanduser('~/Downloads/Воздушное превосходство/Мир Прованс')
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../games/airdef/avia/world-provence')
+os.makedirs(OUT, exist_ok=True)
+T_NODE = Affine(ST, 0, -HALF - ST / 2, 0, -ST, HALF + ST / 2)  # узлы сетки N × N: строка 0 - север (z = -HALF), столбец 0 - запад
+t0 = time.time()
+def log(s): print(f'{time.time() - t0:6.1f} с  {s}', flush=True)
+
+# аэродромы сторон (реальные авиабазы, по диагонали ~140 км): запад - Оранж-Каритá (BA 115), восток - Кюэр-Пьеррефё (авиабаза ВМС у Тулона)
+AIRS_LL = [{'side': 'west', 'lon': 4.8667, 'lat': 44.1403, 'name': 'Оранж'}, {'side': 'east', 'lon': 6.1286, 'lat': 43.2470, 'name': 'Кюэр-Пьеррефё'}]
+
+
+def to_xz(lon, lat):
+    from rasterio.warp import transform
+    xs, ys = transform(CRS.from_epsg(4326), CRS_W, [lon], [lat])
+    return xs[0], -ys[0]
+
+
+def dem():
+    """SRTM (skadi HGT 1″) → высоты в узлах сетки, бикубика"""
+    tiles = []
+    for la in (42, 43, 44):
+        for lo in (4, 5, 6):
+            raw = gzip.open(f'{SRC}/dem/N{la}E{lo:03d}.hgt.gz').read(); s = int(math.isqrt(len(raw) // 2))
+            a = np.frombuffer(raw, '>i2').reshape(s, s).astype(np.float32); a[a < -1000] = np.nan
+            tiles.append((a, Affine(1 / (s - 1), 0, lo - 0.5 / (s - 1), 0, -1 / (s - 1), la + 1 + 0.5 / (s - 1))))
+    H = np.full((N, N), np.nan, np.float32)
+    for a, tr in tiles:
+        d = np.full((N, N), np.nan, np.float32)
+        reproject(a, d, src_transform=tr, src_crs=CRS.from_epsg(4326), dst_transform=T_NODE, dst_crs=CRS_W, resampling=Resampling.cubic, src_nodata=np.nan, dst_nodata=np.nan)
+        m = np.isnan(H) & ~np.isnan(d); H[m] = d[m]
+    H = np.maximum(np.nan_to_num(H, nan=0.0), -3.0); log(f'рельеф: {H.min():.0f}…{H.max():.0f} м')
+    return H
+
+
+WC = {10: 'лес', 20: 'кустарник', 30: 'луг', 40: 'поле', 50: 'застройка', 60: 'голая земля', 70: 'снег', 80: 'вода', 90: 'болото', 95: 'мангры', 100: 'мох'}
+
+
+def cover_raw():
+    """WorldCover 10 м → доли классов в клетке сетки (62,5 м): для каждого класса - средняя доля (resampling average по маске)"""
+    files = [f'{SRC}/wc/ESA_WorldCover_10m_2021_v200_{t}_Map.tif' for t in ('N42E003', 'N42E006')]
+    frac = {}
+    for k in WC:
+        acc = np.zeros((N, N), np.float32)
+        for f in files:
+            with rasterio.open(f) as s:
+                a = (s.read(1, out_shape=(s.height // 2, s.width // 2), resampling=Resampling.nearest) == k).astype(np.float32)  # 20 м достаточно
+                tr = s.transform * Affine.scale(2)
+                d = np.full((N, N), np.nan, np.float32)
+                reproject(a, d, src_transform=tr, src_crs=s.crs, dst_transform=T_NODE, dst_crs=CRS_W, resampling=Resampling.average, dst_nodata=np.nan)
+                m = ~np.isnan(d); acc[m] = np.maximum(acc[m], d[m])
+        frac[k] = acc; log(f'  класс {WC[k]}: {acc.mean() * 100:.1f} %')
+    return frac
+
+
+def cover(H):
+    """классы стенда: 0 море, 1 пресная вода, 2 песок/галька, 3 поле/луг, 4 лес, 5 скалы, 6 снег, 7 болото, 8 аэродром, 9 застройка, 10 кустарник (гарига),
+    11 пашня/посевы; уровень воды; поле fld - доля посевов (для плиток полей)"""
+    fr = cover_raw()
+    keys = list(WC); stack = np.stack([fr[k] for k in keys]); top = np.array(keys)[stack.argmax(0)]
+    nodata = stack.sum(0) < 0.2  # за краем данных WorldCover (открытое море)
+    water = (fr[80] > 0.45) | (nodata & (H < 5))
+    # море - вода, связанная с краем карты на юге и на уровне ~0 (SRTM над морем = 0); остальное - пресная (озёра, Рона, водохранилища)
+    from scipy import ndimage
+    lab, nl = ndimage.label(water & (H < 3.0)); sea_ids = set(np.unique(lab[-1, :])) | set(np.unique(lab[:, -1])) | set(np.unique(lab[:, 0])); sea_ids.discard(0)
+    big = np.bincount(lab.ravel()); sea_ids |= {i for i in range(1, nl + 1) if big[i] > 20000}
+    sea = np.isin(lab, list(sea_ids))
+    C = np.full((N, N), 3, np.uint8)
+    C[top == 10] = 4; C[top == 20] = 10; C[top == 40] = 11; C[top == 50] = 9; C[top == 90] = 7; C[top == 70] = 6
+    C[(top == 60) & (H > 150)] = 5; C[(top == 60) & (H <= 150)] = 2
+    C[water] = 1; C[sea] = 0
+    # пляж: суша у моря ниже 4 м и голая/луг - песок
+    near_sea = ndimage.binary_dilation(sea, iterations=2) & ~sea & (H < 4) & np.isin(top, [30, 60, 100]); C[near_sea] = 2
+    # уровень воды: море 0; пресная - медиана высоты по связной области (озеро ровное), реки - сглаженная высота
+    Wl = np.zeros((N, N), np.float32) - 1000; Wl[sea] = 0.0
+    fl, nf = ndimage.label(water & ~sea); Hs = ndimage.uniform_filter(H, 3)
+    if nf:
+        med = ndimage.median(H, fl, index=np.arange(1, nf + 1)); sz = np.bincount(fl.ravel())[1:]
+        sl = ndimage.find_objects(fl)
+        for i in range(nf):
+            if sl[i] is None: continue
+            m = np.zeros((N, N), bool); m[sl[i]] = fl[sl[i]] == i + 1
+            Wl[m] = med[i] if sz[i] > 400 else Hs[m]  # большие - ровное зеркало, малые (реки) - по рельефу
+    Hf = H.copy(); dd = ndimage.distance_transform_edt(sea) * ST; Hf[sea] = -2.0 - 60.0 * np.clip(dd[sea] / 6000, 0, 1) ** 0.7  # дно: плавно от берега до 60 м (шум SRTM над морем - мимо)
+    m = water & ~sea; Hf[m] = np.minimum(Hf[m], Wl[m] - 2.5)
+    log(f'покрытие: море {sea.mean() * 100:.1f} %, пресная {(water & ~sea).mean() * 100:.2f} %')
+    return C, Wl, Hf, fr
+
+
+def airfields(H, C):
+    out = []
+    for a in AIRS_LL:
+        x, z = to_xz(a['lon'], a['lat']); i, j = int(round((x + HALF) / ST)), int(round((z + HALF) / ST))
+        w, d = 7000, 3200; ri, rj = int(w / 2 / ST) + 8, int(d / 2 / ST) + 8
+        blk = H[j - rj:j + rj, i - ri:i + ri]; h = float(np.median(blk))
+        # площадка: ровно h, плавный откос 600 м вокруг
+        jj, ii = np.mgrid[0:N, 0:N]; dx = np.maximum(0, np.abs((ii - i) * ST) - w / 2); dz = np.maximum(0, np.abs((jj - j) * ST) - d / 2)
+        t = np.clip(np.hypot(dx, dz) / 600, 0, 1); t = t * t * (3 - 2 * t); H[:] = H * t + h * (1 - t)
+        C[(dx == 0) & (dz == 0)] = 8
+        out.append({'side': a['side'], 'name': a['name'], 'x': round(x), 'z': round(z), 'w': w, 'd': d, 'h': round(h, 1)})
+        log(f'аэродром {a["name"]}: x {x:.0f}, z {z:.0f}, h {h:.0f}')
+    return out
+
+
+def colour(S):
+    """безоблачная мозаика Sentinel-2: на каждую клетку MGRS - до 4 летних снимков с облачностью < 1 %, обзор 20 м (overview 1) → сетка S × S;
+    медиана по датам (облака/тени по SCL - мимо), клетки сшиваются с растушёвкой к краю. В PNG - sRGB-альбедо: (отражение)^(1/2,2)"""
+    import urllib.request
+    from PIL import Image
+    from scipy import ndimage
+    items = []
+    url = 'https://earth-search.aws.element84.com/v1/search'
+    body = {'collections': ['sentinel-2-l2a'], 'bbox': [4.2, 42.75, 6.7, 44.55], 'datetime': '2023-06-15T00:00:00Z/2024-09-10T23:59:59Z', 'query': {'eo:cloud_cover': {'lt': 1.5}}, 'limit': 200}
+    while True:
+        req = urllib.request.Request(url, json.dumps(body).encode(), {'Content-Type': 'application/json'})
+        d = json.load(urllib.request.urlopen(req)); items += d['features']
+        nx = [l for l in d.get('links', []) if l.get('rel') == 'next']
+        if not nx or len(d['features']) == 0: break
+        body = nx[0].get('body', body)
+    by = {}
+    for it in items:
+        p = it['properties']; m = int(p['datetime'][5:7]); day = int(p['datetime'][8:10])
+        if not ((m == 6 and day >= 15) or m in (7, 8) or (m == 9 and day <= 10)): continue
+        if p.get('s2:nodata_pixel_percentage', 0) > 40: continue
+        by.setdefault(p['grid:code'] if 'grid:code' in p else it['id'].split('_')[1], []).append(it)
+    log(f'снимков: {len(items)}, клеток MGRS: {len(by)}')
+    TS = Affine(2 * HALF / S, 0, -HALF, 0, -2 * HALF / S, HALF)
+    acc = np.zeros((S, S, 3), np.float32); wsum = np.zeros((S, S), np.float32)
+    env = rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR', CPL_VSIL_CURL_ALLOWED_EXTENSIONS='.tif', GDAL_HTTP_MULTIRANGE='YES', VSI_CACHE='TRUE')
+    with env:
+        for code, its in sorted(by.items()):
+            its = sorted(its, key=lambda x: x['properties']['eo:cloud_cover'])[:4]
+            stack, valid = [], []
+            for it in its:
+                v = it['assets']['visual']['href']; scl = it['assets']['scl']['href']
+                rgb = np.zeros((3, S, S), np.float32); ok = np.zeros((S, S), np.float32)
+                with rasterio.open(v, overview_level=0) as s:  # обзор 20 м
+                    src = s.read().astype(np.float32)
+                    for b in range(3):
+                        reproject(src[b], rgb[b], src_transform=s.transform, src_crs=s.crs, dst_transform=TS, dst_crs=CRS_W, resampling=Resampling.bilinear, src_nodata=0, dst_nodata=0)
+                with rasterio.open(scl) as s:
+                    sc = s.read(1); good = (~np.isin(sc, [0, 1, 3, 8, 9, 10])).astype(np.float32)
+                    reproject(good, ok, src_transform=s.transform, src_crs=s.crs, dst_transform=TS, dst_crs=CRS_W, resampling=Resampling.nearest, dst_nodata=0)
+                ok *= (rgb.min(0) > 0)
+                if ok.sum() < 1000: continue
+                rgb[:, ok < 0.5] = np.nan; stack.append(rgb); valid.append(ok)
+                log(f'  {it["id"]}: облачность {it["properties"]["eo:cloud_cover"]:.2f} %, пикселей {int(ok.sum())}')
+            if not stack: continue
+            med = np.nanmedian(np.stack(stack), axis=0)  # 3 × S × S
+            have = ~np.isnan(med[0])
+            # растушёвка: вес растёт от края покрытия клетки на ~3 км
+            dist = ndimage.distance_transform_edt(have) * (2 * HALF / S); w = np.clip(dist / 3000, 0, 1) ** 2 * have
+            for b in range(3): acc[..., b] += np.nan_to_num(med[b]) * w
+            wsum += w; del stack
+            log(f'клетка {code}: снимков {len(valid)}')
+    m = wsum > 1e-4; col = np.zeros_like(acc); col[m] = acc[m] / wsum[m][:, None]
+    # TCI: отражение 0…0,2 → 0…255 линейно (ESA); альбедо в sRGB для палитры шейдера
+    refl = col / 255 * 0.2; srgb = np.clip(refl, 0, 1) ** (1 / 2.2)
+    srgb[~m] = (0.3, 0.32, 0.25)
+    Image.fromarray((srgb * 255 + 0.5).astype(np.uint8)).save(f'{OUT}/colour_{S}.png'); log(f'цвет: colour_{S}.png, покрыто {m.mean() * 100:.1f} %')
+
+
+def write(H, Wl, C, airs, fr):
+    u16 = np.clip(np.round((H + 500) * 10), 0, 65535).astype('<u2'); u16.tofile(f'{OUT}/height.bin')
+    wq = np.where(Wl > -999, np.round((Wl + 500) * 10), 0).clip(0, 65535).astype('<u2'); wq.tofile(f'{OUT}/water.bin')
+    C.astype(np.uint8).tofile(f'{OUT}/cover.bin')
+    fld = np.clip(fr[40] * 255, 0, 255).astype(np.uint8); fld.tofile(f'{OUT}/crop.bin')
+    json.dump({'n': N, 'half': HALF, 'play': PLAY, 'step': ST, 'enc': '(h+500)*10 u16', 'water': 'water.bin: (уровень+500)*10 u16, 0 - нет',
+               'cover': 'cover.bin u8: 0 море, 1 пресная вода, 2 песок, 3 луг, 4 лес, 5 скалы, 6 снег, 7 болото, 8 аэродром, 9 застройка, 10 кустарник, 11 поле',
+               'crop': 'crop.bin u8: доля посевов в клетке ×255', 'colour': 'colour_<S>.png: sRGB-альбедо со спутника, строка 0 - север',
+               'seaY': 0, 'airs': airs, 'place': 'Прованс', 'proj': CRS_W.to_proj4(), 'hmin': float(H.min()), 'hmax': float(H.max()),
+               'credits': ['Рельеф: SRTM (NASA/USGS, общественное достояние) через AWS Terrain Tiles (Mapzen); в Европе частично EU-DEM (Copernicus)',
+                           'Классы покрытия: ESA WorldCover 10 m 2021 v200, © ESA WorldCover project / Contains modified Copernicus Sentinel data (2021), CC BY 4.0',
+                           'Цвет: Contains modified Copernicus Sentinel data (2023-2024), Sentinel-2 L2A через Earth Search (Element 84)']},
+              open(f'{OUT}/world.json', 'w'), ensure_ascii=False, indent=1)
+    # превью: затенённый рельеф + вода
+    from PIL import Image
+    gx, gz = np.gradient(H, ST); sh = np.clip(0.75 + (-gx * 0.6 + gz * 0.6) * 1.5, 0.3, 1.3)
+    pal = np.array([[30, 60, 110], [50, 90, 140], [200, 190, 150], [150, 160, 90], [50, 90, 45], [140, 130, 120], [240, 240, 245], [90, 110, 80], [170, 170, 170], [150, 120, 110], [120, 125, 80], [190, 170, 100]], np.float32)
+    img = (pal[C] * sh[..., None]).clip(0, 255).astype(np.uint8); Image.fromarray(img[::3, ::3]).save(f'{OUT}/preview.png')
+    log('файлы записаны')
+
+
+if __name__ == '__main__':
+    what = sys.argv[1] if len(sys.argv) > 1 else 'all'
+    if what in ('dem', 'cover', 'all'):
+        H = dem(); C, Wl, H, fr = cover(H); airs = airfields(H, C); write(H, Wl, C, airs, fr)
+    if what in ('colour', 'all'):
+        colour(int(sys.argv[2]) if len(sys.argv) > 2 else 4096)

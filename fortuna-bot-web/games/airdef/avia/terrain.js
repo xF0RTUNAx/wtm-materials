@@ -19,8 +19,8 @@ export function worldTextures(W, hU16, wU16, cU8) {
   const n = W.n, h = new Uint16Array(n * n), w = new Uint16Array(n * n);
   // уровень воды продлён на 3 клетки под сушу (уровнем соседней воды): между клетками нет провала к -1000, линию берега даёт сам рельеф
   let lv = new Float32Array(n * n); for (let q = 0; q < n * n; q++) lv[q] = wU16[q] ? wU16[q] / 10 - 500 : -1000;
-  for (let it = 0; it < 3; it++) { const nx = lv.slice();
-    for (let j = 1; j < n - 1; j++) for (let i = 1, q = j * n + 1; i < n - 1; i++, q++) if (lv[q] < -500) { const m = Math.max(lv[q - 1], lv[q + 1], lv[q - n], lv[q + n]); if (m > -500) nx[q] = m; }
+  for (let it = 0; it < 12; it++) { const nx = lv.slice(); /* 3 клетки - всегда; дальше (до ~750 м: крупные клетки дальних колец) - только под сушу не ниже уровня: вода не зальёт долину ниже плотины */
+    for (let j = 1; j < n - 1; j++) for (let i = 1, q = j * n + 1; i < n - 1; i++, q++) if (lv[q] < -500) { const m = Math.max(lv[q - 1], lv[q + 1], lv[q - n], lv[q + n]); if (m > -500 && (it < 3 || hU16[q] / 10 - 500 >= m - 0.3)) nx[q] = m; }
     lv = nx; }
   for (let q = 0; q < n * n; q++) { h[q] = toHalf(hU16[q] / 10 - 500); w[q] = toHalf(lv[q]); }
   // нормали - заранее (RG8: x и z, y восстанавливается): в пикселе одна выборка вместо четырёх
@@ -139,6 +139,8 @@ vec2 ringXZ(vec3 position, out float morph) {
 export const DET_TILES = [...Array(16).keys()]; // «Авиа: лето»: клетка = класс плитки (0 луг … 15 снег), av_n - вблизи, av_f - с высоты
 const DUMMY = () => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, THREE.RGBAFormat); t.needsUpdate = true; return t; };
 export function setWaves(terr, t) { t.wrapS = t.wrapT = THREE.RepeatWrapping; terr.uniforms.tWN.value = t; }
+// цвет со спутника (world-real.py: sRGB-альбедо на весь квадрат, строка 0 - север): заменяет палитру классов
+export function setSat(terr, t) { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; terr.uniforms.tSat.value = t; terr.uniforms.uSat.value = 1; }
 // Cn/Nn - атлас «вблизи», Cf/Nf - «с высоты»; n, f - паспорт клеток { T, mean } (ground-tiles-avia.js)
 export function setDetail(terr, { C0, N0, C1, N1, n, f }) {
   const U = terr.uniforms; U.tDC0.value = C0; U.tDN0.value = N0; U.tDC1.value = C1; U.tDN1.value = N1;
@@ -150,7 +152,7 @@ function stencil(m, bit) { m.stencilWrite = true; m.stencilRef = bit; m.stencilF
 
 export function createTerrain(W, T, { levels = 9, G = 64, s0 = 16, atmo } = {}) { // atmo - atmoUniforms() (atmo.js): общие с небом и самолётами
   const group = new THREE.Group(), meshes = [], water = [], uniforms = [];
-  const U = { tH: { value: T.tH }, tW: { value: T.tW }, tC: { value: T.tC }, tNrm: { value: T.tNrm }, tCC: { value: T.tCC }, tNoise: { value: T.tNoise }, tCan: { value: T.tCan }, tWN: { value: DUMMY() }, uHalf: { value: W.half }, uN: { value: W.n }, uG: { value: G }, ...atmo, uCam: { value: new THREE.Vector3() }, uTime: { value: 0 },
+  const U = { tH: { value: T.tH }, tW: { value: T.tW }, tC: { value: T.tC }, tNrm: { value: T.tNrm }, tCC: { value: T.tCC }, tSat: { value: DUMMY() }, uSat: { value: 0 }, tNoise: { value: T.tNoise }, tCan: { value: T.tCan }, tWN: { value: DUMMY() }, uHalf: { value: W.half }, uN: { value: W.n }, uG: { value: G }, ...atmo, uCam: { value: new THREE.Vector3() }, uTime: { value: 0 },
     tDC0: { value: DUMMY() }, tDN0: { value: DUMMY() }, tDC1: { value: DUMMY() }, tDN1: { value: DUMMY() }, uDet: { value: 0 }, uDM: { value: DET_TILES.map(() => new THREE.Vector3(0.1, 0.1, 0.1)) }, uDMf: { value: DET_TILES.map(() => new THREE.Vector3(0.1, 0.1, 0.1)) }, uTn: { value: DET_TILES.map(() => 8) }, uTf: { value: DET_TILES.map(() => 240) }, uGn: { value: DET_TILES.map(() => 1) }, uGf: { value: DET_TILES.map(() => 1) }, uKn: { value: DET_TILES.map(() => 1) }, uKf: { value: DET_TILES.map(() => 1) } };
   const geos = [ringGeo(G, false), ringGeo(G, true)];
   for (let l = 0; l < levels; l++) {
@@ -163,7 +165,7 @@ void main() { float mo; vec2 p = ringXZ(position, mo); vMorph = mo; vP = vec3(p.
       fragmentShader: `${COMMON(W)}
 uniform vec3 uCam; varying vec3 vP; varying float vMorph; varying vec3 vAT, vAL, vSunC;
 ${ATMO_GLSL}
-uniform sampler2D tDC0, tDN0, tDC1, tDN1; uniform float uDet; uniform vec3 uDM[16], uDMf[16]; uniform float uTn[16], uTf[16], uGn[16], uGf[16], uKn[16], uKf[16];
+uniform sampler2D tDC0, tDN0, tDC1, tDN1, tSat; uniform float uDet, uSat; uniform vec3 uDM[16], uDMf[16]; uniform float uTn[16], uTf[16], uGn[16], uGf[16], uKn[16], uKf[16];
 // клетка атласа: плитка - 7/8 клетки, поля по 1/16 (как city-render.js atUV); след выборки не больше половины поля - соседняя клетка не просвечивает
 vec2 atUV(float s, vec2 p, float T) { return (vec2(mod(s, 4.0), floor(s * 0.25 + 0.01)) + 0.0625 + fract(p / T) * 0.875) * 0.25; }
 vec2 gc(vec2 g) { float l = length(g); return l > 0.0078 ? g * (0.0078 / l) : g; }
@@ -192,6 +194,11 @@ void det(int id, vec2 p, vec2 gx, vec2 gy, float dw, out vec3 r, out vec2 nd) {
 // класс покрытия → две плитки и доля второй: смена плитки внутри класса - плавной полосой по шуму, без шва
 void detPick(float c, float fl, float so, float fs, float fs2, out int a, out int b, out float t) {
   a = 0; b = 0; t = 0.0;
+  if (c > 8.5) { /* реальная местность: 9 застройка, 10 кустарник (гарига), 11 поле */
+    if (c < 9.5) { a = 10; b = 12; t = 0.35; } else if (c < 10.5) { a = 7; b = 14; t = smoothstep(0.45, 0.7, fs) * 0.6; }
+    else { a = fs < 0.5 ? 1 : 3; b = fs < 0.5 ? 2 : 4; t = smoothstep(0.3, 0.45, fs) * (1.0 - step(0.5, fs)) + smoothstep(0.62, 0.75, fs) * step(0.5, fs); }
+    return; }
+  if (uSat > 0.5 && c > 2.5 && c < 3.5) { a = 0; b = 3; t = smoothstep(0.55, 0.75, fs) * 0.5; return; } /* луг - без придуманных полей */
   if (c < 1.5) { a = 11; b = 10; t = smoothstep(0.57, 0.67, fs); }
   else if (c < 2.5) { a = 9; b = 9; }
   else if (c < 3.5) {
@@ -222,12 +229,12 @@ void main() {
   vec2 p = vP.xz;
   // под водой (глубже 3 м) землю закрывает вода, а дно на мелководье она рисует сама: здесь - сразу простой цвет, без деталей
   // (вода с отбросом по кромке не даёт видеокарте iPhone отбросить закрытое дно заранее - иначе море считалось дважды)
-  if (textureLod(tW, wuv(p), 0.0).r - vP.y > 3.0) { gl_FragColor = vec4(vec3(0.004, 0.014, 0.022) * (uAmb + vSunC * 0.3) * vAT + vAL, 1.0); return; } /* глубже 3 м - цвет глубокой воды (там, где край воды вдали не закрыл пиксель) */
+  if (textureLod(tW, wuv(p), 0.0).r - vP.y > 3.0) { vec2 sq0 = (p + uHalf) / (2.0 * uHalf); sq0 = 1.0 - abs(mod(sq0, 2.0) - 1.0); vec3 vv = normalize(uCam - vP); float frd = 0.02 + 0.98 * pow(1.0 - max(vv.y, 0.0), 5.0); vec3 ltd = vSunC * max(uSun.y, 0.0) + uAmb; vec3 dc = mix((vec3(0.011, 0.09, 0.068) + vec3(0.002, 0.004, 0.006)) * ltd, mix(uSkyH, uSkyZ, 0.35), frd); gl_FragColor = vec4(dc * vAT + vAL, 1.0); return; } /* щель у кромки воды на дальних кольцах (сетка воды там не дотягивает): как сама вода издали - толща + отражение неба по углу */ /* глубже 3 м - цвет глубокой воды (там, где край воды вдали не закрыл пиксель) */
   vec2 tn = texture(tNrm, wuv(p)).rg * 2.0 - 1.0; vec3 nrm = vec3(tn.x, sqrt(max(0.0, 1.0 - dot(tn, tn))), tn.y);
   vec2 gx = dFdx(p), gy = dFdy(p); // производные - до любых ветвлений
   // вдали (клетка карты меньше ~1,5 пикселя) - цвет из карты дальнего цвета с уменьшенными копиями: без ряби границ; вблизи - 4 клетки классов
   float kFar = smoothstep(0.8, 1.8, max(length(gx), length(gy)) * (uN - 1.0) / (2.0 * uHalf));
-  vec4 A = nz(p, 90.0), B = nz(p, 23.0); float n11 = nz(p, 11.0).r, soR = nz(p, 410.0).g; vec3 farC = texture(tCC, wuv(p)).rgb; float dens = texture(tNoise, p / 4800.0).r; // все неявные выборки - до ветвлений
+  vec4 A = nz(p, 90.0), B = nz(p, 23.0); float n11 = nz(p, 11.0).r, soR = nz(p, 410.0).g; vec3 farC = texture(tCC, wuv(p)).rgb; vec2 sq = (p + uHalf) / (2.0 * uHalf); sq = 1.0 - abs(mod(sq, 2.0) - 1.0); vec3 sat = texture(tSat, sq).rgb; float dens = texture(tNoise, p / 4800.0).r; // все неявные выборки - до ветвлений
   vec4 F310 = nz(p, 310.0); float n = A.r * 0.6 + B.g * 0.4, fld = step(0.5, F310.b), fs = F310.a, fs2 = nz(p, 530.0).r;
   vec3 col; float c, dw = 1.0;
   if (kFar < 0.999) {
@@ -242,14 +249,15 @@ void main() {
     if (c00 != c10 || c00 != c01 || c00 != c11) dw = smoothstep(0.08, 0.42, min(abs(f.x - 0.5), abs(f.y - 0.5)));
     if (kFar > 0.001) col = mix(col, farC * (0.9 + 0.2 * n), kFar);
   } else { col = farC * (0.9 + 0.2 * n); c = textureLod(tC, wuv(p), 0.0).r * 255.0; }
-  float sl = 1.0 - nrm.y, wr = smoothstep(0.35, 0.6, sl) * step(0.5, c) * (1.0 - step(5.5, c) * step(c, 6.5));
-  col = mix(col, vec3(0.36, 0.33, 0.29) * (0.85 + 0.3 * B.b), wr); // крутые склоны - скалой
-  float fcls = step(3.5, c) * (1.0 - step(4.5, c)), clr = fcls * (1.0 - smoothstep(0.25, 0.31, dens + (n11 - 0.5) * 0.06)); // поляны в лесу - тот же шум, что у живых деревьев (forest.js), край неровный
+  if (uSat > 0.5) col = sat; /* реальная местность: цвет со спутника (поля, леса, города - как есть), классы - только для плиток вблизи */
+  float sl = 1.0 - nrm.y, wr = smoothstep(0.35, 0.6, sl) * step(0.5, c) * (1.0 - step(5.5, c) * step(c, 6.5)) * step(c, 8.5);
+  if (uSat < 0.5) col = mix(col, vec3(0.36, 0.33, 0.29) * (0.85 + 0.3 * B.b), wr); // крутые склоны - скалой
+  float fcls = step(3.5, c) * (1.0 - step(4.5, c)), clr = fcls * (1.0 - smoothstep(0.25, 0.31, dens + (n11 - 0.5) * 0.06)) * (1.0 - uSat); // поляны в лесу - тот же шум, что у живых деревьев (forest.js), край неровный
   col = mix(col, mix(vec3(0.36, 0.42, 0.21), vec3(0.3, 0.36, 0.2), n) * (0.85 + 0.3 * n11), clr);
   col = pow(col, vec3(2.2)); // палитра задана в цветах экрана, свет считается линейно
   { // лес дальше живых деревьев (forest.js, ~2 км): рисунок крон из шума - пятна размером с крону (7 и 3 м), гаснет, когда ячейка мельче пикселя
-    float fw = (1.0 - step(4.5, c)) * step(3.5, c), cv = 1.0 - smoothstep(1.5, 4.0, max(length(gx), length(gy)) / 3.0);
-    fw *= 1.0 - 0.45 * (1.0 - smoothstep(1250.0, 1500.0, distance(vP, uCam))); /* под живыми деревьями (forest.js, до 1,5 км) земля в тени крон */ col *= mix(1.0, 0.7, step(3.5, c) * (1.0 - step(4.5, c)) * (1.0 - smoothstep(1250.0, 1500.0, distance(vP, uCam))));
+    float fw = (1.0 - step(4.5, c)) * step(3.5, c) * (1.0 - uSat), cv = 1.0 - smoothstep(1.5, 4.0, max(length(gx), length(gy)) / 3.0);
+    fw *= 1.0 - 0.45 * (1.0 - smoothstep(1250.0, 1500.0, distance(vP, uCam))); /* под живыми деревьями (forest.js, до 1,5 км) земля в тени крон */ col *= mix(1.0, 0.7, step(3.5, c) * (1.0 - step(4.5, c)) * (1.0 - smoothstep(1250.0, 1500.0, distance(vP, uCam))) * (1.0 - uSat)); /* со спутника лес уже тёмный - без затемнения по клеткам */
     fw *= 1.0 - clr;
     if (fw * cv > 0.01) { /* полог: купола крон (tCan), свет и тень - разница высоты купола к солнцу (сдвиг ~2 м): объём без геометрии */
       float kc = 1.0 / 256.0; vec2 so = normalize(uSun.xz + vec2(1e-4)) * 2.0;

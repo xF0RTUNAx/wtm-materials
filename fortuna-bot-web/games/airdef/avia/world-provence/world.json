@@ -1,0 +1,41 @@
+{
+ "n": 3073,
+ "half": 96000.0,
+ "play": 64000.0,
+ "step": 62.5,
+ "enc": "(h+500)*10 u16",
+ "water": "water.bin: (уровень+500)*10 u16, 0 - нет",
+ "cover": "cover.bin u8: 0 море, 1 пресная вода, 2 песок, 3 луг, 4 лес, 5 скалы, 6 снег, 7 болото, 8 аэродром, 9 застройка, 10 кустарник, 11 поле",
+ "crop": "crop.bin u8: доля посевов в клетке ×255",
+ "colour": "colour_<S>.png: sRGB-альбедо со спутника, строка 0 - север",
+ "seaY": 0,
+ "airs": [
+  {
+   "side": "west",
+   "name": "Оранж",
+   "x": -46674,
+   "z": -54643,
+   "w": 7000,
+   "d": 3200,
+   "h": 55.3
+  },
+  {
+   "side": "east",
+   "name": "Кюэр-Пьеррефё",
+   "x": 55112,
+   "z": 44550,
+   "w": 7000,
+   "d": 3200,
+   "h": 94.2
+  }
+ ],
+ "place": "Прованс",
+ "proj": "+proj=tmerc +lat_0=43.65 +lon_0=5.45 +k=1 +x_0=0 +y_0=0 +ellps=WGS84 +units=m +no_defs=True",
+ "hmin": -62.0,
+ "hmax": 2965.489990234375,
+ "credits": [
+  "Рельеф: SRTM (NASA/USGS, общественное достояние) через AWS Terrain Tiles (Mapzen); в Европе частично EU-DEM (Copernicus)",
+  "Классы покрытия: ESA WorldCover 10 m 2021 v200, © ESA WorldCover project / Contains modified Copernicus Sentinel data (2021), CC BY 4.0",
+  "Цвет: Contains modified Copernicus Sentinel data (2023-2024), Sentinel-2 L2A через Earth Search (Element 84)"
+ ]
+}
