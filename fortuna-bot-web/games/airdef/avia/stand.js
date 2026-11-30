@@ -2,13 +2,14 @@
 // ПК: мышь - обзор (зажать), WASD - полёт, R/F - вверх/вниз, Shift - быстрее, колесо - скорость. Телефон: облёт сам, касание с протяжкой - обзор.
 // Параметры: ?auto=1 облёт, ?pr=1.5 плотность пикселей, ?aa=0 без MSAA, ?lv=9 колец, ?G=64 клеток, ?s0=16 шаг, ?spd=250 м/с.
 /* global THREE */
-import { worldTextures, createTerrain, heightFn, setDetail, setWaves } from './terrain.js?v=20261201a5';
+import { worldTextures, createTerrain, heightFn, setDetail, setWaves } from './terrain.js?v=20261201w1';
 import { ktxInit, ktxLoad } from '../ktx.js?v=20261130a';
-import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261130s54';
-import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201c1';
-import { createForest } from './forest.js?v=20261201c1';
-import { createAirbase } from './airbase.js?v=20261201a6';
-import { createPlane } from './plane.js?v=20261201p3';
+import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261201w2';
+import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201w2';
+import { createForest } from './forest.js?v=20261201w1';
+import { createAirbase } from './airbase.js?v=20261201w1';
+import { createPlane } from './plane.js?v=20261201w1';
+import { createWeather } from './weather.js?v=20261201w2';
 import { GTILES_S } from '../ground-tiles-scan.js?v=20261130a';
 import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261130a';
 
@@ -84,6 +85,9 @@ if (clouds) {
     clouds.setAtlases(t);
   }).catch((e) => console.warn('облака не загрузились:', e.message));
 }
+// гроза (weather.js): сплошной слой, дождь, молнии - включается погодой «Гроза»
+const inPadAny = (x, z) => W.airs.some((a) => Math.abs(x - a.x) < a.w / 2 && Math.abs(z - a.z) < a.d / 2);
+const weather = createWeather(terr.uniforms, T.tNoise, (x, z) => Math.max(H(x, z), 0), { phone: TOUCH }); scene.add(weather.group);
 // аэродромы (airbase.js, Свои/Аэродром Авиа боя): восток и запад на выровненных площадках; ?air=0 - без них
 const airbases = [];
 if (num('air', 1) > 0) for (const a of W.airs) createAirbase(a.side === 'east' ? 'e' : 'w', a, terr.uniforms, { phone: TOUCH, aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()) })
@@ -129,7 +133,7 @@ const stats = () => { const now = performance.now(), a = ft.filter((f) => f.t > 
 window.__fps = stats;
 const GT = num('gt', 0) > 0, GTPX = new Uint8Array(4), gts = []; let tR = 0;
 window.__gt = () => { const a = gts.slice().sort((x, y) => x - y); return a.length ? { med: +a[a.length >> 1].toFixed(2), p90: +a[Math.floor(a.length * 0.9)].toFixed(2), n: a.length } : null; };
-window.__stand = { get plane() { return plane; }, startPlane, airbases, W, renderer, camera, terr, H, AU, get forest() { return forest; }, atmo: (k) => { atmoKey = k; applyAtmo(); }, get pos() { return pos; }, setAuto: (v) => { auto = v; }, view: (x, y, z, yw, pt) => { auto = false; pos.set(x, y, z); yaw = yw; pitch = pt; }, info: () => ({ load: Math.round(tLoad), build: Math.round(tBuild), ...renderer.info.render, mem: renderer.info.memory }) };
+window.__stand = { weather, scene, tick: (ms) => frame(ms), get plane() { return plane; }, startPlane, airbases, W, renderer, camera, terr, H, AU, get forest() { return forest; }, atmo: (k) => { atmoKey = k; applyAtmo(); }, get pos() { return pos; }, setAuto: (v) => { auto = v; }, view: (x, y, z, yw, pt) => { auto = false; pos.set(x, y, z); yaw = yw; pitch = pt; }, info: () => ({ load: Math.round(tLoad), build: Math.round(tBuild), ...renderer.info.render, mem: renderer.info.memory }) };
 
 // самолёт (plane.js): ?plane=mig29 (по умолчанию) / f16 / e_su27 …; кнопка «самолёт». Старт - начало северной полосы своего аэродрома, курс 90°.
 // ПК: W/S - ручка от себя / на себя, A/D - крен, Q/E - педали, Shift/Ctrl - РУД, Tab - форсаж, B - тормоз, G - шасси, Backspace - заново; мышь - обзор.
@@ -169,7 +173,7 @@ function frame(now) {
   if (flying && plane) {
     const k = (c) => keys.has(c);
     ctl.rx = (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0) + stickV[0]; ctl.ry = (k('KeyS') ? 1 : 0) - (k('KeyW') ? 1 : 0) + stickV[1]; ctl.rz = (k('KeyE') ? 1 : 0) - (k('KeyQ') ? 1 : 0);
-    ctl.thrUp = k('ShiftLeft') || k('ShiftRight'); ctl.thrDn = k('ControlLeft') || k('ControlRight'); ctl.brake = k('KeyB') || brkHold; ctl.ab = abOn; ctl.gear = gearReq; gearReq = false;
+    ctl.thrUp = k('ShiftLeft') || k('ShiftRight'); ctl.thrDn = k('ControlLeft') || k('ControlRight'); ctl.brake = k('KeyB') || brkHold; ctl.ab = abOn; ctl.gear = gearReq; gearReq = false; ctl.turb = weather.turbAt(plane.craft.pos.y);
     if (thrTouch !== null) { plane.craft.thr = thrTouch; } thrBar.style.height = `${Math.round(plane.craft.thr * 100)}%`;
     plane.step(dt, ctl); plane.camera(camera, dt, lookYaw, lookPitch); pos.copy(camera.position);
     if (!drag) { lookYaw *= 1 - Math.min(1, dt * 2); lookPitch *= 1 - Math.min(1, dt * 2); }
@@ -188,7 +192,7 @@ function frame(now) {
     pos.y = Math.max(pos.y, Math.max(H(pos.x, pos.z), 0) + 4);
   }
   if (!(flying && plane)) { camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); } tR = performance.now();
-  sky.position.copy(pos); sky.material.uniforms.uCamY.value = pos.y; terr.update(camera, now / 1000); if (forest) forest.update(camera); if (clouds) clouds.update(camera); for (const ab of airbases) ab.update(camera);
+  sky.position.copy(pos); sky.material.uniforms.uCamY.value = pos.y; terr.update(camera, now / 1000); if (forest) forest.update(camera); if (clouds) clouds.update(camera); for (const ab of airbases) ab.update(camera); weather.update(camera, dt);
   renderer.render(scene, camera);
   // ?gt=1 - время кадра на видеокарте: ждём конца отрисовки (чтение 1 пикселя) - мс, не зависят от частоты видеокарты (в отличие от % загрузки)
   if (GT) { const t0 = performance.now(); renderer.getContext().readPixels(0, 0, 1, 1, renderer.getContext().RGBA, renderer.getContext().UNSIGNED_BYTE, GTPX); gts.push(performance.now() - t0 + (t0 - tR)); if (gts.length > 300) gts.shift(); }

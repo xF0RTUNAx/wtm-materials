@@ -5,8 +5,8 @@
 // Покрытия - шестиугольная стохастическая раскладка тайлов (av_air_cover.glsl сборщика) + маска площадки; свет и даль - как у земли (atmo.js),
 // тени облаков - тем же полем (clouds.js). Подвижные части пока в покое (створки, ворота, антенна).
 /* global THREE */
-import { ATMO_GLSL } from './atmo.js?v=20261130s54';
-import { CLOUD_GLSL } from './clouds.js?v=20261201c1';
+import { ATMO_GLSL } from './atmo.js?v=20261201w2';
+import { CLOUD_GLSL } from './clouds.js?v=20261201w2';
 
 const NEAR = 2600, MID = 9000, LIGHTS = 1600, FAR = 60000;
 const LIGHT_KEY = { edge: 'l_edge', thr: 'l_thr', end: 'l_end', twy: 'l_twy', app5: 'l_app5', appH: 'l_app', papi: 'papi' };

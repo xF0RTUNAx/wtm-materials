@@ -5,6 +5,7 @@
 /* global THREE */
 import { setModelBase, wantModel, modelLoaded, anyModel, planeModel, planeMeta } from '../models.js?v=20261130a';
 import { flightModel, SPECS, accel } from '../sim/flight.js?v=20261130a';
+import { deckSun } from './atmo.js?v=20261201w2';
 import { makeCraft, pilotStep, fwdOf, clamp } from '../../drone/sim/core.js?v=20261130a';
 
 const G = 9.81, KMH = 3.6;
@@ -18,6 +19,7 @@ export function createPlane(name, scene, AU, start, ground) {
   const sun = new THREE.DirectionalLight(0xffffff, 1), hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1); scene.add(sun, sun.target, hemi);
   const craft = makeCraft({ gmax: 9, wCap: 0.95, agil: 6, vStall: 60, speed: 0, thr: 0 });
   craft.fm = flightModel(SPECS[name] ? name : meta.side === 'west' ? 'f16' : 'mig29');
+  let gT = 0; const gP = [0, 1, 2, 3, 4, 5].map(() => Math.random() * 6.28);
   let model = null, gear = null, gearY = 2, gearDown = true, onGround = true, ab = false, brake = false, crashT = 0, msg = '';
   const vStall = () => craft.fm.vStall(craft), vRot = () => vStall() * 1.12;
   function reset() {
@@ -38,7 +40,7 @@ export function createPlane(name, scene, AU, start, ground) {
     if (!model) { if (modelLoaded(name) && (modelLoaded(gearKey) || performance.now() > 8000)) build(); return; }
     // свет модели - как у земли: солнце (цвет на высоте самолёта приближённо - у земли) и небо
     sun.position.copy(craft.pos).addScaledVector(AU.uSun.value, 1000); sun.target.position.copy(craft.pos);
-    const sl = AU.uSunL.value, am = AU.uAmb.value; sun.color.setRGB(sl.x, sl.y, sl.z); sun.intensity = 1; hemi.color.setRGB(am.x, am.y, am.z); hemi.groundColor.setRGB(am.x * 0.35, am.y * 0.33, am.z * 0.28); hemi.intensity = 1.2;
+    const sl = AU.uSunL.value, am = AU.uAmb.value; const ds = deckSun(AU, craft.pos.y); sun.color.setRGB(sl.x * ds, sl.y * ds, sl.z * ds); sun.intensity = 1; hemi.color.setRGB(am.x, am.y, am.z); hemi.groundColor.setRGB(am.x * 0.35, am.y * 0.33, am.z * 0.28); hemi.intensity = 1.2;
     if (crashT > 0) { crashT -= dt; if (crashT <= 0) reset(); return; }
     craft.thr = clamp(craft.thr + ((ctl.thrUp ? 1 : 0) - (ctl.thrDn ? 1 : 0)) * 0.6 * dt, 0, 1);
     if (ctl.ab !== undefined) ab = ctl.ab; craft.ab = ab && craft.thr > 0.95; brake = !!ctl.brake;
@@ -59,7 +61,11 @@ export function createPlane(name, scene, AU, start, ground) {
       // отрыв: скорость выше сваливания и нос поднят
       if (craft.speed > vStall() * 1.05 && craft.pitch > 0.09) { onGround = false; craft.q = null; craft.pos.y += 0.3; msg = 'отрыв'; }
     } else {
-      pilotStep(craft, ctl.rx, ctl.ry, dt, 0, 0.8, ctl.rz);
+      // болтанка (гроза, weather.js turbAt): порывы - сумма синусов со случайными фазами по крену, тангажу и вертикали
+      const tb = ctl.turb || 0; gT += dt;
+      const gx = tb * (Math.sin(gT * 1.9 + gP[0]) + 0.6 * Math.sin(gT * 4.3 + gP[1])), gy = tb * (Math.sin(gT * 1.3 + gP[2]) + 0.5 * Math.sin(gT * 3.7 + gP[3])), gz = tb * (Math.sin(gT * 0.9 + gP[4]) + 0.7 * Math.sin(gT * 2.6 + gP[5]));
+      pilotStep(craft, ctl.rx + gx * 0.09, ctl.ry + gy * 0.07, dt, 0, 0.8, ctl.rz);
+      craft.pos.y += gz * 2.2 * dt; // вертикальный порыв до ~4 м/с
       if (brake) craft.speed = Math.max(45, craft.speed - 8 * dt); // воздушный тормоз
       const agl = craft.pos.y - gearY - gH;
       if (agl <= 0) {

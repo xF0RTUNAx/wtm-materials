@@ -5,7 +5,7 @@
 // переносится на плоскость каждого кадра. В атласе не картинка, а данные: непрозрачность, толщина, нормаль клубов, пропускание к солнцу (SH L1) -
 // свет считает шейдер (солнце и небо из atmo.js: «Ясно» и «Закат» без перепечки). Вблизи (внутри облака) квадрат растворяется.
 /* global THREE */
-import { ATMO_GLSL } from './atmo.js?v=20261130s54';
+import { ATMO_GLSL } from './atmo.js?v=20261201w2';
 
 // 12 облаков (ПАСПОРТ.json): центр описанной сферы C (оси облака, основание y = 0), радиус R, ширина W и высота H (м), ширина перехода кадров
 export const CLOUD_SET = [
@@ -20,7 +20,8 @@ export const CLOUD_ATLASES = ['cl_hum', 'cl_med', 'cl_big'];
 // погода: покрытие (доля клеток с облаком), высота основания, веса 12 облаков (по порядку CLOUD_SET)
 export const CLOUD_PRESETS = {
   clear: { cov: 0.34, base: 1600, w: [3, 3, 3, 3, 3, 3, 3, 1.5, 1.5, 0, 0, 0] },
-  sunset: { cov: 0.3, base: 1900, w: [1, 1, 1, 0, 1, 0, 0, 0, 0, 4, 4, 0] } };
+  sunset: { cov: 0.3, base: 1900, w: [1, 1, 1, 0, 1, 0, 0, 0, 0, 4, 4, 0] },
+  storm: { cov: 0.4, base: 1500, w: [0, 0, 0, 0, 1, 1, 1, 2, 2, 0, 0, 0.6] } }; // гроза: башни растут из сплошного слоя (его кромка - atmo.js deck); под слоем - только ливень и молнии // гроза: мощные кучевые и кучево-дождевые под сплошным слоем
 
 export function cloudUniforms() {
   return { uCov: { value: 0.3 }, uCBase: { value: 1600 }, uCTop: { value: 1000 },
@@ -69,7 +70,7 @@ export function createClouds(U0, { R = 10 } = {}) { // R - клеток от к�
   const U = { ...U0, uGC: { value: new THREE.Vector2() }, tA0: tex(), tB0: tex(), tA1: tex(), tB1: tex(), tA2: tex(), tB2: tex() };
   const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, vertexShader: `
 uniform vec3 uCam; uniform vec2 uGC; uniform vec4 uCR[12]; attribute vec2 aId;
-varying vec2 vU0, vU1, vU2, vU3, vG0, vG1, vF, vQ; varying vec3 vRt, vUp, vV, vSunL, vAT, vAL, vSunC; varying float vR, vAt, vBl, vFade;
+varying vec2 vU0, vU1, vU2, vU3, vG0, vG1, vF, vQ; varying vec3 vRt, vUp, vV, vSunL, vAT, vAL, vSunC; varying float vR, vAt, vBl, vFade, vWY;
 ${ATMO_GLSL}
 ${CLOUD_GLSL}
 float sgn(float x) { return x >= 0.0 ? 1.0 : -1.0; }
@@ -83,7 +84,7 @@ vec2 frameUv(vec2 g, vec3 camL, vec3 pL, float R) {
 }
 void main() {
   vec2 cell = uGC + aId; vec4 c = cloudOf(cell);
-  if (c.z <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (c.z <= 0.0 || (uOvc > 0.5 && uCam.y < uDeck - 50.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } /* гроза: из-под сплошного слоя башен не видно */
   vec2 ks = cloudPick(cell); int k = int(ks.x); float S = ks.y, yaw = chash(cell * 2.3 + 1.9).y * 6.2832;
   vec4 CR = uCR[k]; vAt = floor(ks.x / 4.0); float q = ks.x - vAt * 4.0; vBl = uCK[k].z;
   float cy = cos(yaw), sy = sin(yaw); vec3 ax = vec3(cy, 0.0, sy), az = vec3(-sy, 0.0, cy);
@@ -98,13 +99,14 @@ void main() {
   vU2 = frameUv(vec2(vG0.x, vG1.y), camL, pL, CR.w); vU3 = frameUv(vG1, camL, pL, CR.w);
   vQ = vec2(mod(q, 2.0), floor(q / 2.0)); vR = R;
   /* вблизи - растворяется: камера в облаке не видит стену-квадрат */
-  float dc = length(cw); vFade = smoothstep(R * 0.45, R * 0.45 + 600.0, dc);
-  atmoVert(ctr, uCam, vAT, vAL); vSunC = sunAt(ctr.y);
-  gl_Position = projectionMatrix * viewMatrix * vec4(ctr + (ax * pL.x + vec3(0.0, pL.y, 0.0) + az * pL.z) * S, 1.0);
+  float dc = length(cw); vFade = smoothstep(R * 0.85, R * 0.85 + max(600.0, R * 0.3), dc); /* внутри описанной сферы перенос луча на кадр ломается (осколки) - облако растворяется раньше */
+  vec3 wq = ctr + (ax * pL.x + vec3(0.0, pL.y, 0.0) + az * pL.z) * S;
+  atmoVert(ctr, uCam, vAT, vAL); vSunC = sunAt(wq.y); vWY = wq.y; /* по углам квадрата: под слоем грозы низ облака без солнца, башня над слоем - на солнце */
+  gl_Position = projectionMatrix * viewMatrix * vec4(wq, 1.0);
 }`,
     fragmentShader: `
-uniform sampler2D tA0, tB0, tA1, tB1, tA2, tB2; uniform vec3 uSun, uAmb;
-varying vec2 vU0, vU1, vU2, vU3, vG0, vG1, vF, vQ; varying vec3 vRt, vUp, vV, vSunL, vAT, vAL, vSunC; varying float vR, vAt, vBl, vFade;
+uniform sampler2D tA0, tB0, tA1, tB1, tA2, tB2; uniform vec3 uSun, uAmb; uniform float uOvc, uDeck;
+varying vec2 vU0, vU1, vU2, vU3, vG0, vG1, vF, vQ; varying vec3 vRt, vUp, vV, vSunL, vAT, vAL, vSunC; varying float vR, vAt, vBl, vFade, vWY;
 vec2 at(vec2 g, vec2 uv) { vec2 f = (g + vec2(uv.x, 1.0 - uv.y)) / 8.0; return (vQ + clamp(f, g / 8.0 + 0.001, (g + 1.0) / 8.0 - 0.001)) * 0.5; }
 vec4 SA(vec2 u) { if (vAt < 0.5) return texture2D(tA0, u); if (vAt < 1.5) return texture2D(tA1, u); return texture2D(tA2, u); }
 vec4 SB(vec2 u) { if (vAt < 0.5) return texture2D(tB0, u); if (vAt < 1.5) return texture2D(tB1, u); return texture2D(tB2, u); }
@@ -130,6 +132,7 @@ void main() {
   float tau = A.b * 2.0 * vR * 0.04, silver = hg(cth, 0.85) * exp(-tau * 0.25) * sqrt(Tb) * 0.18;
   vec3 col = vSunC * (0.3 * ph * Tb * (0.4 + 0.6 * wrap) + 0.42 * Td * (0.35 + 0.65 * wrap) + silver)
            + uAmb * 1.1 * (0.2 + 0.8 * ao) * (0.75 + 0.25 * n.y) + (uAmb * 0.25 + 0.12 * vSunC * max(L.y, 0.0)) * gb;
+  col *= 1.0 - 0.5 * uOvc * clamp((uDeck - vWY) / 600.0, 0.0, 1.0); /* под слоем грозы облака темнее: свет сквозь толщу слоя */
   gl_FragColor = vec4(col * 0.92 * vAT + vAL, al);
   #include <tonemapping_fragment>
   #include <encodings_fragment>

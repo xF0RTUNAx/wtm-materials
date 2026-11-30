@@ -13,11 +13,14 @@ const BR = [5.8e-6, 13.5e-6, 33.1e-6], HR = 8000, HM = 1200; // рэлеевск
 export const ATMO_PRESETS = {
   clear: { name: 'Ясно', elev: 48, az: 150, mie: 9e-6, sunI: 2.9, skyK: 3.14, aerK: 1.3, ambK: 1.0, exp: 1.25, g: 0.76 },
   sunset: { name: 'Закат', elev: 2.5, az: 255, mie: 22e-6, sunI: 3.4, skyK: 3.14, aerK: 1.5, ambK: 1.1, exp: 1.8, g: 0.82 },
+  // гроза: сплошной слой облаков (ovc - доля закрытого солнца под ним, deck - высота нижней кромки слоя, м), густая дымка, серый свет неба
+  storm: { name: 'Гроза', elev: 38, az: 200, mie: 30e-6, sunI: 2.9, skyK: 3.14, aerK: 1.05, ambK: 0.85, exp: 1.1, g: 0.7, ovc: 0.86, deck: 1500, deckK: 0.42, tint: [0.82, 0.92, 1.12] }, // Mark: гроза - почти ночь, но всё нужное видно (холодный сине-серый)
 };
 
 export function atmoUniforms() {
   return { uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunL: { value: new THREE.Vector3(1, 1, 1) }, uAmb: { value: new THREE.Vector3(0.3, 0.4, 0.5) },
-    uBR: { value: new THREE.Vector3(...BR) }, uBM: { value: 9e-6 }, uSunAM: { value: 1 }, uOzAM: { value: 1 }, uSkyZ: { value: new THREE.Vector3() }, uSkyH: { value: new THREE.Vector3() }, uSkyS: { value: new THREE.Vector3() }, uSunI: { value: 3 }, uSkyK: { value: 9 }, uAerK: { value: 4 }, uMieG: { value: 0.76 } };
+    uBR: { value: new THREE.Vector3(...BR) }, uBM: { value: 9e-6 }, uSunAM: { value: 1 }, uOzAM: { value: 1 }, uSkyZ: { value: new THREE.Vector3() }, uSkyH: { value: new THREE.Vector3() }, uSkyS: { value: new THREE.Vector3() }, uSunI: { value: 3 }, uSkyK: { value: 9 }, uAerK: { value: 4 }, uMieG: { value: 0.76 },
+    uOvc: { value: 0 }, uDeck: { value: 1e5 }, uOvcC: { value: new THREE.Vector3(0.3, 0.3, 0.32) }, uFlash: { value: 0 } }; // сплошная облачность (гроза), нижняя кромка, цвет её низа; вспышка молнии (0…1)
 }
 
 // воздушная масса (Кастен-Янг): относительная длина пути через атмосферу по высоте над горизонтом sinE
@@ -30,13 +33,23 @@ export function setAtmo(U, p) {
   const m = airmass(Math.sin(el)), tr = BR.map((b) => Math.exp(-(b * HR + p.mie * HM) * m)); U.uSunAM.value = m; U.uOzAM.value = 1 / (Math.max(Math.sin(el), 0) + 0.045); const oz = [0.025, 0.04, 0.0015].map((o) => Math.exp(-o * U.uOzAM.value)); tr.forEach((t, i) => { tr[i] = t * oz[i]; });
   U.uSunL.value.set(...tr.map((t) => t * p.sunI));
   U.uBM.value = p.mie; U.uSunI.value = p.sunI; U.uSkyK.value = p.skyK; U.uAerK.value = p.aerK; U.uMieG.value = p.g;
+  U.uOvc.value = 0; U.uDeck.value = p.deck || 1e5; // небо для света неба - без слоя (ниже: серый свет под ним)
   // свет неба на горизонтальную площадку: среднее яркости неба по полусфере (грубо - зенит и горизонт пополам), с тем же цветом солнца
   const zen = skyRadCPU([0, 1, 0], U), hor = skyRadCPU([Math.cos(az + Math.PI / 2), 0.08, Math.sin(az + Math.PI / 2)], U);
   U.uAmb.value.set(...zen.map((z, i) => (z * 0.6 + hor[i] * 0.4) * p.ambK));
   // небо для отражений в воде: зенит, горизонт от солнца и к солнцу (дешёвая замена skyRad в каждом пикселе воды)
   const sd = [Math.sin(az), 0.03, -Math.cos(az)];
   U.uSkyZ.value.set(...skyRadCPU([0, 1, 0], U)); U.uSkyS.value.set(...skyRadCPU(sd, U)); U.uSkyH.value.set(...skyRadCPU([-sd[0], 0.03, -sd[2]], U));
+  // гроза: низ слоя - серый (свет неба сквозь толщу, чуть голубее), свет неба внизу - серый, отражения воды - низ слоя
+  const ovc = p.ovc || 0; U.uOvc.value = ovc;
+  if (ovc) {
+    const am = U.uAmb.value, l = (am.x * 0.3 + am.y * 0.59 + am.z * 0.11); const dk = p.deckK || 0.8, tn = p.tint || [0.9, 0.97, 1.1]; U.uOvcC.value.set(l * tn[0] * dk, l * tn[1] * dk, l * tn[2] * dk); // низ слоя - тёмный, холоднее
+    am.set(am.x + (l * 0.8 * tn[0] - am.x) * ovc, am.y + (l * 0.86 * tn[1] - am.y) * ovc, am.z + (l * 0.98 * tn[2] - am.z) * ovc);
+    for (const v of [U.uSkyZ.value, U.uSkyS.value, U.uSkyH.value]) v.lerp(U.uOvcC.value, ovc * 0.9);
+  }
 }
+// свет солнца у точки высоты h под слоем грозы: доля прошедшего (для материалов моделей на процессоре: самолёт)
+export const deckSun = (U, h) => 1 - U.uOvc.value * Math.min(1, Math.max(0, (U.uDeck.value + 250 - h) / 400));
 
 // то же, что skyRad в шейдере (для света неба на процессоре)
 function skyRadCPU(d, U) {
@@ -47,9 +60,10 @@ function skyRadCPU(d, U) {
 }
 
 export const ATMO_GLSL = `
-uniform vec3 uSun, uSunL, uAmb, uBR, uSkyZ, uSkyH, uSkyS; uniform float uBM, uSunI, uSkyK, uAerK, uMieG, uSunAM, uOzAM;
+uniform vec3 uSun, uSunL, uAmb, uBR, uSkyZ, uSkyH, uSkyS, uOvcC; uniform float uBM, uSunI, uSkyK, uAerK, uMieG, uSunAM, uOzAM, uOvc, uDeck, uFlash;
 // свет солнца на высоте hs (прошёл атмосферу над этой высотой): высоко - белее, на закате у земли - красный, вершины - в зареве
-vec3 sunAt(float hs) { return uSunI * exp(-(uBR * 8000.0 * exp(-max(hs, 0.0) / 8000.0) + uBM * 1200.0 * exp(-max(hs, 0.0) / 1200.0)) * uSunAM - vec3(0.025, 0.04, 0.0015) * uOzAM); }
+vec3 sunAt(float hs) { return uSunI * exp(-(uBR * 8000.0 * exp(-max(hs, 0.0) / 8000.0) + uBM * 1200.0 * exp(-max(hs, 0.0) / 1200.0)) * uSunAM - vec3(0.025, 0.04, 0.0015) * uOzAM)
+  * (1.0 - uOvc * clamp((uDeck + 250.0 - hs) / 400.0, 0.0, 1.0)); } /* под слоем грозы солнце закрыто */
 // озон (слой на ~25 км) поглощает оранжево-зелёное: без него закатное небо жёлто-зелёное, с ним - синее вверху и оранжевое у солнца
 float phR(float c) { return 0.0596831 * (1.0 + c * c); }
 float phM(float c) { float g = uMieG, g2 = g * g; return 0.0795775 * (1.0 - g2) / pow(1.0 + g2 - 2.0 * g * c, 1.5); }
@@ -65,7 +79,10 @@ vec3 inscat(float c, float oR, float oM, float K, float hs, out vec3 T) {
 vec3 skyRad(vec3 d, float h) {
   float m = airmass(max(d.y, 0.0)), c = dot(d, uSun); vec3 T;
   vec3 L = inscat(c, 8000.0 * exp(-h / 8000.0) * m, 1200.0 * exp(-h / 1200.0) * m, uSkyK, min(h, 1200.0) + 12000.0 * clamp(d.y * 1.5, 0.0, 1.0), T); // рассеяние вверх - выше, где солнце ещё не покраснело
-  return L + uAmb * 0.04 * (1.0 - T); // многократное рассеяние - чуть света неба
+  L += uAmb * 0.04 * (1.0 - T); // многократное рассеяние - чуть света неба
+  /* под слоем грозы небо - его низ (сам слой рисует weather.js, здесь - чтобы даль и горизонт были серыми); вспышка молнии подсвечивает */
+  float ov = uOvc * step(h, uDeck) * smoothstep(-0.03, 0.06, d.y);
+  return mix(L, uOvcC, ov) + uOvcC * uFlash * 2.5 * uOvc;
 }
 // то же по вершинам (даль и цвет неба меняются плавно - в пикселе остаётся одно смешивание col * T + L): T - пропускание, L - рассеянный свет
 void atmoVert(vec3 P, vec3 cam, out vec3 T, out vec3 L) {
