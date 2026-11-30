@@ -7,7 +7,7 @@ import { ktxInit, ktxLoad, ktxLoadUrl } from '../ktx.js?v=20261130a';
 import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261201r3';
 import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201o3';
 import { createForest } from './forest.js?v=20261201o1';
-import { createAirbase } from './airbase.js?v=20261201p9';
+import { createAirbase } from './airbase.js?v=20261201g1';
 import { createPlane } from './plane.js?v=20261201o1';
 import { createWeather } from './weather.js?v=20261201w6';
 import { createCombat } from './combat.js?v=20261201p5';
@@ -18,6 +18,10 @@ import { GTILES_AV } from '../ground-tiles-avia.js?v=20261201t2';
 
 const Q = new URLSearchParams(location.search), num = (k, d) => (Q.has(k) ? +Q.get(k) : d);
 const TOUCH = matchMedia('(pointer: coarse)').matches;
+// пресеты графики - как в основной игре (main.js PRESETS: Низкий / Средний / Высокий / Ультра); ?gfx=low|medium|high|ultra; по умолчанию телефон - «Высокий», ПК - «Ультра»
+// pr - плотность пикселей, aa - сглаживание, dk - детали земли (uDK: 1 вблизи, 2 с высоты, 4 антиповтор, 8/16 нормали), fr - дальнее кольцо леса (×19 м), cr - поле облаков (×2,5 км), abN - подробный аэродром до, м
+const GFX = { low: { pr: 1.25, aa: 0, dk: 2, fr: 44, cr: 6, abN: 600 }, medium: { pr: 1.5, aa: 0, dk: 3, fr: 64, cr: 8, abN: 900 }, high: { pr: 2, aa: 0, dk: 11, fr: 80, cr: 10, abN: 1200 }, ultra: { pr: 2, aa: 1, dk: 31, fr: 80, cr: 10, abN: 2600 } };
+const GQ = GFX[new URLSearchParams(location.search).get('gfx')] || (TOUCH ? GFX.high : GFX.ultra);
 const hud = document.getElementById('hud');
 
 async function load(url, onp) {
@@ -38,8 +42,8 @@ const tLoad = performance.now() - t0;
 // файлы с заголовком? world-bake пишет ровно n² значений (возможен небольшой заголовок - берём хвост)
 const hU16 = new Uint16Array(hb, hb.byteLength - W.n * W.n * 2), wU16 = new Uint16Array(wb, wb.byteLength - W.n * W.n * 2), cU8 = new Uint8Array(cb, cb.byteLength - W.n * W.n);
 
-const renderer = new THREE.WebGLRenderer({ antialias: num('aa', TOUCH ? 0 : 1) > 0, /* Mark 2026-11-30: на телефоне ×2 без сглаживания (сглаживание стоило 6 мс кадра) */ stencil: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(num('pr', Math.min(devicePixelRatio, 2)));
+const renderer = new THREE.WebGLRenderer({ antialias: num('aa', GQ.aa) > 0, /* Mark 2026-11-30: на телефоне ×2 без сглаживания (сглаживание стоило 6 мс кадра) */ stencil: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(num('pr', Math.min(devicePixelRatio, GQ.pr)));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 document.body.prepend(renderer.domElement);
@@ -70,7 +74,7 @@ for (const t of [T.tH, T.tW, T.tC, T.tNrm, T.tCC]) t.onUpdate = () => { t.image 
 const terr = createTerrain(W, T, { levels: num('lv', 9), G: num('G', 64), s0: num('s0', 16), atmo: AU });
 applyAtmo();
 document.getElementById('bAtmo').onclick = () => { const k = Object.keys(ATMO_PRESETS); atmoKey = k[(k.indexOf(atmoKey) + 1) % k.length]; applyAtmo(); };
-scene.add(terr.group);
+scene.add(terr.group); terr.uniforms.uDK.value = num('dk', GQ.dk);
 if (WD !== 'world/') { ktxInit(renderer); ktxLoadUrl(new URL(WD + `colour_${num('sat', 4096)}.ktx2`, location.href).href).then((t) => { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = num('an', 8); setSat(terr, t); }).catch((e) => console.warn('цвет со спутника не загрузился:', e.message)); } /* реальная местность: цвет со спутника (KTX2, строка 0 - север) */
 // детальные текстуры: атласы «Авиа: лето» по CC0-сканам (av_n - вблизи, av_f - с высоты, 16 классов); телефон - 'lo', ПК - 'hi'; ?det=0 - без них
 let tDet = 0;
@@ -82,7 +86,7 @@ if (num('det', 1) > 0) {
 }
 const H = heightFn(W, hU16);
 // облака (clouds.js): наши запечённые импосторы (атласы cl_*; телефон - '_lo'), поле общее с землёй (тени); ?clouds=0 - без облаков и теней
-const clouds = CLOUDS ? createClouds(terr.uniforms, { tNoise: T.tNoise, R: num('cr', 10) }) : null; // uniforms земли: в них и камера (uCam) - даль, растворение вблизи и на краю поля
+const clouds = CLOUDS ? createClouds(terr.uniforms, { tNoise: T.tNoise, R: num('cr', GQ.cr) }) : null; // uniforms земли: в них и камера (uCam) - даль, растворение вблизи и на краю поля
 if (clouds) {
   scene.add(clouds.mesh); ktxInit(renderer); const sfx = TOUCH ? '_lo' : '';
   Promise.all(CLOUD_ATLASES.map((a) => Promise.all([ktxLoad(`${a}_a${sfx}`), ktxLoad(`${a}_b${sfx}`)]))).then((t) => {
@@ -95,7 +99,7 @@ const inPadAny = (x, z) => W.airs.some((a) => Math.abs(x - a.x) < a.w / 2 && Mat
 const weather = createWeather(terr.uniforms, T.tNoise, (x, z) => Math.max(H(x, z), 0), { phone: TOUCH }); scene.add(weather.group); weather.onStrike = (d) => snd.explosion(d, 1.6, 'thunder'); // гром: раскат с задержкой по расстоянию
 // аэродромы (airbase.js, Свои/Аэродром Авиа боя): восток и запад на выровненных площадках; ?air=0 - без них
 const airbases = []; ktxInit(renderer);
-if (num('air', 1) > 0) for (const a of W.airs) createAirbase(a.side === 'east' ? 'e' : 'w', a, terr.uniforms, { phone: TOUCH, aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()) })
+if (num('air', 1) > 0) for (const a of W.airs) createAirbase(a.side === 'east' ? 'e' : 'w', a, terr.uniforms, { phone: TOUCH, nearD: GQ.abN, aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()) })
   .then((ab) => { scene.add(ab.group); airbases.push(ab); console.log('аэродром', a.side, 'LOD0 тр.', Math.round(ab.tris.lod0)); }).catch((e) => console.warn('аэродром не загрузился:', e.message));
 // волны воды: карта нормалей игры (tex/w_normals, three.js MIT)
 ktxInit(renderer); ktxLoad('w_normals').then((t) => { t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; setWaves(terr, t); }).catch((e) => console.warn('волны не загрузились:', e.message));
@@ -105,7 +109,7 @@ if (num('forest', 1) > 0) {
   ktxInit(renderer); const sfx = TOUCH ? '_lo' : '';
   Promise.all([ktxLoad(`tr_city2_a${sfx}`), ktxLoad(`tr_city2_n${sfx}`)]).then(([tA, tN]) => {
     for (const t of [tA, tN]) { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; }
-    forest = createForest(terr.uniforms, tA, tN); scene.add(forest.group);
+    forest = createForest(terr.uniforms, tA, tN, { rings: [[13.5, 90, 1.0, 0], [38, GQ.fr, 1.95, 607]] }); scene.add(forest.group);
   }).catch((e) => console.warn('лес не загрузился:', e.message));
 }
 
@@ -216,7 +220,7 @@ function dynRes(d, now) {
   if (d <= 0 || d > 250) return; drAcc += d; drN++; if (now - drT < 1000) return;
   const avg = drAcc / drN; drAcc = drN = 0; drT = now; const pr = renderer.getPixelRatio();
   drSlow = avg > 19 ? drSlow + 1 : 0; drFast = avg < 17.2 ? drFast + 1 : 0;
-  if (drSlow >= 2 && pr > 1.5) { renderer.setPixelRatio(Math.max(1.5, pr - 0.25)); renderer.setSize(innerWidth, innerHeight); drSlow = 0; }
+  if (drSlow >= 2 && pr > Math.min(1.5, PR0)) { renderer.setPixelRatio(Math.max(Math.min(1.5, PR0), pr - 0.25)); renderer.setSize(innerWidth, innerHeight); drSlow = 0; }
   else if (drFast >= 8 && pr < PR0) { renderer.setPixelRatio(Math.min(PR0, pr + 0.25)); renderer.setSize(innerWidth, innerHeight); drFast = 0; }
 }
 function frame(now) {

@@ -190,7 +190,7 @@ void main() { vec4 c = texture2D(tT, vUv); if (c.a < 0.5) discard; vec3 N = norm
 }
 
 // side: 'e' / 'w'; site: { x, z, h } (world.json airs); U - общие uniforms земли (atmo + облака + uCam); phone - лёгкие текстуры
-export async function createAirbase(side, site, U, { base = new URL('./airbase/', import.meta.url).href, kbase = new URL('./airbase-ktx/', import.meta.url).href, phone = false, aniso = 8 } = {}) {
+export async function createAirbase(side, site, U, { base = new URL('./airbase/', import.meta.url).href, kbase = new URL('./airbase-ktx/', import.meta.url).href, phone = false, aniso = 8, nearD = phone ? NEAR_PH : NEAR } = {}) {
   const t0 = performance.now(); const sz = phone ? 1024 : 2048, f = (n) => base + n, bin = (n) => fetch(f(n)).then((r) => { if (!r.ok) throw new Error(n + ' ' + r.status); return r.arrayBuffer(); });
   // текстуры: сначала KTX2 (tools/avia/airbase-ktx.js → avia/airbase-ktx/), нет - PNG/JPEG сборщика
   const kx = (name, file, opts = {}) => ktxLoadUrl(`${kbase}${name}.ktx2`).then((t) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = opts.aniso ?? aniso; return t; })
@@ -258,7 +258,7 @@ export async function createAirbase(side, site, U, { base = new URL('./airbase/'
     Wx.avRain.value += (rain - Wx.avRain.value) * Math.min(1, dt / (rain ? 20 : 60)); Wx.avPuddle.value += (rain - Wx.avPuddle.value) * Math.min(1, dt / (rain ? 180 : 600));
     C.set(site.x, site.h, site.z); const dx = Math.max(0, Math.abs(cam.position.x - site.x) - 3500), dz = Math.max(0, Math.abs(cam.position.z - site.z) - 1600);
     const d = Math.hypot(dx, dz, cam.position.y - site.h); // до прямоугольника площадки
-    const l = d < (phone ? NEAR_PH : NEAR) ? 0 : d < MID ? 1 : d < FAR ? 2 : 3; /* телефон: подробные модели только до 1,2 км (замер iPhone: аэродром стоил ~3 мс с 2 км) */
+    const l = d < nearD ? 0 : d < MID ? 1 : d < FAR ? 2 : 3; /* телефон: подробные модели только до 1,2 км (замер iPhone: аэродром стоил ~3 мс с 2 км) */
     if (l !== lod) { lod = l; near.visible = l === 0; mid.visible = l === 1; cover.visible = l <= 1; far.visible = l === 2; root.visible = l < 3; }
     if (l === 0) { lights.visible = d < LIGHTS; decals.visible = d < DECALS; }
     if (ABX) { if (ABX & 1) cover.visible = false; if (ABX & 2) mid.visible = false; if (ABX & 4) far.visible = false; if (ABX & 8) near.visible = false; if (ABX & 16) { lights.visible = decals.visible = false; } } /* ?abx= - отладка цены частей аэродрома */
