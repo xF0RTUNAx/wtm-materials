@@ -5,7 +5,7 @@
 import { worldTextures, createTerrain, heightFn, setDetail } from './terrain.js?v=20261130s46';
 import { ktxInit, ktxLoad } from '../ktx.js?v=20261130a';
 import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261130s26';
-import { createForest } from './forest.js?v=20261130s47';
+import { createForest } from './forest.js?v=20261130s48';
 import { GTILES_S } from '../ground-tiles-scan.js?v=20261130a';
 import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261130a';
 

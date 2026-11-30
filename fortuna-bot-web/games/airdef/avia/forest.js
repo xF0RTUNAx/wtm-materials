@@ -35,19 +35,24 @@ vec4 h4(vec2 c) { vec4 p = fract(vec4(c.xyxy) * vec4(0.1031, 0.103, 0.0973, 0.10
 void main() {
   vec2 cell = uGC + aCell * uStep; vec4 r = h4(cell + 17.0);
   vec2 base = cell + (r.xy - 0.5) * uStep * 0.9; // дерево - в случайном месте клетки
-  float c = textureLod(tC, wuv(base), 0.0).r * 255.0, d = distance(base, uCam.xz);
-  bool on = (c > 3.5 && c < 4.5) || (c > 6.5 && c < 7.5 && r.z > 0.82); // лес; в болоте - редко
-  // структура леса (шум с ячейками 150 / 110 / 60 м): поляны и редины, куртины одной породы, группы старых высоких деревьев
-  vec4 nA = textureLod(tNoise, base / 4800.0, 0.0), nB = textureLod(tNoise, base / 3520.0, 0.0), nC = textureLod(tNoise, base / 1920.0, 0.0);
-  float dens = nA.r; if (dens < 0.28 || (dens < 0.42 && r.z < (0.42 - dens) * 5.0)) on = false;
-  // опушка: рядом (25 м) не лес - деревья ниже, больше кустов
-  float ed = 0.0; for (int k = 0; k < 4; k++) { vec2 o = vec2(k == 0 ? 25.0 : k == 1 ? -25.0 : 0.0, k == 2 ? 25.0 : k == 3 ? -25.0 : 0.0); float cc = textureLod(tC, wuv(base + o), 0.0).r * 255.0; ed = max(ed, 1.0 - step(3.5, cc) * (1.0 - step(4.5, cc))); }
-  // кольца: ближнее гаснет у своего края (0,8…0,98 радиуса), дальнее проявляется ровно там же (uRin - радиус ближнего) - растворение
-  // по пикселям взаимно дополняющее (uInv), полосы на стыке нет
+  // дешёвые проверки - первыми (вершинный шейдер идёт 9 раз на каждую клетку, в том числе пустую): вне кольца → вне кадра → не лес;
+  // только потом шум структуры, опушка и атмосфера
+  float d = distance(base, uCam.xz);
   float fin = uRin > 0.0 ? smoothstep(uRin * 0.8, uRin * 0.98, d) : 1.0, fout = 1.0 - smoothstep(uRout * 0.8, uRout * 0.98, d);
   vFade = fin * fout;
-  if (!on || vFade < 0.02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (vFade < 0.02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float gy = textureLod(tH, wuv(base), 0.0).r;
+  { vec4 cc = projectionMatrix * viewMatrix * vec4(base.x, gy + 10.0 * uHk, base.y, 1.0); float m = 30.0 * uHk * projectionMatrix[1][1]; // сфера дерева ~30 м
+    if (cc.w < -30.0 * uHk || abs(cc.x) > cc.w + m || cc.y > cc.w + m || cc.y < -cc.w - m) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } }
+  float c = textureLod(tC, wuv(base), 0.0).r * 255.0;
+  bool on = (c > 3.5 && c < 4.5) || (c > 6.5 && c < 7.5 && r.z > 0.82); // лес; в болоте - редко
+  if (!on) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  // структура леса (шум с ячейками 150 / 110 / 60 м): поляны и редины, куртины одной породы, группы старых высоких деревьев
+  vec4 nA = textureLod(tNoise, base / 4800.0, 0.0);
+  float dens = nA.r; if (dens < 0.28 || (dens < 0.42 && r.z < (0.42 - dens) * 5.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vec4 nB = textureLod(tNoise, base / 3520.0, 0.0), nC = textureLod(tNoise, base / 1920.0, 0.0);
+  // опушка: рядом (25 м) не лес - деревья ниже, больше кустов
+  float ed = 0.0; for (int k = 0; k < 4; k++) { vec2 o = vec2(k == 0 ? 25.0 : k == 1 ? -25.0 : 0.0, k == 2 ? 25.0 : k == 3 ? -25.0 : 0.0); float cc = textureLod(tC, wuv(base + o), 0.0).r * 255.0; ed = max(ed, 1.0 - step(3.5, cc) * (1.0 - step(4.5, cc))); }
   int s = int(floor(fract(nB.g * 3.7 + r.w * 0.3) * 7.999)); // порода - куртинами, с примесью
   if (gy > 900.0 && r.z < smoothstep(900.0, 1500.0, gy) * 0.85) s = r.w > 0.5 ? 6 : 2; // в горах - хвойные
   if (ed > 0.5 && r.w < 0.45) s = 3; // на опушке - кусты
