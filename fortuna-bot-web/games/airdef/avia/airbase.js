@@ -133,7 +133,7 @@ varying vec2 vUv0, vUv1;
 ${LIGHT_F}
 ${AVG}
 void main() {
-  vec3 c, n; float r; avCover(vUv0, vUv1, c, n, r);
+  vec3 c, n; float r; avCover(vUv0, vUv1, c, n, r); c *= 0.84; /* бетон чуть темнее: был светлее всего вокруг (Mark: «дёшево») */
   /* покрытие плоское: u - вдоль +x, v - к югу (+z); зелёный - «вверх по картинке» (-z) */
   gl_FragColor = outC(shade(c, normalize(vec3(n.x, n.z, -n.y)), 1.0, r), 1.0);
   #include <tonemapping_fragment>
@@ -152,7 +152,7 @@ varying vec2 vUv0, vUv1;
 ${LIGHT_F}
 ${AVG}
 void main() {
-  vec4 ca; vec3 n; float r; avDecal(vUv0, vUv1, AV_PAINT == 1, ca, n, r); if (ca.a < 0.01) discard;
+  vec4 ca; vec3 n; float r; avDecal(vUv0, vUv1, AV_PAINT == 1, ca, n, r); if (ca.a < 0.01) discard; if (AV_PAINT == 1) ca.rgb *= 0.86;
   gl_FragColor = outC(shade(ca.rgb, normalize(vec3(n.x, n.z, -n.y)), 1.0, r), ca.a);
   #include <tonemapping_fragment>
   #include <encodings_fragment>
@@ -206,7 +206,8 @@ export async function createAirbase(side, site, U, { base = new URL('./airbase/'
   const Wx = { avRain: { value: 0 }, avPuddle: { value: 0 } }; // погода покрытий: плёнка воды и лужи (гроза - atmo.js uOvc)
   const t1 = performance.now();
   const top = await kx(`av_air_${side}_top_${phone ? 2048 : 4096}`, `av_air_${side}_top_4096.png`, { maxSize: phone ? 2048 : 4096, aniso: 4 });
-  const root = new THREE.Group(); root.position.set(site.x, site.h, site.z); root.updateMatrixWorld();
+  const root = new THREE.Group(); root.position.set(site.x, site.h, site.z); root.rotation.set(-Math.atan(site.gz || 0), site.a || 0, Math.atan(site.gx || 0), 'YXZ'); root.updateMatrixWorld(); /* и наклон площадки (gx, gz - уклон вдоль местных осей) */ /* a - разворот по реальной полосе (world-real.py) */
+  const sa = Math.sin(site.a || 0), ca = Math.cos(site.a || 0), toW = (x, z) => [site.x + x * ca + z * sa, site.z - x * sa + z * ca]; /* местные оси площадки → мир */
   const near = new THREE.Group(), mid = new THREE.Group(), far = new THREE.Group(), lights = new THREE.Group(), decals = new THREE.Group(), cover = new THREE.Group();
   root.add(near, mid, far, cover); near.add(lights, decals);
 
@@ -222,7 +223,7 @@ export async function createAirbase(side, site, U, { base = new URL('./airbase/'
   const inst = (geo, list, grp, mat) => { if (!geo || !list.length) return; const g2 = geo.clone(), im = new THREE.InstancedMesh(g2, mat, list.length);
     list.forEach(([x, z, hdg, veh], i) => { Q.setFromAxisAngle(Y, -(hdg - (veh ? 90 : 0)) * Math.PI / 180); im.setMatrixAt(i, M.compose(P.set(x, 0, z), Q, S1)); });
     const sh = new THREE.InstancedBufferAttribute(new Float32Array(list.length), 1); g2.setAttribute('aSh', sh);
-    shades.push([sh, list.map(([x, z]) => [site.x + x, site.h + 5, site.z + z])]);
+    shades.push([sh, list.map(([x, z]) => { const [wx, wz] = toW(x, z); return [wx, site.h + 5, wz]; })]);
     im.frustumCulled = false; grp.add(im); };
   const placeBy = {}; for (const p of place.place) (placeBy[p.key] = placeBy[p.key] || []).push([p.x, p.z, p.hdg, /^v_/.test(p.key)]);
   for (const [k, list] of Object.entries(placeBy)) { const g = byKey[k]; if (!g) { console.warn('аэродром: нет модуля', k); continue; } inst(g.l0, list, near, mm); inst(g.l1 || g.l0, list, mid, mm); }
@@ -256,7 +257,7 @@ export async function createAirbase(side, site, U, { base = new URL('./airbase/'
     const now = performance.now(), dt = Math.min(0.2, (now - tPrev) / 1000); tPrev = now; const rain = U.uOvc.value > 0 ? 1 : 0;
     if (first) { first = false; Wx.avRain.value = Wx.avPuddle.value = rain; } /* бой, начатый в дождь, - сразу мокрый (лужи не копятся 3 минуты на глазах) */
     Wx.avRain.value += (rain - Wx.avRain.value) * Math.min(1, dt / (rain ? 20 : 60)); Wx.avPuddle.value += (rain - Wx.avPuddle.value) * Math.min(1, dt / (rain ? 180 : 600));
-    C.set(site.x, site.h, site.z); const dx = Math.max(0, Math.abs(cam.position.x - site.x) - 3500), dz = Math.max(0, Math.abs(cam.position.z - site.z) - 1600);
+    C.set(site.x, site.h, site.z); const ex = cam.position.x - site.x, ez = cam.position.z - site.z, dx = Math.max(0, Math.abs(ex * ca - ez * sa) - 3500), dz = Math.max(0, Math.abs(ex * sa + ez * ca) - 1600);
     const d = Math.hypot(dx, dz, cam.position.y - site.h); // до прямоугольника площадки
     const l = d < nearD ? 0 : d < MID ? 1 : d < FAR ? 2 : 3; /* телефон: подробные модели только до 1,2 км (замер iPhone: аэродром стоил ~3 мс с 2 км) */
     if (l !== lod) { lod = l; near.visible = l === 0; mid.visible = l === 1; cover.visible = l <= 1; far.visible = l === 2; root.visible = l < 3; }

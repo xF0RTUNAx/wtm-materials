@@ -24,7 +24,8 @@ t0 = time.time()
 def log(s): print(f'{time.time() - t0:6.1f} с  {s}', flush=True)
 
 # аэродромы сторон (реальные авиабазы, по диагонали ~140 км): запад - Оранж-Каритá (BA 115), восток - Кюэр-Пьеррефё (авиабаза ВМС у Тулона)
-AIRS_LL = [{'side': 'west', 'lon': 4.8667, 'lat': 44.1403, 'name': 'Оранж'}, {'side': 'east', 'lon': 6.1286, 'lat': 43.2470, 'name': 'Кюэр-Пьеррефё'}]
+# hdg - истинный курс реальной полосы (Оранж 15/33, Кюэр 13/31); наш аэродром разворачивается по ней, главная полоса (местная z = -600) ложится на реальную
+AIRS_LL = [{'side': 'west', 'lon': 4.8664, 'lat': 44.1403, 'name': 'Оранж', 'hdg': 152.0}, {'side': 'east', 'lon': 6.1267, 'lat': 43.2472, 'name': 'Кюэр-Пьеррефё', 'hdg': 132.0}]
 
 
 def to_xz(lon, lat):
@@ -114,17 +115,27 @@ def cover(H):
 
 
 def airfields(H, C):
+    """площадка аэродрома: повёрнута по реальной полосе (a - поворот вокруг оси Y, как rotation.y в three: местная +x - вдоль полос);
+    внутри - не ровный стол, а сильно сглаженный реальный рельеф (уклон доли процента), край - плавный откос 600 м"""
+    from scipy import ndimage
     out = []
     for a in AIRS_LL:
-        x, z = to_xz(a['lon'], a['lat']); i, j = int(round((x + HALF) / ST)), int(round((z + HALF) / ST))
-        w, d = 7000, 3200; ri, rj = int(w / 2 / ST) + 8, int(d / 2 / ST) + 8
-        blk = H[j - rj:j + rj, i - ri:i + ri]; h = float(np.median(blk))
-        # площадка: ровно h, плавный откос 600 м вокруг
-        jj, ii = np.mgrid[0:N, 0:N]; dx = np.maximum(0, np.abs((ii - i) * ST) - w / 2); dz = np.maximum(0, np.abs((jj - j) * ST) - d / 2)
-        t = np.clip(np.hypot(dx, dz) / 600, 0, 1); t = t * t * (3 - 2 * t); H[:] = H * t + h * (1 - t)
-        C[(dx == 0) & (dz == 0)] = 8
-        out.append({'side': a['side'], 'name': a['name'], 'x': round(x), 'z': round(z), 'w': w, 'd': d, 'h': round(h, 1)})
-        log(f'аэродром {a["name"]}: x {x:.0f}, z {z:.0f}, h {h:.0f}')
+        xr, zr = to_xz(a['lon'], a['lat']); phi = math.radians(90.0 - a['hdg']); c, s_ = math.cos(phi), math.sin(phi)
+        x = xr - (-600.0 * s_); z = zr - (-600.0 * c)  # центр площадки: главная полоса (местная z = -600) - на реальной
+        w, d = 7000, 3200
+        jj, ii = np.mgrid[0:N, 0:N]; dxw = (ii * ST - HALF) - x; dzw = (jj * ST - HALF) - z
+        lx = dxw * c - dzw * s_; lz = dxw * s_ + dzw * c  # мир → местные оси площадки
+        inside = (np.abs(lx) <= w / 2) & (np.abs(lz) <= d / 2)
+        Hs = ndimage.gaussian_filter(H, 900.0 / ST)  # мягкий рельеф под полосами
+        hc = float(Hs[int(round((z + HALF) / ST)), int(round((x + HALF) / ST))])
+        A = np.stack([lx[inside], lz[inside], np.ones(inside.sum())], 1); gx, gz, h0 = np.linalg.lstsq(A, Hs[inside], rcond=None)[0]  # плоскость по сглаженному рельефу
+        gx, gz = float(np.clip(gx, -0.008, 0.008)), float(np.clip(gz, -0.008, 0.008)); hc = float(h0)  # уклон не больше 0,8 %
+        Hp = hc + gx * lx + gz * lz  # площадка - наклонная плоскость: аэродром наклоняется вместе с ней (airbase.js, stand.js)
+        ex = np.maximum(0, np.abs(lx) - w / 2); ez = np.maximum(0, np.abs(lz) - d / 2)
+        t = np.clip(np.hypot(ex, ez) / 600, 0, 1); t = t * t * (3 - 2 * t); H[:] = H * t + Hp * (1 - t)
+        C[inside] = 8
+        out.append({'side': a['side'], 'name': a['name'], 'x': round(x), 'z': round(z), 'w': w, 'd': d, 'h': round(hc, 2), 'a': round(phi, 5), 'gx': round(gx, 5), 'gz': round(gz, 5), 'hdg': a['hdg']})
+        log(f'аэродром {a["name"]}: x {x:.0f}, z {z:.0f}, h {hc:.0f}, курс {a["hdg"]}°, уклон {gx * 100:.2f} / {gz * 100:.2f} %')
     return out
 
 

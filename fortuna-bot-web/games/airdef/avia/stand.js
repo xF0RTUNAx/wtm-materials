@@ -2,15 +2,15 @@
 // ПК: мышь - обзор (зажать), WASD - полёт, R/F - вверх/вниз, Shift - быстрее, колесо - скорость. Телефон: облёт сам, касание с протяжкой - обзор.
 // Параметры: ?auto=1 облёт, ?pr=1.5 плотность пикселей, ?aa=0 без MSAA, ?lv=9 колец, ?G=64 клеток, ?s0=16 шаг, ?spd=250 м/с.
 /* global THREE */
-import { worldTextures, createTerrain, heightFn, setDetail, setWaves, setSat } from './terrain.js?v=20261201c6';
+import { worldTextures, createTerrain, heightFn, setDetail, setWaves, setSat } from './terrain.js?v=20261201s1';
 import { ktxInit, ktxLoad, ktxLoadUrl } from '../ktx.js?v=20261130a';
 import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261201r3';
 import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201o3';
 import { createForest } from './forest.js?v=20261201o1';
-import { createAirbase } from './airbase.js?v=20261201g1';
+import { createAirbase } from './airbase.js?v=20261201r9';
 import { createPlane } from './plane.js?v=20261201u1';
 import { createWeather } from './weather.js?v=20261201w6';
-import { createCombat } from './combat.js?v=20261201u1';
+import { createCombat } from './combat.js?v=20261201r9';
 import { createAviaUI } from './avia-ui.js?v=20261201u1';
 import { createSound } from '../sound.js?v=20261130a';
 import { GTILES_S } from '../ground-tiles-scan.js?v=20261130a';
@@ -167,9 +167,11 @@ const planeName = Q.get('plane') || 'mig29';
 function startPlane() {
   if (!plane) {
     const side = planeName === 'f16' || /^e_(f|a10|b|rafale|mirage|typhoon|gripen)/.test(planeName) ? 'west' : 'east', site = W.airs.find((a) => a.side === side) || W.airs[0];
-    const inPad = (x, z) => Math.abs(x - site.x) < site.w / 2 && Math.abs(z - site.z) < site.d / 2;
-    const ground = (x, z) => (inPad(x, z) ? Math.max(H(x, z), site.h + 0.15) : Math.max(H(x, z), 0));
-    plane = createPlane(planeName, scene, terr.uniforms, { x: site.x - 1460, z: site.z - 600, hdg: 90 }, ground);
+    const sa = Math.sin(site.a || 0), ca = Math.cos(site.a || 0), loc = (x, z) => [(x - site.x) * ca - (z - site.z) * sa, (x - site.x) * sa + (z - site.z) * ca]; /* площадка повёрнута по реальной полосе */
+    const inPad = (x, z) => { const [lx, lz] = loc(x, z); return Math.abs(lx) < site.w / 2 && Math.abs(lz) < site.d / 2; };
+    const padH = (x, z) => { const [lx, lz] = loc(x, z); return site.h + (site.gx || 0) * lx + (site.gz || 0) * lz; }; /* наклонная плоскость площадки */
+    const ground = (x, z) => (inPad(x, z) ? Math.max(H(x, z), padH(x, z) + 0.15) : Math.max(H(x, z), 0));
+    plane = createPlane(planeName, scene, terr.uniforms, { x: site.x - 1460 * ca - 600 * sa, z: site.z + 1460 * sa - 600 * ca, hdg: 90 - (site.a || 0) * 180 / Math.PI }, ground);
     // бой против ботов (combat.js): ?bots=0 - без боя, ?bots=N - сколько ботов
     if (num('bots', 2) > 0) combat = createCombat({ scene, camera, AU: terr.uniforms, plane, name: planeName, ground, world: { R: W.play || 64000, CEIL: 18000 }, phone: TOUCH, bots: num('bots', 2), snd, home: site, onExit: GAME ? leaveToMenu : null, ui });
     if (ui) { const pr = plane.onReset; plane.onReset = () => { if (pr) pr(); ui.reset(); }; } /* новый вылет - газ на ноль, шасси и взлётный набор кнопок */

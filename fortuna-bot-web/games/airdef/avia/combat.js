@@ -219,7 +219,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     const rOut = Math.max(Math.abs(P.pos.x - (world.cx || 0)), Math.abs(P.pos.z - (world.cz || 0))) > world.R; // игровая зона - квадрат ±R (128 км)
     if (rOut && !P.dead && !over) { if (outT < 0) outT = RULES.outT; outT -= dt; if (outT <= 0) { outT = -1; lost('вне зоны боя'); } } else outT = -1;
     // посадка на свой аэродром: остановился на площадке - через 30 с ремонт, топливо, ракеты, ловушки и перезарядка в воздухе снова есть
-    const onPad = home && info.ground && Math.abs(P.pos.x - home.x) < home.w / 2 && Math.abs(P.pos.z - home.z) < home.d / 2;
+    const hx = home ? P.pos.x - home.x : 0, hz = home ? P.pos.z - home.z : 0, hs = Math.sin(home && home.a || 0), hc = Math.cos(home && home.a || 0); const onPad = home && info.ground && Math.abs(hx * hc - hz * hs) < home.w / 2 && Math.abs(hx * hs + hz * hc) < home.d / 2; /* площадка повёрнута (a) */
     if (onPad && P.speed < 1 && !P.dead && started) { if (repairT < 0) repairT = RULES.repairT; repairT -= dt;
       if (repairT <= 0) { const dmged = P.hp < 99 || (P.dz && (P.dz.wingL < 1 || P.dz.wingR < 1 || P.dz.tail < 1)); if (dmged) { score += RULES.saved; say(`борт сохранён +${RULES.saved}`, 3); } else say('ремонт и перезарядка готовы', 3);
         if (dmgVis) { initDamage(P); dmgVis.sync(P); } P.hp = 100; load = me.load.slice(); rearm = 1; rearmT = -1; P.flares = P.chaff = me.cm * 2; showMounts(); repairT = -1; } } else repairT = -1;

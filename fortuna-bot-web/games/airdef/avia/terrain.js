@@ -238,7 +238,7 @@ void main() {
   float kFar = smoothstep(0.8, 1.8, max(length(gx), length(gy)) * (uN - 1.0) / (2.0 * uHalf));
   vec4 A = nz(p, 90.0), B = nz(p, 23.0); float n11 = nz(p, 11.0).r, soR = nz(p, 410.0).g; vec3 farC = texture(tCC, wuv(p)).rgb; vec2 sq = (p + uHalf) / (2.0 * uHalf); sq = 1.0 - abs(mod(sq, 2.0) - 1.0); vec4 satA = texture(tSat, sq); vec3 sat = satA.rgb; float sdw = (satA.a - 0.5) * 240.0; /* альфа - расстояние до берега по WorldCover 10 м (м, вода +) */ float dens = texture(tNoise, p / 4800.0).r; // все неявные выборки - до ветвлений
   vec4 F310 = nz(p, 310.0); float n = A.r * 0.6 + B.g * 0.4, fld = step(0.5, F310.b), fs = F310.a, fs2 = nz(p, 530.0).r;
-  vec3 col; float c, dw = 1.0;
+  vec3 col; float c, dw = 1.0, airM = 0.0;
   if (kFar < 0.999) {
     // покрытие: 4 соседние клетки, смешанные с неровной кромкой (шум сдвигает границу) - без квадратов 62 м
     vec2 tc = wuv(p) * uN - 0.5, b = (floor(tc) + 0.5) / uN, f = fract(tc), o = vec2(1.0 / uN, 0.0);
@@ -247,11 +247,12 @@ void main() {
     float c00 = textureLod(tC, b, 0.0).r * 255.0, c10 = textureLod(tC, b + o.xy, 0.0).r * 255.0, c01 = textureLod(tC, b + o.yx, 0.0).r * 255.0, c11 = textureLod(tC, b + o.xx, 0.0).r * 255.0;
     col = mix(mix(coverCol(c00, n, fld), coverCol(c10, n, fld), f.x), mix(coverCol(c01, n, fld), coverCol(c11, n, fld), f.x), f.y);
     c = mix(mix(c00, c10, step(0.5, f.x)), mix(c01, c11, step(0.5, f.x)), step(0.5, f.y));
+    { vec4 am = step(7.5, vec4(c00, c10, c01, c11)) * step(vec4(c00, c10, c01, c11), vec4(8.5)); airM = mix(mix(am.x, am.y, f.x), mix(am.z, am.w, f.x), f.y); } /* площадка аэродрома - плавной маской */
     // у границы разных классов фактура гаснет (цвет смешан плавно, а плитка сменилась бы скачком)
     if (c00 != c10 || c00 != c01 || c00 != c11) dw = smoothstep(0.08, 0.42, min(abs(f.x - 0.5), abs(f.y - 0.5)));
     if (kFar > 0.001) col = mix(col, farC * (0.9 + 0.2 * n), kFar);
   } else { col = farC * (0.9 + 0.2 * n); c = textureLod(tC, wuv(p), 0.0).r * 255.0; }
-  if (uSat > 0.5) col = sat; /* реальная местность: цвет со спутника (поля, леса, города - как есть), классы - только для плиток вблизи */
+  if (uSat > 0.5) col = mix(sat, mix(textureLod(tSat, sq, 3.5).rgb, vec3(0.47, 0.45, 0.31), 0.45) * (0.82 + 0.36 * n) * (0.92 + 0.16 * n11), airM * 0.85); /* на аэродроме - стриженая трава в тон местности, а не снимок (на нём проступала настоящая база) */ /* реальная местность: цвет со спутника (поля, леса, города - как есть), классы - только для плиток вблизи */
   float sl = 1.0 - nrm.y, wr = smoothstep(0.35, 0.6, sl) * step(0.5, c) * (1.0 - step(5.5, c) * step(c, 6.5)) * step(c, 8.5);
   if (uSat < 0.5) col = mix(col, vec3(0.36, 0.33, 0.29) * (0.85 + 0.3 * B.b), wr); // крутые склоны - скалой
   float fcls = step(3.5, c) * (1.0 - step(4.5, c)), clr = fcls * (1.0 - smoothstep(0.25, 0.31, dens + (n11 - 0.5) * 0.06)) * (1.0 - uSat); // поляны в лесу - тот же шум, что у живых деревьев (forest.js), край неровный
