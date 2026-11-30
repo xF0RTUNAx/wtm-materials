@@ -5,11 +5,11 @@
 import { worldTextures, createTerrain, heightFn, setDetail, setWaves, setSat } from './terrain.js?v=20261201o2';
 import { ktxInit, ktxLoad, ktxLoadUrl } from '../ktx.js?v=20261130a';
 import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261201r3';
-import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201o2';
+import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201o3';
 import { createForest } from './forest.js?v=20261201o1';
 import { createAirbase } from './airbase.js?v=20261201o1';
 import { createPlane } from './plane.js?v=20261201o1';
-import { createWeather } from './weather.js?v=20261201o1';
+import { createWeather } from './weather.js?v=20261201o4';
 import { createCombat } from './combat.js?v=20261201p5';
 import { createSound } from '../sound.js?v=20261130a';
 import { GTILES_S } from '../ground-tiles-scan.js?v=20261130a';
@@ -38,7 +38,7 @@ const tLoad = performance.now() - t0;
 // файлы с заголовком? world-bake пишет ровно n² значений (возможен небольшой заголовок - берём хвост)
 const hU16 = new Uint16Array(hb, hb.byteLength - W.n * W.n * 2), wU16 = new Uint16Array(wb, wb.byteLength - W.n * W.n * 2), cU8 = new Uint8Array(cb, cb.byteLength - W.n * W.n);
 
-const renderer = new THREE.WebGLRenderer({ antialias: num('aa', 1) > 0, stencil: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: num('aa', TOUCH ? 0 : 1) > 0, /* Mark 2026-11-30: на телефоне ×2 без сглаживания (сглаживание стоило 6 мс кадра) */ stencil: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(num('pr', Math.min(devicePixelRatio, 2)));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -179,6 +179,37 @@ if (Q.has('plane')) startPlane();
 
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), tmp = new THREE.Vector3(), tan = new THREE.Vector3();
 let tBuild = 0;
+// ── полупрозрачные эффекты (облака, дым, взрывы, пламя, дождь) - в буфере половинного разрешения (Mark 2026-11-30: «снизить разрешение для
+// отдельных объектов, чтобы не шакалить всю картинку»): земля, самолёты и интерфейс - в полном. В буфере сначала глубина того, что их
+// закрывает (земля, самолёты), потом сами эффекты; затем буфер накладывается на кадр (цвет уже с тоном и sRGB, альфа - покрытие). ?lofx=0 - как раньше
+const LOFX = num('lofx', 0) > 0; /* замер iPhone 14: без сглаживания облака стоят ~1 мс, а второй проход (глубина рельефа) дороже - выключен, включать для тяжёлых сцен (?lofx=1) */
+const rtLo = LOFX ? new THREE.WebGLRenderTarget(2, 2, { depthBuffer: true, stencilBuffer: true }) : null;
+if (rtLo) { rtLo.texture.encoding = THREE.sRGBEncoding; rtLo.texture.generateMipmaps = false; rtLo.texture.minFilter = rtLo.texture.magFilter = THREE.LinearFilter; }
+const compS = new THREE.Scene(), compC = new THREE.Camera(), V2lo = new THREE.Vector2();
+{ const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { t: { value: rtLo && rtLo.texture } }, toneMapped: false, depthTest: false, depthWrite: false, transparent: true,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    vertexShader: 'varying vec2 vU; void main() { vU = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'uniform sampler2D t; varying vec2 vU; void main() { gl_FragColor = texture2D(t, vU); }' })); q.frustumCulled = false; compS.add(q); }
+const OCC = [], OCCM = new Set();
+function drawLoFx() {
+  // разметка: полупрозрачное - слой 1 (эффекты), непрозрачное вне леса, аэродромов, неба и воды - ещё и слой 2 (закрывает эффекты)
+  const skip = new Set([sky, forest && forest.group, ...airbases.map((a) => a.group)].filter(Boolean)); OCC.length = 0; OCCM.clear();
+  (function walk(o) { if (skip.has(o) || !o.visible) return;
+    if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.material && !Array.isArray(o.material)) {
+      const m = o.material;
+      if (m.transparent && !o.userData.fullRes) o.layers.set(1);
+      else if (!(m.fragmentShader && m.fragmentShader.includes('wave('))) { o.layers.set(0); o.layers.enable(2); OCCM.add(m); }
+    }
+    for (const c of o.children) walk(c); })(scene);
+  const db = renderer.getDrawingBufferSize(V2lo), w = Math.max(1, db.x >> 1), h = Math.max(1, db.y >> 1); if (rtLo.width !== w || rtLo.height !== h) rtLo.setSize(w, h);
+  renderer.state.buffers.stencil.setMask(0xff); camera.layers.set(0); renderer.render(scene, camera); // кадр без эффектов
+  const ac = renderer.autoClear, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+  renderer.setRenderTarget(rtLo); renderer.setClearColor(0x000000, 0); renderer.state.buffers.stencil.setMask(0xff); renderer.clear(true, true, true); renderer.autoClear = false;
+  for (const m of OCCM) m.colorWrite = false; camera.layers.set(2); renderer.render(scene, camera); for (const m of OCCM) m.colorWrite = true; // глубина того, что закрывает эффекты
+  camera.layers.set(1); renderer.render(scene, camera); // эффекты
+  renderer.setRenderTarget(null); renderer.render(compS, compC); // наложение
+  renderer.autoClear = ac; renderer.setClearColor(cc, ca); camera.layers.set(0);
+}
 function frame(now) {
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); ft.push({ t: now, d: now - last }); if (ft.length > 900) ft.splice(0, ft.length - 900); last = now; frames++;
   if (flying && plane) {
@@ -209,8 +240,9 @@ function frame(now) {
   if (!(flying && plane)) { camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); } tR = performance.now();
   AU.uCT.value = now / 1000 + num('ct', 0); // время поля облаков (жизнь и снос ветром); ?ct=секунды - сдвиг для проверки
   sky.position.copy(pos); sky.material.uniforms.uCamY.value = pos.y; terr.update(camera, now / 1000); if (forest) forest.update(camera); if (clouds) clouds.update(camera); for (const ab of airbases) ab.update(camera); weather.update(camera, dt);
+  if (LOFX) drawLoFx(); else {
   renderer.state.buffers.stencil.setMask(0xff); // кольца земли пишут в трафарет свой бит: без полной маски очистка перед кадром снимает только последний бит - следующий кадр земли не видно
-  renderer.render(scene, camera);
+  renderer.render(scene, camera); }
   // ?gt=1 - время кадра на видеокарте: ждём конца отрисовки (чтение 1 пикселя) - мс, не зависят от частоты видеокарты (в отличие от % загрузки)
   if (GT) { const t0 = performance.now(); renderer.getContext().readPixels(0, 0, 1, 1, renderer.getContext().RGBA, renderer.getContext().UNSIGNED_BYTE, GTPX); gts.push(performance.now() - t0 + (t0 - tR)); if (gts.length > 300) gts.shift(); }
   if (!tBuild) tBuild = performance.now() - tT;

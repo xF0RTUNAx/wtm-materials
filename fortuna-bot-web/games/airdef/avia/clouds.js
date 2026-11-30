@@ -150,7 +150,8 @@ void main() {
   float al = A.a * vFade;
   /* появление и растворение: неравномерно - сначала тонкие края и клочья (толщина по лучу A.b), с рваными просветами по шуму */
   if (vLife < 0.999) { float e = 1.0 - vLife, nz = texture2D(tNoise, vU0 * 0.9 + vSeed * 7.0).r * 0.7 + texture2D(tNoise, vU0 * 2.2 + vSeed * 3.0).g * 0.3; /* крупные мягкие клочья, не рябь */
-    al *= smoothstep(e - 0.32, e + 0.12, clamp(A.b / max(A.a, 0.05) * 1.6, 0.0, 1.0) * 0.55 + nz * 0.6); }
+    float th = clamp(A.b / max(A.a, 0.05) * 1.6, 0.0, 1.0), rr = clamp(length(vU0 - 0.5) * 2.0, 0.0, 1.0), core = th * 0.55 + (1.0 - rr * rr) * 0.45; /* Mark: таять от краёв к ядру (и расти из ядра), шум - только рваная кромка */
+    al *= smoothstep(e - 0.1, e + 0.1, core * 0.8 + nz * 0.2 + 0.02); }
   if (al < 0.004) discard;
   if (uCDbg > 1.5) { gl_FragColor = vec4(vec3(0.8) * vAT + vAL, al); return; }
   vec4 B = uCDbg > 0.5 ? SB(a0) : SB(a0) * w0 + SB(a1) * w1 + SB(a2) * w2 + SB(a3) * w3;

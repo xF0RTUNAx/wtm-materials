@@ -3,7 +3,7 @@
 // вспышка подсвечивает низ слоя, облака и всё освещение). Включается погодой «Гроза» (atmo.js: uOvc > 0). Свет и даль - atmo.js.
 /* global THREE */
 import { ATMO_GLSL } from './atmo.js?v=20261201r3';
-import { CLOUD_GLSL } from './clouds.js?v=20261201o2';
+import { CLOUD_GLSL } from './clouds.js?v=20261201o3';
 
 const DECK_TH = 700; // толщина слоя, м: внутри - мгла
 
@@ -52,21 +52,49 @@ void main() {
 uniform vec3 uCam, uCamV; uniform float uT, uRain; attribute vec3 aSeed; varying float vA, vX;
 ${ATMO_GLSL}
 void main() {
-  const vec3 B = vec3(160.0, 120.0, 160.0); vec3 vr = vec3(4.0, -9.5, 1.5); /* капля: падает 9,5 м/с, ветер */
-  vec3 q = aSeed * B + vr * uT * (0.85 + 0.3 * aSeed.y); vec3 l = mod(q - uCam + B * 0.5, B) - B * 0.5; vec3 P = uCam + l;
+  const vec3 B = vec3(160.0, 120.0, 160.0); float fs = 0.55 + 0.6 * aSeed.y; /* крупные капли ~11 м/с, мелкие ~5 */
+  vec2 gu = vec2(4.0 + 3.0 * sin(uT * 0.7) + 1.5 * sin(uT * 2.3 + 1.0), 1.5 + 2.5 * sin(uT * 0.45 + 2.0)); /* порывы ветра */
+  vec3 vr = vec3(gu.x, -9.5 * fs, gu.y);
+  vec3 q = aSeed * B + vec3(gu.x * uT, -9.5 * fs * uT, gu.y * uT); vec3 l = mod(q - uCam + B * 0.5, B) - B * 0.5; vec3 P = uCam + l;
   vec3 rel = vr - uCamV; float sp = length(rel); vec3 dir = rel / max(sp, 1e-3);
   float len = clamp(sp * 0.016, 0.35, 9.0), dist = length(l);
   vec3 side = normalize(cross(dir, P - uCam + vec3(1e-3))); float w = max(0.012, dist * 0.0011);
   vec3 wp = P + dir * len * (position.y - 0.5) + side * position.x * w;
-  vX = position.x * 2.0; vA = uRain * 0.28 * smoothstep(1.0, 4.0, dist) * (1.0 - smoothstep(55.0, 80.0, dist)) * step(P.y, uDeck) * min(1.0, 3.0 / len + 0.35);
+  vX = position.x * 2.0; vA = uRain * 0.28 * smoothstep(1.0, 4.0, dist) * (1.0 - smoothstep(55.0, 80.0, dist)) * step(P.y, uDeck) * min(1.0, 3.0 / len + 0.35) * (0.35 + 0.95 * fract(aSeed.z * 7.31)); /* своя яркость у каждой */
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`, fragmentShader: `
 uniform vec3 uAmb; uniform float uFlash; varying float vA, vX;
-void main() { float a = vA * (1.0 - vX * vX); if (a < 0.003) discard; gl_FragColor = vec4(uAmb * 1.6 + vec3(uFlash * 2.0), a);
+void main() { float a = vA * (1.0 - vX * vX); if (a < 0.003) discard; gl_FragColor = vec4(uAmb * 2.6 + vec3(0.04) + vec3(uFlash * 2.0), a * 1.5);
   #include <tonemapping_fragment>
   #include <encodings_fragment>
 }` }));
-  rain.frustumCulled = false; rain.renderOrder = 300; group.add(rain);
+  rain.frustumCulled = false; rain.renderOrder = 300; rain.userData.fullRes = true; group.add(rain); /* тонкие струи - в полном разрешении (в половинном пропадают) */
+  // ── пелена ливня вокруг камеры (Mark: дождь «статичной картинкой»): два цилиндра 45 и 120 м, по ним вниз бегут штрихи со скоростью капель,
+  // снос ветром; при полёте быстрые струи проносятся мимо, а стена дождя видимо падает ──
+  const cyl = new THREE.CylinderGeometry(1, 1, 1, 48, 1, true).translate(0, 0.5, 0);
+  for (const [R, Hh, k] of [[45, 90, 1.0], [120, 220, 0.7]]) {
+    const cm = new THREE.Mesh(cyl, new THREE.ShaderMaterial({ uniforms: { ...U, uR: { value: R }, uHh: { value: Hh }, uK: { value: k } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: `
+uniform vec3 uCam; uniform float uR, uHh; varying vec2 vC; varying float vY; varying vec3 vAT, vAL;
+${ATMO_GLSL}
+void main() { vec3 wp = uCam + vec3(position.x * uR, (position.y - 0.45) * uHh, position.z * uR); vC = vec2(atan(position.z, position.x) * uR, wp.y); vY = position.y;
+  atmoVert(wp, uCam, vAT, vAL); gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0); }`, fragmentShader: `
+uniform sampler2D tNoise; uniform float uT, uRain, uFlash, uK, uDeck; uniform vec3 uAmb; varying vec2 vC; varying float vY; varying vec3 vAT, vAL;
+void main() {
+  /* струи - вытянутые по вертикали пятна шума: нерегулярные по ширине, длине и яркости; два слоя - 12 и 17 м/с (с учётом смаза); косит ветром */
+  float sl = 0.28 + 0.12 * sin(uT * 0.4), x = vC.x + vC.y * sl;
+  float n1 = texture2D(tNoise, vec2(x * 0.075 * uK, vC.y * 0.0052 + uT * 0.0625)).r;
+  float n2 = texture2D(tNoise, vec2(x * 0.16 * uK + 0.37, vC.y * 0.009 + uT * 0.153)).g;
+  float st = smoothstep(0.62, 0.86, n1) * 0.75 + smoothstep(0.66, 0.9, n2) * 0.55;
+  float wave = texture2D(tNoise, vec2(vC.x * 0.0035 + uT * 0.035, uT * 0.021 + uK)).b; /* волны ливня: то гуще, то реже */
+  float a = st * (0.25 + 1.1 * smoothstep(0.25, 0.75, wave));
+  a *= 0.2 * uK * uRain * smoothstep(0.0, 0.15, vY) * (1.0 - smoothstep(0.85, 1.0, vY)) * step(vC.y, uDeck);
+  if (a < 0.003) discard;
+  gl_FragColor = vec4((uAmb * 2.2 + vec3(uFlash * 1.5)) * vAT + vAL, a);
+  #include <tonemapping_fragment>
+  #include <encodings_fragment>
+}` }));
+    cm.frustumCulled = false; cm.renderOrder = 299; group.add(cm);
+  }
 
   // ── полосы ливня под мощными облаками поля (кучево-мощные и кучево-дождевые: номера 7, 8, 11) ──
   const R = 8, NC = (R * 2 + 1) ** 2, cid = new Float32Array(NC * 2); let qn = 0;
