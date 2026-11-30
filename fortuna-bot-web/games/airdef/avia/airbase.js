@@ -6,7 +6,7 @@
 // тени облаков - тем же полем (clouds.js). Подвижные части пока в покое (створки, ворота, антенна).
 /* global THREE */
 import { ATMO_GLSL } from './atmo.js?v=20261201r3';
-import { CLOUD_GLSL, cloudShadowJS } from './clouds.js?v=20261201w2';
+import { CLOUD_GLSL, cloudShadowJS } from './clouds.js?v=20261201c2';
 import { ktxLoadUrl } from '../ktx.js?v=20261130a';
 
 const NEAR = 2600, MID = 9000, LIGHTS = 900, DECALS = 1100, FAR = 60000; // арматура огней и декали (прозрачные слои) - только вблизи

@@ -63,6 +63,8 @@ const NOOP_FX = {
 
 export function createBattle(ctx) {
   const fx = { ...NOOP_FX, ...(ctx.fx || {}) };
+  // земля и арена: по умолчанию - «Летки»; другой хозяин боя («Авиа бой») даёт свои: ctx.ground(x, z), ctx.world { R, CEIL, cx, cz }
+  const groundAt = ctx.ground || terrainH, W_ = ctx.world || WORLD, WCX = W_.cx || 0, WCZ = W_.cz || 0;
   const targetable = ctx.targetable || (() => true);
   const canAct = ctx.canAct || (() => true);
   const missiles = [], cms = [], bullets = [];
@@ -210,7 +212,7 @@ export function createBattle(ctx) {
       }
       if (m.decoy && m.pos.distanceTo(m.decoy.pos) < 20) { detonate(m, false); return; }
     }
-    if (m.pos.y < terrainH(m.pos.x, m.pos.z) || (!motor && m.speed < Math.max(220, M_.vmin * 0.75)) || m.t > M_.life) detonate(m, false);
+    if (m.pos.y < groundAt(m.pos.x, m.pos.z) || (!motor && m.speed < Math.max(220, M_.vmin * 0.75)) || m.t > M_.life) detonate(m, false);
   }
   function detonate(m, dealDamage) {
     if (m.dead) return;
@@ -318,7 +320,7 @@ export function createBattle(ctx) {
         if (segHitsSphere(b.prev, b.pos, e.pos, e.r + 2)) { fx.bulletHit(b, e); if (b.dmg) damage(e, b.dmg, 'ПУШКА', undefined, b.owner); hit = true; break; } // dmg 0 — только трассер
       }
       const p = b.pos;
-      if (!hit && p.y < terrainH(p.x, p.z)) hit = true;
+      if (!hit && p.y < groundAt(p.x, p.z)) hit = true;
       if (hit || b.life <= 0) { b.on = false; fx.bulletOff(b); }
     }
   }
@@ -451,11 +453,11 @@ export function createBattle(ctx) {
   // земля и граница арены важнее всего остального
   function safety(e) {
     const ahead = T3.copy(e.pos).addScaledVector(e.vel, 5);
-    const clearance = ahead.y - terrainH(ahead.x, ahead.z);
+    const clearance = ahead.y - groundAt(ahead.x, ahead.z);
     if (clearance < 600 || agl(e) < 400) { e.want.y = Math.max(e.want.y, clearance < 250 ? 0.9 : 0.45); e.want.normalize(); }
-    const r = Math.hypot(e.pos.x, e.pos.z);
-    if (r > WORLD.R + 800) { e.want.set(-e.pos.x, 0, -e.pos.z).normalize(); }
-    if (e.pos.y > WORLD.CEIL - 1500) e.want.y = Math.min(e.want.y, -0.2);
+    const r = Math.hypot(e.pos.x - WCX, e.pos.z - WCZ);
+    if (r > W_.R + 800) { e.want.set(WCX - e.pos.x, 0, WCZ - e.pos.z).normalize(); }
+    if (e.pos.y > W_.CEIL - 1500) e.want.y = Math.min(e.want.y, -0.2);
   }
   function updateAI(e, dt) {
     e.thinkT -= dt; e.mslCD -= dt; e.cmT -= dt; e.sttCD -= dt; e.gunT -= dt;
