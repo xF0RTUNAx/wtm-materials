@@ -52,7 +52,6 @@
  "Понятно, продолжить": "Compris, continuer",
  "<b>{0}</b> - {1}.<br><span class=\"dim\">Задание и подсказки - кнопка «?» вверху справа</span>": "<b>{0}</b> : {1}.<br><span class=\"dim\">Mission et conseils : bouton « ? » en haut à droite</span>",
  "{0} <span class=\"dim\">· подробности - «?»</span>": "{0} <span class=\"dim\">· détails : « ? »</span>",
- "В «Аркаде» подвеска пополняется сама - посадка для пополнения нужна в «Реализме».": "En « Arcade », l'emport se réarme tout seul ; se poser pour réarmer n'est nécessaire qu'en « Réaliste ».",
  "Захват есть. <b>Окно ТВ</b> уже открыто справа - {0} скрывает и показывает его.": "Verrouillé. La <b>fenêtre TV</b> est déjà ouverte à droite : {0} la masque et l'affiche.",
  "Слева - «<b>☰ Ход волны</b>»: там Ту-160 и время до его прилёта.": "À gauche, « <b>☰ Déroulé de la vague</b> » : on y voit le Tu-160 et le temps avant son arrivée.",
  "Пусковая - за краем района (значок у края карты). Слева - «☰ Ход волны»: нажмите «<b>Ждать</b>» у пусковой - увидите подъём и старт.": "Le lanceur est au-delà du bord de la zone (icône au bord de la carte). À gauche, « ☰ Déroulé de la vague » : appuyez sur « <b>Attendre</b> » près du lanceur pour voir la montée et le départ.",

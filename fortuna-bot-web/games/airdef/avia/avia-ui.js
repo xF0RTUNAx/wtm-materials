@@ -6,6 +6,7 @@
 //   state() → { rx, ry, rz, thr (0…1, абсолютный), ab, brake, gear }: gear - одноразовый запрос (читается один раз); update(dt, { ground, gear }) - каждый кадр;
 //   hud(data) - «Табло», строка сообщения и предупреждение (10 раз в секунду); rwr(list, mws) - СПО; over(info, h) - итоги боя.
 import { ico } from '../icons.js?v=20261130a';
+import { tr, L10N } from '../i18n.js?v=20261130a';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const $ = (id) => document.getElementById(id);
@@ -23,13 +24,15 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
 
   // ── значки кнопок ──
   const setIco = (id, n, t) => { const e = $(id); e.innerHTML = ico(n); e.title = t; e.setAttribute('aria-label', t); };
-  setIco('pause', 'pause', 'Пауза');
-  const muteIco = () => { const m = !!(snd && snd.muted); $('mute').innerHTML = ico(m ? 'soundOff' : 'soundOn'); $('mute').title = m ? 'Звук выключен' : 'Звук'; }; muteIco();
+  setIco('pause', 'pause', tr('Пауза'));
+  const muteIco = () => { const m = !!(snd && snd.muted); $('mute').innerHTML = ico(m ? 'soundOff' : 'soundOn'); $('mute').title = m ? tr('Звук выключен') : tr('Звук'); }; muteIco();
   $('mute').onclick = () => { if (!snd) return; snd.unlock(); snd.setMuted(!snd.muted); muteIco(); };
   $('pause').onclick = () => { if (onPause) onPause(); };
   for (const [id, n] of [['.pu', 'triU'], ['.pl', 'rollL'], ['.pr', 'rollR'], ['.pd', 'triD']]) $('tPad').querySelector(id).innerHTML = ico(n);
-  $('tLock').innerHTML = `${ico('target')}<small>Захват</small>`; $('tWpn').innerHTML = `${ico('rotCw')}<small>Оружие</small>`; $('tCam').innerHTML = ico('camera'); $('tCam').title = 'Камера';
-  $('tFlare').innerHTML = ico('flares'); $('tFlare').title = 'Ловушки'; $('tFire').innerHTML = `<span>${ico('fire')}<small></small><em></em></span>`;
+  $('tLock').innerHTML = `${ico('target')}<small>${tr('Захват')}</small>`; $('tWpn').innerHTML = `${ico('rotCw')}<small>${tr('Оружие')}</small>`; $('tCam').innerHTML = ico('camera'); $('tCam').title = tr('Камера');
+  $('tFlare').innerHTML = ico('flares'); $('tFlare').title = tr('Ловушки'); $('tGear').textContent = L10N.gear; // «Шасси» в avia.html по словарю вышло бы «Chassis» (машина) - подпись кнопки своя
+  $('pauseHelp').innerHTML = tr('<b>Стрелки</b> - тангаж и крен · <b>A / D</b> - крен · <b>W / S</b> - газ по ступеням · <b>Shift</b> - форсаж · <b>B</b> - тормоз · <b>G</b> - шасси') + '<br>'
+    + tr('<b>Пробел / F</b> - пуск · <b>Q / Tab</b> - оружие · <b>R</b> - захват, следующая цель · <b>X / C</b> (держать) - ловушки · <b>V</b> - камера · <b>Esc / P</b> - пауза'); $('tFire').innerHTML = `<span>${ico('fire')}<small></small><em></em></span>`;
 
   // ── газ: ступени (Настройки основной игры → «Газ», sens.thrSteps, %) с нулём впереди (на земле газ сбрасывают); форсаж - последняя ступень, только если он у самолёта есть.
   // Кнопка «Газ» листает ступени по кругу; W / S - соседние; Shift - форсаж вкл / выкл. Ползунок (thrMode 'slider'): газ по 1 %, thrFree - значение между ступенями, зона «Ф» сверху ──
@@ -54,7 +57,7 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
   const abToggle = () => setThr(AB_I < 0 ? STEPS.length - 1 : thrI === AB_I ? AB_I - 1 : AB_I); // форсаж вкл / выкл (без форсажа - верхняя ступень)
   function slBuild() {
     const ab = AB_I >= 0, Y = (v) => v * (ab ? 1 - SL_AB : 1) * 100;
-    slEl.innerHTML = `<i class="fill"></i>${ab ? `<i class="abz" style="height:${SL_AB * 100}%"><b>Ф</b></i>` : ''}`
+    slEl.innerHTML = `<i class="fill"></i>${ab ? `<i class="abz" style="height:${SL_AB * 100}%"><b>${tr('Ф')}</b></i>` : ''}`
       + STEPS.slice(1, regN()).map((v) => `<i class="dt" style="bottom:${Y(v)}%"></i><i class="dt r" style="bottom:${Y(v)}%"></i><i class="dl" style="bottom:${Y(v)}%">${Math.round(v * 100)}</i>`).join('') + '<i class="th"></i>';
     slEl._k = null; slEl._th = slEl.querySelector('.th'); slEl._fill = slEl.querySelector('.fill');
   }
@@ -62,7 +65,7 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
     if (!slEl._th) return;
     const ab = abOn(), v = thrVal(), k = `${ab}|${v}|${STEPS.length}`; if (slEl._k === k) return; slEl._k = k;
     const y = ab ? 1 - SL_AB / 2 : v * (AB_I >= 0 ? 1 - SL_AB : 1);
-    slEl._th.style.bottom = (y * 100).toFixed(2) + '%'; slEl._th.textContent = ab ? 'Ф' : Math.round(v * 100); slEl._th.classList.toggle('ab', ab);
+    slEl._th.style.bottom = (y * 100).toFixed(2) + '%'; slEl._th.textContent = ab ? tr('Ф') : Math.round(v * 100); slEl._th.classList.toggle('ab', ab);
     slEl._fill.style.height = (Math.min(y, 1 - (AB_I >= 0 ? SL_AB : 0)) * 100).toFixed(2) + '%';
   }
   const slAt = (e) => {
@@ -78,9 +81,9 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
   thrBuild(false);
   let thrKeyS = '';
   function thrBtn() { // кнопка газа: значок, подпись и ряд квадратиков по ступеням (закрашены не выше текущей; форсаж - золотой)
-    const v = thrVal(), tt = abOn() ? 'форсаж' : `${Math.round(v * 100)}%`, k = tt + '|' + thrI + '|' + STEPS.join(); if (k === thrKeyS) return; thrKeyS = k;
+    const v = thrVal(), tt = abOn() ? tr('форсаж') : `${Math.round(v * 100)}%`, k = tt + '|' + thrI + '|' + STEPS.join(); if (k === thrKeyS) return; thrKeyS = k;
     const tb = $('tThr'); tb.innerHTML = `${ico('throttle')}<small>${tt}</small><span class="pips">${STEPS.map((x, i) => (i === 0 ? '' : `<i class="${i === AB_I ? 'ab' : ''}${i === AB_I ? (thrI === AB_I ? ' on' : '') : x <= v + 1e-6 ? ' on' : ''}" style="left:${i === AB_I ? 100 : (x * 82).toFixed(1)}%"></i>`)).join('')}</span>`;
-    tb.title = 'Газ'; tb.classList.toggle('ab', abOn()); $('tAB').classList.toggle('on', abOn());
+    tb.title = tr('Газ'); tb.classList.toggle('ab', abOn()); $('tAB').classList.toggle('on', abOn());
   }
 
   // ── ручка (плавающая, слева; вверх - нос вверх) и крестовина (▲▼ тангаж, ⟲⟳ крен: по удержанию или с фиксацией, как в Настройках основной игры) ──
@@ -158,19 +161,19 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
   const mmss = (s) => `${Math.max(0, Math.floor(s / 60))}:${String(Math.max(0, Math.floor(s % 60))).padStart(2, '0')}`;
   let msgOn = false, warnOn = false;
   function hud(d) {
-    hudPart('a', `<div class="c"><s>Скорость</s><b>${Math.round(d.v)}</b>${d.ab ? '<span class="ab">Ф</span>' : ''}</div><div class="c"><s>Высота</s><b>${Math.round(d.h)}</b></div><div class="c"><s>Газ</s><b>${Math.round(d.thrPct)}<small>%</small></b></div>`, 'g3');
-    hudPart('b', `<div class="c"><s>Время</s><b>${mmss(d.time)}</b></div><div class="c"><s>Очки</s><b>${d.score}</b></div><div class="c"><s>Вылеты</s><b>${d.sorties}<small>/${d.sortiesMax || 3}</small></b></div>`, 'g3');
+    hudPart('a', `<div class="c"><s>${tr('Скорость')}</s><b>${Math.round(d.v)}</b>${d.ab ? `<span class="ab">${tr('Ф')}</span>` : ''}</div><div class="c"><s>${tr('Высота')}</s><b>${Math.round(d.h)}</b></div><div class="c"><s>${tr('Газ')}</s><b>${Math.round(d.thrPct)}<small>%</small></b></div>`, 'g3');
+    hudPart('b', `<div class="c"><s>${tr('Время')}</s><b>${mmss(d.time)}</b></div><div class="c"><s>${tr('Очки')}</s><b>${d.score}</b></div><div class="c"><s>${tr('Вылеты')}</s><b>${d.sorties}<small>/${d.sortiesMax || 3}</small></b></div>`, 'g3');
     hudPart('ws', d.weapons.map((w, i) => `<span class="w${w.sel ? ' sel' : ''}${w.count > 0 ? '' : ' out'}" data-w="${i}"><b>${w.name}</b>${!(w.count > 0) && d.rearmT > 0 ? `<span class="rs">${ico('rotCw', 'ii')}${Math.ceil(d.rearmT)}</span>` : ''}<u>${w.count}</u></span>`).join(''), 'ws');
     hudPart('st', d.st || '&nbsp;', 'st' + (d.hit ? ' hit' : ''));
-    const cnt = [`<span>${ico('flares', 'ii')}${d.cm}</span>`, `<span>сбито ${d.kills}</span>`, `<span>потеряно ${d.deaths}</span>`];
-    if (d.rearm) cnt.push('<span class="dim">перезарядка ×1</span>');
-    if (d.ghost > 0) cnt.push(`<span class="gh">«призрак» ${Math.ceil(d.ghost)} с</span>`);
-    if (d.hull < 100) cnt.push(`<span class="full"><b style="color:${d.hull < 35 ? '#ff8f7a' : '#fde68a'}">корпус ${Math.max(0, Math.round(d.hull))} %</b>${d.dmg ? ` <span class="dim">· ${d.dmg}</span>` : ''}</span>`);
-    if (d.repair > 0) cnt.push(`<span class="full"><b class="okd">ремонт и пополнение: ${Math.ceil(d.repair)} с</b></span>`);
+    const cnt = [`<span>${ico('flares', 'ii')}${d.cm}</span>`, `<span>${tr('сбито {0}', [d.kills])}</span>`, `<span>${tr('потеряно {0}', [d.deaths])}</span>`];
+    if (d.rearm) cnt.push(`<span class="dim">${tr('перезарядка ×1')}</span>`);
+    if (d.ghost > 0) cnt.push(`<span class="gh">${tr('«призрак» {0} с', [Math.ceil(d.ghost)])}</span>`);
+    if (d.hull < 100) cnt.push(`<span class="full"><b style="color:${d.hull < 35 ? '#ff8f7a' : '#fde68a'}">${tr('корпус')} ${Math.max(0, Math.round(d.hull))} %</b>${d.dmg ? ` <span class="dim">· ${d.dmg}</span>` : ''}</span>`);
+    if (d.repair > 0) cnt.push(`<span class="full"><b class="okd">${tr('ремонт и пополнение: {0} с', [Math.ceil(d.repair)])}</b></span>`);
     hudPart('cm', cnt.join(''), 'cm');
     // кнопка «Пуск»: название и число ×N выбранного оружия, заливка по часовой - перезарядка единственной подвески (rearmT из 10 с)
     const sw = d.weapons.find((w) => w.sel), b = $('tFire'), n = sw ? sw.count : 0, rl = !n && d.rearmT > 0, p = rl ? clamp(1 - d.rearmT / 10, 0, 1) : n > 0 ? 1 : 0, fk = `${sw ? sw.name : ''}|${n}|${rl ? Math.ceil(d.rearmT) : ''}|${Math.round(p * 60)}`;
-    if (b._k !== fk) { b._k = fk; const sp = b.firstChild; sp.querySelector('small').textContent = sw ? sw.name : ''; sp.querySelector('em').textContent = rl ? `×${Math.ceil(d.rearmT)}с` : `×${n}`; b.style.setProperty('--fb', `${Math.round(p * 360)}deg`); b.classList.toggle('dry', !n && !rl); }
+    if (b._k !== fk) { b._k = fk; const sp = b.firstChild; sp.querySelector('small').textContent = sw ? sw.name : ''; sp.querySelector('em').textContent = rl ? tr('×{0}с', [Math.ceil(d.rearmT)]) : `×${n}`; b.style.setProperty('--fb', `${Math.round(p * 360)}deg`); b.classList.toggle('dry', !n && !rl); }
     const m = $('msg'), mt = d.msg || ''; if (mt) { if (m.textContent !== mt) m.textContent = mt; if (!msgOn) { m.style.display = 'block'; msgOn = true; } } else if (msgOn) { m.style.display = 'none'; msgOn = false; }
     const w = $('warn'); if (d.warn) { w.textContent = d.warn; w.classList.toggle('amb', !d.warnRed); if (!warnOn) { w.style.display = 'block'; warnOn = true; } } else if (warnOn) { w.style.display = 'none'; warnOn = false; }
   }
@@ -205,7 +208,7 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
       if (thrAbSrc !== !!hasAb()) thrBuild(true);
       if (info.ground) tAir = 0; else tAir += dt;
       const take = !!info.ground || tAir < TAKE_HOLD; if (take !== takeMode) { takeMode = take; B.classList.toggle('sTake', take); }
-      thrBtn(); slDraw(); if (info.gear !== lastGear) { lastGear = info.gear; $('tGear').classList.toggle('on', !!info.gear); $('tGear').title = info.gear ? 'Шасси выпущены' : 'Шасси убраны'; }
+      thrBtn(); slDraw(); if (info.gear !== lastGear) { lastGear = info.gear; $('tGear').classList.toggle('on', !!info.gear); $('tGear').title = info.gear ? tr('Шасси выпущены') : tr('Шасси убраны'); }
     },
     hud, rwr, click,
     // итоги боя: info - { why, score, kills, deaths } или null (скрыть); h - не нужен, кнопки заданы при создании

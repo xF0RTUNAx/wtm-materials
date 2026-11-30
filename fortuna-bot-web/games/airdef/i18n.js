@@ -110,5 +110,8 @@ export const L10N = {
   goal: { ru: 'Цель', uk: 'Мета', en: 'GOAL', de: 'ZIEL', es: 'OBJETIVO', fr: 'OBJECTIF' }[LANG], // ярлык цели исследования (в словаре «Цель» - кнопка захвата)
   detect: { ru: 'Обзор', uk: 'Виявлення', en: 'Detection', de: 'Erfassung', es: 'Detección', fr: 'Détection' }[LANG], // «Обзор» в ТТХ (в словаре - кнопка камеры)
   join: { ru: 'Войти', uk: 'Увійти', en: 'Join', de: 'Beitreten', es: 'Unirse', fr: 'Rejoindre' }[LANG], // войти в комнату по коду (в словаре «Войти» - вход в аккаунт)
+  sunset: { ru: 'Закат', uk: 'Захід сонця', en: 'Sunset', de: 'Sonnenuntergang', es: 'Atardecer', fr: 'Coucher de soleil' }[LANG], // погода «Авиа боя» (в словаре uk «Закат» = «Захід», как «Запад»)
+  storm: { ru: 'Гроза', uk: 'Гроза', en: 'Storm', de: 'Gewitter', es: 'Tormenta', fr: 'Orage' }[LANG], // погода «Авиа боя» (в словаре «Гроза» - позывной Thunder)
+  gear: { ru: 'Шасси', uk: 'Шасі', en: 'Gear', de: 'Fahrwerk', es: 'Tren', fr: 'Train' }[LANG], // шасси самолёта (в словаре «Шасси» - шасси машины, Chassis)
   kalibr: { ru: 'Калибр', uk: 'Калібр', en: 'Kalibr', de: 'Kalibr', es: 'Kalibr', fr: 'Kalibr' }[LANG], // ракета, не калибр в мм
 };

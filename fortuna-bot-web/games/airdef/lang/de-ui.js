@@ -901,7 +901,6 @@ export default {
   "Из чего очки": "Punkte im Detail",
   "Очки": "Punkte",
   "В рейтинге": "In der Rangliste",
-  "Про": "Pro",
   "аркада": "arcade",
   "ранг {0}": "Rang {0}",
   "лётчик": "Pilot",
@@ -1383,4 +1382,9 @@ export default {
   "средний ": "Mittel",
   "ближний ": "Nah",
   "сбит ": "tot",
+  "Авиа бой": "Luftkampf",
+  "истребители против ботов над Провансом: взлёт, бой ракетами, посадка": "Jäger gegen Bots über der Provence: Start, Raketengefecht, Landung",
+  "Ясно": "Klar",
+  "Взлёт с аэродрома, бой ракетами против пар ботов, 15 минут, 3 вылета. Посадка на свой аэродром - ремонт и перезарядка. Карта - реальный Прованс 190 × 190 км.": "Start vom Flugplatz, Raketengefecht gegen Bot-Paare, 15 Minuten, 3 Einsätze. Landung auf dem eigenen Flugplatz: Reparatur und Nachladen. Karte: die echte Provence, 190 × 190 km.",
+  "Графика - по пресету из Настроек.": "Grafik: gemäß der in den Einstellungen gewählten Voreinstellung.",
 };

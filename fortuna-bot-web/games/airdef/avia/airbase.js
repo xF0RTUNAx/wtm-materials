@@ -8,6 +8,7 @@
 import { ATMO_GLSL } from './atmo.js?v=20261201r3';
 import { CLOUD_GLSL, cloudShadowJS } from './clouds.js?v=20261201o3';
 import { ktxLoadUrl } from '../ktx.js?v=20261130a';
+import { assetsBase } from '../offline.js?v=20261130a';
 
 const ABX = +(new URLSearchParams(location.search).get('abx') || 0);
 const NEAR = 2600, NEAR_PH = 1200, MID = 9000, LIGHTS = 900, DECALS = 1100, FAR = 60000; // арматура огней и декали (прозрачные слои) - только вблизи
@@ -190,7 +191,7 @@ void main() { vec4 c = texture2D(tT, vUv); if (c.a < 0.5) discard; vec3 N = norm
 }
 
 // side: 'e' / 'w'; site: { x, z, h } (world.json airs); U - общие uniforms земли (atmo + облака + uCam); phone - лёгкие текстуры
-export async function createAirbase(side, site, U, { base = new URL('./airbase/', import.meta.url).href, kbase = new URL('./airbase-ktx/', import.meta.url).href, phone = false, aniso = 8, nearD = phone ? NEAR_PH : NEAR } = {}) {
+export async function createAirbase(side, site, U, { base = assetsBase() + 'avia/airbase/', kbase = assetsBase() + 'avia/airbase-ktx/', /* на сайте - из хранилища R2 (в git файлов нет), локально - из папки */ phone = false, aniso = 8, nearD = phone ? NEAR_PH : NEAR } = {}) {
   const t0 = performance.now(); const sz = phone ? 1024 : 2048, f = (n) => base + n, bin = (n) => fetch(f(n)).then((r) => { if (!r.ok) throw new Error(n + ' ' + r.status); return r.arrayBuffer(); });
   // текстуры: сначала KTX2 (tools/avia/airbase-ktx.js → avia/airbase-ktx/), нет - PNG/JPEG сборщика
   const kx = (name, file, opts = {}) => ktxLoadUrl(`${kbase}${name}.ktx2`).then((t) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = opts.aniso ?? aniso; return t; })
@@ -262,8 +263,8 @@ export async function createAirbase(side, site, U, { base = new URL('./airbase/'
     const l = d < nearD ? 0 : d < MID ? 1 : d < FAR ? 2 : 3; /* телефон: подробные модели только до 1,2 км (замер iPhone: аэродром стоил ~3 мс с 2 км) */
     if (l !== lod) { lod = l; near.visible = l === 0; mid.visible = l === 1; cover.visible = l <= 1; far.visible = l === 2; root.visible = l < 3; }
     if (l === 0) { lights.visible = d < LIGHTS; decals.visible = d < DECALS; }
-    if (ABX) { if (ABX & 1) cover.visible = false; if (ABX & 2) mid.visible = false; if (ABX & 4) far.visible = false; if (ABX & 8) near.visible = false; if (ABX & 16) { lights.visible = decals.visible = false; } } /* ?abx= - отладка цены частей аэродрома */
-    if (l <= 1 && (shI % Math.max(1, shades.length) !== 0 || shJ !== 0 || now - shT > 2000)) { /* тень облаков на объектах: проход раз в 2 с, по 300 точек за кадр (облака плывут медленно; каждый кадр - лишние ~1,5 мс на телефоне) */
+    if (ABX) { if (ABX & 1) cover.visible = false; if (ABX & 2) mid.visible = false; if (ABX & 4) far.visible = false; if (ABX & 8) near.visible = false; if (ABX & 16) { lights.visible = decals.visible = false; } } /* ?abx= - отладка цены частей аэродрома: 1 покров, 2 средний, 4 дальний, 8 ближний, 16 огни и разметка, 32 без пересчёта теней облаков */
+    if (!(ABX & 32) && l <= 1 && (shI % Math.max(1, shades.length) !== 0 || shJ !== 0 || now - shT > 2000)) { /* тень облаков на объектах: проход раз в 2 с, по 300 точек за кадр (облака плывут медленно; каждый кадр - лишние ~1,5 мс на телефоне) */
       if (shI % Math.max(1, shades.length) === 0 && shJ === 0) { shT = now; shI = 0; }
       let budget = 300, guard = shades.length * 2 + 2;
       while (budget > 0 && guard-- > 0) { const [a, pts] = shades[shI % shades.length]; const n = Math.min(budget, pts.length - shJ);

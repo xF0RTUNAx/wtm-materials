@@ -9,7 +9,7 @@ const BUCKET = 'airdef-assets', HOST = 'https://assets.fortunawtm.com/', ORIGIN 
 const ROOT = new URL('../../games/airdef/', import.meta.url), STATE = new URL('./r2-state.json', import.meta.url);
 const args = Deno.args, opt = (n, d) => { const i = args.indexOf(n); return i < 0 ? d : args[i + 1]; };
 const JOBS = Math.max(1, +opt('--jobs', 8) || 8), DRY = args.includes('--dry'), CHECK = args.includes('--check'), FORCE = args.includes('--force');
-const TYPE = { glb: 'model/gltf-binary', ktx2: 'image/ktx2', json: 'application/json' };
+const TYPE = { glb: 'model/gltf-binary', ktx2: 'image/ktx2', json: 'application/json', bin: 'application/octet-stream', glsl: 'text/plain; charset=utf-8' };
 
 function list(dir = 'models', out = []) {
   for (const e of Deno.readDirSync(new URL(dir + '/', ROOT))) {
@@ -21,9 +21,12 @@ function list(dir = 'models', out = []) {
 const hash = async (p) => [...new Uint8Array(await crypto.subtle.digest('SHA-1', Deno.readFileSync(new URL(p, ROOT))))].map((b) => b.toString(16).padStart(2, '0')).join('');
 const pool = async (items, n, fn) => { let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; await fn(items[k], k); } })); };
 // атласы земли по сканам (games/airdef/tex/s[gp][atw]_*.ktx2) - тоже в хранилище: путь tex/... (ktx.js ktxLoad)
-const scanTex = () => [...Deno.readDirSync(new URL('tex/', ROOT))].filter((e) => /^s[gp][atw]_.*\.ktx2$/.test(e.name)).map((e) => `tex/${e.name}`);
+const scanTex = () => [...Deno.readDirSync(new URL('tex/', ROOT))].filter((e) => /^(s[gp][atw]|av_[nf]|cl_(?:hum|med|big))_.*\.ktx2$/.test(e.name)).map((e) => `tex/${e.name}`); // + атласы земли и облаков «Авиа боя» (ktx.js R2TEX)
+// «Авиа бой» (в git этих файлов нет): карта Прованса, аэродромы (папка - ссылка на выдачу сборщика), их сжатые текстуры, ракеты
+const AVIA = [['avia/world-provence', /\.(bin|ktx2)$|^world\.json$/], ['avia/airbase', /\.(glb|json|glsl)$/], ['avia/airbase-ktx', /\.ktx2$/], ['avia/aam', /\.glb$/]];
+const avia = () => AVIA.flatMap(([d, re]) => { try { return [...Deno.readDirSync(new URL(d + '/', ROOT))].filter((e) => !e.isDirectory && re.test(e.name)).map((e) => `${d}/${e.name}`); } catch (_) { return []; } });
 const terrain = () => { try { return [...Deno.readDirSync(new URL('terrain/', ROOT))].filter((e) => /^tin.*\.(bin|json)$/.test(e.name)).map((e) => `terrain/${e.name}`); } catch (_) { return []; } }; // земля «по форме» (tools/airdef-terrain/tin-bake.js)
-const files = [...list(), ...scanTex(), ...terrain()].sort();
+const files = [...list(), ...scanTex(), ...terrain(), ...avia()].sort();
 
 if (CHECK) {
   const { crypto: std } = await import('jsr:@std/crypto@1'); // MD5 в обычном WebCrypto нет, а ETag в R2 при закачке одним куском - это MD5 файла

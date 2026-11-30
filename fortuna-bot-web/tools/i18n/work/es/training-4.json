@@ -52,7 +52,6 @@
  "Понятно, продолжить": "Entendido, continuar",
  "<b>{0}</b> - {1}.<br><span class=\"dim\">Задание и подсказки - кнопка «?» вверху справа</span>": "<b>{0}</b> - {1}.<br><span class=\"dim\">Tarea y consejos: botón «?» arriba a la derecha</span>",
  "{0} <span class=\"dim\">· подробности - «?»</span>": "{0} <span class=\"dim\">· detalles: «?»</span>",
- "В «Аркаде» подвеска пополняется сама - посадка для пополнения нужна в «Реализме».": "En «Arcade» la carga se rearma sola; aterrizar para rearmar solo hace falta en «Realista».",
  "Захват есть. <b>Окно ТВ</b> уже открыто справа - {0} скрывает и показывает его.": "Fijado. La <b>ventana de TV</b> ya está abierta a la derecha: {0} la oculta y la muestra.",
  "Слева - «<b>☰ Ход волны</b>»: там Ту-160 и время до его прилёта.": "A la izquierda está «<b>☰ Cronología de la oleada</b>»: muestra el Tu-160 y el tiempo hasta su llegada.",
  "Пусковая - за краем района (значок у края карты). Слева - «☰ Ход волны»: нажмите «<b>Ждать</b>» у пусковой - увидите подъём и старт.": "El lanzador está más allá del borde de la zona (icono en el borde del mapa). A la izquierda está «☰ Cronología de la oleada»: pulsa «<b>Esperar</b>» junto al lanzador para ver cómo se eleva y despega el misil.",

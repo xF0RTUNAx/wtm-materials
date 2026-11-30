@@ -58,10 +58,12 @@ export function ktxTrim() { if (USED && PEND === 0 && performance.now() - LAST >
 const raw = (url) => track(new Promise((ok, no) => L.load(url, (t) => { t.encoding = THREE.LinearEncoding; ok(t); }, undefined, no)));
 // текстура tex/<name>.ktx2 (картинка - сверху вниз, как ImageBitmap без переворота); шейдеры игры сами переводят sRGB
 export const ktxScanUrl = (name) => assetsBase() + `tex/${name}.ktx2?v=${VN[name] || V}`; // атлас земли по сканам в R2 - тот же адрес, что у ktxLoad («Скачать всё заранее»)
+// в хранилище R2 (не в git): атласы земли по сканам основной игры и «Авиа боя» (av_n / av_f), атласы облаков «Авиа боя» (cl_hum / cl_med / cl_big)
+export const R2TEX = /^(s[gp][atw]|av_[nf]|cl_(?:hum|med|big))_/;
 export function ktxLoad(name) {
   if (!L) return Promise.reject(new Error('KTX2 выключен'));
   // атласы земли по сканам (s[gp][atw]_*, 131 МБ) - в хранилище R2 рядом с моделями, на GitHub Pages их нет (tools/airdef-models/r2-sync.js)
-  const u = (/^s[gp][atw]_/.test(name) ? assetsBase() + `tex/${name}.ktx2?v=${VN[name] || V}` : new URL(`./tex/${name}.ktx2?v=${VN[name] || V}`, import.meta.url).href); return raw(u).then((t) => ktxFree(t, () => raw(u)));
+  const u = (R2TEX.test(name) ? assetsBase() + `tex/${name}.ktx2?v=${VN[name] || V}` : new URL(`./tex/${name}.ktx2?v=${VN[name] || V}`, import.meta.url).href); return raw(u).then((t) => ktxFree(t, () => raw(u)));
 }
 // текстура по адресу (раскадровки эффектов, flipbook.js): как ktxLoad - сырые значения, шейдер сам переводит sRGB
 export function ktxLoadUrl(url) {

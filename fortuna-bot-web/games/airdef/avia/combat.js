@@ -4,7 +4,8 @@
 // игрока), правила AVIA_DESIGN.md: без пушек, «призрак» 15 с после отрыва (нельзя захватывать и пускать, по нему - тоже), одна перезарядка в воздухе
 // через 10 с после последней ракеты. Картинка: дымные следы, факел двигателя, вспышки ловушек, взрывы; прицельные метки, СПО, строка оружия.
 /* global THREE */
-import { AVIA_AC } from './aam.js?v=20261201b1';
+import { AVIA_AC } from './aam.js?v=20261201t1';
+import { tr, LANG } from '../i18n.js?v=20261130a';
 import { MISSILES } from '../../drone/missiles.js?v=20260930m';
 import { createBattle, AC } from '../../drone/sim/battle.js?v=20261201b1';
 import { setGround, fwdOf, irCanSee, irWhy, angleBetween, dlz, closingOf, D2R } from '../../drone/sim/core.js?v=20260930m';
@@ -14,15 +15,17 @@ import { initDamage, hitZones, burnRate, dmgBrief } from '../sim/damage.js?v=202
 import { planeDamageVis, updateDebris } from '../plane-damage.js?v=20261130a';
 import { createFlames, sceneLight } from './flame.js?v=20261201p5';
 import { surfRig } from './rig.js?v=20261201g1';
+import { assetsBase } from '../offline.js?v=20261130a';
 
-const EVN = { consL: 'оторвало левую консоль', consR: 'оторвало правую консоль', tailL: 'повреждён хвост', tailR: 'повреждён хвост', tailAll: 'оторвало хвост', fire: 'ПОЖАР' };
-const NEG_Z = new THREE.Vector3(0, 0, -1), KM = (m) => `${(m / 1000).toFixed(m < 10000 ? 1 : 0).replace('.', ',')} км`;
+const EVN = { consL: tr('оторвало левую консоль'), consR: tr('оторвало правую консоль'), tailL: tr('повреждён хвост'), tailR: tr('повреждён хвост'), tailAll: tr('оторвало хвост'), fire: tr('ПОЖАР') };
+const DEC = LANG === 'en' ? '.' : ','; // десятичный знак на языке игры
+const NEG_Z = new THREE.Vector3(0, 0, -1), KM = (m) => tr('{0} км', [(m / 1000).toFixed(m < 10000 ? 1 : 0).replace('.', DEC)]);
 
 // ── наши модели ракет: glb → группа (меши с узлами, PBR-текстуры из файла) ──
 const AAMC = {};
 function aamModel(name) {
   if (!name) return Promise.resolve(null);
-  return AAMC[name] || (AAMC[name] = fetch(new URL(`./aam/${name}.glb`, import.meta.url)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(name)))).then(buildGlb).catch((e) => { console.warn('ракета без модели:', e.message); return null; }));
+  return AAMC[name] || (AAMC[name] = fetch(assetsBase() + `avia/aam/${name}.glb`) /* ракеты: на сайте - из хранилища R2 */.then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(name)))).then(buildGlb).catch((e) => { console.warn('ракета без модели:', e.message); return null; }));
 }
 async function buildGlb(buf) {
   const dv = new DataView(buf), jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), bin = 28 + jl;
@@ -110,21 +113,21 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     canAct: () => !P.dead,
     hurt: (t, amount, by, msl) => { if (t !== P || ghostT > 0 || P.dead) return; // зоны (sim/damage.js): крылья, хвост, двигатели, бак - по стороне подрыва
       const ev = hitZones(P, amount, msl ? msl.pos : null); if (dmgVis) dmgVis.sync(P); P.hp -= amount; hitT = 0.6; S_.hit(); if (ev.includes('fire')) S_.alarm();
-      if (P.hp <= 0) { lost('сбит'); boom(P.pos, 2.2); } else say(`попадание: −${Math.round(amount)}${ev.length ? ' · ' + ev.map((k) => EVN[k] || k).join(', ') : ''}`); },
+      if (P.hp <= 0) { lost(tr('сбит')); boom(P.pos, 2.2); } else say(tr('попадание: −{0}{1}', [Math.round(amount), ev.length ? ' · ' + ev.map((k) => EVN[k] || k).join(', ') : ''])); },
     sunDir: AU.uSun.value, sunVis: () => AU.uOvc.value < 0.5,
     fx: {
       launchPos(o, key, slot, out) { const mt = o === P && slot && mounts && mounts[slot.i]; if (mt && mt.mesh) { mt.mesh.updateMatrixWorld(true); mt.mesh.getWorldPosition(out); return; } fwdOf(o, V); out.copy(o.pos).addScaledVector(V, 2).add(V2.set(0, -1.2, 0)); },
       launched(m) { if (m.owner === P) S_.airLaunch(30); else S_.airLaunch(dist(m.pos)); aamModel(MISSILES[m.key].model).then((t) => { if (!t || m.dead) return; m.mesh = t.clone(); scene.add(m.mesh); }); m.puffT = 0; },
       motor(m, on) { m.motorOn = on; },
       detonated(m, dealt) { if (m.mesh) { scene.remove(m.mesh); m.mesh = null; } boom(m.pos, dealt ? 1 : 0.6); S_.explosion(dist(m.pos), dealt ? 0.8 : 0.5, 'air'); },
-      killed(e, by, msl) { if (e === P) return; kills += e.team === 1 ? 1 : 0; if (msl && msl.owner === P) score += RULES.kill; boom(e.pos, 2.5); S_.planeKill(dist(e.pos)); const sh = meshes.get(e); if (sh) { scene.remove(sh); meshes.delete(e); } say(`${e.S.name || 'противник'} сбит`); },
+      killed(e, by, msl) { if (e === P) return; kills += e.team === 1 ? 1 : 0; if (msl && msl.owner === P) score += RULES.kill; boom(e.pos, 2.5); S_.planeKill(dist(e.pos)); const sh = meshes.get(e); if (sh) { scene.remove(sh); meshes.delete(e); } say(tr('{0} сбит', [e.S.name || tr('противник')])); },
       cmDrop() { S_.flare(); }, aiCM() {},
-      missileResult(m, hit) { if (m.owner === P && hit) { score += RULES.hit; say(`попадание +${RULES.hit}`, 1.5); } },
+      missileResult(m, hit) { if (m.owner === P && hit) { score += RULES.hit; say(tr('попадание +{0}', [RULES.hit]), 1.5); } },
       hit(e, amount) { if (e.fm) hitZones(e, amount, null); }, // боты: повреждённый летит хуже (подъёмная сила, тяга, управление)
-      radarLost() { say('срыв захвата'); },
+      radarLost() { say(tr('срыв захвата')); },
     },
   });
-  function lost(why) { deaths++; sorties--; plane.crash(why); if (sorties <= 0) end('вылеты кончились'); else say(`${why} · осталось вылетов: ${sorties}`, 4); }
+  function lost(why) { deaths++; sorties--; plane.crash(why); if (sorties <= 0) end(tr('вылеты кончились')); else say(tr('{0} · осталось вылетов: {1}', [why, sorties]), 4); }
   function end(why) { if (over) return; over = { why, score, kills, deaths }; if (ui) { ui.over(over); return; } overEl.innerHTML = `<b>Бой окончен</b><br>${why}<br>очки ${score} · сбито ${kills} · потеряно ${deaths}<br>`;
     const b = document.createElement('button'); b.textContent = 'новый бой'; b.style.cssText = 'margin-top:10px;font:inherit;padding:8px 16px;border:0;border-radius:6px;background:#2f6b47;color:#fff;pointer-events:auto;'; b.onclick = restart; overEl.appendChild(b);
     if (onExit) { const x = document.createElement('button'); x.textContent = 'в ангар'; x.style.cssText = b.style.cssText + 'margin-left:8px;background:#4a5563;'; x.onclick = () => onExit(over); overEl.appendChild(x); } /* игра (avia.html): выход в меню через створки */
@@ -136,7 +139,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
 
   // боты: модель противника, лётная модель игры, подвеска и РЛС «Авиа боя»
   // пара: ведущий и ведомый (держится справа-сзади, пока далеко; в бою - сам), мастерство пары - случайное (новичок / опытный / ас)
-  const SKILL = [[0.3, 'новичок'], [0.55, 'опытный'], [0.85, 'ас']]; let lead = null, pairSkill = SKILL[1];
+  const SKILL = [[0.3, tr('новичок')], [0.55, tr('опытный')], [0.85, tr('ас')]]; let lead = null, pairSkill = SKILL[1];
   function spawnBot(i) {
     if (i % 2 === 0) { pairSkill = SKILL[Math.floor(Math.random() * SKILL.length)]; lead = null; }
     const S = { ...AC.fighter, name: foe.name, code: foe.code, rcs: foe.rcs, ir: foe.ir, cm: foe.cm, radarR: foe.radar.range, hp: 100, skill: pairSkill[0], rank: pairSkill[1] };
@@ -166,20 +169,20 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     if (!best) { let c = L && !L.dead ? L : null, ca = 40 * D2R; if (!c) for (const e of enemies) { if (e.dead) continue; const a = angleBetween(V, V2.copy(e.pos).sub(P.pos)); if (a < ca) { ca = a; c = e; } } if (c) seeker.why = irWhy(M_, c, P.pos, V, c === L ? M_.ir.slaved : M_.ir.fov); }
   }
   function fire1() {
-    if (P.dead || plane.info().ground) return; if (ghostT > 0) { S_.deny(); say(`«призрак» ещё ${Math.ceil(ghostT)} с - пуск нельзя`); return; }
-    const k = selKey(); if (!k) { say(rearm && rearmT > 0 ? `перезарядка через ${Math.ceil(rearmT)} с` : 'ракет нет'); return; }
+    if (P.dead || plane.info().ground) return; if (ghostT > 0) { S_.deny(); say(tr('«призрак» ещё {0} с - пуск нельзя', [Math.ceil(ghostT)])); return; }
+    const k = selKey(); if (!k) { say(rearm && rearmT > 0 ? tr('перезарядка через {0} с', [Math.ceil(rearmT)]) : tr('ракет нет')); return; }
     const M_ = MISSILES[k]; let t = null;
-    if (M_.kind === 'ir') { if (!seeker.locked) { const w = seeker.why; say(!w ? 'ГСН не видит цель' : w.why === 'range' ? `далеко - видит с ${KM(w.maxR)}` : w.why === 'aspect' ? 'зайдите в хвост' : 'наведите нос на цель'); return; } t = seeker.target; }
-    else { t = P.radar.lock; if (!t || t.dead) { say('нет захвата РЛС'); return; } const d = t.pos.distanceTo(P.pos); if (d < M_.rmin) { say('слишком близко'); return; } }
-    const i = load.indexOf(k); B.launchMissile(P, k, t, { i }); load[i] = null; showMounts(); say(`пуск ${M_.short}`, 1.5);
+    if (M_.kind === 'ir') { if (!seeker.locked) { const w = seeker.why; say(!w ? tr('ГСН не видит цель') : w.why === 'range' ? tr('далеко - видит с {0}', [KM(w.maxR)]) : w.why === 'aspect' ? tr('зайдите в хвост') : tr('наведите нос на цель')); return; } t = seeker.target; }
+    else { t = P.radar.lock; if (!t || t.dead) { say(tr('нет захвата РЛС')); return; } const d = t.pos.distanceTo(P.pos); if (d < M_.rmin) { say(tr('слишком близко')); return; } }
+    const i = load.indexOf(k); B.launchMissile(P, k, t, { i }); load[i] = null; showMounts(); say(tr('пуск {0}', [M_.short]), 1.5);
     if (!load.some((x) => x) && rearm) rearmT = 10;
   }
   function lock() {
-    if (ghostT > 0) { say('«призрак» - захват нельзя'); return; }
+    if (ghostT > 0) { say(tr('«призрак» - захват нельзя')); return; }
     const c = [...P.radar.contacts.entries()].filter(([e, ct]) => !e.dead && !ct.jam).sort((a, b) => Math.abs(a[1].az) - Math.abs(b[1].az) || a[1].r - b[1].r);
-    if (!c.length) { S_.deny(); say('РЛС: целей нет'); return; }
+    if (!c.length) { S_.deny(); say(tr('РЛС: целей нет')); return; }
     const i = c.findIndex(([e]) => e === P.radar.lock), e = c[(i + 1) % c.length][0];
-    if (B.radarSees(P, e) === true) { P.radar.lock = e; P.radar.lostT = 0; S_.lock(); say(`захват: ${e.S.name}, ${KM(e.pos.distanceTo(P.pos))}`, 1.5); } else say('цель в провале - захват не держится');
+    if (B.radarSees(P, e) === true) { P.radar.lock = e; P.radar.lostT = 0; S_.lock(); say(tr('захват: {0}, {1}', [e.S.name, KM(e.pos.distanceTo(P.pos))]), 1.5); } else say(tr('цель в провале - захват не держится'));
   }
   const cm = () => { B.dropCM(P, 'flare'); B.dropCM(P, 'chaff'); };
 
@@ -211,21 +214,21 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     if (spawnT > 0 && (spawnT -= dt) <= 0) { for (let i = 0; i < bots; i++) spawnBot(i); spawnT = -1; }
     for (let i = enemies.length - 1; i >= 0; i--) { const e = enemies[i]; if (!e.dead) B.updateAI(e, dt); if (e.dead) enemies.splice(i, 1); }
     if (!enemies.length && spawnT < 0 && !info.ground && kills + deaths > 0) spawnT = 12; // новая пара через 12 с
-    if (dmgVis && !P.dead) { const br = burnRate(P); if (br > 0) { P.hp -= br * dt; if (P.hp <= 0) { lost('сгорел'); boom(P.pos, 1.6); } } dmgVis.update(dt, P, WIND); }
+    if (dmgVis && !P.dead) { const br = burnRate(P); if (br > 0) { P.hp -= br * dt; if (P.hp <= 0) { lost(tr('сгорел')); boom(P.pos, 1.6); } } dmgVis.update(dt, P, WIND); }
     updateDebris(scene, dt, ground, WIND);
     for (const e of enemies) if (!e.dead && e.hp < 65 && Math.random() < dt * (e.hp < 35 ? 30 : 12)) smoke.add(e.pos, 6, e.hp < 35 ? 9 : 6, e.hp < 35 ? 0.15 : 0.35); // подбитый бот дымит: серым, сильно подбитый - чёрным
     if (!info.ground) started = true;
-    if (started && !over) { timeLeft -= dt; if (timeLeft <= 0) end('время вышло'); }
+    if (started && !over) { timeLeft -= dt; if (timeLeft <= 0) end(tr('время вышло')); }
     // граница карты: вне арены - предупреждение и 10 с, потом борт потерян
     const rOut = Math.max(Math.abs(P.pos.x - (world.cx || 0)), Math.abs(P.pos.z - (world.cz || 0))) > world.R; // игровая зона - квадрат ±R (128 км)
-    if (rOut && !P.dead && !over) { if (outT < 0) outT = RULES.outT; outT -= dt; if (outT <= 0) { outT = -1; lost('вне зоны боя'); } } else outT = -1;
+    if (rOut && !P.dead && !over) { if (outT < 0) outT = RULES.outT; outT -= dt; if (outT <= 0) { outT = -1; lost(tr('вне зоны боя')); } } else outT = -1;
     // посадка на свой аэродром: остановился на площадке - через 30 с ремонт, топливо, ракеты, ловушки и перезарядка в воздухе снова есть
     const hx = home ? P.pos.x - home.x : 0, hz = home ? P.pos.z - home.z : 0, hs = Math.sin(home && home.a || 0), hc = Math.cos(home && home.a || 0); const onPad = home && info.ground && Math.abs(hx * hc - hz * hs) < home.w / 2 && Math.abs(hx * hs + hz * hc) < home.d / 2; /* площадка повёрнута (a) */
     if (onPad && P.speed < 1 && !P.dead && started) { if (repairT < 0) repairT = RULES.repairT; repairT -= dt;
-      if (repairT <= 0) { const dmged = P.hp < 99 || (P.dz && (P.dz.wingL < 1 || P.dz.wingR < 1 || P.dz.tail < 1)); if (dmged) { score += RULES.saved; say(`борт сохранён +${RULES.saved}`, 3); } else say('ремонт и перезарядка готовы', 3);
+      if (repairT <= 0) { const dmged = P.hp < 99 || (P.dz && (P.dz.wingL < 1 || P.dz.wingR < 1 || P.dz.tail < 1)); if (dmged) { score += RULES.saved; say(tr('борт сохранён +{0}', [RULES.saved]), 3); } else say(tr('ремонт и перезарядка готовы'), 3);
         if (dmgVis) { initDamage(P); dmgVis.sync(P); } P.hp = 100; load = me.load.slice(); rearm = 1; rearmT = -1; P.flares = P.chaff = me.cm * 2; showMounts(); repairT = -1; } } else repairT = -1;
     if (!P.dead) { B.updateRadar(P, dt); updateSeeker(dt); }
-    if (rearmT > 0 && (rearmT -= dt) <= 0) { load = me.load.slice(); rearm = 0; rearmT = -1; showMounts(); say('перезарядка: подвески полные'); }
+    if (rearmT > 0 && (rearmT -= dt) <= 0) { load = me.load.slice(); rearm = 0; rearmT = -1; showMounts(); say(tr('перезарядка: подвески полные')); }
     // ракеты: движок, модель, след, факел
     puffT += dt; const puff = puffT > (phone ? 0.05 : 0.03); if (puff) puffT = 0;
     for (let i = B.missiles.length - 1; i >= 0; i--) {
@@ -242,15 +245,15 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
   }
   function hud(info) {
     const k = selKey(), M_ = k && MISSILES[k], n = k ? load.filter((x) => x && (sel === 'ir' ? kindOf(x) === 'ir' : kindOf(x) !== 'ir')).length : 0, L = P.radar.lock;
-    let st = !M_ ? (rearmT > 0 ? `перезарядка через ${Math.ceil(rearmT)} с` : 'ракет нет') : M_.kind === 'ir' ? (seeker.locked ? 'ГСН: ЗАХВАТ' : seeker.target ? 'ГСН: …' : 'ГСН: поиск') : (L ? `РЛС: захват ${KM(L.pos.distanceTo(P.pos))}` : 'РЛС: обзор');
-    if (M_ && L && !L.dead && M_.kind !== 'ir') { const z = dlz(M_, P.pos.y, P.speed, closingOf(L, P.pos)), d = L.pos.distanceTo(P.pos); st += d > z.rmax ? ` · ДАЛЕКО (≤ ${KM(z.rmax)})` : d < z.rne ? ' · НАВЕРНЯКА' : ' · В ЗОНЕ'; } // зона: дальше rmax не долетит, ближе rne - не уйти и манёвром
+    let st = !M_ ? (rearmT > 0 ? tr('перезарядка через {0} с', [Math.ceil(rearmT)]) : tr('ракет нет')) : M_.kind === 'ir' ? (seeker.locked ? tr('ГСН: ЗАХВАТ') : seeker.target ? tr('ГСН: …') : tr('ГСН: поиск')) : (L ? tr('РЛС: захват {0}', [KM(L.pos.distanceTo(P.pos))]) : tr('РЛС: обзор'));
+    if (M_ && L && !L.dead && M_.kind !== 'ir') { const z = dlz(M_, P.pos.y, P.speed, closingOf(L, P.pos)), d = L.pos.distanceTo(P.pos); st += ' · ' + (d > z.rmax ? tr('ДАЛЕКО (≤ {0})', [KM(z.rmax)]) : d < z.rne ? tr('НАВЕРНЯКА') : tr('В ЗОНЕ')); } // зона: дальше rmax не долетит, ближе rne - не уйти и манёвром
     const db = P.dz ? dmgBrief(P) : '';
     // СПО: облучение, захват, пуск (ракеты, которые «слышит» станция: активная ГСН, подсвет, пуск при захвате)
-    let w = ''; const mt = B.missiles.find((m) => !m.dead && m.target === P && (m.M.kind === 'arh' ? m.active : m.M.kind === 'sarh')); let hh = 0;
+    let w = '', wLock = false; const mt = B.missiles.find((m) => !m.dead && m.target === P && (m.M.kind === 'arh' ? m.active : m.M.kind === 'sarh')); let hh = 0;
     if (mt) { V.copy(mt.pos).sub(P.pos); const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), ang = Math.atan2(fx * V.z - fz * V.x, fx * V.x + fz * V.z); // от носа, + - вправо
-      const h = ((Math.round(ang / (Math.PI / 6)) % 12) + 12) % 12; hh = h || 12; w = `СПО: ПУСК! на ${hh} ч · ${KM(V.length())}`; }
-    else if (enemies.some((e) => !e.dead && e.stt && e.tgt === P)) w = 'СПО: ЗАХВАТ';
-    else if (enemies.some((e) => !e.dead && B.aiSees(e, P))) w = 'СПО: облучение';
+      const h = ((Math.round(ang / (Math.PI / 6)) % 12) + 12) % 12; hh = h || 12; w = tr('СПО: ПУСК! на {0} ч · {1}', [hh, KM(V.length())]); }
+    else if (enemies.some((e) => !e.dead && e.stt && e.tgt === P)) { w = tr('СПО: ЗАХВАТ'); wLock = true; }
+    else if (enemies.some((e) => !e.dead && B.aiSees(e, P))) w = tr('СПО: облучение');
     const rl = enemies.filter((e) => !e.dead && (e.stt && e.tgt === P || B.aiSees(e, P))).map((e) => ({ u: { id: e.sid }, e, state: B.missiles.some((m) => !m.dead && m.owner === e && m.target === P) ? 'launch' : e.stt && e.tgt === P ? 'track' : 'search' }));
     const mw = B.missiles.filter((m) => !m.dead && m.target === P && m.pos.distanceTo(P.pos) < 7000);
     S_.rwrTick(0.1, rl, mw); // СПО: облучение, захват, пуск; датчик пуска - ракета ближе 7 км
@@ -261,7 +264,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
       wlist = ['radar', 'ir'].map(grp).filter(Boolean); const sk = k ? (kindOf(k) === 'ir' ? 'ir' : 'radar') : sel; for (const g of wlist) g.sel = g.kind === sk;
       const mm = timeLeft;
       ui.hud({ v: info.v, h: Math.max(0, info.agl), ab: info.ab, thrPct: info.thr * 100, time: mm, score, sorties, sortiesMax: RULES.sorties, kills, deaths, weapons: wlist, st, hit: hitT > 0, cm: P.flares, rearm, rearmT, ghost: ghostT, hull: P.hp, dmg: db, repair: repairT,
-        msg: msgT > 0 ? msg : '', warn: outT >= 0 ? `ВЕРНИТЕСЬ В ЗОНУ: ${Math.ceil(outT)} с` : mt ? w : w === 'СПО: ЗАХВАТ' ? w : '', warnRed: true });
+        msg: msgT > 0 ? msg : '', warn: outT >= 0 ? tr('ВЕРНИТЕСЬ В ЗОНУ: {0} с', [Math.ceil(outT)]) : mt || wLock ? w : '', warnRed: true });
       return;
     }
     bar.textContent = `${M_ ? M_.short + ' ×' + n : '-'} · ${st}\n${db ? db + '\n' : ''}корпус ${Math.max(0, Math.round(P.hp))} % · ловушки ${P.flares} · сбито ${kills} · потеряно ${deaths}${rearm ? ' · перезарядка ×1' : ''}${ghostT > 0 ? ` · «призрак» ${Math.ceil(ghostT)} с` : ''}${msgT > 0 ? '\n' + msg : ''}`;
@@ -280,7 +283,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
       const seen = P.radar.contacts.has(e), locked = L === e, ir = seeker.target === e;
       d.style.display = ''; d.style.transform = `translate(${(V.x * 0.5 + 0.5) * innerWidth}px, ${(-V.y * 0.5 + 0.5) * innerHeight}px)${locked ? ' rotate(45deg)' : ''}`;
       if (txt) { d.style.borderColor = locked ? '#ff5040' : seen ? '#8cf0a8' : 'rgba(220,235,225,.55)'; d.style.borderRadius = ir && seeker.locked ? '50%' : '0';
-        d.firstChild.style.transform = locked ? 'rotate(-45deg)' : ''; d.firstChild.textContent = `${e.S.name} · ${e.S.rank}${e.leader ? ' (ведомый)' : ''}\n${KM(e.pos.distanceTo(P.pos))} · ${Math.round(e.pos.y / 100) / 10} км`; }
+        d.firstChild.style.transform = locked ? 'rotate(-45deg)' : ''; d.firstChild.textContent = `${e.S.name} · ${e.S.rank}${e.leader ? ' (' + tr('ведомый') + ')' : ''}\n${KM(e.pos.distanceTo(P.pos))} · ${tr('{0} км', [String(Math.round(e.pos.y / 100) / 10).replace('.', DEC)])}`; }
     }
     for (; i < marks.length; i++) marks[i].style.display = 'none';
   }

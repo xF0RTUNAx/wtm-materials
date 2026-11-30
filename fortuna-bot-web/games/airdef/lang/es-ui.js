@@ -901,7 +901,6 @@ export default {
   "Из чего очки": "Desglose de puntos",
   "Очки": "Puntos",
   "В рейтинге": "En la clasificación",
-  "Про": "Pro",
   "аркада": "arcade",
   "ранг {0}": "rango {0}",
   "лётчик": "piloto",
@@ -1383,4 +1382,9 @@ export default {
   "средний ": "Medio",
   "ближний ": "Corto",
   "сбит ": "caído",
+  "Авиа бой": "Combate aéreo",
+  "истребители против ботов над Провансом: взлёт, бой ракетами, посадка": "cazas contra bots sobre la Provenza: despegue, combate con misiles, aterrizaje",
+  "Ясно": "Despejado",
+  "Взлёт с аэродрома, бой ракетами против пар ботов, 15 минут, 3 вылета. Посадка на свой аэродром - ремонт и перезарядка. Карта - реальный Прованс 190 × 190 км.": "Despega de un aeródromo y combate con misiles contra parejas de bots: 15 minutos, 3 salidas. Aterrizar en tu aeródromo significa reparación y recarga. Mapa: la Provenza real, 190 × 190 km.",
+  "Графика - по пресету из Настроек.": "Los gráficos siguen el ajuste elegido en Ajustes.",
 };

@@ -3,6 +3,7 @@
 // поворотом носовой стойки, подъём носа на скорости отрыва, отрыв, касание (мягкое - пробег, жёсткое - сначала), уборка и выпуск шасси.
 // Свет модели - солнце и небо из atmo.js (направленный + полусферический свет three для материалов моделей игры).
 /* global THREE */
+import { tr } from '../i18n.js?v=20261130a';
 import { setModelBase, wantModel, modelLoaded, anyModel, planeModel, planeMeta } from '../models.js?v=20261130a';
 import { flightModel, SPECS, accel } from '../sim/flight.js?v=20261130a';
 import { deckSun } from './atmo.js?v=20261201r3';
@@ -66,7 +67,7 @@ export function createPlane(name, scene, AU, start, ground) {
       fwdOf(craft, F); craft.pos.x += F.x * craft.speed * dt; craft.pos.z += F.z * craft.speed * dt;
       craft.pos.y = gH + gearY;
       // отрыв: скорость выше сваливания и нос поднят
-      if (craft.speed > vStall() * 1.05 && craft.pitch > 0.09) { onGround = false; craft.q = null; craft.pos.y += 0.3; msg = 'отрыв'; }
+      if (craft.speed > vStall() * 1.05 && craft.pitch > 0.09) { onGround = false; craft.q = null; craft.pos.y += 0.3; msg = tr('отрыв'); }
     } else {
       // болтанка (гроза, weather.js turbAt): порывы - сумма синусов со случайными фазами по крену, тангажу и вертикали
       const tb = ctl.turb || 0; gT += dt;
@@ -77,8 +78,8 @@ export function createPlane(name, scene, AU, start, ground) {
       const agl = craft.pos.y - gearY - gH;
       if (agl <= 0) {
         const vy = craft.vel.y;
-        if (gr.down && vy > -5 && craft.pitch > -0.12 && craft.pitch < 0.35 && Math.abs(craft.roll) < 0.25) { onGround = true; craft.pos.y = gH + gearY; craft.roll = 0; msg = `касание ${(-vy).toFixed(1)} м/с`; }
-        else { crashT = 2.5; msg = gr.down ? 'жёсткая посадка' : gearDown ? 'шасси не успело выйти' : 'посадка без шасси'; craft.speed = 0; }
+        if (gr.down && vy > -5 && craft.pitch > -0.12 && craft.pitch < 0.35 && Math.abs(craft.roll) < 0.25) { onGround = true; craft.pos.y = gH + gearY; craft.roll = 0; msg = tr('касание {0} м/с', [(-vy).toFixed(1)]); }
+        else { crashT = 2.5; msg = gr.down ? tr('жёсткая посадка') : gearDown ? tr('шасси не успело выйти') : tr('посадка без шасси'); craft.speed = 0; }
       }
     }
     gr.step(dt);

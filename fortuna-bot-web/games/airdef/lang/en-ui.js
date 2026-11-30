@@ -1410,4 +1410,10 @@ export default {
   "средний ": "medium-range",
   "ближний ": "short-range",
   "сбит ": "down",
+  // «Авиа бой» (menu.js, avia/*.js; 2026-12-01)
+  "Авиа бой": "Air Combat",
+  "истребители против ботов над Провансом: взлёт, бой ракетами, посадка": "fighters vs bots over Provence: takeoff, missile combat, landing",
+  "Ясно": "Clear",
+  "Взлёт с аэродрома, бой ракетами против пар ботов, 15 минут, 3 вылета. Посадка на свой аэродром - ремонт и перезарядка. Карта - реальный Прованс 190 × 190 км.": "Take off from an airfield and fight pairs of bots with missiles: 15 minutes, 3 sorties. Landing at your own airfield means repair and reload. The map is the real Provence, 190 × 190 km.",
+  "Графика - по пресету из Настроек.": "Graphics follow the preset chosen in Settings.",
 };

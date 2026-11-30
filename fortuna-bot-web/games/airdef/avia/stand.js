@@ -2,16 +2,18 @@
 // ПК: мышь - обзор (зажать), WASD - полёт, R/F - вверх/вниз, Shift - быстрее, колесо - скорость. Телефон: облёт сам, касание с протяжкой - обзор.
 // Параметры: ?auto=1 облёт, ?pr=1.5 плотность пикселей, ?aa=0 без MSAA, ?lv=9 колец, ?G=64 клеток, ?s0=16 шаг, ?spd=250 м/с.
 /* global THREE */
-import { worldTextures, createTerrain, heightFn, setDetail, setWaves, setSat } from './terrain.js?v=20261201s1';
+import { worldTextures, createTerrain, heightFn, setDetail, setWaves, setSat } from './terrain.js?v=20261201w1';
 import { ktxInit, ktxLoad, ktxLoadUrl } from '../ktx.js?v=20261130a';
 import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261201r3';
 import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201o3';
 import { createForest } from './forest.js?v=20261201o1';
-import { createAirbase } from './airbase.js?v=20261201r9';
-import { createPlane } from './plane.js?v=20261201g1';
+import { createAirbase } from './airbase.js?v=20261201w1';
+import { createPlane } from './plane.js?v=20261201t1';
 import { createWeather } from './weather.js?v=20261201w6';
-import { createCombat } from './combat.js?v=20261201g1';
-import { createAviaUI } from './avia-ui.js?v=20261201u1';
+import { createCombat } from './combat.js?v=20261201t1';
+import { createAviaUI } from './avia-ui.js?v=20261201t1';
+import { tr, trDom } from '../i18n.js?v=20261130a';
+import { assetsBase } from '../offline.js?v=20261130a';
 import { createSound } from '../sound.js?v=20261130a';
 import { GTILES_S } from '../ground-tiles-scan.js?v=20261130a';
 import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261130a';
@@ -35,7 +37,8 @@ async function load(url, onp) {
 
 const t0 = performance.now();
 const GAME = !!window.AVIA_GAME; let doors = null; const leaveToMenu = () => { const go = () => { if (doors) doors.carry('menu'); location.replace(new URL('airdef.html', location.href).href); }; if (doors) doors.run(go); else go(); }; /* игра (games/avia.html): Прованс, пресет из Настроек, створки, выход в ангар; стенд - avia/stand.html */
-const WD = new URL((new URLSearchParams(location.search).get('world') || (GAME ? 'provence' : '')) === 'provence' ? 'world-provence/' : 'world/', import.meta.url).href; /* от модуля, не от страницы: игра лежит в games/, стенд - в games/airdef/avia/ */ /* ?world=provence - реальная местность (tools/avia/world-real.py) */
+if (GAME) { document.title = tr('Авиа бой'); trDom(document.body); } /* язык - как в основной игре (i18n.js, localStorage): название окна и статичный HTML avia.html; подписи, созданные кодом, идут через tr сами */
+const WD = (new URLSearchParams(location.search).get('world') || (GAME ? 'provence' : '')) === 'provence' ? assetsBase() + 'avia/world-provence/' : new URL('world/', import.meta.url).href; /* Прованс - на сайте из хранилища R2 (в git только world.json), локально - из папки */ /* от модуля, не от страницы: игра лежит в games/, стенд - в games/airdef/avia/ */ /* ?world=provence - реальная местность (tools/avia/world-real.py) */
 const W = await (await fetch(WD + 'world.json')).json();
 const prog = { h: 0, w: 0, c: 0 }, total = W.n * W.n * 5;
 const show = () => { hud.textContent = `загрузка мира… ${Math.round((prog.h + prog.w + prog.c) / total * 100)} %`; };

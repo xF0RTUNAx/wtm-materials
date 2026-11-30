@@ -52,7 +52,6 @@
  "Понятно, продолжить": "Verstanden, weiter",
  "<b>{0}</b> - {1}.<br><span class=\"dim\">Задание и подсказки - кнопка «?» вверху справа</span>": "<b>{0}</b>: {1}.<br><span class=\"dim\">Aufgabe und Hinweise: Taste „?“ oben rechts</span>",
  "{0} <span class=\"dim\">· подробности - «?»</span>": "{0} <span class=\"dim\">· Details: „?“</span>",
- "В «Аркаде» подвеска пополняется сама - посадка для пополнения нужна в «Реализме».": "In „Arcade“ füllt sich die Bewaffnung von selbst auf - nur in „Realistisch“ musst du zum Aufmunitionieren landen.",
  "Захват есть. <b>Окно ТВ</b> уже открыто справа - {0} скрывает и показывает его.": "Aufgeschaltet. Das <b>TV-Fenster</b> ist rechts schon offen - {0} blendet es aus und ein.",
  "Слева - «<b>☰ Ход волны</b>»: там Ту-160 и время до его прилёта.": "Links ist „<b>☰ Wellenverlauf</b>“: Dort siehst du die Tu-160 und die Zeit bis zu ihrer Ankunft.",
  "Пусковая - за краем района (значок у края карты). Слева - «☰ Ход волны»: нажмите «<b>Ждать</b>» у пусковой - увидите подъём и старт.": "Das Startgerät liegt jenseits des Gebietsrands (Symbol am Kartenrand). Links ist „☰ Wellenverlauf“: Drücke beim Startgerät „<b>Warten</b>“ - dann siehst du, wie die Rakete aufgerichtet wird und startet.",

@@ -1,6 +1,6 @@
 // Главное меню: слева - режимы, справа - «папка задания» (настройки режима и старт), Арсенал / Справка / Настройки /
 // Об игре - панель поверх. Фон - готовые кадры (menubg.js), пока их нет - живой бой (director.js).
-import { LANG, LANGS, LOCALE, setLang, tr, trIf, trDom } from './i18n.js?v=20261130a';
+import { LANG, LANGS, LOCALE, L10N, setLang, tr, trIf, trDom } from './i18n.js?v=20261130a';
 import { CITY, ZONE } from './city.js?v=20261130a';
 import { AG, SAM, ERAS, LOADOUTS, DEFENSE, SAM_TYPE, AG_KIND, SAM_COST, PLANES, loadoutsOf, loadoutRole, loadoutTargets, ROLE_NAME, COMBINED, CARRIERS, MULTI, multiBudget, multiItems } from './arsenal.js?v=20261130a';
 import { combinedOk, COMBINED_NAME, levelIn, levelOfSams } from './sim/combined.js?v=20261130a';
@@ -599,10 +599,10 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
         : (s.defense ? tr('Рекорд обороны: <b>{0}</b> очков · лучший итог - {1} волн', [s.defense.best.toLocaleString(LOC), s.defense.waves]) : tr('Обороны пока не было.'));
   }
   // «Авиа бой» (avia.html, AVIA_DESIGN.md): самолёт и погода; графика - общий пресет из Настроек
-  const AV_PLANES = [['mig29', 'МиГ-29'], ['e_su27', 'Су-27СМ'], ['f16', 'F-16D'], ['e_f15e', 'F-15E']];
+  const AV_PLANES = [['mig29', trIf('МиГ-29')], ['e_su27', trIf('Су-27СМ')], ['f16', 'F-16D'], ['e_f15e', 'F-15E']];
   function renderAvia() {
     return `<div class="prow"><span>${tr('Самолёт')}</span>${seg('avPlane', setup.avPlane || 'mig29', AV_PLANES)}</div>
-      <div class="prow"><span>${tr('Погода')}</span>${seg('avWx', setup.avWx || 'clear', [['clear', tr('Ясно')], ['sunset', tr('Закат')], ['storm', tr('Гроза')]])}</div>
+      <div class="prow"><span>${tr('Погода')}</span>${seg('avWx', setup.avWx || 'clear', [['clear', tr('Ясно')], ['sunset', L10N.sunset], ['storm', L10N.storm]])}</div>
       <p class="hint">${tr('Взлёт с аэродрома, бой ракетами против пар ботов, 15 минут, 3 вылета. Посадка на свой аэродром - ремонт и перезарядка. Карта - реальный Прованс 190 × 190 км.')}</p>
       <p class="hint">${tr('Графика - по пресету из Настроек.')}</p>`;
   }
@@ -636,7 +636,7 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
     const n = ready.length + (C.quests ? C.quests.pending() : 0), d = $('mbNote'), sub = $('resSub');
     $('mbFold').classList.toggle('note', n > 0); d.textContent = n || ''; d.style.display = n ? 'block' : 'none';
     $('resBtn').classList.toggle('note', ready.length > 0); sub.style.display = ready.length ? 'block' : 'none';
-    sub.textContent = !ready.length ? '' : ready.length > 1 ? tr('Целей готово: {0}', [ready.length]) : tr(researched(P, ready[0]) ? 'Можно купить: {0}' : 'Можно исследовать: {0}', [trIf(NODE[ready[0]].short)]);
+    sub.textContent = !ready.length ? '' : ready.length > 1 ? tr('Целей готово: {0}', [ready.length]) : (researched(P, ready[0]) ? tr('Можно купить: {0}', [trIf(NODE[ready[0]].short)]) : tr('Можно исследовать: {0}', [trIf(NODE[ready[0]].short)]));
   }
   // самолёт в ангаре и подпись кнопки - по тому, что выбрано (в обороне и других режимах - последний выбранный)
   function syncHangar() {
