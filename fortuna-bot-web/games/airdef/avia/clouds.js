@@ -40,9 +40,9 @@ export const CLOUD_GLSL = `
 uniform float uCov, uCBase, uCTop, uCT; uniform vec2 uCWind; uniform vec4 uCK[12];
 vec4 chash(vec2 c) { vec4 p = fract(vec4(c.xyxy) * vec4(0.1031, 0.103, 0.0973, 0.1099)); p += dot(p, p.wzxy + 33.33); return fract((p.xxyz + p.yzzw) * p.zywx); }
 const float CCELL = 2500.0;
-/* жизнь облака клетки: цикл 10-17 мин - появляется (~2 мин), живёт, неравномерно растворяется (~3 мин), пауза; каждый цикл - новое облако
+/* жизнь облака клетки: цикл 4-7 мин (Mark: быстрее) - появляется (~0,5-1 мин), живёт, неравномерно растворяется (~1-1,5 мин), пауза; каждый цикл - новое облако
    (другие вид, место, поворот). x - номер цикла, y - жизнь 0…1, z - доля цикла; клетки - в осях поля, снесённого ветром (uCWind · uCT) */
-vec4 cloudCycle(vec2 cell) { vec4 h0 = chash(cell + 11.3); float P = 600.0 + 420.0 * h0.x, t = uCT / P + h0.y, n = floor(t), f = t - n;
+vec4 cloudCycle(vec2 cell) { vec4 h0 = chash(cell + 11.3); float P = 240.0 + 180.0 * h0.x, t = uCT / P + h0.y, n = floor(t), f = t - n;
   return vec4(n, smoothstep(0.0, 0.14, f) * (1.0 - smoothstep(0.7, 0.93, f)), f, P); }
 vec2 cloudPick(vec2 cell) {
   vec4 h = chash(cell * 1.31 + 7.1 + cloudCycle(cell).x * vec2(5.7, 3.1)); int k = 11;
@@ -70,7 +70,7 @@ function chashJS(cx, cy) {
   const d = p0 * (p3 + 33.33) + p1 * (p2 + 33.33) + p2 * (p0 + 33.33) + p3 * (p1 + 33.33), a = p0 + d, b = p1 + d, c = p2 + d, e = p3 + d;
   return [fr((a + b) * c), fr((a + c) * e), fr((b + c) * b), fr((c + e) * a)];
 }
-function cycleJS(U, cx, cy) { const h0 = chashJS(cx + 11.3, cy + 11.3), P = 600 + 420 * h0[0], t = U.uCT.value / P + h0[1], n = Math.floor(t), f = t - n;
+function cycleJS(U, cx, cy) { const h0 = chashJS(cx + 11.3, cy + 11.3), P = 240 + 180 * h0[0], t = U.uCT.value / P + h0[1], n = Math.floor(t), f = t - n;
   const ss = (a, b, x) => { const q = Math.min(1, Math.max(0, (x - a) / (b - a))); return q * q * (3 - 2 * q); }; return [n, ss(0, 0.14, f) * (1 - ss(0.7, 0.93, f))]; }
 function cloudOfJS(U, cx, cy) {
   const cy_ = cycleJS(U, cx, cy), h = chashJS(cx + 3.7 + cy_[0] * 17.3, cy + 3.7 + cy_[0] * 9.1); if (h[0] > U.uCov.value || cy_[1] <= 0) return null;
