@@ -10,7 +10,10 @@ import { createBattle, AC } from '../../drone/sim/battle.js?v=20261201b1';
 import { setGround, fwdOf, irCanSee, irWhy, angleBetween, dlz, closingOf, D2R } from '../../drone/sim/core.js?v=20260930m';
 import { flightModel, SPECS } from '../sim/flight.js?v=20261130a';
 import { planeModel, wantModel, modelLoaded, planeMeta } from '../models.js?v=20261130a';
+import { initDamage, hitZones, burnRate, dmgBrief } from '../sim/damage.js?v=20261130a';
+import { planeDamageVis, updateDebris } from '../plane-damage.js?v=20261130a';
 
+const EVN = { consL: 'оторвало левую консоль', consR: 'оторвало правую консоль', tailL: 'повреждён хвост', tailR: 'повреждён хвост', tailAll: 'оторвало хвост', fire: 'ПОЖАР' };
 const NEG_Z = new THREE.Vector3(0, 0, -1), KM = (m) => `${(m / 1000).toFixed(m < 10000 ? 1 : 0).replace('.', ',')} км`;
 
 // ── наши модели ракет: glb → группа (меши с узлами, PBR-текстуры из файла) ──
@@ -38,7 +41,7 @@ async function buildGlb(buf) {
 
 // ── частицы: дым следов и взрывов (тёмный, тает), огонь (факел двигателя, ловушки, вспышка взрыва - светится) ──
 function particles(n, glow) {
-  const g = new THREE.BufferGeometry(), P = new Float32Array(n * 3), A = new Float32Array(n * 4); // A: время рождения, жизнь, размер, яркость
+  const g = new THREE.BufferGeometry(), P = new Float32Array(n * 3), A = new Float32Array(n * 4); // A: время рождения, жизнь, размер, яркость (у дыма - светлота: 1 - белый след ракеты, 0,3 - серый, 0,12 - чёрный)
   for (let i = 0; i < n; i++) { P[i * 3 + 1] = -1e6; A[i * 4] = -1e6; A[i * 4 + 1] = 1; }
   g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aA', new THREE.BufferAttribute(A, 4)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
   const U = { uT: { value: 0 }, uPx: { value: 400 }, uAmb: { value: new THREE.Vector3(0.3, 0.35, 0.4) }, uSun: { value: new THREE.Vector3(2, 2, 2) } };
@@ -51,7 +54,7 @@ void main() { float age = uT - aA.x, k = clamp(age / aA.y, 0.0, 1.0); vK = k; vB
 uniform vec3 uAmb, uSun; varying float vK, vB;
 void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1.0) discard;
   ${glow ? 'float a = (1.0 - r) * (1.0 - vK) * vB; gl_FragColor = vec4(vec3(1.0, 0.72, 0.38) * a * 3.0, a);'
-    : 'float a = (1.0 - r) * (1.0 - vK) * 0.55 * vB; gl_FragColor = vec4((uAmb * 1.3 + uSun * 0.35) * 0.9, a);'}
+    : 'float a = (1.0 - r) * (1.0 - vK) * 0.55; gl_FragColor = vec4((uAmb * 1.3 + uSun * 0.35) * 0.9 * vB, a);'}
   #include <tonemapping_fragment>
   #include <encodings_fragment>
 }` });
@@ -75,7 +78,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ph
   let load = me.load.slice(), rearm = 1, rearmT = -1, sel = 'radar', ghostT = 0, wasGround = true, kills = 0, deaths = 0, msgT = 0, msg = '', spawnT = -1, hitT = 0;
   const seeker = { target: null, t: 0, locked: false, why: null };
   const say = (t, s = 2.5) => { msg = t; msgT = s; };
-  plane.onReset = () => { P.hp = 100; load = me.load.slice(); rearm = 1; rearmT = -1; P.radar.lock = null; P.flares = P.chaff = me.cm * 2; ghostT = 0; wasGround = true; showMounts(); };
+  plane.onReset = () => { if (dmgVis) { initDamage(P); dmgVis.sync(P); } P.hp = 100; load = me.load.slice(); rearm = 1; rearmT = -1; P.radar.lock = null; P.flares = P.chaff = me.cm * 2; ghostT = 0; wasGround = true; showMounts(); };
 
   const V = new THREE.Vector3(), V2 = new THREE.Vector3();
   // ракеты на пилонах: точки подвески модели парами от фюзеляжа к законцовкам (без точек на оси), подвеска по порядку: пара 1 - load[0..1] …
@@ -87,13 +90,19 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ph
     mounts = me.load.map((k, i) => ({ st: uniq[i] || null, mesh: null, key: k }));
     mounts.forEach((mt) => { if (!mt.st) return; aamModel(MISSILES[mt.key].model).then((t) => { if (!t) return; mt.mesh = t.clone(); mt.mesh.position.copy(mt.st).add(V2.set(0, -0.24, 0)); plane.model.add(mt.mesh); showMounts(); }); });
   }
+  // повреждения своего самолёта: зоны, отрыв частей, дым и огонь из зон (plane-damage.js основной игры)
+  let dmgVis = null; const WIND = new THREE.Vector3(4, 0, 1.5);
+  const fxShim = { trailStep: phone ? 6 : 4, zoneTrail(p, vel, wind, kind, v) { /* 0 - лёгкий серый, 1 - густой тёмный, 2 - пожар (огонь + чёрный), 3 - течь топлива (белёсая) */ if (kind === 2) { fire.add(p, 0.25, 3 + 3 * v, 1.4); smoke.add(p, 6, 5 + 4 * v, 0.1); } else smoke.add(p, kind === 3 ? 2.5 : 4 + 2 * v, kind === 1 ? 4 + 4 * v : 2.5 + 3 * v, kind === 3 ? 0.9 : kind === 1 ? 0.22 : 0.45); } };
+  function setupDamage() { if (dmgVis || !plane.ready || !plane.model) return; initDamage(P); dmgVis = planeDamageVis(scene, plane.model, name, planeMeta(name), fxShim); dmgVis.sync(P); }
   function showMounts() { if (mounts) mounts.forEach((mt, i) => { if (mt.mesh) mt.mesh.visible = !!load[i]; }); }
   const B = createBattle({
     mode: () => MODE, noGuns: true, ground, world,
     opponents: (o) => (o.team === 0 ? enemies : [P]),
     targetable: (t) => !t.dead && !(t === P && ghostT > 0),
     canAct: () => !P.dead,
-    hurt: (t, amount) => { if (t !== P || ghostT > 0) return; P.hp -= amount; hitT = 0.6; if (P.hp <= 0) { deaths++; boom(P.pos, 2.2); plane.crash('сбит'); } else say(`попадание: −${Math.round(amount)}`); },
+    hurt: (t, amount, by, msl) => { if (t !== P || ghostT > 0 || P.dead) return; // зоны (sim/damage.js): крылья, хвост, двигатели, бак - по стороне подрыва
+      const ev = hitZones(P, amount, msl ? msl.pos : null); if (dmgVis) dmgVis.sync(P); P.hp -= amount; hitT = 0.6;
+      if (P.hp <= 0) { deaths++; boom(P.pos, 2.2); plane.crash('сбит'); } else say(`попадание: −${Math.round(amount)}${ev.length ? ' · ' + ev.map((k) => EVN[k] || k).join(', ') : ''}`); },
     sunDir: AU.uSun.value, sunVis: () => AU.uOvc.value < 0.5,
     fx: {
       launchPos(o, key, slot, out) { const mt = o === P && slot && mounts && mounts[slot.i]; if (mt && mt.mesh) { mt.mesh.updateMatrixWorld(true); mt.mesh.getWorldPosition(out); return; } fwdOf(o, V); out.copy(o.pos).addScaledVector(V, 2).add(V2.set(0, -1.2, 0)); },
@@ -102,11 +111,12 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ph
       detonated(m, dealt) { if (m.mesh) { scene.remove(m.mesh); m.mesh = null; } boom(m.pos, dealt ? 1 : 0.6); },
       killed(e) { if (e === P) return; kills += e.team === 1 ? 1 : 0; boom(e.pos, 2.5); const sh = meshes.get(e); if (sh) { scene.remove(sh); meshes.delete(e); } say(`${e.S.name || 'противник'} сбит`); },
       cmDrop() {}, aiCM() {},
+      hit(e, amount) { if (e.fm) hitZones(e, amount, null); }, // боты: повреждённый летит хуже (подъёмная сила, тяга, управление)
       radarLost() { say('срыв захвата'); },
     },
   });
   function boom(p, k) { for (let i = 0; i < 10 * k; i++) fire.add(V.copy(p).add(V2.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(8 * k)), 0.5 + Math.random() * 0.4, 18 * k, 1.5);
-    for (let i = 0; i < 14 * k; i++) smoke.add(V.copy(p).add(V2.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(14 * k)), 5 + Math.random() * 5, 26 * k, 1); }
+    for (let i = 0; i < 14 * k; i++) smoke.add(V.copy(p).add(V2.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(14 * k)), 5 + Math.random() * 5, 26 * k, 0.18 + Math.random() * 0.15); }
 
   // боты: модель противника, лётная модель игры, подвеска и РЛС «Авиа боя»
   function spawnBot(i) {
@@ -167,7 +177,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ph
   let active = true, puffT = 0, hudT = 0;
   function update(dt) {
     if (!active) { hudEl.style.display = 'none'; return; } hudEl.style.display = '';
-    mountMissiles(); const info = plane.info(); smoke.U.uT.value += dt; fire.U.uT.value += dt; smoke.U.uAmb.value.copy(AU.uAmb.value); smoke.U.uSun.value.copy(AU.uSunL.value).multiplyScalar(1 - AU.uOvc.value);
+    mountMissiles(); setupDamage(); const info = plane.info(); smoke.U.uT.value += dt; fire.U.uT.value += dt; smoke.U.uAmb.value.copy(AU.uAmb.value); smoke.U.uSun.value.copy(AU.uSunL.value).multiplyScalar(1 - AU.uOvc.value);
     smoke.U.uPx.value = fire.U.uPx.value = innerHeight * (devicePixelRatio || 1) * 0.6;
     P.dead = info.crash; if (msgT > 0) msgT -= dt; if (hitT > 0) hitT -= dt;
     // «призрак» после отрыва; боты - после первого взлёта
@@ -176,6 +186,9 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ph
     if (spawnT > 0 && (spawnT -= dt) <= 0) { for (let i = 0; i < bots; i++) spawnBot(i); spawnT = -1; }
     for (let i = enemies.length - 1; i >= 0; i--) { const e = enemies[i]; if (!e.dead) B.updateAI(e, dt); if (e.dead) enemies.splice(i, 1); }
     if (!enemies.length && spawnT < 0 && !info.ground && kills + deaths > 0) spawnT = 12; // новая пара через 12 с
+    if (dmgVis && !P.dead) { const br = burnRate(P); if (br > 0) { P.hp -= br * dt; if (P.hp <= 0) { deaths++; boom(P.pos, 1.6); plane.crash('сгорел'); } } dmgVis.update(dt, P, WIND); }
+    updateDebris(scene, dt, ground, WIND);
+    for (const e of enemies) if (!e.dead && e.hp < 65 && Math.random() < dt * (e.hp < 35 ? 30 : 12)) smoke.add(e.pos, 6, e.hp < 35 ? 9 : 6, e.hp < 35 ? 0.15 : 0.35); // подбитый бот дымит: серым, сильно подбитый - чёрным
     if (!P.dead) { B.updateRadar(P, dt); updateSeeker(dt); }
     if (rearmT > 0 && (rearmT -= dt) <= 0) { load = me.load.slice(); rearm = 0; rearmT = -1; showMounts(); say('перезарядка: подвески полные'); }
     // ракеты: движок, модель, след, факел
@@ -196,7 +209,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ph
     const k = selKey(), M_ = k && MISSILES[k], n = k ? load.filter((x) => x && (sel === 'ir' ? kindOf(x) === 'ir' : kindOf(x) !== 'ir')).length : 0, L = P.radar.lock;
     let st = !M_ ? (rearmT > 0 ? `перезарядка через ${Math.ceil(rearmT)} с` : 'ракет нет') : M_.kind === 'ir' ? (seeker.locked ? 'ГСН: ЗАХВАТ' : seeker.target ? 'ГСН: …' : 'ГСН: поиск') : (L ? `РЛС: захват ${KM(L.pos.distanceTo(P.pos))}` : 'РЛС: обзор');
     if (M_ && L && !L.dead && M_.kind !== 'ir') { const z = dlz(M_, P.pos.y, P.speed, closingOf(L, P.pos)), d = L.pos.distanceTo(P.pos); st += d > z.rmax ? ` · ДАЛЕКО (≤ ${KM(z.rmax)})` : d < z.rne ? ' · НАВЕРНЯКА' : ' · В ЗОНЕ'; } // зона: дальше rmax не долетит, ближе rne - не уйти и манёвром
-    bar.textContent = `${M_ ? M_.short + ' ×' + n : '-'} · ${st}\nкорпус ${Math.max(0, Math.round(P.hp))} % · ловушки ${P.flares} · сбито ${kills} · потеряно ${deaths}${rearm ? ' · перезарядка ×1' : ''}${ghostT > 0 ? ` · «призрак» ${Math.ceil(ghostT)} с` : ''}${msgT > 0 ? '\n' + msg : ''}`;
+    const db = P.dz ? dmgBrief(P) : ''; bar.textContent = `${M_ ? M_.short + ' ×' + n : '-'} · ${st}\n${db ? db + '\n' : ''}корпус ${Math.max(0, Math.round(P.hp))} % · ловушки ${P.flares} · сбито ${kills} · потеряно ${deaths}${rearm ? ' · перезарядка ×1' : ''}${ghostT > 0 ? ` · «призрак» ${Math.ceil(ghostT)} с` : ''}${msgT > 0 ? '\n' + msg : ''}`;
     bar.style.background = hitT > 0 ? 'rgba(160,30,20,.75)' : 'rgba(10,16,24,.62)';
     // СПО: облучение, захват, пуск (ракеты, которые «слышит» станция: активная ГСН, подсвет, пуск при захвате)
     let w = ''; const mt = B.missiles.find((m) => !m.dead && m.target === P && (m.M.kind === 'arh' ? m.active : m.M.kind === 'sarh'));

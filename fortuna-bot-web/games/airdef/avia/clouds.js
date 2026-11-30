@@ -95,9 +95,9 @@ export function createClouds(U0, { R = 10, tNoise = null } = {}) { // R - кле
   g.index = quad.index; g.setAttribute('position', quad.getAttribute('position'));
   g.setAttribute('aId', new THREE.InstancedBufferAttribute(id, 2)); g.instanceCount = cells.length;
   const tex = () => ({ value: null });
-  const U = { ...U0, tNoise: { value: tNoise }, uGC: { value: new THREE.Vector2() }, tA0: tex(), tB0: tex(), tA1: tex(), tB1: tex(), tA2: tex(), tB2: tex() };
+  const U = { ...U0, tNoise: { value: tNoise }, uRF: { value: R * 2500 }, uGC: { value: new THREE.Vector2() }, tA0: tex(), tB0: tex(), tA1: tex(), tB1: tex(), tA2: tex(), tB2: tex() };
   const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, vertexShader: `
-uniform vec3 uCam; uniform vec2 uGC; uniform vec4 uCR[12]; attribute vec2 aId;
+uniform vec3 uCam; uniform vec2 uGC; uniform vec4 uCR[12]; uniform float uRF; attribute vec2 aId;
 varying vec2 vU0, vU1, vU2, vU3, vG0, vG1, vF, vQ; varying vec3 vRt, vUp, vV, vSunL, vAT, vAL, vSunC; varying float vR, vAt, vBl, vFade, vWY, vLife, vSeed;
 ${ATMO_GLSL}
 ${CLOUD_GLSL}
@@ -128,7 +128,7 @@ void main() {
   vU2 = frameUv(vec2(vG0.x, vG1.y), camL, pL, CR.w); vU3 = frameUv(vG1, camL, pL, CR.w);
   vQ = vec2(mod(q, 2.0), floor(q / 2.0)); vR = R;
   /* вблизи - растворяется: камера в облаке не видит стену-квадрат */
-  float dc = length(cw); vFade = smoothstep(R * 0.85, R * 0.85 + max(600.0, R * 0.3), dc); /* внутри описанной сферы перенос луча на кадр ломается (осколки) - облако растворяется раньше */
+  float dc = length(cw); vFade = smoothstep(R * 0.85, R * 0.85 + max(600.0, R * 0.3), dc) * (1.0 - smoothstep(uRF * 0.62, uRF * 0.92, length(ctr.xz - uCam.xz))); /* и на дальнем краю поля - плавно из дымки (Mark: не появляться резко) */ /* внутри описанной сферы перенос луча на кадр ломается (осколки) - облако растворяется раньше */
   vec3 wq = ctr + (ax * pL.x + vec3(0.0, pL.y, 0.0) + az * pL.z) * S;
   atmoVert(ctr, uCam, vAT, vAL); vSunC = sunAt(wq.y); vWY = wq.y; /* по углам квадрата: под слоем грозы низ облака без солнца, башня над слоем - на солнце */
   gl_Position = projectionMatrix * viewMatrix * vec4(wq, 1.0);
@@ -147,8 +147,8 @@ void main() {
   vec4 A = SA(a0) * w0 + SA(a1) * w1 + SA(a2) * w2 + SA(a3) * w3;
   float al = A.a * vFade;
   /* появление и растворение: неравномерно - сначала тонкие края и клочья (толщина по лучу A.b), с рваными просветами по шуму */
-  if (vLife < 0.999) { float e = 1.0 - vLife, nz = texture2D(tNoise, vU0 * 2.3 + vSeed * 7.0).r * 0.6 + texture2D(tNoise, vU0 * 6.1 + vSeed * 3.0).g * 0.4;
-    al *= smoothstep(e - 0.18, e + 0.06, clamp(A.b / max(A.a, 0.05) * 1.6, 0.0, 1.0) * 0.6 + nz * 0.55); }
+  if (vLife < 0.999) { float e = 1.0 - vLife, nz = texture2D(tNoise, vU0 * 0.9 + vSeed * 7.0).r * 0.7 + texture2D(tNoise, vU0 * 2.2 + vSeed * 3.0).g * 0.3; /* крупные мягкие клочья, не рябь */
+    al *= smoothstep(e - 0.32, e + 0.12, clamp(A.b / max(A.a, 0.05) * 1.6, 0.0, 1.0) * 0.55 + nz * 0.6); }
   if (al < 0.004) discard;
   vec4 B = SB(a0) * w0 + SB(a1) * w1 + SB(a2) * w2 + SB(a3) * w3;
   float ia = 1.0 / max(A.a, 1e-3);

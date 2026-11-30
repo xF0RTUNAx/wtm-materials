@@ -5,12 +5,12 @@
 import { worldTextures, createTerrain, heightFn, setDetail, setWaves } from './terrain.js?v=20261201w1';
 import { ktxInit, ktxLoad } from '../ktx.js?v=20261130a';
 import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261201r3';
-import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201l2';
+import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201f1';
 import { createForest } from './forest.js?v=20261201w1';
 import { createAirbase } from './airbase.js?v=20261201k2';
 import { createPlane } from './plane.js?v=20261201b5';
 import { createWeather } from './weather.js?v=20261201l1';
-import { createCombat } from './combat.js?v=20261201b5';
+import { createCombat } from './combat.js?v=20261201f2';
 import { GTILES_S } from '../ground-tiles-scan.js?v=20261130a';
 import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261130a';
 
@@ -78,7 +78,7 @@ if (num('det', 1) > 0) {
 }
 const H = heightFn(W, hU16);
 // облака (clouds.js): наши запечённые импосторы (атласы cl_*; телефон - '_lo'), поле общее с землёй (тени); ?clouds=0 - без облаков и теней
-const clouds = CLOUDS ? createClouds(AU, { tNoise: T.tNoise }) : null;
+const clouds = CLOUDS ? createClouds(terr.uniforms, { tNoise: T.tNoise }) : null; // uniforms земли: в них и камера (uCam) - даль, растворение вблизи и на краю поля
 if (clouds) {
   scene.add(clouds.mesh); ktxInit(renderer); const sfx = TOUCH ? '_lo' : '';
   Promise.all(CLOUD_ATLASES.map((a) => Promise.all([ktxLoad(`${a}_a${sfx}`), ktxLoad(`${a}_b${sfx}`)]))).then((t) => {

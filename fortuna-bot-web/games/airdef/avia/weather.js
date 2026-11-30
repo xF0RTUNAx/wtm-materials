@@ -3,7 +3,7 @@
 // вспышка подсвечивает низ слоя, облака и всё освещение). Включается погодой «Гроза» (atmo.js: uOvc > 0). Свет и даль - atmo.js.
 /* global THREE */
 import { ATMO_GLSL } from './atmo.js?v=20261201r3';
-import { CLOUD_GLSL } from './clouds.js?v=20261201l2';
+import { CLOUD_GLSL } from './clouds.js?v=20261201f1';
 
 const DECK_TH = 700; // толщина слоя, м: внутри - мгла
 
