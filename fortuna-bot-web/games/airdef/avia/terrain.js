@@ -152,7 +152,7 @@ function stencil(m, bit) { m.stencilWrite = true; m.stencilRef = bit; m.stencilF
 
 export function createTerrain(W, T, { levels = 9, G = 64, s0 = 16, atmo } = {}) { // atmo - atmoUniforms() (atmo.js): общие с небом и самолётами
   const group = new THREE.Group(), meshes = [], water = [], uniforms = [];
-  const U = { tH: { value: T.tH }, tW: { value: T.tW }, tC: { value: T.tC }, tNrm: { value: T.tNrm }, tCC: { value: T.tCC }, tSat: { value: DUMMY() }, uSat: { value: 0 }, uDK: { value: +(new URLSearchParams(location.search).get('dk') || 15) }, tNoise: { value: T.tNoise }, tCan: { value: T.tCan }, tWN: { value: DUMMY() }, uHalf: { value: W.half }, uN: { value: W.n }, uG: { value: G }, ...atmo, uCam: { value: new THREE.Vector3() }, uTime: { value: 0 },
+  const U = { tH: { value: T.tH }, tW: { value: T.tW }, tC: { value: T.tC }, tNrm: { value: T.tNrm }, tCC: { value: T.tCC }, tSat: { value: DUMMY() }, uSat: { value: 0 }, uWet: { value: 0 }, uDK: { value: +(new URLSearchParams(location.search).get('dk') || 15) }, tNoise: { value: T.tNoise }, tCan: { value: T.tCan }, tWN: { value: DUMMY() }, uHalf: { value: W.half }, uN: { value: W.n }, uG: { value: G }, ...atmo, uCam: { value: new THREE.Vector3() }, uTime: { value: 0 },
     tDC0: { value: DUMMY() }, tDN0: { value: DUMMY() }, tDC1: { value: DUMMY() }, tDN1: { value: DUMMY() }, uDet: { value: 0 }, uDM: { value: DET_TILES.map(() => new THREE.Vector3(0.1, 0.1, 0.1)) }, uDMf: { value: DET_TILES.map(() => new THREE.Vector3(0.1, 0.1, 0.1)) }, uTn: { value: DET_TILES.map(() => 8) }, uTf: { value: DET_TILES.map(() => 240) }, uGn: { value: DET_TILES.map(() => 1) }, uGf: { value: DET_TILES.map(() => 1) }, uKn: { value: DET_TILES.map(() => 1) }, uKf: { value: DET_TILES.map(() => 1) } };
   const geos = [ringGeo(G, false), ringGeo(G, true)];
   for (let l = 0; l < levels; l++) {
@@ -165,7 +165,7 @@ void main() { float mo; vec2 p = ringXZ(position, mo); vMorph = mo; vP = vec3(p.
       fragmentShader: `${COMMON(W)}
 uniform vec3 uCam; varying vec3 vP; varying float vMorph; varying vec3 vAT, vAL, vSunC;
 ${ATMO_GLSL}
-uniform sampler2D tDC0, tDN0, tDC1, tDN1, tSat; uniform float uDet, uSat, uDK; /* uDK - отладка цены деталей (?dk=): 1 вблизи, 2 с высоты, 4 антиповтор, 8 нормали */ uniform vec3 uDM[16], uDMf[16]; uniform float uTn[16], uTf[16], uGn[16], uGf[16], uKn[16], uKf[16];
+uniform sampler2D tDC0, tDN0, tDC1, tDN1, tSat; uniform float uDet, uSat, uDK, uWet; /* uWet - земля мокрая от дождя (0…1, stand.js) */ /* uDK - отладка цены деталей (?dk=): 1 вблизи, 2 с высоты, 4 антиповтор, 8 нормали */ uniform vec3 uDM[16], uDMf[16]; uniform float uTn[16], uTf[16], uGn[16], uGf[16], uKn[16], uKf[16];
 // клетка атласа: плитка - 7/8 клетки, поля по 1/16 (как city-render.js atUV); след выборки не больше половины поля - соседняя клетка не просвечивает
 vec2 atUV(float s, vec2 p, float T) { return (vec2(mod(s, 4.0), floor(s * 0.25 + 0.01)) + 0.0625 + fract(p / T) * 0.875) * 0.25; }
 vec2 gc(vec2 g) { float l = length(g); return l > 0.0078 ? g * (0.0078 / l) : g; }
@@ -272,8 +272,16 @@ void main() {
     if (wr > 0.01) { vec3 r2; vec2 n2; det(12, p, gx, gy, 1.0, r2, n2); r = mix(r, r2, wr); nd = mix(nd, n2, wr); }
     col *= mix(r, vec3(1.0), kFar); nrm = normalize(nrm + vec3(nd.x, 0.0, nd.y) * (1.0 - kFar));
   }
+  float pud = 0.0; vec3 vv = vec3(0.0);
+  if (uWet > 0.01 && kFar < 0.999) { /* дождь: грунт и трава темнеют (вода в порах), на ровном и в низинах - лужи с отражением неба */
+    float soak = uWet * (1.0 - step(0.5, c)) * 0.0 + uWet * step(0.5, c) * (1.0 - step(5.5, c) * step(c, 6.5));
+    col *= mix(1.0, 0.58, soak * (1.0 - wr * 0.5));
+    float pn = n11 * 0.65 + B.g * 0.35; pud = uWet * smoothstep(0.72, 0.78, pn + (nrm.y - 0.99) * 8.0 - B.b * 0.15) * step(0.5, c) * (1.0 - step(3.5, c) * step(c, 4.5) * 0.7) * (1.0 - kFar);
+    col *= 1.0 - 0.45 * pud; nrm = normalize(mix(nrm, vec3(0.0, 1.0, 0.0), pud)); vv = normalize(uCam - vP);
+  }
   float dif = max(dot(nrm, uSun), 0.0), sky = 0.6 + 0.4 * nrm.y; // свет неба: склон видит меньше неба
-  vec3 lit = col * (vSunC * dif + uAmb * sky); // солнце на высоте точки: на закате вершины в зареве, долины в тени красноты
+  vec3 lit = col * (vSunC * dif + uAmb * sky);
+  if (pud > 0.001) { float fr = 0.02 + 0.98 * pow(1.0 - max(dot(vv, vec3(0.0, 1.0, 0.0)), 0.0), 5.0); lit += mix(uSkyH, uSkyZ, 0.3) * fr * pud * 0.7 + vec3(uFlash) * fr * pud * 0.5; } /* лужа: отражение неба по углу взгляда, вспышка молнии */ // солнце на высоте точки: на закате вершины в зареве, долины в тени красноты
   gl_FragColor = vec4(lit * vAT + vAL, 1.0); // даль - по вершинам (atmoVert)
   #include <tonemapping_fragment>
   #include <encodings_fragment>

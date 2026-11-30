@@ -249,10 +249,11 @@ export async function createAirbase(side, site, U, { base = new URL('./airbase/'
   for (const o of [...near.children, ...mid.children, ...cover.children, ...decals.children, ...lights.children]) o.frustumCulled = false;
 
   const t2 = performance.now(); console.log('аэродром', side, 'загрузка', Math.round(t1 - t0), 'мс, сборка', Math.round(t2 - t1), 'мс');
-  let lod = -1, tPrev = performance.now(), shT = 0; const C = new THREE.Vector3();
+  let lod = -1, tPrev = performance.now(), shT = 0, first = true; const C = new THREE.Vector3();
   function update(cam) {
     // дождь: плёнка воды - быстро (≈ 20 с), лужи копятся медленно (≈ 3 мин) и сохнут ещё медленнее
     const now = performance.now(), dt = Math.min(0.2, (now - tPrev) / 1000); tPrev = now; const rain = U.uOvc.value > 0 ? 1 : 0;
+    if (first) { first = false; Wx.avRain.value = Wx.avPuddle.value = rain; } /* бой, начатый в дождь, - сразу мокрый (лужи не копятся 3 минуты на глазах) */
     Wx.avRain.value += (rain - Wx.avRain.value) * Math.min(1, dt / (rain ? 20 : 60)); Wx.avPuddle.value += (rain - Wx.avPuddle.value) * Math.min(1, dt / (rain ? 180 : 600));
     C.set(site.x, site.h, site.z); const dx = Math.max(0, Math.abs(cam.position.x - site.x) - 3500), dz = Math.max(0, Math.abs(cam.position.z - site.z) - 1600);
     const d = Math.hypot(dx, dz, cam.position.y - site.h); // до прямоугольника площадки

@@ -36,9 +36,19 @@ void main() {
   deck.frustumCulled = false; group.add(deck);
 
   // ── мгла в толще слоя: экран серым (снизу - низ слоя, выше - светлее) ──
-  const fog = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { ...U, uFog: { value: 0 }, uFogC: { value: new THREE.Vector3() } }, transparent: true, depthTest: false, depthWrite: false,
-    vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: `uniform float uFog; uniform vec3 uFogC; void main() { gl_FragColor = vec4(uFogC, uFog);
+  // Mark: проход слоя - не «плоскость», а пара секунд в облаке: клочья мчатся навстречу (два слоя шума с наездом по скорости), у кромок - рваные просветы
+  const FU = { uFog: { value: 0 }, uFogC: { value: new THREE.Vector3() }, uZ: { value: 0 }, uFlow: { value: new THREE.Vector2() }, uAsp: { value: 1 } };
+  const fog = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { ...U, ...FU }, transparent: true, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 vU; void main() { vU = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `uniform sampler2D tNoise; uniform float uFog, uZ, uAsp; uniform vec2 uFlow; uniform vec3 uFogC; varying vec2 vU;
+float wisp(vec2 q) { return texture2D(tNoise, q * 0.55).r * 0.55 + texture2D(tNoise, q * 1.4 + 0.31).g * 0.3 + texture2D(tNoise, q * 3.3 + 0.67).b * 0.15; }
+void main() {
+  vec2 q = vU * vec2(uAsp, 1.0); float n = 0.0, wsum = 0.0;
+  for (int i = 0; i < 2; i++) { float s = fract(uZ + float(i) * 0.5), w = sin(s * 3.1416); /* наезд: клочья растут из центра к краям, два слоя со сдвигом фазы */
+    n += wisp(q / mix(0.35, 2.2, s * s) + uFlow + float(i) * 0.37) * w; wsum += w; }
+  n /= max(wsum, 1e-3);
+  float a = smoothstep(1.0 - uFog * 1.25, 1.25 - uFog * 1.25 + 0.35, n + 0.25 * uFog); a = mix(a, 1.0, smoothstep(0.75, 1.0, uFog)) * min(1.0, uFog * 1.6);
+  gl_FragColor = vec4(uFogC * (0.7 + 0.6 * n * n + 0.15 * n), a * 0.97);
   #include <tonemapping_fragment>
   #include <encodings_fragment>
 }` }));
@@ -53,18 +63,18 @@ uniform vec3 uCam, uCamV; uniform float uT, uRain; attribute vec3 aSeed; varying
 ${ATMO_GLSL}
 void main() {
   const vec3 B = vec3(160.0, 120.0, 160.0); float fs = 0.55 + 0.6 * aSeed.y; /* крупные капли ~11 м/с, мелкие ~5 */
-  vec2 gu = vec2(4.0 + 3.0 * sin(uT * 0.7) + 1.5 * sin(uT * 2.3 + 1.0), 1.5 + 2.5 * sin(uT * 0.45 + 2.0)); /* порывы ветра */
+  vec2 gu = vec2(1.8 + 1.1 * sin(uT * 0.7) + 0.5 * sin(uT * 2.3 + 1.0), 0.6 + 0.8 * sin(uT * 0.45 + 2.0)); /* порывы ветра: наклон струй 10-20° */
   vec3 vr = vec3(gu.x, -9.5 * fs, gu.y);
   vec3 q = aSeed * B + vec3(gu.x * uT, -9.5 * fs * uT, gu.y * uT); vec3 l = mod(q - uCam + B * 0.5, B) - B * 0.5; vec3 P = uCam + l;
   vec3 rel = vr - uCamV; float sp = length(rel); vec3 dir = rel / max(sp, 1e-3);
   float len = clamp(sp * 0.016, 0.35, 9.0), dist = length(l);
-  vec3 side = normalize(cross(dir, P - uCam + vec3(1e-3))); float w = max(0.012, dist * 0.0011);
+  vec3 side = normalize(cross(dir, P - uCam + vec3(1e-3))); float w = max(0.007, dist * 0.0008);
   vec3 wp = P + dir * len * (position.y - 0.5) + side * position.x * w;
-  vX = position.x * 2.0; vA = uRain * 0.28 * smoothstep(1.0, 4.0, dist) * (1.0 - smoothstep(55.0, 80.0, dist)) * step(P.y, uDeck) * min(1.0, 3.0 / len + 0.35) * (0.35 + 0.95 * fract(aSeed.z * 7.31)); /* своя яркость у каждой */
+  vX = position.x * 2.0; vA = uRain * 0.2 * smoothstep(1.0, 4.0, dist) * mix(1.0, 0.35, smoothstep(2.0, 40.0, sp)) /* быстрая смазанная капля бледнее */ * (1.0 - smoothstep(55.0, 80.0, dist)) * step(P.y, uDeck) * min(1.0, 3.0 / len + 0.35) * (0.35 + 0.95 * fract(aSeed.z * 7.31)); /* своя яркость у каждой */
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`, fragmentShader: `
 uniform vec3 uAmb; uniform float uFlash; varying float vA, vX;
-void main() { float a = vA * (1.0 - vX * vX); if (a < 0.003) discard; gl_FragColor = vec4(uAmb * 2.6 + vec3(0.04) + vec3(uFlash * 2.0), a * 1.5);
+void main() { float a = vA * (1.0 - vX * vX); if (a < 0.003) discard; gl_FragColor = vec4(uAmb * 2.2 + vec3(0.03) + vec3(uFlash * 2.0), a * 1.1);
   #include <tonemapping_fragment>
   #include <encodings_fragment>
 }` }));
@@ -72,18 +82,20 @@ void main() { float a = vA * (1.0 - vX * vX); if (a < 0.003) discard; gl_FragCol
   // ── пелена ливня вокруг камеры (Mark: дождь «статичной картинкой»): два цилиндра 45 и 120 м, по ним вниз бегут штрихи со скоростью капель,
   // снос ветром; при полёте быстрые струи проносятся мимо, а стена дождя видимо падает ──
   const cyl = new THREE.CylinderGeometry(1, 1, 1, 48, 1, true).translate(0, 0.5, 0);
-  for (const [R, Hh, k] of [[45, 90, 1.0], [120, 220, 0.7]]) {
-    const cm = new THREE.Mesh(cyl, new THREE.ShaderMaterial({ uniforms: { ...U, uR: { value: R }, uHh: { value: Hh }, uK: { value: k } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: `
+  // слои 6, 18, 55 м (Mark: «как под зонтиком» - пелена была только дальше 45 м): ближе - тоньше, короче, быстрее; [R, высота, сила, штрихов на метр (клеток шума), длина штриха м, скорость м/с]
+  for (const [R, Hh, k, F, L, V] of [[6, 24, 0.4, 40, 0.6, 11], [18, 60, 0.55, 14, 1.8, 12], [55, 170, 0.65, 4.5, 5, 13]]) {
+    const cm = new THREE.Mesh(cyl, new THREE.ShaderMaterial({ uniforms: { ...U, uR: { value: R }, uHh: { value: Hh }, uK: { value: k }, uF: { value: F }, uL: { value: L }, uV: { value: V } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: `
 uniform vec3 uCam; uniform float uR, uHh; varying vec2 vC; varying float vY; varying vec3 vAT, vAL;
 ${ATMO_GLSL}
 void main() { vec3 wp = uCam + vec3(position.x * uR, (position.y - 0.45) * uHh, position.z * uR); vC = vec2(atan(position.z, position.x) * uR, wp.y); vY = position.y;
   atmoVert(wp, uCam, vAT, vAL); gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0); }`, fragmentShader: `
-uniform sampler2D tNoise; uniform float uT, uRain, uFlash, uK, uDeck; uniform vec3 uAmb; varying vec2 vC; varying float vY; varying vec3 vAT, vAL;
+uniform sampler2D tNoise; uniform float uT, uRain, uFlash, uK, uDeck, uF, uL, uV; uniform vec3 uAmb; varying vec2 vC; varying float vY; varying vec3 vAT, vAL;
 void main() {
   /* струи - вытянутые по вертикали пятна шума: нерегулярные по ширине, длине и яркости; два слоя - 12 и 17 м/с (с учётом смаза); косит ветром */
-  float sl = 0.28 + 0.12 * sin(uT * 0.4), x = vC.x + vC.y * sl;
-  float n1 = texture2D(tNoise, vec2(x * 0.075 * uK, vC.y * 0.0052 + uT * 0.0625)).r;
-  float n2 = texture2D(tNoise, vec2(x * 0.16 * uK + 0.37, vC.y * 0.009 + uT * 0.153)).g;
+  float sl = 0.2 + 0.08 * sin(uT * 0.4), x = vC.x + vC.y * sl;
+  float ys = 0.03125 / uL; /* клетка шума (1/32) = длина штриха */
+  float n1 = texture2D(tNoise, vec2(x * uF * 0.03125 * 0.9, vC.y * ys + uT * uV * ys)).r;
+  float n2 = texture2D(tNoise, vec2(x * uF * 0.03125 * 1.7 + 0.37, vC.y * ys * 1.4 + uT * uV * 1.25 * ys * 1.4)).g;
   float st = smoothstep(0.62, 0.86, n1) * 0.75 + smoothstep(0.66, 0.9, n2) * 0.55;
   float wave = texture2D(tNoise, vec2(vC.x * 0.0035 + uT * 0.035, uT * 0.021 + uK)).b; /* волны ливня: то гуще, то реже */
   float a = st * (0.25 + 1.1 * smoothstep(0.25, 0.75, wave));
@@ -95,6 +107,29 @@ void main() {
 }` }));
     cm.frustumCulled = false; cm.renderOrder = 299; group.add(cm);
   }
+
+  // ── брызги от капель на земле вокруг камеры (Mark: дождь «не взаимодействует с окружением»): кольца расходятся и гаснут за 0,4-0,8 с ──
+  const NS = phone ? 160 : 360, ss = new Float32Array(NS * 3); for (let i = 0; i < NS * 3; i++) ss[i] = Math.random();
+  const spg = new THREE.InstancedBufferGeometry(), spq = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2); spg.index = spq.index; spg.setAttribute("position", spq.getAttribute("position")); spg.setAttribute("aS", new THREE.InstancedBufferAttribute(ss, 3)); spg.instanceCount = NS;
+  const SPU = { uGY: { value: 0 }, uSpl: { value: 0 } };
+  const splash = new THREE.Mesh(spg, new THREE.ShaderMaterial({ uniforms: { ...U, ...SPU }, transparent: true, depthWrite: false, vertexShader: `
+uniform vec3 uCam; uniform float uT, uGY; attribute vec3 aS; varying vec2 vQ; varying float vPh;
+float hh(float x) { return fract(sin(x * 78.233) * 43758.5453); }
+void main() {
+  float P = 0.4 + 0.4 * aS.z, k = uT / P + aS.x * 17.0, cyc = floor(k); vPh = fract(k);
+  vec2 o = (vec2(hh(cyc + aS.y * 31.0), hh(cyc * 1.37 + aS.x * 11.0)) * 2.0 - 1.0) * 28.0; /* каждый раз - новое место в 28 м от камеры */
+  float r = 0.06 + 0.32 * vPh; vQ = position.xz * 0.5;
+  vec3 wp = vec3(uCam.x + o.x, uGY + 0.03, uCam.z + o.y) + vec3(position.x, 0.0, position.z) * r;
+  gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+}`, fragmentShader: `
+uniform vec3 uAmb; uniform float uFlash, uSpl, uRain; varying vec2 vQ; varying float vPh;
+void main() { float d = length(vQ) * 2.0; float ring = smoothstep(0.62, 0.86, d) * (1.0 - smoothstep(0.88, 1.0, d)) + (1.0 - smoothstep(0.0, 0.35, d)) * (1.0 - smoothstep(0.0, 0.25, vPh)) * 0.8; /* кольцо + всплеск в центре в начале */
+  float a = ring * (1.0 - vPh) * (1.0 - vPh) * 0.55 * uSpl * uRain; if (a < 0.004) discard;
+  gl_FragColor = vec4(uAmb * 2.4 + vec3(uFlash * 1.5), a);
+  #include <tonemapping_fragment>
+  #include <encodings_fragment>
+}` }));
+  splash.frustumCulled = false; splash.renderOrder = 298; group.add(splash);
 
   // ── полосы ливня под мощными облаками поля (кучево-мощные и кучево-дождевые: номера 7, 8, 11) ──
   const R = 8, NC = (R * 2 + 1) ** 2, cid = new Float32Array(NC * 2); let qn = 0;
@@ -166,13 +201,13 @@ void main() { vec3 P = mix(aA, aB, aT), d = aB - aA; vec3 side = normalize(cross
   function update(cam, dt) {
     const want = U.uOvc.value > 0; if (want !== on) { on = want; group.visible = on; U.uRain.value = on ? 1 : 0; if (!on) { U.uFlash.value = 0; } }
     if (!on) return;
-    t += dt; U.uT.value = t; SU.uGC.value.set(Math.floor((cam.position.x - U.uCWind.value.x * U.uCT.value) / 2500), Math.floor((cam.position.z - U.uCWind.value.y * U.uCT.value) / 2500));
+    t += dt; U.uT.value = t; { const gy = ground(cam.position.x, cam.position.z); SPU.uGY.value = gy; SPU.uSpl.value = 1 - Math.min(1, Math.max(0, (cam.position.y - gy - 25) / 50)); splash.visible = SPU.uSpl.value > 0; } /* брызги - только у земли */ SU.uGC.value.set(Math.floor((cam.position.x - U.uCWind.value.x * U.uCT.value) / 2500), Math.floor((cam.position.z - U.uCWind.value.y * U.uCT.value) / 2500));
     U.uCamV.value.copy(cam.position).sub(camPrev).divideScalar(Math.max(dt, 1e-3)); if (U.uCamV.value.length() > 2000) U.uCamV.value.set(0, 0, 0); camPrev.copy(cam.position);
     deck.position.set(Math.round(cam.position.x / 2000) * 2000, U.uDeck.value, Math.round(cam.position.z / 2000) * 2000);
     const under = cam.position.y < U.uDeck.value; deck.renderOrder = under ? 150 : 250; deck.material.depthWrite = true; // слой почти непрозрачен: пишет глубину - башни облаков над ним закрыты снизу, под ним - сверху
     // мгла в толще слоя
-    const inL = Math.min(1, Math.max(0, Math.min(cam.position.y - U.uDeck.value + 60, U.uDeck.value + DECK_TH - cam.position.y) / 160)), fm = fog.material.uniforms;
-    fm.uFog.value = inL * 0.94 * U.uOvc.value; const lift = Math.min(1, Math.max(0, (cam.position.y - U.uDeck.value) / DECK_TH)); fm.uFogC.value.copy(U.uOvcC.value).multiplyScalar(1 + lift * 1.6 + U.uFlash.value * 3); fog.visible = inL > 0.01;
+    const inL = Math.min(1, Math.max(0, Math.min(cam.position.y - U.uDeck.value + 220, U.uDeck.value + DECK_TH - cam.position.y + 60) / 280)), fm = fog.material.uniforms;
+    { const sp = U.uCamV.value.length(); FU.uZ.value = (FU.uZ.value + dt * Math.min(3, sp / 180)) % 1; FU.uFlow.value.x += dt * U.uCamV.value.y * 0.0004; FU.uAsp.value = innerWidth / innerHeight; } fm.uFog.value = inL * U.uOvc.value; const lift = Math.min(1, Math.max(0, (cam.position.y - U.uDeck.value) / DECK_TH)); fm.uFogC.value.copy(U.uOvcC.value).multiplyScalar(1 + lift * 1.6 + U.uFlash.value * 3); fog.visible = inL > 0.01;
     // молнии
     if (flashT < 0 && (next -= dt) <= 0) strike(cam);
     if (U.uFlash.value === 0) ambBase.copy(U.uAmb.value);
