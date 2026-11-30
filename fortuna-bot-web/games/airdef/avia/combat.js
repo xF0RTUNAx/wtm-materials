@@ -55,9 +55,11 @@ void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1
   #include <tonemapping_fragment>
   #include <encodings_fragment>
 }` });
-  const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = glow ? 260 : 250; let next = 0;
-  return { pts, U, add(p, life, size, bright = 1) { const i = next; next = (next + 1) % n; P[i * 3] = p.x; P[i * 3 + 1] = p.y; P[i * 3 + 2] = p.z; A[i * 4] = U.uT.value; A[i * 4 + 1] = life; A[i * 4 + 2] = size; A[i * 4 + 3] = bright;
-    g.attributes.position.needsUpdate = true; g.attributes.aA.needsUpdate = true; } };
+  const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = glow ? 260 : 250; let next = 0, lo = n, hi = -1;
+  // в видеокарту - только изменённый за кадр кусок (flush раз в кадр), не весь буфер на каждую частицу
+  const flush = () => { if (hi < lo) return; for (const [at, k] of [[g.attributes.position, 3], [g.attributes.aA, 4]]) { at.updateRange.offset = lo * k; at.updateRange.count = (hi - lo + 1) * k; at.needsUpdate = true; } lo = n; hi = -1; };
+  return { pts, U, flush, add(p, life, size, bright = 1) { const i = next; next = (next + 1) % n; P[i * 3] = p.x; P[i * 3 + 1] = p.y; P[i * 3 + 2] = p.z; A[i * 4] = U.uT.value; A[i * 4 + 1] = life; A[i * 4 + 2] = size; A[i * 4 + 3] = bright;
+    if (i < lo) lo = i; if (i > hi) hi = i; } };
 }
 
 // plane - createPlane (plane.js), name - модель самолёта игрока; ground(x, z) - высота земли; world - арена { R, CEIL, cx, cz }
@@ -147,12 +149,12 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ph
   const bar = document.createElement('div'); bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));padding:5px 10px;border-radius:6px;background:rgba(10,16,24,.62);white-space:pre;text-align:center;font-variant-numeric:tabular-nums;';
   const rwr = document.createElement('div'); rwr.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));padding:4px 10px;border-radius:6px;font-weight:600;display:none;';
   hudEl.append(bar, rwr);
-  const marks = [0, 1, 2, 3, 4, 5].map(() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;width:26px;height:26px;margin:-13px 0 0 -13px;border:1.5px solid #8cf0a8;display:none;'; const t = document.createElement('span'); t.style.cssText = 'position:absolute;left:30px;top:-2px;white-space:pre;font-size:11px;text-shadow:0 0 3px #000;'; d.appendChild(t); hudEl.appendChild(d); return d; });
+  const marks = [0, 1, 2, 3, 4, 5].map(() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:26px;height:26px;margin:-13px 0 0 -13px;will-change:transform;border:1.5px solid #8cf0a8;display:none;'; const t = document.createElement('span'); t.style.cssText = 'position:absolute;left:30px;top:-2px;white-space:pre;font-size:11px;text-shadow:0 0 3px #000;'; d.appendChild(t); hudEl.appendChild(d); return d; });
   const pbtn = document.getElementById('pbtn');
   if (pbtn) for (const [t, f] of [['пуск', fire1], ['захват', lock], ['оружие', () => { sel = sel === 'ir' ? 'radar' : 'ir'; }], ['ловушки', cm]]) { const b = document.createElement('button'); b.textContent = t; b.onclick = f; pbtn.prepend(b); }
   addEventListener('keydown', (e) => { if (!active) return; if (e.code === 'Space') { e.preventDefault(); fire1(); } if (e.code === 'KeyL' || e.code === 'KeyX') lock(); if (e.code === 'KeyT') sel = sel === 'ir' ? 'radar' : 'ir'; if (e.code === 'KeyC') cm(); });
 
-  let active = true, puffT = 0;
+  let active = true, puffT = 0, hudT = 0;
   function update(dt) {
     if (!active) { hudEl.style.display = 'none'; return; } hudEl.style.display = '';
     const info = plane.info(); smoke.U.uT.value += dt; fire.U.uT.value += dt; smoke.U.uAmb.value.copy(AU.uAmb.value); smoke.U.uSun.value.copy(AU.uSunL.value).multiplyScalar(1 - AU.uOvc.value);
@@ -177,7 +179,8 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ph
     B.updateCMs(dt); for (const c of B.cms) if (c.type === 'flare' && c.life > 0 && Math.random() < 0.5) fire.add(c.pos, 0.12, 4, 1.2);
     // модели ботов
     for (const e of enemies) { const sh = botMesh(e); if (sh) { sh.position.copy(e.pos); sh.rotation.set(e.pitch, e.yaw, e.roll); } }
-    hud(info);
+    smoke.flush(); fire.flush();
+    const txt = (hudT -= dt) <= 0; if (txt) { hudT = 0.1; hud(info); } drawMarks(txt); // строка и подписи - 10 раз в секунду (DOM на телефоне дорог), метки - каждый кадр
   }
   function hud(info) {
     const k = selKey(), M_ = k && MISSILES[k], n = k ? load.filter((x) => x && (sel === 'ir' ? kindOf(x) === 'ir' : kindOf(x) !== 'ir')).length : 0, L = P.radar.lock;
@@ -192,15 +195,17 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ph
     else if (enemies.some((e) => !e.dead && e.stt && e.tgt === P)) w = 'СПО: ЗАХВАТ';
     else if (enemies.some((e) => !e.dead && B.aiSees(e, P))) w = 'СПО: облучение';
     rwr.style.display = w ? '' : 'none'; rwr.textContent = w; rwr.style.background = mt ? 'rgba(200,40,30,.8)' : 'rgba(200,140,30,.7)'; rwr.style.color = '#fff';
-    // метки целей: зелёный квадрат - видит РЛС, красный ромб - захват, круг - ГСН
-    let i = 0;
+  }
+  // метки целей (каждый кадр, сдвигом transform; подписи - 10 раз в секунду): зелёный квадрат - видит РЛС, красный ромб - захват, круг - ГСН
+  function drawMarks(txt) {
+    const L = P.radar.lock; let i = 0;
     for (const e of enemies) {
       if (e.dead || i >= marks.length) continue; V.copy(e.pos).project(camera); const d = marks[i++];
       if (V.z > 1 || Math.abs(V.x) > 1.1 || Math.abs(V.y) > 1.1) { d.style.display = 'none'; continue; }
       const seen = P.radar.contacts.has(e), locked = L === e, ir = seeker.target === e;
-      d.style.display = ''; d.style.left = `${(V.x * 0.5 + 0.5) * innerWidth}px`; d.style.top = `${(-V.y * 0.5 + 0.5) * innerHeight}px`;
-      d.style.borderColor = locked ? '#ff5040' : seen ? '#8cf0a8' : 'rgba(220,235,225,.55)'; d.style.transform = locked ? 'rotate(45deg)' : ''; d.style.borderRadius = ir && seeker.locked ? '50%' : '0';
-      d.firstChild.style.transform = locked ? 'rotate(-45deg)' : ''; d.firstChild.textContent = `${e.S.name}\n${KM(e.pos.distanceTo(P.pos))} · ${Math.round(e.pos.y / 100) / 10} км`;
+      d.style.display = ''; d.style.transform = `translate(${(V.x * 0.5 + 0.5) * innerWidth}px, ${(-V.y * 0.5 + 0.5) * innerHeight}px)${locked ? ' rotate(45deg)' : ''}`;
+      if (txt) { d.style.borderColor = locked ? '#ff5040' : seen ? '#8cf0a8' : 'rgba(220,235,225,.55)'; d.style.borderRadius = ir && seeker.locked ? '50%' : '0';
+        d.firstChild.style.transform = locked ? 'rotate(-45deg)' : ''; d.firstChild.textContent = `${e.S.name}\n${KM(e.pos.distanceTo(P.pos))} · ${Math.round(e.pos.y / 100) / 10} км`; }
     }
     for (; i < marks.length; i++) marks[i].style.display = 'none';
   }

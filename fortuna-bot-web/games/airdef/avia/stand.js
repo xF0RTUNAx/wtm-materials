@@ -8,9 +8,9 @@ import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=2026
 import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201c2';
 import { createForest } from './forest.js?v=20261201w1';
 import { createAirbase } from './airbase.js?v=20261201k2';
-import { createPlane } from './plane.js?v=20261201b1';
+import { createPlane } from './plane.js?v=20261201b3';
 import { createWeather } from './weather.js?v=20261201w2';
-import { createCombat } from './combat.js?v=20261201b2';
+import { createCombat } from './combat.js?v=20261201b3';
 import { GTILES_S } from '../ground-tiles-scan.js?v=20261130a';
 import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261130a';
 
@@ -137,8 +137,8 @@ window.__gt = () => { const a = gts.slice().sort((x, y) => x - y); return a.leng
 window.__stand = { get combat() { return combat; }, weather, scene, tick: (ms) => frame(ms), get plane() { return plane; }, startPlane, airbases, W, renderer, camera, terr, H, AU, get forest() { return forest; }, atmo: (k) => { atmoKey = k; applyAtmo(); }, get pos() { return pos; }, setAuto: (v) => { auto = v; }, view: (x, y, z, yw, pt) => { auto = false; pos.set(x, y, z); yaw = yw; pitch = pt; }, info: () => ({ load: Math.round(tLoad), build: Math.round(tBuild), ...renderer.info.render, mem: renderer.info.memory }) };
 
 // самолёт (plane.js): ?plane=mig29 (по умолчанию) / f16 / e_su27 …; кнопка «самолёт». Старт - начало северной полосы своего аэродрома, курс 90°.
-// ПК: W/S - ручка от себя / на себя, A/D - крен, Q/E - педали, Shift/Ctrl - РУД, Tab - форсаж, B - тормоз, G - шасси, Backspace - заново; мышь - обзор.
-// Телефон: ручка слева, РУД справа, кнопки форсаж / тормоз / шасси; протяжка по экрану - обзор.
+// ПК: W/S - нос вверх / вниз, A/D - крен, Q/E - педали, Shift/Ctrl - РУД, Tab - форсаж, B - тормоз, G - шасси, Backspace - заново; мышь - обзор.
+// Телефон: ручка слева (вверх - нос вверх), РУД справа, кнопки форсаж / тормоз / шасси; протяжка по экрану - обзор.
 let plane = null, flying = false, combat = null;
 const planeName = Q.get('plane') || 'mig29';
 function startPlane() {
@@ -176,7 +176,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); ft.push({ t: now, d: now - last }); if (ft.length > 900) ft.splice(0, ft.length - 900); last = now; frames++;
   if (flying && plane) {
     const k = (c) => keys.has(c);
-    ctl.rx = (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0) + stickV[0]; ctl.ry = (k('KeyS') ? 1 : 0) - (k('KeyW') ? 1 : 0) + stickV[1]; ctl.rz = (k('KeyE') ? 1 : 0) - (k('KeyQ') ? 1 : 0);
+    ctl.rx = (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0) + stickV[0]; ctl.ry = (k('KeyW') ? 1 : 0) - (k('KeyS') ? 1 : 0) - stickV[1]; /* Mark: вверх - нос вверх, вниз - вниз (без «авиационной» обратной ручки) */ ctl.rz = (k('KeyE') ? 1 : 0) - (k('KeyQ') ? 1 : 0);
     ctl.thrUp = k('ShiftLeft') || k('ShiftRight'); ctl.thrDn = k('ControlLeft') || k('ControlRight'); ctl.brake = k('KeyB') || brkHold; ctl.ab = abOn; ctl.gear = gearReq; gearReq = false; ctl.turb = weather.turbAt(plane.craft.pos.y);
     if (thrTouch !== null) { plane.craft.thr = thrTouch; } thrBar.style.height = `${Math.round(plane.craft.thr * 100)}%`;
     plane.step(dt, ctl); plane.camera(camera, dt, lookYaw, lookPitch); pos.copy(camera.position); if (combat) combat.update(dt);
