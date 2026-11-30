@@ -152,7 +152,7 @@ function stencil(m, bit) { m.stencilWrite = true; m.stencilRef = bit; m.stencilF
 
 export function createTerrain(W, T, { levels = 9, G = 64, s0 = 16, atmo } = {}) { // atmo - atmoUniforms() (atmo.js): общие с небом и самолётами
   const group = new THREE.Group(), meshes = [], water = [], uniforms = [];
-  const U = { tH: { value: T.tH }, tW: { value: T.tW }, tC: { value: T.tC }, tNrm: { value: T.tNrm }, tCC: { value: T.tCC }, tSat: { value: DUMMY() }, uSat: { value: 0 }, uWet: { value: 0 }, uDK: { value: +(new URLSearchParams(location.search).get('dk') || 15) }, tNoise: { value: T.tNoise }, tCan: { value: T.tCan }, tWN: { value: DUMMY() }, uHalf: { value: W.half }, uN: { value: W.n }, uG: { value: G }, ...atmo, uCam: { value: new THREE.Vector3() }, uTime: { value: 0 },
+  const U = { tH: { value: T.tH }, tW: { value: T.tW }, tC: { value: T.tC }, tNrm: { value: T.tNrm }, tCC: { value: T.tCC }, tSat: { value: DUMMY() }, uSat: { value: 0 }, uWet: { value: 0 }, uDK: { value: +(new URLSearchParams(location.search).get('dk') || (matchMedia('(pointer: coarse)').matches ? 11 : 31)) }, /* телефон: без антиповтора и без нормалей дальнего масштаба */ tNoise: { value: T.tNoise }, tCan: { value: T.tCan }, tWN: { value: DUMMY() }, uHalf: { value: W.half }, uN: { value: W.n }, uG: { value: G }, ...atmo, uCam: { value: new THREE.Vector3() }, uTime: { value: 0 },
     tDC0: { value: DUMMY() }, tDN0: { value: DUMMY() }, tDC1: { value: DUMMY() }, tDN1: { value: DUMMY() }, uDet: { value: 0 }, uDM: { value: DET_TILES.map(() => new THREE.Vector3(0.1, 0.1, 0.1)) }, uDMf: { value: DET_TILES.map(() => new THREE.Vector3(0.1, 0.1, 0.1)) }, uTn: { value: DET_TILES.map(() => 8) }, uTf: { value: DET_TILES.map(() => 240) }, uGn: { value: DET_TILES.map(() => 1) }, uGf: { value: DET_TILES.map(() => 1) }, uKn: { value: DET_TILES.map(() => 1) }, uKf: { value: DET_TILES.map(() => 1) } };
   const geos = [ringGeo(G, false), ringGeo(G, true)];
   for (let l = 0; l < levels; l++) {
@@ -165,7 +165,7 @@ void main() { float mo; vec2 p = ringXZ(position, mo); vMorph = mo; vP = vec3(p.
       fragmentShader: `${COMMON(W)}
 uniform vec3 uCam; varying vec3 vP; varying float vMorph; varying vec3 vAT, vAL, vSunC;
 ${ATMO_GLSL}
-uniform sampler2D tDC0, tDN0, tDC1, tDN1, tSat; uniform float uDet, uSat, uDK, uWet; /* uWet - земля мокрая от дождя (0…1, stand.js) */ /* uDK - отладка цены деталей (?dk=): 1 вблизи, 2 с высоты, 4 антиповтор, 8 нормали */ uniform vec3 uDM[16], uDMf[16]; uniform float uTn[16], uTf[16], uGn[16], uGf[16], uKn[16], uKf[16];
+uniform sampler2D tDC0, tDN0, tDC1, tDN1, tSat; uniform float uDet, uSat, uDK, uWet; /* uWet - земля мокрая от дождя (0…1, stand.js); uDK биты: 1 вблизи, 2 с высоты, 4 антиповтор, 8 нормали вблизи, 16 нормали с высоты */ /* uDK - отладка цены деталей (?dk=): 1 вблизи, 2 с высоты, 4 антиповтор, 8 нормали */ uniform vec3 uDM[16], uDMf[16]; uniform float uTn[16], uTf[16], uGn[16], uGf[16], uKn[16], uKf[16];
 // клетка атласа: плитка - 7/8 клетки, поля по 1/16 (как city-render.js atUV); след выборки не больше половины поля - соседняя клетка не просвечивает
 vec2 atUV(float s, vec2 p, float T) { return (vec2(mod(s, 4.0), floor(s * 0.25 + 0.01)) + 0.0625 + fract(p / T) * 0.875) * 0.25; }
 vec2 gc(vec2 g) { float l = length(g); return l > 0.0078 ? g * (0.0078 / l) : g; }
@@ -181,8 +181,8 @@ void det(int id, vec2 p, vec2 gx, vec2 gy, float dw, out vec3 r, out vec2 nd) {
     if (w < 0.01 || mod(floor(uDK / (k == 0 ? 1.0 : k == 1 ? 2.0 : 4.0)), 2.0) < 0.5) continue;
     vec3 m = max(k == 0 ? uDM[id] : uDMf[id], vec3(0.004));
     vec2 uv = atUV(s, pp + vec2(37.0, 91.0) * float(k) * T, T); vec4 c; vec2 nn = vec2(0.5);
-    bool wn = uDK >= 7.5; if (k == 0) { c = textureGrad(tDC0, uv, gc(g1), gc(g2)); if (wn) nn = textureGrad(tDN0, uv, gc(g1), gc(g2)).rg; }
-    else { c = textureGrad(tDC1, uv, gc(g1), gc(g2)); if (k == 1 && wn) nn = textureGrad(tDN1, uv, gc(g1), gc(g2)).rg; }
+    bool wn0 = mod(floor(uDK / 8.0), 2.0) > 0.5, wn1 = uDK >= 15.5; if (k == 0) { c = textureGrad(tDC0, uv, gc(g1), gc(g2)); if (wn0) nn = textureGrad(tDN0, uv, gc(g1), gc(g2)).rg; }
+    else { c = textureGrad(tDC1, uv, gc(g1), gc(g2)); if (k == 1 && wn1) nn = textureGrad(tDN1, uv, gc(g1), gc(g2)).rg; }
     if (k == 2) nn = vec2(0.5);
     float ct = k == 0 ? 1.0 : (k == 1 ? 0.85 : 0.5);
     vec3 rr = c.rgb * c.rgb / m; float L = (rr.r + rr.g + rr.b) / 3.0; /* сканы разные: рисунок яркости - к общему контрасту (g), цветовой разброс - приглушён у пёстрых (k) */

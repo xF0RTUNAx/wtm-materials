@@ -9,7 +9,7 @@ import { ATMO_GLSL } from './atmo.js?v=20261201r3';
 import { CLOUD_GLSL, cloudShadowJS } from './clouds.js?v=20261201o3';
 import { ktxLoadUrl } from '../ktx.js?v=20261130a';
 
-const NEAR = 2600, MID = 9000, LIGHTS = 900, DECALS = 1100, FAR = 60000; // арматура огней и декали (прозрачные слои) - только вблизи
+const NEAR = 2600, NEAR_PH = 1200, MID = 9000, LIGHTS = 900, DECALS = 1100, FAR = 60000; // арматура огней и декали (прозрачные слои) - только вблизи
 const LIGHT_KEY = { edge: 'l_edge', thr: 'l_thr', end: 'l_end', twy: 'l_twy', app5: 'l_app5', appH: 'l_app', papi: 'papi' };
 
 // glb: json + доступ к массивам и картинкам
@@ -249,7 +249,7 @@ export async function createAirbase(side, site, U, { base = new URL('./airbase/'
   for (const o of [...near.children, ...mid.children, ...cover.children, ...decals.children, ...lights.children]) o.frustumCulled = false;
 
   const t2 = performance.now(); console.log('аэродром', side, 'загрузка', Math.round(t1 - t0), 'мс, сборка', Math.round(t2 - t1), 'мс');
-  let lod = -1, tPrev = performance.now(), shT = 0, first = true; const C = new THREE.Vector3();
+  let lod = -1, tPrev = performance.now(), shT = 0, shI = 0, shJ = 0, first = true; const C = new THREE.Vector3();
   function update(cam) {
     // дождь: плёнка воды - быстро (≈ 20 с), лужи копятся медленно (≈ 3 мин) и сохнут ещё медленнее
     const now = performance.now(), dt = Math.min(0.2, (now - tPrev) / 1000); tPrev = now; const rain = U.uOvc.value > 0 ? 1 : 0;
@@ -257,10 +257,14 @@ export async function createAirbase(side, site, U, { base = new URL('./airbase/'
     Wx.avRain.value += (rain - Wx.avRain.value) * Math.min(1, dt / (rain ? 20 : 60)); Wx.avPuddle.value += (rain - Wx.avPuddle.value) * Math.min(1, dt / (rain ? 180 : 600));
     C.set(site.x, site.h, site.z); const dx = Math.max(0, Math.abs(cam.position.x - site.x) - 3500), dz = Math.max(0, Math.abs(cam.position.z - site.z) - 1600);
     const d = Math.hypot(dx, dz, cam.position.y - site.h); // до прямоугольника площадки
-    const l = d < NEAR ? 0 : d < MID ? 1 : d < FAR ? 2 : 3;
+    const l = d < (phone ? NEAR_PH : NEAR) ? 0 : d < MID ? 1 : d < FAR ? 2 : 3; /* телефон: подробные модели только до 1,2 км (замер iPhone: аэродром стоил ~3 мс с 2 км) */
     if (l !== lod) { lod = l; near.visible = l === 0; mid.visible = l === 1; cover.visible = l <= 1; far.visible = l === 2; root.visible = l < 3; }
     if (l === 0) { lights.visible = d < LIGHTS; decals.visible = d < DECALS; }
-    if (l <= 1 && now - shT > 500) { shT = now; for (const [a, pts] of shades) { pts.forEach(([x, y, z], i) => { a.array[i] = cloudShadowJS(U, x, y, z); }); a.needsUpdate = true; } }
+    if (l <= 1) { /* тень облаков на объектах: понемногу каждый кадр (раньше - все разом раз в 0,5 с, это давало рывок кадра на телефоне) */
+      let budget = 300, guard = shades.length * 2 + 2;
+      while (budget > 0 && guard-- > 0) { const [a, pts] = shades[shI % shades.length]; const n = Math.min(budget, pts.length - shJ);
+        for (let i = shJ; i < shJ + n; i++) { const p = pts[i]; a.array[i] = cloudShadowJS(U, p[0], p[1], p[2]); } a.needsUpdate = true; budget -= n; shJ += n;
+        if (shJ >= pts.length) { shJ = 0; shI++; } } }
   }
   const tris = { lod0: 0 }; near.traverse((o) => { if (o.isMesh) tris.lod0 += o.geometry.index.count / 3 * (o.count || 1); });
   return { group: root, update, tris, place, wet: Wx };

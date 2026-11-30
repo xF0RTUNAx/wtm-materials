@@ -2,12 +2,12 @@
 // ПК: мышь - обзор (зажать), WASD - полёт, R/F - вверх/вниз, Shift - быстрее, колесо - скорость. Телефон: облёт сам, касание с протяжкой - обзор.
 // Параметры: ?auto=1 облёт, ?pr=1.5 плотность пикселей, ?aa=0 без MSAA, ?lv=9 колец, ?G=64 клеток, ?s0=16 шаг, ?spd=250 м/с.
 /* global THREE */
-import { worldTextures, createTerrain, heightFn, setDetail, setWaves, setSat } from './terrain.js?v=20261201w6';
+import { worldTextures, createTerrain, heightFn, setDetail, setWaves, setSat } from './terrain.js?v=20261201p6';
 import { ktxInit, ktxLoad, ktxLoadUrl } from '../ktx.js?v=20261130a';
 import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261201r3';
 import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201o3';
 import { createForest } from './forest.js?v=20261201o1';
-import { createAirbase } from './airbase.js?v=20261201w5';
+import { createAirbase } from './airbase.js?v=20261201p7';
 import { createPlane } from './plane.js?v=20261201o1';
 import { createWeather } from './weather.js?v=20261201w6';
 import { createCombat } from './combat.js?v=20261201p5';
@@ -210,8 +210,18 @@ function drawLoFx() {
   renderer.setRenderTarget(null); renderer.render(compS, compC); // наложение
   renderer.autoClear = ac; renderer.setClearColor(cc, ca); camera.layers.set(0);
 }
+// плавающее разрешение (телефон): 2 с подряд кадр длиннее ~19 мс - плотность пикселей на шаг ниже (×2 → ×1,75 → ×1,5); 8 с ровно - обратно
+const PR0 = renderer.getPixelRatio(), DYNR = TOUCH && num('dynr', 1) > 0 && !Q.has('pr') && !Q.has('view'); let last0 = performance.now(), drAcc = 0, drN = 0, drT = 0, drSlow = 0, drFast = 0;
+function dynRes(d, now) {
+  if (d <= 0 || d > 250) return; drAcc += d; drN++; if (now - drT < 1000) return;
+  const avg = drAcc / drN; drAcc = drN = 0; drT = now; const pr = renderer.getPixelRatio();
+  drSlow = avg > 19 ? drSlow + 1 : 0; drFast = avg < 17.2 ? drFast + 1 : 0;
+  if (drSlow >= 2 && pr > 1.5) { renderer.setPixelRatio(Math.max(1.5, pr - 0.25)); renderer.setSize(innerWidth, innerHeight); drSlow = 0; }
+  else if (drFast >= 8 && pr < PR0) { renderer.setPixelRatio(Math.min(PR0, pr + 0.25)); renderer.setSize(innerWidth, innerHeight); drFast = 0; }
+}
 function frame(now) {
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); ft.push({ t: now, d: now - last }); if (ft.length > 900) ft.splice(0, ft.length - 900); last = now; frames++;
+  if (DYNR) dynRes(now - last0, now); last0 = now;
   if (flying && plane) {
     const k = (c) => keys.has(c);
     ctl.rx = (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0) + stickV[0]; ctl.ry = (k('KeyW') ? 1 : 0) - (k('KeyS') ? 1 : 0) - stickV[1]; /* Mark: вверх - нос вверх, вниз - вниз (без «авиационной» обратной ручки) */ ctl.rz = (k('KeyE') ? 1 : 0) - (k('KeyQ') ? 1 : 0);
@@ -246,7 +256,7 @@ function frame(now) {
   // ?gt=1 - время кадра на видеокарте: ждём конца отрисовки (чтение 1 пикселя) - мс, не зависят от частоты видеокарты (в отличие от % загрузки)
   if (GT) { const t0 = performance.now(); renderer.getContext().readPixels(0, 0, 1, 1, renderer.getContext().RGBA, renderer.getContext().UNSIGNED_BYTE, GTPX); gts.push(performance.now() - t0 + (t0 - tR)); if (gts.length > 300) gts.shift(); }
   if (!tBuild) tBuild = performance.now() - tT;
-  if (now - hudT > 400) {
+  if (num('hud', 1) > 0 && now - hudT > 400) {
     hudT = now; const s = stats() || {}, ri = renderer.info.render, gnd = H(pos.x, pos.z), cv = renderer.domElement;
     const pi = flying && plane ? plane.info() : null;
     hud.textContent = (pi ? (pi.ready ? `${pi.v.toFixed(0)} км/ч · высота ${pi.h.toFixed(0)} м (над землёй ${pi.agl.toFixed(0)}) · РУД ${Math.round(pi.thr * 100)} %${pi.ab ? ' + форсаж' : ''}\n` +
