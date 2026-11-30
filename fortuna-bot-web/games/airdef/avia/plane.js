@@ -1,0 +1,88 @@
+// «Авиа бой», стенд: самолёт игрока на полосе аэродрома. Модель - наша (models.js: самолёт + стойки шасси *_gear), лётная модель - игры
+// (sim/flight.js + pilotStep из drone/sim/core.js: тяга, сопротивление, перегрузка, сваливание). Своё здесь - земля: разбег с тормозами и
+// поворотом носовой стойки, подъём носа на скорости отрыва, отрыв, касание (мягкое - пробег, жёсткое - сначала), уборка и выпуск шасси.
+// Свет модели - солнце и небо из atmo.js (направленный + полусферический свет three для материалов моделей игры).
+/* global THREE */
+import { setModelBase, wantModel, modelLoaded, anyModel, planeModel, planeMeta } from '../models.js?v=20261130a';
+import { flightModel, SPECS, accel } from '../sim/flight.js?v=20261130a';
+import { makeCraft, pilotStep, fwdOf, clamp } from '../../drone/sim/core.js?v=20261130a';
+
+const G = 9.81, KMH = 3.6;
+
+// name - модель (mig29, f16, e_su27…); start: { x, z, y, hdg } - начало полосы (мир, курс в градусах по часовой от севера); ground(x, z) - высота земли
+export function createPlane(name, scene, AU, start, ground) {
+  setModelBase(new URL('../', import.meta.url).href);
+  const meta = planeMeta(name) || {}, gearKey = meta.gearModel || `${name}_gear`;
+  wantModel(name); wantModel(gearKey);
+  const ship = new THREE.Group(); ship.rotation.order = 'YXZ'; scene.add(ship);
+  const sun = new THREE.DirectionalLight(0xffffff, 1), hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1); scene.add(sun, sun.target, hemi);
+  const craft = makeCraft({ gmax: 9, wCap: 0.95, agil: 6, vStall: 60, speed: 0, thr: 0 });
+  craft.fm = flightModel(SPECS[name] ? name : meta.side === 'west' ? 'f16' : 'mig29');
+  let model = null, gear = null, gearY = 2, gearDown = true, onGround = true, ab = false, brake = false, crashT = 0, msg = '';
+  const vStall = () => craft.fm.vStall(craft), vRot = () => vStall() * 1.12;
+  function reset() {
+    craft.pos.set(start.x, 0, start.z); craft.pos.y = ground(start.x, start.z) + gearY;
+    craft.yaw = -start.hdg * Math.PI / 180; craft.pitch = 0; craft.roll = 0; craft.speed = 0; craft.thr = 0; craft.wp = craft.wr = craft.wz = 0; craft.q = null;
+    onGround = true; gearDown = true; ab = false; crashT = 0; msg = '';
+  }
+  function build() {
+    const pm = planeModel(meta.side || 'east', meta.cls || 'fighter', name); if (!pm) return false;
+    model = pm.obj; ship.add(model);
+    if (modelLoaded(gearKey)) { gear = anyModel(gearKey); gear.position.set(0, 0, 0); model.add(gear); }
+    const b = new THREE.Box3().setFromObject(gear || model); gearY = -b.min.y; // ось модели над землёй - по низу колёс
+    reset(); return true;
+  }
+  const F = new THREE.Vector3(), Fw = new THREE.Vector3();
+  // ctl: { rx, ry, rz - ручка и педали -1…1, thrUp, thrDn, ab, brake, gear } - с клавиатуры или экрана
+  function step(dt, ctl) {
+    if (!model) { if (modelLoaded(name) && (modelLoaded(gearKey) || performance.now() > 8000)) build(); return; }
+    // свет модели - как у земли: солнце (цвет на высоте самолёта приближённо - у земли) и небо
+    sun.position.copy(craft.pos).addScaledVector(AU.uSun.value, 1000); sun.target.position.copy(craft.pos);
+    const sl = AU.uSunL.value, am = AU.uAmb.value; sun.color.setRGB(sl.x, sl.y, sl.z); sun.intensity = 1; hemi.color.setRGB(am.x, am.y, am.z); hemi.groundColor.setRGB(am.x * 0.35, am.y * 0.33, am.z * 0.28); hemi.intensity = 1.2;
+    if (crashT > 0) { crashT -= dt; if (crashT <= 0) reset(); return; }
+    craft.thr = clamp(craft.thr + ((ctl.thrUp ? 1 : 0) - (ctl.thrDn ? 1 : 0)) * 0.6 * dt, 0, 1);
+    if (ctl.ab !== undefined) ab = ctl.ab; craft.ab = ab && craft.thr > 0.95; brake = !!ctl.brake;
+    if (ctl.gear) { gearDown = !gearDown || onGround; }
+    const gH = ground(craft.pos.x, craft.pos.z);
+    if (onGround) {
+      // разбег / пробег: тяга и сопротивление - лётной модели при нулевом тангаже, плюс качение и тормоза; нос - носовой стойкой
+      const fm = craft.fm; craft.n = 1; /* на колёсах подъёмная сила не нужна: без индуктивного сопротивления (n = 0) */
+      let a = accel(fm.s, fm.f, Math.max(craft.speed, 0.1), craft.pos.y, fm.mass(craft), 0, craft.thr, craft.ab, 0) - G * (0.02 + (brake ? 0.4 : 0)) * (craft.speed > 0.5 ? 1 : 0);
+      if (craft.thr < 0.05 && craft.speed < 0.5) a = Math.max(0, a);
+      craft.speed = Math.max(0, craft.speed + a * dt);
+      craft.yaw -= clamp(ctl.rx + ctl.rz, -1, 1) * 0.6 * Math.min(1, 12 / Math.max(craft.speed, 12)) * Math.min(1, craft.speed / 3) * dt;
+      // подъём носа: на скорости отрыва ручка на себя - тангаж до 12°; ниже - нос на стойке
+      const want = craft.speed > vRot() ? clamp(ctl.ry, 0, 1) * 0.21 : 0;
+      craft.pitch += (want - craft.pitch) * Math.min(1, 2.5 * dt); craft.roll += (0 - craft.roll) * Math.min(1, 5 * dt);
+      fwdOf(craft, F); craft.pos.x += F.x * craft.speed * dt; craft.pos.z += F.z * craft.speed * dt;
+      craft.pos.y = gH + gearY;
+      // отрыв: скорость выше сваливания и нос поднят
+      if (craft.speed > vStall() * 1.05 && craft.pitch > 0.09) { onGround = false; craft.q = null; craft.pos.y += 0.3; msg = 'отрыв'; }
+    } else {
+      pilotStep(craft, ctl.rx, ctl.ry, dt, 0, 0.8, ctl.rz);
+      if (brake) craft.speed = Math.max(45, craft.speed - 8 * dt); // воздушный тормоз
+      const agl = craft.pos.y - gearY - gH;
+      if (agl <= 0) {
+        const vy = craft.vel.y;
+        if (gearDown && vy > -5 && craft.pitch > -0.12 && craft.pitch < 0.35 && Math.abs(craft.roll) < 0.25) { onGround = true; craft.pos.y = gH + gearY; craft.roll = 0; msg = `касание ${(-vy).toFixed(1)} м/с`; }
+        else { crashT = 2.5; msg = gearDown ? 'жёсткая посадка' : 'посадка без шасси'; craft.speed = 0; }
+      }
+    }
+    if (gear) gear.visible = gearDown;
+    ship.position.copy(craft.pos); ship.rotation.set(craft.pitch, craft.yaw, craft.roll);
+  }
+  // камера сзади-сверху, плавно; look - доп. поворот обзора (протяжка пальцем / мышью)
+  const camPos = new THREE.Vector3(), camAt = new THREE.Vector3(), V = new THREE.Vector3();
+  function camera(cam, dt, lookYaw = 0, lookPitch = 0, dist = 22) {
+    fwdOf(craft, Fw); const yaw = craft.yaw + lookYaw, pitch = clamp(craft.pitch * 0.7 + lookPitch - 0.12, -1.3, 1.3);
+    V.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(dist);
+    const want = V.add(craft.pos), k = Math.min(1, 8 * dt); camPos.lerp(want, camPos.lengthSq() ? k : 1);
+    camPos.y = Math.max(camPos.y, ground(camPos.x, camPos.z) + 1.5);
+    camAt.copy(craft.pos).addScaledVector(Fw, 12); cam.position.copy(camPos); cam.lookAt(camAt); cam.updateMatrixWorld();
+  }
+  const info = () => ({ v: craft.speed * KMH, h: craft.pos.y - gearY, agl: craft.pos.y - gearY - ground(craft.pos.x, craft.pos.z), thr: craft.thr, ab: craft.ab, gear: gearDown, ground: onGround,
+    vs: vStall() * KMH, n: craft.n, msg, crash: crashT > 0, ready: !!model });
+  // проверка посадки: в воздухе над полосой на высоте agl, скорость (км/ч), тангаж (рад), шасси выпущено
+  function testAir(agl, kmh, pitch) { reset(); onGround = false; craft.pos.y += agl; craft.speed = kmh / KMH; craft.pitch = pitch; craft.q = null; craft.thr = 0.3; }
+  return { craft, ship, step, camera, info, reset, testAir, get ready() { return !!model; } };
+}

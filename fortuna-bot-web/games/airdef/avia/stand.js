@@ -8,6 +8,7 @@ import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=2026
 import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201c1';
 import { createForest } from './forest.js?v=20261201c1';
 import { createAirbase } from './airbase.js?v=20261201a6';
+import { createPlane } from './plane.js?v=20261201p3';
 import { GTILES_S } from '../ground-tiles-scan.js?v=20261130a';
 import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261130a';
 
@@ -117,7 +118,7 @@ addEventListener('wheel', (e) => { spd = Math.min(3000, Math.max(20, spd * (e.de
 let drag = null;
 renderer.domElement.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; renderer.domElement.setPointerCapture(e.pointerId); });
 renderer.domElement.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag = { x: e.clientX, y: e.clientY };
-  if (auto) { lookYaw -= dx * 0.004; lookPitch = Math.max(-1.2, Math.min(1.2, lookPitch - dy * 0.004)); } else { yaw -= dx * 0.004; pitch = Math.max(-1.5, Math.min(1.5, pitch - dy * 0.004)); } });
+  if (auto || flying) { lookYaw -= dx * 0.004; lookPitch = Math.max(-1.2, Math.min(1.2, lookPitch - dy * 0.004)); } else { yaw -= dx * 0.004; pitch = Math.max(-1.5, Math.min(1.5, pitch - dy * 0.004)); } });
 addEventListener('pointerup', () => { drag = null; });
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
@@ -128,13 +129,51 @@ const stats = () => { const now = performance.now(), a = ft.filter((f) => f.t > 
 window.__fps = stats;
 const GT = num('gt', 0) > 0, GTPX = new Uint8Array(4), gts = []; let tR = 0;
 window.__gt = () => { const a = gts.slice().sort((x, y) => x - y); return a.length ? { med: +a[a.length >> 1].toFixed(2), p90: +a[Math.floor(a.length * 0.9)].toFixed(2), n: a.length } : null; };
-window.__stand = { airbases, W, renderer, camera, terr, H, AU, get forest() { return forest; }, atmo: (k) => { atmoKey = k; applyAtmo(); }, get pos() { return pos; }, setAuto: (v) => { auto = v; }, view: (x, y, z, yw, pt) => { auto = false; pos.set(x, y, z); yaw = yw; pitch = pt; }, info: () => ({ load: Math.round(tLoad), build: Math.round(tBuild), ...renderer.info.render, mem: renderer.info.memory }) };
+window.__stand = { get plane() { return plane; }, startPlane, airbases, W, renderer, camera, terr, H, AU, get forest() { return forest; }, atmo: (k) => { atmoKey = k; applyAtmo(); }, get pos() { return pos; }, setAuto: (v) => { auto = v; }, view: (x, y, z, yw, pt) => { auto = false; pos.set(x, y, z); yaw = yw; pitch = pt; }, info: () => ({ load: Math.round(tLoad), build: Math.round(tBuild), ...renderer.info.render, mem: renderer.info.memory }) };
+
+// самолёт (plane.js): ?plane=mig29 (по умолчанию) / f16 / e_su27 …; кнопка «самолёт». Старт - начало северной полосы своего аэродрома, курс 90°.
+// ПК: W/S - ручка от себя / на себя, A/D - крен, Q/E - педали, Shift/Ctrl - РУД, Tab - форсаж, B - тормоз, G - шасси, Backspace - заново; мышь - обзор.
+// Телефон: ручка слева, РУД справа, кнопки форсаж / тормоз / шасси; протяжка по экрану - обзор.
+let plane = null, flying = false;
+const planeName = Q.get('plane') || 'mig29';
+function startPlane() {
+  if (!plane) {
+    const side = planeName === 'f16' || /^e_(f|a10|b|rafale|mirage|typhoon|gripen)/.test(planeName) ? 'west' : 'east', site = W.airs.find((a) => a.side === side) || W.airs[0];
+    const inPad = (x, z) => Math.abs(x - site.x) < site.w / 2 && Math.abs(z - site.z) < site.d / 2;
+    const ground = (x, z) => (inPad(x, z) ? Math.max(H(x, z), site.h + 0.15) : Math.max(H(x, z), 0));
+    plane = createPlane(planeName, scene, AU, { x: site.x - 1460, z: site.z - 600, hdg: 90 }, ground);
+  }
+  flying = true; auto = false; lookYaw = lookPitch = 0; document.body.classList.add('fly'); document.getElementById('bPlane').textContent = 'свободно';
+}
+document.getElementById('bPlane').onclick = () => { if (flying) { flying = false; document.body.classList.remove('fly'); document.getElementById('bPlane').textContent = 'самолёт'; pos.copy(camera.position); } else startPlane(); };
+const ctl = { rx: 0, ry: 0, rz: 0, thrUp: false, thrDn: false, ab: undefined, brake: false, gear: false }; let thrTouch = null, abOn = false, gearReq = false;
+const stickEl = document.getElementById('stick'), knob = stickEl.querySelector('i'); let stickId = null, stickV = [0, 0];
+stickEl.addEventListener('pointerdown', (e) => { stickId = e.pointerId; stickEl.setPointerCapture(e.pointerId); e.stopPropagation(); });
+stickEl.addEventListener('pointermove', (e) => { if (e.pointerId !== stickId) return; const r = stickEl.getBoundingClientRect(), R = r.width / 2;
+  let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } stickV = [x, y]; knob.style.transform = `translate(${x * R * 0.7}px, ${y * R * 0.7}px)`; });
+const stickUp = (e) => { if (e.pointerId !== stickId) return; stickId = null; stickV = [0, 0]; knob.style.transform = ''; };
+stickEl.addEventListener('pointerup', stickUp); stickEl.addEventListener('pointercancel', stickUp);
+const thrEl = document.getElementById('thr'), thrBar = thrEl.querySelector('b');
+const thrSet = (e) => { const r = thrEl.getBoundingClientRect(); thrTouch = Math.min(1, Math.max(0, 1 - (e.clientY - r.top) / r.height)); };
+thrEl.addEventListener('pointerdown', (e) => { thrEl.setPointerCapture(e.pointerId); thrSet(e); e.stopPropagation(); }); thrEl.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') thrSet(e); });
+document.getElementById('bAB').onclick = () => { abOn = !abOn; document.getElementById('bAB').classList.toggle('on', abOn); };
+const bBrk = document.getElementById('bBrk'); let brkHold = false; bBrk.onpointerdown = () => { brkHold = true; bBrk.classList.add('on'); }; bBrk.onpointerup = bBrk.onpointerleave = () => { brkHold = false; bBrk.classList.remove('on'); };
+document.getElementById('bGear').onclick = () => { gearReq = true; }; document.getElementById('bReset').onclick = () => { if (plane) plane.reset(); };
+addEventListener('keydown', (e) => { if (!flying) return; if (e.code === 'Tab') { e.preventDefault(); abOn = !abOn; } if (e.code === 'KeyG') gearReq = true; if (e.code === 'Backspace' && plane) plane.reset(); });
+if (Q.has('plane')) startPlane();
 
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), tmp = new THREE.Vector3(), tan = new THREE.Vector3();
 let tBuild = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); ft.push({ t: now, d: now - last }); if (ft.length > 900) ft.splice(0, ft.length - 900); last = now; frames++;
-  if (auto) {
+  if (flying && plane) {
+    const k = (c) => keys.has(c);
+    ctl.rx = (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0) + stickV[0]; ctl.ry = (k('KeyS') ? 1 : 0) - (k('KeyW') ? 1 : 0) + stickV[1]; ctl.rz = (k('KeyE') ? 1 : 0) - (k('KeyQ') ? 1 : 0);
+    ctl.thrUp = k('ShiftLeft') || k('ShiftRight'); ctl.thrDn = k('ControlLeft') || k('ControlRight'); ctl.brake = k('KeyB') || brkHold; ctl.ab = abOn; ctl.gear = gearReq; gearReq = false;
+    if (thrTouch !== null) { plane.craft.thr = thrTouch; } thrBar.style.height = `${Math.round(plane.craft.thr * 100)}%`;
+    plane.step(dt, ctl); plane.camera(camera, dt, lookYaw, lookPitch); pos.copy(camera.position);
+    if (!drag) { lookYaw *= 1 - Math.min(1, dt * 2); lookPitch *= 1 - Math.min(1, dt * 2); }
+  } else if (auto) {
     autoS = (autoS + spd * dt) % pathLen; const u = autoS / pathLen; path.getPointAt(u, tmp); path.getTangentAt(u, tan);
     // высота: на 450 м выше самого высокого места в ближайших 3 км по курсу, плавно
     let hi = H(tmp.x, tmp.z); for (let k = 1; k <= 6; k++) { path.getPointAt((u + k * 500 / pathLen) % 1, fwd); hi = Math.max(hi, H(fwd.x, fwd.z)); }
@@ -148,7 +187,7 @@ function frame(now) {
     if (keys.has('KeyR') || keys.has('Space')) pos.y += k; if (keys.has('KeyF') || keys.has('KeyC')) pos.y -= k;
     pos.y = Math.max(pos.y, Math.max(H(pos.x, pos.z), 0) + 4);
   }
-  camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); tR = performance.now();
+  if (!(flying && plane)) { camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); } tR = performance.now();
   sky.position.copy(pos); sky.material.uniforms.uCamY.value = pos.y; terr.update(camera, now / 1000); if (forest) forest.update(camera); if (clouds) clouds.update(camera); for (const ab of airbases) ab.update(camera);
   renderer.render(scene, camera);
   // ?gt=1 - время кадра на видеокарте: ждём конца отрисовки (чтение 1 пикселя) - мс, не зависят от частоты видеокарты (в отличие от % загрузки)
@@ -156,7 +195,9 @@ function frame(now) {
   if (!tBuild) tBuild = performance.now() - tT;
   if (now - hudT > 400) {
     hudT = now; const s = stats() || {}, ri = renderer.info.render, gnd = H(pos.x, pos.z), cv = renderer.domElement;
-    hud.textContent = `кадры ${s.med ?? '-'} · худшие 5 % ${s.p5 ?? '-'} · мин ${s.min ?? '-'}\n` +
+    const pi = flying && plane ? plane.info() : null;
+    hud.textContent = (pi ? (pi.ready ? `${pi.v.toFixed(0)} км/ч · высота ${pi.h.toFixed(0)} м (над землёй ${pi.agl.toFixed(0)}) · РУД ${Math.round(pi.thr * 100)} %${pi.ab ? ' + форсаж' : ''}\n` +
+      `сваливание ${pi.vs.toFixed(0)} км/ч · перегрузка ${(pi.n || 1).toFixed(1)} · шасси ${pi.gear ? 'выпущено' : 'убрано'}${pi.ground ? ' · на земле' : ''}${pi.msg ? ' · ' + pi.msg : ''}\n` : 'самолёт загружается…\n') : '') + `кадры ${s.med ?? '-'} · худшие 5 % ${s.p5 ?? '-'} · мин ${s.min ?? '-'}\n` +
       `треуг. ${(ri.triangles / 1000).toFixed(0)} тыс · вызовов ${ri.calls} · ${cv.width}×${cv.height} (×${renderer.getPixelRatio()})\n` +
       `высота ${pos.y.toFixed(0)} м · над землёй ${(pos.y - Math.max(gnd, 0)).toFixed(0)} м · ${spd.toFixed(0)} м/с ${auto ? '· облёт' : ''}\n` +
       `x ${(pos.x / 1000).toFixed(1)} z ${(pos.z / 1000).toFixed(1)} км · загрузка ${(tLoad / 1000).toFixed(1)} с, сборка ${(tBuild / 1000).toFixed(1)} с`;

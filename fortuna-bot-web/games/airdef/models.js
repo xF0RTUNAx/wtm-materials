@@ -1135,6 +1135,8 @@ export function loadModels(base, onReady) {
   // телефон: оружие - по требованию (Mark 2026-11-30: модели только для боя; пилон до прихода - заглушка, пришла - самолёт пересобирается, main.js wantWeapon), ~23 МБ при старте
   for (const [name, m] of Object.entries(META)) if (!m.units && !m.bld && !m.lazy && !m.obj && !(TOUCH && /^w_/.test(name) && !/[?&]weager=1/.test(location.search))) start(name);
 }
+// адрес моделей без общей загрузки (стенд «Авиа боя»: только нужный самолёт - wantModel)
+export function setModelBase(base, onReady = null) { BASE = base; READY = onReady; }
 // модели «Мульти-волны» и прочие lazy: начать загрузку / копия загруженной (или null)
 export function wantModel(name) { if (META[name] && BASE) start(name); }
 export const anyModel = (name) => (LOADED[name] ? LOADED[name].clone() : null);

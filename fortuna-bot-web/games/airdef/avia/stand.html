@@ -10,12 +10,23 @@
   #hud { position: fixed; left: calc(8px + env(safe-area-inset-left, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); padding: 6px 9px; background: rgba(10, 16, 24, .62); color: #e8eef4; border-radius: 6px; white-space: pre; pointer-events: none; font-variant-numeric: tabular-nums; }
   #btn { position: fixed; right: calc(8px + env(safe-area-inset-right, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); display: flex; gap: 6px; }
   #btn button { font: inherit; padding: 6px 10px; border: 0; border-radius: 6px; background: rgba(10, 16, 24, .62); color: #e8eef4; }
+  #pc { display: none; } body.fly #pc { display: block; }
+  #stick { position: fixed; left: calc(18px + env(safe-area-inset-left, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); width: 150px; height: 150px; border-radius: 50%; background: rgba(10, 16, 24, .28); border: 1px solid rgba(232, 238, 244, .35); touch-action: none; }
+  #stick i { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: rgba(232, 238, 244, .55); }
+  #thr { position: fixed; right: calc(18px + env(safe-area-inset-right, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); width: 56px; height: 170px; border-radius: 10px; background: rgba(10, 16, 24, .35); border: 1px solid rgba(232, 238, 244, .35); touch-action: none; overflow: hidden; }
+  #thr b { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: rgba(255, 190, 90, .55); }
+  #thr span { position: absolute; left: 0; right: 0; top: 6px; text-align: center; color: #e8eef4; }
+  #pbtn { position: fixed; right: calc(86px + env(safe-area-inset-right, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 6px; }
+  #pbtn button { font: inherit; padding: 8px 12px; border: 0; border-radius: 6px; background: rgba(10, 16, 24, .62); color: #e8eef4; }
+  #pbtn button.on { background: rgba(255, 150, 60, .8); }
+  @media (pointer: fine) { #stick, #thr, #pbtn { display: none; } }
 </style>
 </head>
 <body>
 <div id="hud">загрузка мира…</div>
-<div id="btn"><button id="bAtmo">Ясно</button><button id="bAuto">облёт</button><button id="bWater">вода</button></div>
+<div id="btn"><button id="bAtmo">Ясно</button><button id="bAuto">облёт</button><button id="bWater">вода</button><button id="bPlane">самолёт</button></div>
+<div id="pc"><div id="stick"><i></i></div><div id="thr"><b></b><span>РУД</span></div><div id="pbtn"><button id="bAB">форсаж</button><button id="bBrk">тормоз</button><button id="bGear">шасси</button><button id="bReset">заново</button></div></div>
 <script src="../vendor/three.r128.min.js?v=20261130a"></script>
-<script type="module" src="stand.js?v=20261201a6"></script>
+<script type="module" src="stand.js?v=20261201p3"></script>
 </body>
 </html>
