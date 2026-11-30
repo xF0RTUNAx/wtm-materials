@@ -9,6 +9,7 @@ import { ATMO_GLSL } from './atmo.js?v=20261201r3';
 import { CLOUD_GLSL, cloudShadowJS } from './clouds.js?v=20261201o3';
 import { ktxLoadUrl } from '../ktx.js?v=20261130a';
 
+const ABX = +(new URLSearchParams(location.search).get('abx') || 0);
 const NEAR = 2600, NEAR_PH = 1200, MID = 9000, LIGHTS = 900, DECALS = 1100, FAR = 60000; // арматура огней и декали (прозрачные слои) - только вблизи
 const LIGHT_KEY = { edge: 'l_edge', thr: 'l_thr', end: 'l_end', twy: 'l_twy', app5: 'l_app5', appH: 'l_app', papi: 'papi' };
 
@@ -260,11 +261,13 @@ export async function createAirbase(side, site, U, { base = new URL('./airbase/'
     const l = d < (phone ? NEAR_PH : NEAR) ? 0 : d < MID ? 1 : d < FAR ? 2 : 3; /* телефон: подробные модели только до 1,2 км (замер iPhone: аэродром стоил ~3 мс с 2 км) */
     if (l !== lod) { lod = l; near.visible = l === 0; mid.visible = l === 1; cover.visible = l <= 1; far.visible = l === 2; root.visible = l < 3; }
     if (l === 0) { lights.visible = d < LIGHTS; decals.visible = d < DECALS; }
-    if (l <= 1) { /* тень облаков на объектах: понемногу каждый кадр (раньше - все разом раз в 0,5 с, это давало рывок кадра на телефоне) */
+    if (ABX) { if (ABX & 1) cover.visible = false; if (ABX & 2) mid.visible = false; if (ABX & 4) far.visible = false; if (ABX & 8) near.visible = false; if (ABX & 16) { lights.visible = decals.visible = false; } } /* ?abx= - отладка цены частей аэродрома */
+    if (l <= 1 && (shI % Math.max(1, shades.length) !== 0 || shJ !== 0 || now - shT > 2000)) { /* тень облаков на объектах: проход раз в 2 с, по 300 точек за кадр (облака плывут медленно; каждый кадр - лишние ~1,5 мс на телефоне) */
+      if (shI % Math.max(1, shades.length) === 0 && shJ === 0) { shT = now; shI = 0; }
       let budget = 300, guard = shades.length * 2 + 2;
       while (budget > 0 && guard-- > 0) { const [a, pts] = shades[shI % shades.length]; const n = Math.min(budget, pts.length - shJ);
         for (let i = shJ; i < shJ + n; i++) { const p = pts[i]; a.array[i] = cloudShadowJS(U, p[0], p[1], p[2]); } a.needsUpdate = true; budget -= n; shJ += n;
-        if (shJ >= pts.length) { shJ = 0; shI++; } } }
+        if (shJ >= pts.length) { shJ = 0; shI++; if (shI % shades.length === 0) break; } } }
   }
   const tris = { lod0: 0 }; near.traverse((o) => { if (o.isMesh) tris.lod0 += o.geometry.index.count / 3 * (o.count || 1); });
   return { group: root, update, tris, place, wet: Wx };

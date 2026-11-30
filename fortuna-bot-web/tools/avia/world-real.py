@@ -79,9 +79,13 @@ def cover(H):
     water = (fr[80] > 0.45) | (nodata & (H < 5))
     # море - вода, связанная с краем карты на юге и на уровне ~0 (SRTM над морем = 0); остальное - пресная (озёра, Рона, водохранилища)
     from scipy import ndimage
-    lab, nl = ndimage.label(water & (H < 3.0)); sea_ids = set(np.unique(lab[-1, :])) | set(np.unique(lab[:, -1])) | set(np.unique(lab[:, 0])); sea_ids.discard(0)
+    # море - связная вода, касающаяся края карты или очень большая, с низким дном по медиане (лагуны вроде Берра - целиком морем, уровень 0:
+    # шум SRTM над частью лагуны (> 3 м) раньше отрезал её в «пресную» со своим уровнем - на стыке уровней вода рвалась тёмными кусками)
+    lab, nl = ndimage.label(water); sea_ids = set(np.unique(lab[-1, :])) | set(np.unique(lab[:, -1])) | set(np.unique(lab[:, 0])); sea_ids.discard(0)
     big = np.bincount(lab.ravel()); sea_ids |= {i for i in range(1, nl + 1) if big[i] > 20000}
-    sea = np.isin(lab, list(sea_ids))
+    medH = ndimage.median(H, lab, index=np.arange(1, nl + 1)) if nl else []
+    sea_ids = {i for i in sea_ids if medH[i - 1] < 5.0}
+    sea = np.isin(lab, list(sea_ids)) & (H < 6.0)  # Рона связана с морем, но выше по течению - пресная (своя высота)
     # крошечные пресные водоёмы (пруды, бассейны, каналы < 30 клеток по 62 м) - суша: на сетке они дают лужи с неровным уровнем, а на снимке видны и так
     fl0, nf0 = ndimage.label(water & ~sea); sz0 = np.bincount(fl0.ravel()); tiny = (sz0 < 30); tiny[0] = False; water &= ~tiny[fl0]
     C = np.full((N, N), 3, np.uint8)
@@ -182,6 +186,30 @@ def colour(S):
     Image.fromarray((srgb * 255 + 0.5).astype(np.uint8)).save(f'{OUT}/colour_{S}.png'); log(f'цвет: colour_{S}.png, покрыто {m.mean() * 100:.1f} %')
 
 
+def shore(S=4096):
+    """точная береговая линия: маска воды WorldCover 10 м → сетка 2S (≈ 23 м) → знаковое расстояние до берега (м, вода +) → альфа colour_S.png
+    (0,5 + d / 240, ±120 м) и KTX2: вода и земля решают кромку по ней (плавная линия вместо ступенек сетки 62,5 м)"""
+    from PIL import Image
+    from scipy import ndimage
+    S2 = S * 2; T2 = Affine(2 * HALF / S2, 0, -HALF, 0, -2 * HALF / S2, HALF)
+    frac = np.zeros((S2, S2), np.float32); have = np.zeros((S2, S2), np.float32)
+    for t in ('N42E003', 'N42E006'):
+        with rasterio.open(f'{SRC}/wc/ESA_WorldCover_10m_2021_v200_{t}_Map.tif') as s:
+            a = s.read(1)
+            for arr, dst in (((a == 80) | (a == 0)).astype(np.float32), frac), ((a != 0).astype(np.float32) * 0 + 1.0, have):
+                d = np.full((S2, S2), np.nan, np.float32)
+                reproject(arr, d, src_transform=s.transform, src_crs=s.crs, dst_transform=T2, dst_crs=CRS_W, resampling=Resampling.average, dst_nodata=np.nan)
+                m = ~np.isnan(d); dst[m] = np.maximum(dst[m], d[m])
+            del a
+    frac[have < 0.5] = 1.0  # за краем данных - открытое море
+    water = frac > 0.5; px = 2 * HALF / S2
+    sd = (ndimage.distance_transform_edt(water) - ndimage.distance_transform_edt(~water)) * px
+    sd = np.clip(sd, -120, 120).astype(np.float32); sd4 = sd.reshape(S, 2, S, 2).mean((1, 3))
+    rgb = np.asarray(Image.open(f'{OUT}/colour_{S}.png').convert('RGB'))
+    a8 = np.clip(np.round((0.5 + sd4 / 240) * 255), 0, 255).astype(np.uint8)
+    Image.fromarray(np.dstack([rgb, a8])).save(f'{OUT}/colour_{S}.png'); log(f'берег: альфа в colour_{S}.png, вода {water.mean() * 100:.1f} %')
+
+
 def write(H, Wl, C, airs, fr):
     u16 = np.clip(np.round((H + 500) * 10), 0, 65535).astype('<u2'); u16.tofile(f'{OUT}/height.bin')
     wq = np.where(Wl > -999, np.round((Wl + 500) * 10), 0).clip(0, 65535).astype('<u2'); wq.tofile(f'{OUT}/water.bin')
@@ -209,3 +237,5 @@ if __name__ == '__main__':
         H = dem(); C, Wl, H, fr = cover(H); airs = airfields(H, C); write(H, Wl, C, airs, fr)
     if what in ('colour', 'all'):
         colour(int(sys.argv[2]) if len(sys.argv) > 2 else 4096)
+    if what in ('shore', 'colour', 'all'):
+        shore(int(sys.argv[2]) if len(sys.argv) > 2 else 4096)
