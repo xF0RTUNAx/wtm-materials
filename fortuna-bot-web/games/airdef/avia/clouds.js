@@ -19,39 +19,44 @@ export const CLOUD_ATLASES = ['cl_hum', 'cl_med', 'cl_big'];
 
 // погода: покрытие (доля клеток с облаком), высота основания, веса 12 облаков (по порядку CLOUD_SET)
 export const CLOUD_PRESETS = {
-  clear: { cov: 0.34, base: 1600, w: [3, 3, 3, 3, 3, 3, 3, 1.5, 1.5, 0, 0, 0] },
-  sunset: { cov: 0.3, base: 1900, w: [1, 1, 1, 0, 1, 0, 0, 0, 0, 4, 4, 0] },
-  storm: { cov: 0.4, base: 1500, w: [0, 0, 0, 0, 1, 1, 1, 2, 2, 0, 0, 0.6] } }; // гроза: башни растут из сплошного слоя (его кромка - atmo.js deck); под слоем - только ливень и молнии // гроза: мощные кучевые и кучево-дождевые под сплошным слоем
+  clear: { cov: 0.34, base: 1600, wind: [7, 2.5], w: [3, 3, 3, 3, 3, 3, 3, 1.5, 1.5, 0, 0, 0] },
+  sunset: { cov: 0.3, base: 1900, wind: [4, -1.5], w: [1, 1, 1, 0, 1, 0, 0, 0, 0, 4, 4, 0] },
+  storm: { cov: 0.4, base: 1500, wind: [16, 6], w: [0, 0, 0, 0, 1, 1, 1, 2, 2, 0, 0, 0.6] } }; // гроза: башни растут из сплошного слоя (его кромка - atmo.js deck); под слоем - только ливень и молнии // гроза: мощные кучевые и кучево-дождевые под сплошным слоем
 
 export function cloudUniforms() {
-  return { uCov: { value: 0.3 }, uCBase: { value: 1600 }, uCTop: { value: 1000 },
+  return { uCov: { value: 0.3 }, uCBase: { value: 1600 }, uCTop: { value: 1000 }, uCT: { value: 0 }, uCWind: { value: new THREE.Vector2(6, 2) }, // uCT - время поля, с; uCWind - снос ветром, м/с
+
     uCK: { value: CLOUD_SET.map(() => new THREE.Vector4()) }, uCR: { value: CLOUD_SET.map((c) => new THREE.Vector4(c[1], c[2], c[3], c[4])) } };
 }
 // uCK[k]: x - накопленный вес, y - полуширина (м), z - ширина перехода кадров, w - высота (м)
 export function setClouds(U, p) {
-  U.uCov.value = p.cov; U.uCBase.value = p.base; const w = p.w || CLOUD_SET.map(() => 1), sum = w.reduce((a, b) => a + b, 0) || 1; let acc = 0;
+  U.uCov.value = p.cov; U.uCBase.value = p.base; if (p.wind) U.uCWind.value.set(p.wind[0], p.wind[1]); const w = p.w || CLOUD_SET.map(() => 1), sum = w.reduce((a, b) => a + b, 0) || 1; let acc = 0;
   CLOUD_SET.forEach((c, k) => { acc += w[k] / sum; U.uCK.value[k].set(w[k] > 0 ? acc : -1, c[5] * 0.5, c[7], c[6]); });
   U.uCTop.value = CLOUD_SET.reduce((m, c, k) => (w[k] > 0 ? Math.max(m, c[6]) : m), 300);
 }
 
 // поле облаков: cloudPick - номер облака клетки (0…11) и его масштаб; cloudOf - xy центр, z - полуширина (м), w - высота (0 - облака нет)
 export const CLOUD_GLSL = `
-uniform float uCov, uCBase, uCTop; uniform vec4 uCK[12];
+uniform float uCov, uCBase, uCTop, uCT; uniform vec2 uCWind; uniform vec4 uCK[12];
 vec4 chash(vec2 c) { vec4 p = fract(vec4(c.xyxy) * vec4(0.1031, 0.103, 0.0973, 0.1099)); p += dot(p, p.wzxy + 33.33); return fract((p.xxyz + p.yzzw) * p.zywx); }
 const float CCELL = 2500.0;
+/* жизнь облака клетки: цикл 10-17 мин - появляется (~2 мин), живёт, неравномерно растворяется (~3 мин), пауза; каждый цикл - новое облако
+   (другие вид, место, поворот). x - номер цикла, y - жизнь 0…1, z - доля цикла; клетки - в осях поля, снесённого ветром (uCWind · uCT) */
+vec4 cloudCycle(vec2 cell) { vec4 h0 = chash(cell + 11.3); float P = 600.0 + 420.0 * h0.x, t = uCT / P + h0.y, n = floor(t), f = t - n;
+  return vec4(n, smoothstep(0.0, 0.14, f) * (1.0 - smoothstep(0.7, 0.93, f)), f, P); }
 vec2 cloudPick(vec2 cell) {
-  vec4 h = chash(cell * 1.31 + 7.1); int k = 11;
+  vec4 h = chash(cell * 1.31 + 7.1 + cloudCycle(cell).x * vec2(5.7, 3.1)); int k = 11;
   for (int i = 11; i >= 0; i--) { if (h.x < uCK[i].x) k = i; }
   return vec2(float(k), 0.8 + 0.4 * h.z);
 }
 vec4 cloudOf(vec2 cell) {
-  vec4 h = chash(cell + 3.7); if (h.x > uCov) return vec4(0.0);
+  vec4 cy = cloudCycle(cell), h = chash(cell + 3.7 + cy.x * vec2(17.3, 9.1)); if (h.x > uCov || cy.y <= 0.0) return vec4(0.0);
   vec2 ks = cloudPick(cell); vec4 K = uCK[int(ks.x)]; if (K.x < 0.0) return vec4(0.0);
-  return vec4((cell + 0.3 + 0.4 * h.yz) * CCELL, K.y * ks.y, K.w * ks.y);
+  return vec4((cell + 0.3 + 0.4 * h.yz) * CCELL + uCWind * uCT, K.y * ks.y, K.w * ks.y);
 }
 float cloudCol(vec2 p) {
-  vec2 b = floor(p / CCELL); float d = 0.0;
-  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec4 c = cloudOf(b + vec2(i, j)); if (c.z > 0.0) d = max(d, 1.0 - smoothstep(0.35, 0.9, distance(p, c.xy) / c.z)); }
+  vec2 b = floor((p - uCWind * uCT) / CCELL); float d = 0.0;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 cl = b + vec2(i, j); vec4 c = cloudOf(cl); if (c.z > 0.0) d = max(d, cloudCycle(cl).y * (1.0 - smoothstep(0.35, 0.9, distance(p, c.xy) / c.z))); }
   return d;
 }
 /* тень облаков на точке P (мир): насколько закрыто солнце (0 - открыто, до 0,7) */
@@ -65,21 +70,23 @@ function chashJS(cx, cy) {
   const d = p0 * (p3 + 33.33) + p1 * (p2 + 33.33) + p2 * (p0 + 33.33) + p3 * (p1 + 33.33), a = p0 + d, b = p1 + d, c = p2 + d, e = p3 + d;
   return [fr((a + b) * c), fr((a + c) * e), fr((b + c) * b), fr((c + e) * a)];
 }
+function cycleJS(U, cx, cy) { const h0 = chashJS(cx + 11.3, cy + 11.3), P = 600 + 420 * h0[0], t = U.uCT.value / P + h0[1], n = Math.floor(t), f = t - n;
+  const ss = (a, b, x) => { const q = Math.min(1, Math.max(0, (x - a) / (b - a))); return q * q * (3 - 2 * q); }; return [n, ss(0, 0.14, f) * (1 - ss(0.7, 0.93, f))]; }
 function cloudOfJS(U, cx, cy) {
-  const h = chashJS(cx + 3.7, cy + 3.7); if (h[0] > U.uCov.value) return null;
-  const g = chashJS(cx * 1.31 + 7.1, cy * 1.31 + 7.1), CK = U.uCK.value; let k = 11; for (let i = 11; i >= 0; i--) if (g[0] < CK[i].x) k = i;
-  if (CK[k].x < 0) return null; const sc = 0.8 + 0.4 * g[2];
-  return [(cx + 0.3 + 0.4 * h[1]) * 2500, (cy + 0.3 + 0.4 * h[2]) * 2500, CK[k].y * sc];
+  const cy_ = cycleJS(U, cx, cy), h = chashJS(cx + 3.7 + cy_[0] * 17.3, cy + 3.7 + cy_[0] * 9.1); if (h[0] > U.uCov.value || cy_[1] <= 0) return null;
+  const g = chashJS(cx * 1.31 + 7.1 + cy_[0] * 5.7, cy * 1.31 + 7.1 + cy_[0] * 3.1), CK = U.uCK.value; let k = 11; for (let i = 11; i >= 0; i--) if (g[0] < CK[i].x) k = i;
+  if (CK[k].x < 0) return null; const sc = 0.8 + 0.4 * g[2], W = U.uCWind.value, t = U.uCT.value;
+  return [(cx + 0.3 + 0.4 * h[1]) * 2500 + W.x * t, (cy + 0.3 + 0.4 * h[2]) * 2500 + W.y * t, CK[k].y * sc, cy_[1]];
 }
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export function cloudShadowJS(U, x, y, z) {
   const sun = U.uSun.value, k = (U.uCBase.value + Math.min(U.uCTop.value, 600) * 0.4 - y) / Math.max(sun.y, 0.08); if (k < 0) return 0;
-  const px = x + sun.x * k, pz = z + sun.z * k, bx = Math.floor(px / 2500), bz = Math.floor(pz / 2500); let d = 0;
-  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const c = cloudOfJS(U, bx + i, bz + j); if (c && c[2] > 0) d = Math.max(d, 1 - smooth(0.35, 0.9, Math.hypot(px - c[0], pz - c[1]) / c[2])); }
+  const W = U.uCWind.value, t = U.uCT.value, px = x + sun.x * k, pz = z + sun.z * k, bx = Math.floor((px - W.x * t) / 2500), bz = Math.floor((pz - W.y * t) / 2500); let d = 0;
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const c = cloudOfJS(U, bx + i, bz + j); if (c && c[2] > 0) d = Math.max(d, c[3] * (1 - smooth(0.35, 0.9, Math.hypot(px - c[0], pz - c[1]) / c[2]))); }
   return 0.7 * d;
 }
 
-export function createClouds(U0, { R = 10 } = {}) { // R - клеток от камеры в каждую сторону (25 км)
+export function createClouds(U0, { R = 10, tNoise = null } = {}) { // R - клеток от камеры в каждую сторону (25 км)
   const N = R * 2 + 1, cells = [];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) cells.push([i - R, j - R]);
   cells.sort((a, b) => (b[0] * b[0] + b[1] * b[1]) - (a[0] * a[0] + a[1] * a[1])); // дальние - первыми (прозрачные: сзади вперёд)
@@ -88,10 +95,10 @@ export function createClouds(U0, { R = 10 } = {}) { // R - клеток от к�
   g.index = quad.index; g.setAttribute('position', quad.getAttribute('position'));
   g.setAttribute('aId', new THREE.InstancedBufferAttribute(id, 2)); g.instanceCount = cells.length;
   const tex = () => ({ value: null });
-  const U = { ...U0, uGC: { value: new THREE.Vector2() }, tA0: tex(), tB0: tex(), tA1: tex(), tB1: tex(), tA2: tex(), tB2: tex() };
+  const U = { ...U0, tNoise: { value: tNoise }, uGC: { value: new THREE.Vector2() }, tA0: tex(), tB0: tex(), tA1: tex(), tB1: tex(), tA2: tex(), tB2: tex() };
   const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, vertexShader: `
 uniform vec3 uCam; uniform vec2 uGC; uniform vec4 uCR[12]; attribute vec2 aId;
-varying vec2 vU0, vU1, vU2, vU3, vG0, vG1, vF, vQ; varying vec3 vRt, vUp, vV, vSunL, vAT, vAL, vSunC; varying float vR, vAt, vBl, vFade, vWY;
+varying vec2 vU0, vU1, vU2, vU3, vG0, vG1, vF, vQ; varying vec3 vRt, vUp, vV, vSunL, vAT, vAL, vSunC; varying float vR, vAt, vBl, vFade, vWY, vLife, vSeed;
 ${ATMO_GLSL}
 ${CLOUD_GLSL}
 float sgn(float x) { return x >= 0.0 ? 1.0 : -1.0; }
@@ -106,7 +113,8 @@ vec2 frameUv(vec2 g, vec3 camL, vec3 pL, float R) {
 void main() {
   vec2 cell = uGC + aId; vec4 c = cloudOf(cell);
   if (c.z <= 0.0 || (uOvc > 0.5 && uCam.y < uDeck - 50.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } /* гроза: из-под сплошного слоя башен не видно */
-  vec2 ks = cloudPick(cell); int k = int(ks.x); float S = ks.y, yaw = chash(cell * 2.3 + 1.9).y * 6.2832;
+  vec4 cyc = cloudCycle(cell); vLife = cyc.y; vSeed = fract(cyc.x * 0.618 + cell.x * 0.37 + cell.y * 0.71);
+  vec2 ks = cloudPick(cell); int k = int(ks.x); float S = ks.y * (0.86 + 0.14 * smoothstep(0.0, 0.3, cyc.z)), yaw = chash(cell * 2.3 + 1.9 + cyc.x).y * 6.2832; /* растёт, пока появляется */
   vec4 CR = uCR[k]; vAt = floor(ks.x / 4.0); float q = ks.x - vAt * 4.0; vBl = uCK[k].z;
   float cy = cos(yaw), sy = sin(yaw); vec3 ax = vec3(cy, 0.0, sy), az = vec3(-sy, 0.0, cy);
   vec3 base = vec3(c.x, uCBase, c.y), ctr = base + (ax * CR.x + vec3(0.0, CR.y, 0.0) + az * CR.z) * S; float R = CR.w * S;
@@ -126,8 +134,8 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(wq, 1.0);
 }`,
     fragmentShader: `
-uniform sampler2D tA0, tB0, tA1, tB1, tA2, tB2; uniform vec3 uSun, uAmb; uniform float uOvc, uDeck;
-varying vec2 vU0, vU1, vU2, vU3, vG0, vG1, vF, vQ; varying vec3 vRt, vUp, vV, vSunL, vAT, vAL, vSunC; varying float vR, vAt, vBl, vFade, vWY;
+uniform sampler2D tA0, tB0, tA1, tB1, tA2, tB2, tNoise; uniform vec3 uSun, uAmb; uniform float uOvc, uDeck;
+varying vec2 vU0, vU1, vU2, vU3, vG0, vG1, vF, vQ; varying vec3 vRt, vUp, vV, vSunL, vAT, vAL, vSunC; varying float vR, vAt, vBl, vFade, vWY, vLife, vSeed;
 vec2 at(vec2 g, vec2 uv) { vec2 f = (g + vec2(uv.x, 1.0 - uv.y)) / 8.0; return (vQ + clamp(f, g / 8.0 + 0.001, (g + 1.0) / 8.0 - 0.001)) * 0.5; }
 vec4 SA(vec2 u) { if (vAt < 0.5) return texture2D(tA0, u); if (vAt < 1.5) return texture2D(tA1, u); return texture2D(tA2, u); }
 vec4 SB(vec2 u) { if (vAt < 0.5) return texture2D(tB0, u); if (vAt < 1.5) return texture2D(tB1, u); return texture2D(tB2, u); }
@@ -137,7 +145,11 @@ void main() {
   vec2 F = smoothstep(0.5 - vBl, 0.5 + vBl, vF);
   float w0 = (1.0 - F.x) * (1.0 - F.y), w1 = F.x * (1.0 - F.y), w2 = (1.0 - F.x) * F.y, w3 = F.x * F.y;
   vec4 A = SA(a0) * w0 + SA(a1) * w1 + SA(a2) * w2 + SA(a3) * w3;
-  float al = A.a * vFade; if (al < 0.004) discard;
+  float al = A.a * vFade;
+  /* появление и растворение: неравномерно - сначала тонкие края и клочья (толщина по лучу A.b), с рваными просветами по шуму */
+  if (vLife < 0.999) { float e = 1.0 - vLife, nz = texture2D(tNoise, vU0 * 2.3 + vSeed * 7.0).r * 0.6 + texture2D(tNoise, vU0 * 6.1 + vSeed * 3.0).g * 0.4;
+    al *= smoothstep(e - 0.18, e + 0.06, clamp(A.b / max(A.a, 0.05) * 1.6, 0.0, 1.0) * 0.6 + nz * 0.55); }
+  if (al < 0.004) discard;
   vec4 B = SB(a0) * w0 + SB(a1) * w1 + SB(a2) * w2 + SB(a3) * w3;
   float ia = 1.0 / max(A.a, 1e-3);
   vec2 nxy = clamp(A.rg * ia, 0.0, 1.0) * 2.0 - 1.0; vec3 n = vRt * nxy.x + vUp * nxy.y + vV * sqrt(max(0.0, 1.0 - dot(nxy, nxy)));
@@ -161,7 +173,7 @@ void main() {
   #include <encodings_fragment>
 }` });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 200; mesh.visible = false;
-  function update(cam) { U.uGC.value.set(Math.floor(cam.position.x / 2500), Math.floor(cam.position.z / 2500)); }
+  function update(cam) { const W = U.uCWind.value, t = U.uCT.value; U.uGC.value.set(Math.floor((cam.position.x - W.x * t) / 2500), Math.floor((cam.position.z - W.y * t) / 2500)); } // клетки - в осях поля, снесённого ветром
   // атласы: [[tA, tB] × 3] в порядке CLOUD_ATLASES
   function setAtlases(t) { t.forEach(([a, b], i) => { U['tA' + i].value = a; U['tB' + i].value = b; }); mesh.visible = true; }
   return { mesh, update, setAtlases, uniforms: U };

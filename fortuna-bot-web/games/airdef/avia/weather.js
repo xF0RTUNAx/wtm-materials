@@ -3,7 +3,7 @@
 // вспышка подсвечивает низ слоя, облака и всё освещение). Включается погодой «Гроза» (atmo.js: uOvc > 0). Свет и даль - atmo.js.
 /* global THREE */
 import { ATMO_GLSL } from './atmo.js?v=20261201r3';
-import { CLOUD_GLSL } from './clouds.js?v=20261201c2';
+import { CLOUD_GLSL } from './clouds.js?v=20261201l1';
 
 const DECK_TH = 700; // толщина слоя, м: внутри - мгла
 
@@ -137,7 +137,7 @@ void main() { vec3 P = mix(aA, aB, aT), d = aB - aA; vec3 side = normalize(cross
   function update(cam, dt) {
     const want = U.uOvc.value > 0; if (want !== on) { on = want; group.visible = on; U.uRain.value = on ? 1 : 0; if (!on) { U.uFlash.value = 0; } }
     if (!on) return;
-    t += dt; U.uT.value = t; SU.uGC.value.set(Math.floor(cam.position.x / 2500), Math.floor(cam.position.z / 2500));
+    t += dt; U.uT.value = t; SU.uGC.value.set(Math.floor((cam.position.x - U.uCWind.value.x * U.uCT.value) / 2500), Math.floor((cam.position.z - U.uCWind.value.y * U.uCT.value) / 2500));
     U.uCamV.value.copy(cam.position).sub(camPrev).divideScalar(Math.max(dt, 1e-3)); if (U.uCamV.value.length() > 2000) U.uCamV.value.set(0, 0, 0); camPrev.copy(cam.position);
     deck.position.set(Math.round(cam.position.x / 2000) * 2000, U.uDeck.value, Math.round(cam.position.z / 2000) * 2000);
     const under = cam.position.y < U.uDeck.value; deck.renderOrder = under ? 150 : 250; deck.material.depthWrite = true; // слой почти непрозрачен: пишет глубину - башни облаков над ним закрыты снизу, под ним - сверху

@@ -5,11 +5,11 @@
 import { worldTextures, createTerrain, heightFn, setDetail, setWaves } from './terrain.js?v=20261201w1';
 import { ktxInit, ktxLoad } from '../ktx.js?v=20261130a';
 import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261201r3';
-import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201c2';
+import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201l1';
 import { createForest } from './forest.js?v=20261201w1';
 import { createAirbase } from './airbase.js?v=20261201k2';
 import { createPlane } from './plane.js?v=20261201b5';
-import { createWeather } from './weather.js?v=20261201w2';
+import { createWeather } from './weather.js?v=20261201l1';
 import { createCombat } from './combat.js?v=20261201b5';
 import { GTILES_S } from '../ground-tiles-scan.js?v=20261130a';
 import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261130a';
@@ -78,7 +78,7 @@ if (num('det', 1) > 0) {
 }
 const H = heightFn(W, hU16);
 // облака (clouds.js): наши запечённые импосторы (атласы cl_*; телефон - '_lo'), поле общее с землёй (тени); ?clouds=0 - без облаков и теней
-const clouds = CLOUDS ? createClouds(AU) : null;
+const clouds = CLOUDS ? createClouds(AU, { tNoise: T.tNoise }) : null;
 if (clouds) {
   scene.add(clouds.mesh); ktxInit(renderer); const sfx = TOUCH ? '_lo' : '';
   Promise.all(CLOUD_ATLASES.map((a) => Promise.all([ktxLoad(`${a}_a${sfx}`), ktxLoad(`${a}_b${sfx}`)]))).then((t) => {
@@ -196,6 +196,7 @@ function frame(now) {
     pos.y = Math.max(pos.y, Math.max(H(pos.x, pos.z), 0) + 4);
   }
   if (!(flying && plane)) { camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); } tR = performance.now();
+  AU.uCT.value = now / 1000 + num('ct', 0); // время поля облаков (жизнь и снос ветром); ?ct=секунды - сдвиг для проверки
   sky.position.copy(pos); sky.material.uniforms.uCamY.value = pos.y; terr.update(camera, now / 1000); if (forest) forest.update(camera); if (clouds) clouds.update(camera); for (const ab of airbases) ab.update(camera); weather.update(camera, dt);
   renderer.state.buffers.stencil.setMask(0xff); // кольца земли пишут в трафарет свой бит: без полной маски очистка перед кадром снимает только последний бит - следующий кадр земли не видно
   renderer.render(scene, camera);
