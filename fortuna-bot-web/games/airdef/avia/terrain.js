@@ -230,7 +230,8 @@ void main() {
   vec2 p = vP.xz;
   // под водой (глубже 3 м) землю закрывает вода, а дно на мелководье она рисует сама: здесь - сразу простой цвет, без деталей
   // (вода с отбросом по кромке не даёт видеокарте iPhone отбросить закрытое дно заранее - иначе море считалось дважды)
-  if (textureLod(tW, wuv(p), 0.0).r - hAt(p) > 3.0) { /* по точной высоте, как вода решает «суша/вода» (сглаженная высота дальних колец у берега ниже - давала тёмные треугольники) */ vec2 sq0 = (p + uHalf) / (2.0 * uHalf); sq0 = 1.0 - abs(mod(sq0, 2.0) - 1.0); vec3 vv = normalize(uCam - vP); float frd = 0.02 + 0.98 * pow(1.0 - max(vv.y, 0.0), 5.0); vec3 ltd = vSunC * max(uSun.y, 0.0) + uAmb; vec3 dc = mix(uSat > 0.5 ? pow(textureLod(tSat, sq0, 2.0).rgb, vec3(2.2)) * ltd * 0.85 : (vec3(0.011, 0.09, 0.068) + vec3(0.002, 0.004, 0.006)) * ltd, mix(uSkyH, uSkyZ, 0.35), frd); /* как вода: со снимка */ gl_FragColor = vec4(dc * vAT + vAL, 1.0); return; } /* щель у кромки воды на дальних кольцах (сетка воды там не дотягивает): как сама вода издали - толща + отражение неба по углу */ /* глубже 3 м - цвет глубокой воды (там, где край воды вдали не закрыл пиксель) */
+  vec2 sqL = (p + uHalf) / (2.0 * uHalf); sqL = 1.0 - abs(mod(sqL, 2.0) - 1.0); bool landMask = uSat > 0.5 && textureLod(tSat, sqL, 0.0).a < 0.4875; /* береговая карта: здесь суша - не «глубина», даже если рельеф ниже воды */
+  if (!landMask && textureLod(tW, wuv(p), 0.0).r - hAt(p) > 3.0) { /* по точной высоте, как вода решает «суша/вода» (сглаженная высота дальних колец у берега ниже - давала тёмные треугольники) */ vec2 sq0 = (p + uHalf) / (2.0 * uHalf); sq0 = 1.0 - abs(mod(sq0, 2.0) - 1.0); vec3 vv = normalize(uCam - vP); float frd = 0.02 + 0.98 * pow(1.0 - max(vv.y, 0.0), 5.0); vec3 ltd = vSunC * max(uSun.y, 0.0) + uAmb; vec3 dc = mix(uSat > 0.5 ? pow(textureLod(tSat, sq0, 2.0).rgb, vec3(2.2)) * ltd * 0.85 : (vec3(0.011, 0.09, 0.068) + vec3(0.002, 0.004, 0.006)) * ltd, mix(uSkyH, uSkyZ, 0.35), max(frd, 0.09)); /* отражение не меньше, чем у воды с волнами - щель у кромки не темнее воды */ /* как вода: со снимка */ gl_FragColor = vec4(dc * vAT + vAL, 1.0); return; } /* щель у кромки воды на дальних кольцах (сетка воды там не дотягивает): как сама вода издали - толща + отражение неба по углу */ /* глубже 3 м - цвет глубокой воды (там, где край воды вдали не закрыл пиксель) */
   vec2 tn = texture(tNrm, wuv(p)).rg * 2.0 - 1.0; vec3 nrm = vec3(tn.x, sqrt(max(0.0, 1.0 - dot(tn, tn))), tn.y);
   vec2 gx = dFdx(p), gy = dFdy(p); // производные - до любых ветвлений
   // вдали (клетка карты меньше ~1,5 пикселя) - цвет из карты дальнего цвета с уменьшенными копиями: без ряби границ; вблизи - 4 клетки классов
@@ -279,10 +280,11 @@ void main() {
     float pn = n11 * 0.65 + B.g * 0.35; pud = uWet * smoothstep(0.72, 0.78, pn + (nrm.y - 0.99) * 8.0 - B.b * 0.15) * step(0.5, c) * (1.0 - step(3.5, c) * step(c, 4.5) * 0.7) * (1.0 - kFar);
     col *= 1.0 - 0.45 * pud; nrm = normalize(mix(nrm, vec3(0.0, 1.0, 0.0), pud)); vv = normalize(uCam - vP);
   }
-  { float wsh = uSat * smoothstep(-6.0, 6.0, sdw); if (wsh > 0.001) { nrm = normalize(mix(nrm, vec3(0.0, 1.0, 0.0), wsh)); pud = max(pud, wsh); vv = normalize(uCam - vP); } } /* по береговой карте здесь вода, а рельеф чуть выше уровня - выглядит как вода (цвет снимка + отражение неба) */
+  float wsh = uSat * smoothstep(-6.0, 6.0, sdw); if (wsh > 0.001) { nrm = normalize(mix(nrm, vec3(0.0, 1.0, 0.0), wsh)); vv = normalize(uCam - vP); } /* по береговой карте здесь вода, а рельеф чуть выше уровня - выглядит как вода (цвет снимка + отражение неба) */
   float dif = max(dot(nrm, uSun), 0.0), sky = 0.6 + 0.4 * nrm.y; // свет неба: склон видит меньше неба
   vec3 lit = col * (vSunC * dif + uAmb * sky);
   if (pud > 0.001) { float fr = 0.02 + 0.98 * pow(1.0 - max(dot(vv, vec3(0.0, 1.0, 0.0)), 0.0), 5.0); lit += mix(uSkyH, uSkyZ, 0.3) * fr * pud * 0.7 + vec3(uFlash) * fr * pud * 0.5; } /* лужа: отражение неба по углу взгляда, вспышка молнии */ // солнце на высоте точки: на закате вершины в зареве, долины в тени красноты
+  if (wsh > 0.001) { float frw = max(0.09, 0.02 + 0.98 * pow(1.0 - max(vv.y, 0.0), 5.0)); vec3 ltw = vSunC * max(uSun.y, 0.0) + uAmb; lit = mix(lit, mix(col * ltw * 0.85, mix(uSkyH, uSkyZ, 0.35), frw), wsh); } /* по береговой карте - вода: как поверхность воды (цвет снимка + отражение неба) */
   gl_FragColor = vec4(lit * vAT + vAL, 1.0); // даль - по вершинам (atmoVert)
   #include <tonemapping_fragment>
   #include <encodings_fragment>
@@ -323,7 +325,7 @@ void main() {
   if (uSat > 0.5) body = pow(sw.rgb, vec3(2.2)) * lt * 0.85; /* реальная местность: цвет воды - со снимка (Берр, солёные пруды Камарга, бирюза Сент-Круа), сверху - отражение неба и блики */
   vec3 col = mix(body, sky, fr) + sunC * sp;
   // пена у берега (до ~1,5 м глубины, у моря - шире), рвётся по ряби
-  float fm = (1.0 - smoothstep(0.1, mix(0.8, 1.6, sea), wet)) * smoothstep(0.45, 0.75, texture(tWN, p / 6.0 + vec2(0.03, 0.05) * uTime).b * 0.6 + nw.x * 0.4 + 0.3);
+  float fm = (uSat > 0.5 ? (1.0 - smoothstep(0.0, mix(2.5, 5.0, sea), (sw.a - 0.5) * 240.0)) * 0.6 : 1.0 - smoothstep(0.1, mix(0.8, 1.6, sea), wet)) /* пена - по береговой карте: ровной полосой вдоль кромки */ * smoothstep(0.45, 0.75, texture(tWN, p / 6.0 + vec2(0.03, 0.05) * uTime).b * 0.6 + nw.x * 0.4 + 0.3);
   col = mix(col, vec3(0.75, 0.78, 0.8) * lt, fm * 0.85);
   gl_FragColor = vec4(col * vAT + vAL, 1.0);
   #include <tonemapping_fragment>
