@@ -2,9 +2,10 @@
 // ПК: мышь - обзор (зажать), WASD - полёт, R/F - вверх/вниз, Shift - быстрее, колесо - скорость. Телефон: облёт сам, касание с протяжкой - обзор.
 // Параметры: ?auto=1 облёт, ?pr=1.5 плотность пикселей, ?aa=0 без MSAA, ?lv=9 колец, ?G=64 клеток, ?s0=16 шаг, ?spd=250 м/с.
 /* global THREE */
-import { worldTextures, createTerrain, heightFn, setDetail } from './terrain.js?v=20261130s25';
+import { worldTextures, createTerrain, heightFn, setDetail } from './terrain.js?v=20261130s30';
 import { ktxInit, ktxLoad } from '../ktx.js?v=20261130a';
-import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261130s25';
+import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261130s26';
+import { createForest } from './forest.js?v=20261130s28';
 import { GTILES_S } from '../ground-tiles-scan.js?v=20261130a';
 import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261130a';
 
@@ -71,6 +72,15 @@ if (num('det', 1) > 0) {
     .catch((e) => console.warn('детальные текстуры не загрузились:', e.message));
 }
 const H = heightFn(W, hU16);
+// лес (forest.js): атлас наших деревьев (8 пород × 36 видов); телефон - '_lo'; ?forest=0 - без него
+let forest = null;
+if (num('forest', 1) > 0) {
+  ktxInit(renderer); const sfx = TOUCH ? '_lo' : '';
+  Promise.all([ktxLoad(`tr_city2_a${sfx}`), ktxLoad(`tr_city2_n${sfx}`)]).then(([tA, tN]) => {
+    for (const t of [tA, tN]) { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; }
+    forest = createForest(terr.uniforms, tA, tN); scene.add(forest.group);
+  }).catch((e) => console.warn('лес не загрузился:', e.message));
+}
 
 // облёт: замкнутый маршрут по самым разным местам карты (аэродромы, озёра, горы, плотина, плато, острова, дельта)
 const A = W.airs, way = [[A[0].x, A[0].z], [-40000, -24000], [-8000, -38000], [6000, -30000], [16000, -6000], [0, 8000], [24000, 6000], [42000, 4000], [A[1].x, A[1].z], [28000, -46000],
@@ -81,6 +91,7 @@ let auto = Q.has('auto') ? Q.get('auto') !== '0' : TOUCH, waterOn = num('water',
 for (const m of terr.water) m.visible = waterOn;
 const pos = new THREE.Vector3(A[0].x - 3000, 0, A[0].z + 2000); pos.y = H(pos.x, pos.z) + 600;
 let yaw = -0.9, pitch = -0.12, autoS = 0, autoY = pos.y, lookYaw = 0, lookPitch = 0;
+if (Q.has('view')) { const [x, y, z, yw, pt] = Q.get('view').split(',').map(Number); pos.set(x, H(x, z) + y, z); yaw = yw; pitch = pt; auto = false; } // ?view=x,высота над землёй,z,курс,тангаж - неподвижная камера для замера
 document.getElementById('bAuto').onclick = () => { auto = !auto; lookYaw = lookPitch = 0; };
 document.getElementById('bWater').onclick = () => { waterOn = !waterOn; for (const m of terr.water) m.visible = waterOn; };
 
@@ -98,7 +109,7 @@ const ft = []; let last = performance.now(), frames = 0, hudT = 0;
 const stats = () => { const now = performance.now(), a = ft.filter((f) => f.t > now - 5000).map((f) => f.d).sort((x, y) => x - y); if (!a.length) return null;
   const q = (p) => a[Math.min(a.length - 1, Math.floor(a.length * p))]; return { med: +(1000 / q(0.5)).toFixed(1), p5: +(1000 / q(0.95)).toFixed(1), min: +(1000 / a[a.length - 1]).toFixed(1), n: a.length }; };
 window.__fps = stats;
-window.__stand = { W, renderer, camera, terr, H, AU, atmo: (k) => { atmoKey = k; applyAtmo(); }, get pos() { return pos; }, setAuto: (v) => { auto = v; }, view: (x, y, z, yw, pt) => { auto = false; pos.set(x, y, z); yaw = yw; pitch = pt; }, info: () => ({ load: Math.round(tLoad), build: Math.round(tBuild), ...renderer.info.render, mem: renderer.info.memory }) };
+window.__stand = { W, renderer, camera, terr, H, AU, get forest() { return forest; }, atmo: (k) => { atmoKey = k; applyAtmo(); }, get pos() { return pos; }, setAuto: (v) => { auto = v; }, view: (x, y, z, yw, pt) => { auto = false; pos.set(x, y, z); yaw = yw; pitch = pt; }, info: () => ({ load: Math.round(tLoad), build: Math.round(tBuild), ...renderer.info.render, mem: renderer.info.memory }) };
 
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), tmp = new THREE.Vector3(), tan = new THREE.Vector3();
 let tBuild = 0;
@@ -119,7 +130,7 @@ function frame(now) {
     pos.y = Math.max(pos.y, Math.max(H(pos.x, pos.z), 0) + 4);
   }
   camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld();
-  sky.position.copy(pos); sky.material.uniforms.uCamY.value = pos.y; terr.update(camera, now / 1000);
+  sky.position.copy(pos); sky.material.uniforms.uCamY.value = pos.y; terr.update(camera, now / 1000); if (forest) forest.update(camera);
   renderer.render(scene, camera);
   if (!tBuild) tBuild = performance.now() - tT;
   if (now - hudT > 400) {
