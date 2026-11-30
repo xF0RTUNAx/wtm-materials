@@ -14,7 +14,7 @@ const TYPE = { glb: 'model/gltf-binary', ktx2: 'image/ktx2', json: 'application/
 function list(dir = 'models', out = []) {
   for (const e of Deno.readDirSync(new URL(dir + '/', ROOT))) {
     const p = `${dir}/${e.name}`;
-    if (e.isDirectory) list(p, out); else if (/\.(glb|ktx2)$/.test(e.name) || p === 'models/ktx/index.json') out.push(p);
+    if (e.isDirectory) list(p, out); else if (/\.(glb|ktx2)$/.test(e.name) || /^models\/[^/]+\.anim\.json$/.test(p) || p === 'models/ktx/index.json') out.push(p);
   }
   return out;
 }

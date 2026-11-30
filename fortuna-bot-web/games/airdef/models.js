@@ -1140,6 +1140,9 @@ export function setModelBase(base, onReady = null) { BASE = base; READY = onRead
 // модели «Мульти-волны» и прочие lazy: начать загрузку / копия загруженной (или null)
 export function wantModel(name) { if (META[name] && BASE) start(name); }
 export const anyModel = (name) => (LOADED[name] ? LOADED[name].clone() : null);
+// таблица движения частей модели (шасси с клипом уборки, tools/airdef-models/gear-anim.js): models/<имя>.anim.json той же версии, что glb; только у моделей с anim: true в паспорте, иначе null
+const ANIM = new Map();
+export const modelAnim = (name) => (!(META[name] || {}).anim ? Promise.resolve(null) : ANIM.get(name) || ANIM.set(name, cachedFetch(`${BASE}models/${name}.anim.json?v=${glbVer(name)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)).get(name));
 export const modelLoaded = (name) => !!LOADED[name]; // без копии: ангар проверяет каждый кадр
 export const modelFailed = (name) => FAILED.has(name);
 export const weaponFailed = (key) => FAILED.has(WMODEL[key]);

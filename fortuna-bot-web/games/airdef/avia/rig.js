@@ -1,0 +1,84 @@
+// «Авиа бой»: подвижные части самолёта.
+// 1. Шасси по клипу уборки сборщика: models/<ключ>_gear.anim.json (tools/airdef-models/gear-anim.js) - для каждой части стоек и створок
+//    сдвиг и поворот относительно позы в файле, n кадров по клипу (0 - выпущено, 1 - убрано). Игра прокручивает клип вперёд и назад
+//    за его настоящее время. Нет таблицы (старые стойки одним мешем) - стойки просто прячутся на середине хода.
+// 2. Рули и механизация по паспорту модели (models.js META): pivots - начало части на оси петли и ось (как у крыла B-1B),
+//    surf: { <часть>: [вид, плюс°, минус°] }. Положительный угол поворота вокруг оси паспорта: у горизонтальных поверхностей
+//    (элерон, флаперон, закрылок, носок, половина стабилизатора) - задняя (у носка - передняя) кромка вниз, у руля направления -
+//    задняя кромка влево (по взгляду лётчика), у тормозного щитка - открыт. плюс / минус - предел в эту и обратную сторону, градусы.
+//    Виды: ail - элерон, flaperon - флаперон (крен + взлёт / посадка), flap - закрылок, slat - носок крыла (по углу атаки),
+//    stab - цельноповоротная половина стабилизатора (тангаж + дифференциально крен), rud - руль направления, brake - тормозной щиток.
+//    Сторона (левая / правая) - по знаку x оси петли (правое крыло - x > 0).
+/* global THREE */
+import { modelAnim } from '../models.js?v=20261130a';
+
+const D2R = Math.PI / 180, c01 = (x) => Math.max(0, Math.min(1, x)), c11 = (x) => Math.max(-1, Math.min(1, x));
+// скорость хода: рули - гидроприводы ~60°/с, механизация ~15°/с, щиток ~30°/с
+const RATE = { ail: 60, flaperon: 60, stab: 50, rud: 60, flap: 15, slat: 20, brake: 30 };
+
+// gear - объект стоек (уже добавлен к модели в 0,0,0, позу ещё не меняли), key - ключ его модели
+export function gearRig(gear, key) {
+  const st = { k: 0, want: 0, dur: 6, parts: null, ready: false };
+  if (!gear) return { set() {}, step() {}, get k() { return st.k; }, get down() { return st.k < 0.05; }, get up() { return st.k > 0.999; }, get dur() { return st.dur; } };
+  gear.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(gear), ctr = box.getCenter(new THREE.Vector3());
+  modelAnim(key).then((A) => {
+    if (!A || !A.parts) return;
+    const a = ctr.clone().sub(new THREE.Vector3((A.bb[0][0] + A.bb[1][0]) / 2, (A.bb[0][1] + A.bb[1][1]) / 2, (A.bb[0][2] + A.bb[1][2]) / 2)); // сдвиг осей исходника к осям игры (prepare.js центрует)
+    const L = []; for (const [n, S] of Object.entries(A.parts)) { const o = gear.getObjectByName(n); if (o) L.push({ o, S }); }
+    if (!L.length) return;
+    st.parts = L; st.a = a; st.n = A.n; st.dur = A.dur || 6; st.ready = true; pose();
+  });
+  const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), ra = new THREE.Vector3();
+  function pose() {
+    if (!st.ready) { gear.visible = st.k < 0.5; return; }
+    gear.visible = true; // створки ниш - в том же файле: убранное шасси закрыто ими, не прячем
+    const f = st.k * (st.n - 1), i = Math.min(st.n - 2, Math.floor(f)), u = f - i;
+    for (const { o, S } of st.parts) {
+      const p = S[i], r = S[i + 1];
+      q0.set(p[3], p[4], p[5], p[6]); q1.set(r[3], r[4], r[5], r[6]); q0.slerp(q1, u);
+      ra.copy(st.a).applyQuaternion(q0); // часть: x' = R(x - a) + t + a (поворот и сдвиг из таблицы - в осях исходника)
+      o.position.set(p[0] + (r[0] - p[0]) * u + st.a.x - ra.x, p[1] + (r[1] - p[1]) * u + st.a.y - ra.y, p[2] + (r[2] - p[2]) * u + st.a.z - ra.z);
+      o.quaternion.copy(q0);
+    }
+  }
+  return {
+    set(down, instant = false) { st.want = down ? 0 : 1; if (instant) { st.k = st.want; pose(); } },
+    step(dt) { if (st.k === st.want) return; const d = dt / st.dur; st.k = st.want > st.k ? Math.min(st.want, st.k + d) : Math.max(st.want, st.k - d); pose(); },
+    get k() { return st.k; }, get down() { return st.k < 0.05; }, get up() { return st.k > 0.999; }, get dur() { return st.dur; }, get anim() { return st.ready; },
+  };
+}
+
+// model - модель самолёта (planeModel(...).obj), meta - паспорт (planeMeta(name))
+export function surfRig(model, meta) {
+  const L = [], SF = (meta && meta.surf) || {}, PV = (meta && meta.pivots) || {};
+  for (const [n, d] of Object.entries(SF)) {
+    const o = model.getObjectByName(n), h = PV[n]; if (!o || !h || !RATE[d[0]]) continue;
+    L.push({ o, kind: d[0], plus: d[1] * D2R, minus: (d[2] ?? d[1]) * D2R, side: Math.sign(h[0][0]) || 1, ax: new THREE.Vector3(...h[1]).normalize(), a: 0, rate: RATE[d[0]] * D2R });
+  }
+  let flapK = 0, slatK = 0, brakeK = 0;
+  // c: { roll, pitch, yaw - -1…1 (крен вправо, нос вверх, нос вправо), kmh, aoaK - доля предельного угла атаки 0…1, gear - шасси выпущено, brake }
+  function step(dt, c) {
+    if (!L.length) return;
+    const fl = c.gear ? c01((480 - c.kmh) / 180) : 0; // взлёт / посадка: полностью до ~300 км/ч, убраны к 480
+    flapK += (fl - flapK) * Math.min(1, dt * 1.5);
+    const sl = Math.max(flapK * 0.8, c01((c.aoaK - 0.2) / 0.6)); slatK += (sl - slatK) * Math.min(1, dt * 3); // носки - и по углу атаки в манёвре
+    brakeK += ((c.brake ? 1 : 0) - brakeK) * Math.min(1, dt * 3);
+    for (const s of L) {
+      let d;
+      switch (s.kind) {
+        case 'ail': d = -s.side * c.roll; break;
+        case 'flaperon': d = c11(-s.side * c.roll * 0.7 + flapK); break;
+        case 'flap': d = flapK; break;
+        case 'slat': d = slatK; break;
+        case 'stab': d = c11(-c.pitch - s.side * c.roll * 0.35); break;
+        case 'rud': d = -c.yaw; break;
+        case 'brake': d = brakeK; break;
+        default: d = 0;
+      }
+      const want = d >= 0 ? d * s.plus : d * s.minus, m = s.rate * dt;
+      s.a += Math.max(-m, Math.min(m, want - s.a));
+      s.o.quaternion.setFromAxisAngle(s.ax, s.a);
+    }
+  }
+  return { step, get count() { return L.length; } };
+}

@@ -9,6 +9,7 @@ import { deckSun } from './atmo.js?v=20261201r3';
 import { cloudShadowJS } from './clouds.js?v=20261201o3';
 import { createFlames, sceneLight } from './flame.js?v=20261201p5';
 import { makeCraft, pilotStep, fwdOf, clamp } from '../../drone/sim/core.js?v=20261130a';
+import { gearRig, surfRig } from './rig.js?v=20261201g1';
 
 const G = 9.81, KMH = 3.6;
 
@@ -24,18 +25,19 @@ export function createPlane(name, scene, AU, start, ground) {
   let gT = 0, flames = null; const gP = [0, 1, 2, 3, 4, 5].map(() => Math.random() * 6.28);
   let model = null, gear = null, gearY = 2, gearDown = true, onGround = true, ab = false, brake = false, crashT = 0, msg = '';
   const vStall = () => craft.fm.vStall(craft), vRot = () => vStall() * 1.12;
-  let api = null;
+  let api = null, gr = gearRig(null), sr = null; // шасси по клипу уборки и рули с механизацией (rig.js)
   function crash(m) { if (crashT > 0) return; crashT = 3; msg = m; craft.speed = 0; } // сбит в бою (combat.js) - через 3 с заново на полосе
   function reset() {
     craft.pos.set(start.x, 0, start.z); craft.pos.y = ground(start.x, start.z) + gearY;
     craft.yaw = -start.hdg * Math.PI / 180; craft.pitch = 0; craft.roll = 0; craft.speed = 0; craft.thr = 0; craft.wp = craft.wr = craft.wz = 0; craft.q = null;
-    onGround = true; gearDown = true; ab = false; crashT = 0; msg = '';
+    onGround = true; gearDown = true; ab = false; crashT = 0; msg = ''; gr.set(true, true);
     if (api && api.onReset) api.onReset();
   }
   function build() {
     const pm = planeModel(meta.side || 'east', meta.cls || 'fighter', name); if (!pm) return false;
     model = pm.obj; ship.add(model); api.model = model; api.stations = pm.stations || []; flames = createFlames(model, pm.nozzles, pm.nr || 0.45, AU); /* пламя сопел (flame.js) */ // точки подвески (оси модели) - ракеты на пилонах (combat.js)
-    if (modelLoaded(gearKey)) { gear = anyModel(gearKey); gear.position.set(0, 0, 0); model.add(gear); }
+    if (modelLoaded(gearKey)) { gear = anyModel(gearKey); gear.position.set(0, 0, 0); gr = gearRig(gear, gearKey); model.add(gear); } // таблицу клипа rig считает до того, как стойки встали в мир
+    sr = surfRig(model, meta);
     const b = new THREE.Box3().setFromObject(gear || model); gearY = -b.min.y; // ось модели над землёй - по низу колёс
     reset(); return true;
   }
@@ -49,7 +51,7 @@ export function createPlane(name, scene, AU, start, ground) {
     if (crashT > 0) { crashT -= dt; if (crashT <= 0) reset(); return; }
     if (typeof ctl.thr === 'number') craft.thr = clamp(ctl.thr, 0, 1); /* абсолютный РУД (интерфейс игры, avia-ui.js: ступени и ползунок) */ else craft.thr = clamp(craft.thr + ((ctl.thrUp ? 1 : 0) - (ctl.thrDn ? 1 : 0)) * 0.6 * dt, 0, 1);
     if (ctl.ab !== undefined) ab = ctl.ab; craft.ab = ab && craft.thr > 0.95; brake = !!ctl.brake;
-    if (ctl.gear) { gearDown = !gearDown || onGround; }
+    if (ctl.gear) { gearDown = !gearDown || onGround; gr.set(gearDown); }
     const gH = ground(craft.pos.x, craft.pos.z);
     if (onGround) {
       // разбег / пробег: тяга и сопротивление - лётной модели при нулевом тангаже, плюс качение и тормоза; нос - носовой стойкой
@@ -75,11 +77,12 @@ export function createPlane(name, scene, AU, start, ground) {
       const agl = craft.pos.y - gearY - gH;
       if (agl <= 0) {
         const vy = craft.vel.y;
-        if (gearDown && vy > -5 && craft.pitch > -0.12 && craft.pitch < 0.35 && Math.abs(craft.roll) < 0.25) { onGround = true; craft.pos.y = gH + gearY; craft.roll = 0; msg = `касание ${(-vy).toFixed(1)} м/с`; }
-        else { crashT = 2.5; msg = gearDown ? 'жёсткая посадка' : 'посадка без шасси'; craft.speed = 0; }
+        if (gr.down && vy > -5 && craft.pitch > -0.12 && craft.pitch < 0.35 && Math.abs(craft.roll) < 0.25) { onGround = true; craft.pos.y = gH + gearY; craft.roll = 0; msg = `касание ${(-vy).toFixed(1)} м/с`; }
+        else { crashT = 2.5; msg = gr.down ? 'жёсткая посадка' : gearDown ? 'шасси не успело выйти' : 'посадка без шасси'; craft.speed = 0; }
       }
     }
-    if (gear) gear.visible = gearDown;
+    gr.step(dt);
+    if (sr) { const v = Math.max(craft.speed, 1), vs = vStall(); sr.step(dt, { roll: clamp(ctl.rx, -1, 1), pitch: clamp(ctl.ry, -1, 1), yaw: -clamp(ctl.rz || 0, -1, 1), kmh: craft.speed * KMH, aoaK: onGround ? 0 : clamp((craft.n || 1) * (vs / v) * (vs / v), 0, 1), gear: gearDown, brake }); } // угол атаки - доля предельного: перегрузка × (сваливание / скорость)²
     ship.position.copy(craft.pos); ship.rotation.set(craft.pitch, craft.yaw, craft.roll);
     if (flames) flames.update(dt, crashT > 0 ? 0 : craft.thr, crashT <= 0 && craft.ab, sceneLight(AU));
   }
@@ -92,7 +95,7 @@ export function createPlane(name, scene, AU, start, ground) {
     camPos.y = Math.max(camPos.y, ground(camPos.x, camPos.z) + 1.5);
     camAt.copy(craft.pos).addScaledVector(Fw, 12); cam.position.copy(camPos); cam.lookAt(camAt); cam.updateMatrixWorld();
   }
-  const info = () => ({ v: craft.speed * KMH, h: craft.pos.y - gearY, agl: craft.pos.y - gearY - ground(craft.pos.x, craft.pos.z), thr: craft.thr, ab: craft.ab, gear: gearDown, ground: onGround,
+  const info = () => ({ v: craft.speed * KMH, h: craft.pos.y - gearY, agl: craft.pos.y - gearY - ground(craft.pos.x, craft.pos.z), thr: craft.thr, ab: craft.ab, gear: gearDown, gearK: gr.k, ground: onGround,
     vs: vStall() * KMH, n: craft.n, msg, crash: crashT > 0, ready: !!model });
   // проверка посадки: в воздухе над полосой на высоте agl, скорость (км/ч), тангаж (рад), шасси выпущено
   function testAir(agl, kmh, pitch) { reset(); onGround = false; craft.pos.y += agl; craft.speed = kmh / KMH; craft.pitch = pitch; craft.q = null; craft.thr = 0.3; }

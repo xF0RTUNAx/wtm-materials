@@ -8,6 +8,8 @@
 import { readGlb, flatten, components, bbox, accessor } from './glb.js';
 import { render, writePpm } from './raster.js';
 import { MeshoptSimplifier } from 'npm:meshoptimizer@0.21.0';
+// шасси с клипом уборки (gear-anim.js): части - по подвижным узлам из games/airdef/models/<ключ>.anim.json, меш - к самому глубокому из них в своём пути; остальное - корпус
+const gearGroups = (key) => { let P = null; return (c) => { if (!P) { try { P = new Set(Object.keys(JSON.parse(Deno.readTextFileSync(new URL(`../../games/airdef/models/${key}.anim.json`, import.meta.url))).parts)); } catch (_) { P = new Set(); } } const s = (c.path || '').split('/'); for (let i = s.length - 1; i >= 0; i--) if (P.has(s[i])) return s[i]; return 'body'; }; };
 
 // исходники моделей — ~/Downloads/Воздушное превосходство/Модели (Mark 2026-10-21: порядок в загрузках); свежескачанные, ещё не
 // разложенные, ищутся прямо в ~/Downloads под тем же именем
