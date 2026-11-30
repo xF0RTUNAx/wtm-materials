@@ -33,7 +33,7 @@ export function createPlane(name, scene, AU, start, ground) {
   }
   function build() {
     const pm = planeModel(meta.side || 'east', meta.cls || 'fighter', name); if (!pm) return false;
-    model = pm.obj; ship.add(model);
+    model = pm.obj; ship.add(model); api.model = model; api.stations = pm.stations || []; // точки подвески (оси модели) - ракеты на пилонах (combat.js)
     if (modelLoaded(gearKey)) { gear = anyModel(gearKey); gear.position.set(0, 0, 0); model.add(gear); }
     const b = new THREE.Box3().setFromObject(gear || model); gearY = -b.min.y; // ось модели над землёй - по низу колёс
     reset(); return true;
