@@ -130,6 +130,7 @@ void main() { vec3 P = mix(aA, aB, aT), d = aB - aA; vec3 side = normalize(cross
   function strike(cam, a0, d0) { // a0, d0 - направление (рад, от +x) и расстояние, м (проверка); иначе случайно
     const a = a0 ?? Math.random() * Math.PI * 2, d = d0 ?? 1500 + Math.random() * 9000, x = cam.position.x + Math.cos(a) * d, z = cam.position.z + Math.sin(a) * d;
     makeBolt(x, z, U.uDeck.value + 100, ground(x, z)); U.uFlashP.value.set(x, 0, z); dist = Math.hypot(x - cam.position.x, z - cam.position.z);
+    if (api.onStrike) api.onStrike(dist); // гром - у хозяина (звук)
     flashT = 0; pulses = [0, 0.07 + Math.random() * 0.05, 0.18 + Math.random() * 0.08, 0.32 + Math.random() * 0.15].slice(0, 2 + Math.floor(Math.random() * 3));
     next = 2.5 + Math.random() * 7;
   }
@@ -156,5 +157,6 @@ void main() { vec3 P = mix(aA, aB, aT), d = aB - aA; vec3 side = normalize(cross
   }
   // болтанка для самолёта: 0…1 (сильнее под слоем и у облаков, в толще слоя - сильнее всего)
   function turbAt(y) { if (!on) return 0; const d = U.uDeck.value; return y < d ? 0.55 + 0.25 * Math.min(1, y / d) : y < d + DECK_TH ? 1 : 0.2; }
-  return { group, update, turbAt, strike };
+  const api = { group, update, turbAt, strike, onStrike: null };
+  return api;
 }

@@ -9,8 +9,9 @@ import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } 
 import { createForest } from './forest.js?v=20261201w1';
 import { createAirbase } from './airbase.js?v=20261201k2';
 import { createPlane } from './plane.js?v=20261201b5';
-import { createWeather } from './weather.js?v=20261201l1';
-import { createCombat } from './combat.js?v=20261201f2';
+import { createWeather } from './weather.js?v=20261201s1';
+import { createCombat } from './combat.js?v=20261201s1';
+import { createSound } from '../sound.js?v=20261130a';
 import { GTILES_S } from '../ground-tiles-scan.js?v=20261130a';
 import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261130a';
 
@@ -88,7 +89,7 @@ if (clouds) {
 }
 // гроза (weather.js): сплошной слой, дождь, молнии - включается погодой «Гроза»
 const inPadAny = (x, z) => W.airs.some((a) => Math.abs(x - a.x) < a.w / 2 && Math.abs(z - a.z) < a.d / 2);
-const weather = createWeather(terr.uniforms, T.tNoise, (x, z) => Math.max(H(x, z), 0), { phone: TOUCH }); scene.add(weather.group);
+const weather = createWeather(terr.uniforms, T.tNoise, (x, z) => Math.max(H(x, z), 0), { phone: TOUCH }); scene.add(weather.group); weather.onStrike = (d) => snd.explosion(d, 1.6, 'thunder'); // гром: раскат с задержкой по расстоянию
 // аэродромы (airbase.js, Свои/Аэродром Авиа боя): восток и запад на выровненных площадках; ?air=0 - без них
 const airbases = []; ktxInit(renderer);
 if (num('air', 1) > 0) for (const a of W.airs) createAirbase(a.side === 'east' ? 'e' : 'w', a, terr.uniforms, { phone: TOUCH, aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()) })
@@ -134,12 +135,15 @@ const stats = () => { const now = performance.now(), a = ft.filter((f) => f.t > 
 window.__fps = stats;
 const GT = num('gt', 0) > 0, GTPX = new Uint8Array(4), gts = []; let tR = 0;
 window.__gt = () => { const a = gts.slice().sort((x, y) => x - y); return a.length ? { med: +a[a.length >> 1].toFixed(2), p90: +a[Math.floor(a.length * 0.9)].toFixed(2), n: a.length } : null; };
-window.__stand = { get combat() { return combat; }, weather, scene, tick: (ms) => frame(ms), get plane() { return plane; }, startPlane, airbases, W, renderer, camera, terr, H, AU, get forest() { return forest; }, atmo: (k) => { atmoKey = k; applyAtmo(); }, get pos() { return pos; }, setAuto: (v) => { auto = v; }, view: (x, y, z, yw, pt) => { auto = false; pos.set(x, y, z); yaw = yw; pitch = pt; }, info: () => ({ load: Math.round(tLoad), build: Math.round(tBuild), ...renderer.info.render, mem: renderer.info.memory }) };
+window.__stand = { get snd() { return snd; }, get combat() { return combat; }, weather, scene, tick: (ms) => frame(ms), get plane() { return plane; }, startPlane, airbases, W, renderer, camera, terr, H, AU, get forest() { return forest; }, atmo: (k) => { atmoKey = k; applyAtmo(); }, get pos() { return pos; }, setAuto: (v) => { auto = v; }, view: (x, y, z, yw, pt) => { auto = false; pos.set(x, y, z); yaw = yw; pitch = pt; }, info: () => ({ load: Math.round(tLoad), build: Math.round(tBuild), ...renderer.info.render, mem: renderer.info.memory }) };
 
 // самолёт (plane.js): ?plane=mig29 (по умолчанию) / f16 / e_su27 …; кнопка «самолёт». Старт - начало северной полосы своего аэродрома, курс 90°.
 // ПК: W/S - нос вверх / вниз, A/D - крен, Q/E - педали, Shift/Ctrl - РУД, Tab - форсаж, B - тормоз, G - шасси, Backspace - заново; мышь - обзор.
 // Телефон: ручка слева (вверх - нос вверх), РУД справа, кнопки форсаж / тормоз / шасси; протяжка по экрану - обзор.
 let plane = null, flying = false, combat = null;
+// звук игры (sound.js: двигатель, объёмные голоса самолётов и ракет - HRTF, взрывы с задержкой по скорости звука, СПО); включается первым касанием
+const snd = createSound(); const sndOn = () => snd.unlock(); addEventListener('pointerdown', sndOn); addEventListener('keydown', sndOn);
+const sndCands = [], SV = new THREE.Vector3(), SF = new THREE.Vector3();
 const planeName = Q.get('plane') || 'mig29';
 function startPlane() {
   if (!plane) {
@@ -148,7 +152,7 @@ function startPlane() {
     const ground = (x, z) => (inPad(x, z) ? Math.max(H(x, z), site.h + 0.15) : Math.max(H(x, z), 0));
     plane = createPlane(planeName, scene, AU, { x: site.x - 1460, z: site.z - 600, hdg: 90 }, ground);
     // бой против ботов (combat.js): ?bots=0 - без боя, ?bots=N - сколько ботов
-    if (num('bots', 2) > 0) combat = createCombat({ scene, camera, AU, plane, name: planeName, ground, world: { R: 96000, CEIL: 18000 }, phone: TOUCH, bots: num('bots', 2) });
+    if (num('bots', 2) > 0) combat = createCombat({ scene, camera, AU, plane, name: planeName, ground, world: { R: 96000, CEIL: 18000 }, phone: TOUCH, bots: num('bots', 2), snd });
   }
   if (combat) combat.setActive(true);
   flying = true; auto = false; lookYaw = lookPitch = 0; document.body.classList.add('fly'); document.getElementById('bPlane').textContent = 'свободно';
@@ -180,8 +184,12 @@ function frame(now) {
     ctl.thrUp = k('ShiftLeft') || k('ShiftRight'); ctl.thrDn = k('ControlLeft') || k('ControlRight'); ctl.brake = k('KeyB') || brkHold; ctl.ab = abOn; ctl.gear = gearReq; gearReq = false; ctl.turb = weather.turbAt(plane.craft.pos.y);
     if (thrTouch !== null) { plane.craft.thr = thrTouch; } thrBar.style.height = `${Math.round(plane.craft.thr * 100)}%`;
     plane.step(dt, ctl); plane.camera(camera, dt, lookYaw, lookPitch); pos.copy(camera.position); if (combat) combat.update(dt);
+    { const c = plane.craft, pi = plane.info(); camera.getWorldDirection(SV); SF.set(-Math.sin(c.yaw) * Math.cos(c.pitch), Math.sin(c.pitch), -Math.cos(c.yaw) * Math.cos(c.pitch));
+      snd.frame(dt, { on: pi.ready && !pi.crash, rpmTarget: c.ab ? 1 : 0.45 + 0.55 * c.thr, ab: c.ab, speed: c.speed, mach: c.speed / 330, sup: c.speed > 340, n: c.n || 1, rear: Math.min(1, Math.max(0, (SF.dot(SV) + 1) / 2)), tprop: false, agl: pi.agl, rain: AU.uOvc.value > 0 ? 1 : 0 });
+      sndCands.length = 0; if (combat) combat.voices(sndCands); snd.spatial(dt, camera, c.vel, sndCands, true); }
     if (!drag) { lookYaw *= 1 - Math.min(1, dt * 2); lookPitch *= 1 - Math.min(1, dt * 2); }
   } else if (auto) {
+    snd.frame(dt, { on: false });
     autoS = (autoS + spd * dt) % pathLen; const u = autoS / pathLen; path.getPointAt(u, tmp); path.getTangentAt(u, tan);
     // высота: на 450 м выше самого высокого места в ближайших 3 км по курсу, плавно
     let hi = H(tmp.x, tmp.z); for (let k = 1; k <= 6; k++) { path.getPointAt((u + k * 500 / pathLen) % 1, fwd); hi = Math.max(hi, H(fwd.x, fwd.z)); }
