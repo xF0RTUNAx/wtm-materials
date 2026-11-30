@@ -7,8 +7,8 @@ import { ktxInit, ktxLoad } from '../ktx.js?v=20261130a';
 import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261201r3';
 import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201w2';
 import { createForest } from './forest.js?v=20261201w1';
-import { createAirbase } from './airbase.js?v=20261201r2';
-import { createPlane } from './plane.js?v=20261201w1';
+import { createAirbase } from './airbase.js?v=20261201k2';
+import { createPlane } from './plane.js?v=20261201k2';
 import { createWeather } from './weather.js?v=20261201w2';
 import { GTILES_S } from '../ground-tiles-scan.js?v=20261130a';
 import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261130a';
@@ -89,7 +89,7 @@ if (clouds) {
 const inPadAny = (x, z) => W.airs.some((a) => Math.abs(x - a.x) < a.w / 2 && Math.abs(z - a.z) < a.d / 2);
 const weather = createWeather(terr.uniforms, T.tNoise, (x, z) => Math.max(H(x, z), 0), { phone: TOUCH }); scene.add(weather.group);
 // аэродромы (airbase.js, Свои/Аэродром Авиа боя): восток и запад на выровненных площадках; ?air=0 - без них
-const airbases = [];
+const airbases = []; ktxInit(renderer);
 if (num('air', 1) > 0) for (const a of W.airs) createAirbase(a.side === 'east' ? 'e' : 'w', a, terr.uniforms, { phone: TOUCH, aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()) })
   .then((ab) => { scene.add(ab.group); airbases.push(ab); console.log('аэродром', a.side, 'LOD0 тр.', Math.round(ab.tris.lod0)); }).catch((e) => console.warn('аэродром не загрузился:', e.message));
 // волны воды: карта нормалей игры (tex/w_normals, three.js MIT)

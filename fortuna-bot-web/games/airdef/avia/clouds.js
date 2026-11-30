@@ -58,6 +58,27 @@ float cloudCol(vec2 p) {
 float cloudShadow(vec3 P, vec3 sun) { float k = (uCBase + min(uCTop, 600.0) * 0.4 - P.y) / max(sun.y, 0.08); if (k < 0.0) return 0.0; return 0.7 * cloudCol(P.xz + sun.xz * k); }
 `;
 
+// то же поле облаков на процессоре (CLOUD_GLSL): тень облаков для целых предметов - здания аэродрома, самолёт (одно число на предмет, не в каждой вершине)
+const fr = (x) => x - Math.floor(x);
+function chashJS(cx, cy) {
+  const p0 = fr(cx * 0.1031), p1 = fr(cy * 0.103), p2 = fr(cx * 0.0973), p3 = fr(cy * 0.1099);
+  const d = p0 * (p3 + 33.33) + p1 * (p2 + 33.33) + p2 * (p0 + 33.33) + p3 * (p1 + 33.33), a = p0 + d, b = p1 + d, c = p2 + d, e = p3 + d;
+  return [fr((a + b) * c), fr((a + c) * e), fr((b + c) * b), fr((c + e) * a)];
+}
+function cloudOfJS(U, cx, cy) {
+  const h = chashJS(cx + 3.7, cy + 3.7); if (h[0] > U.uCov.value) return null;
+  const g = chashJS(cx * 1.31 + 7.1, cy * 1.31 + 7.1), CK = U.uCK.value; let k = 11; for (let i = 11; i >= 0; i--) if (g[0] < CK[i].x) k = i;
+  if (CK[k].x < 0) return null; const sc = 0.8 + 0.4 * g[2];
+  return [(cx + 0.3 + 0.4 * h[1]) * 2500, (cy + 0.3 + 0.4 * h[2]) * 2500, CK[k].y * sc];
+}
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export function cloudShadowJS(U, x, y, z) {
+  const sun = U.uSun.value, k = (U.uCBase.value + Math.min(U.uCTop.value, 600) * 0.4 - y) / Math.max(sun.y, 0.08); if (k < 0) return 0;
+  const px = x + sun.x * k, pz = z + sun.z * k, bx = Math.floor(px / 2500), bz = Math.floor(pz / 2500); let d = 0;
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const c = cloudOfJS(U, bx + i, bz + j); if (c && c[2] > 0) d = Math.max(d, 1 - smooth(0.35, 0.9, Math.hypot(px - c[0], pz - c[1]) / c[2])); }
+  return 0.7 * d;
+}
+
 export function createClouds(U0, { R = 10 } = {}) { // R - клеток от камеры в каждую сторону (25 км)
   const N = R * 2 + 1, cells = [];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) cells.push([i - R, j - R]);

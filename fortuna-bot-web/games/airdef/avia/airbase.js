@@ -6,9 +6,10 @@
 // тени облаков - тем же полем (clouds.js). Подвижные части пока в покое (створки, ворота, антенна).
 /* global THREE */
 import { ATMO_GLSL } from './atmo.js?v=20261201r3';
-import { CLOUD_GLSL } from './clouds.js?v=20261201w2';
+import { CLOUD_GLSL, cloudShadowJS } from './clouds.js?v=20261201w2';
+import { ktxLoadUrl } from '../ktx.js?v=20261130a';
 
-const NEAR = 2600, MID = 9000, LIGHTS = 1600, FAR = 60000;
+const NEAR = 2600, MID = 9000, LIGHTS = 900, DECALS = 1100, FAR = 60000; // арматура огней и декали (прозрачные слои) - только вблизи
 const LIGHT_KEY = { edge: 'l_edge', thr: 'l_thr', end: 'l_end', twy: 'l_twy', app5: 'l_app5', appH: 'l_app', papi: 'papi' };
 
 // glb: json + доступ к массивам и картинкам
@@ -67,7 +68,9 @@ const LIGHT_V = `
 uniform vec3 uCam; varying vec3 vAT, vAL, vSunC, vWP;
 ${ATMO_GLSL}
 ${CLOUD_GLSL}
-void lightV(vec3 wp) { vWP = wp; atmoVert(wp, uCam, vAT, vAL); vSunC = sunAt(wp.y) * (1.0 - cloudShadow(wp, uSun)); }`;
+void lightV(vec3 wp) { vWP = wp; atmoVert(wp, uCam, vAT, vAL); vSunC = sunAt(wp.y) * (1.0 - cloudShadow(wp, uSun)); }
+/* модули: тень облаков - одно число на экземпляр (aSh, считает процессор: clouds.js cloudShadowJS) - не 3×3 клетки поля в каждой вершине */
+void lightI(vec3 wp, float sh) { vWP = wp; atmoVert(wp, uCam, vAT, vAL); vSunC = sunAt(wp.y) * (1.0 - sh); }`;
 const LIGHT_F = `
 uniform vec3 uSun, uAmb, uCam, uSkyZ, uSkyH, uOvcC; uniform float uOvc, uFlash; varying vec3 vAT, vAL, vSunC, vWP;
 vec3 sRGB(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
@@ -90,14 +93,15 @@ vec3 perturb(vec3 N, vec3 p, vec2 uv, vec3 m) {
 
 function modMat(U, atlas) {
   return new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...U, tC: { value: atlas.c }, tN: { value: atlas.n }, tO: { value: atlas.o } }, vertexShader: `
-varying vec2 vUv; varying vec3 vN;
+attribute float aSh; varying vec2 vUv; varying vec3 vN;
 ${LIGHT_V}
 void main() {
   mat4 M = modelMatrix;
   #ifdef USE_INSTANCING
   M = M * instanceMatrix;
   #endif
-  vec4 wp = M * vec4(position, 1.0); vN = normalize(mat3(M) * normal); vUv = uv; lightV(wp.xyz);
+  vec4 wp = M * vec4(position, 1.0); vN = normalize(mat3(M) * normal); vUv = uv;
+  lightI(wp.xyz, aSh);
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`, fragmentShader: `
 uniform sampler2D tC, tN, tO; varying vec2 vUv; varying vec3 vN;
@@ -185,19 +189,22 @@ void main() { vec4 c = texture2D(tT, vUv); if (c.a < 0.5) discard; vec3 N = norm
 }
 
 // side: 'e' / 'w'; site: { x, z, h } (world.json airs); U - общие uniforms земли (atmo + облака + uCam); phone - лёгкие текстуры
-export async function createAirbase(side, site, U, { base = new URL('./airbase/', import.meta.url).href, phone = false, aniso = 8 } = {}) {
+export async function createAirbase(side, site, U, { base = new URL('./airbase/', import.meta.url).href, kbase = new URL('./airbase-ktx/', import.meta.url).href, phone = false, aniso = 8 } = {}) {
   const t0 = performance.now(); const sz = phone ? 1024 : 2048, f = (n) => base + n, bin = (n) => fetch(f(n)).then((r) => { if (!r.ok) throw new Error(n + ' ' + r.status); return r.arrayBuffer(); });
+  // текстуры: сначала KTX2 (tools/avia/airbase-ktx.js → avia/airbase-ktx/), нет - PNG/JPEG сборщика
+  const kx = (name, file, opts = {}) => ktxLoadUrl(`${kbase}${name}.ktx2`).then((t) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = opts.aniso ?? aniso; return t; })
+    .catch(() => tex(f(file), opts));
   const [mb, gb, fb, place, atlas, tc, tn, mask, dc, AVG0, wear, dn] = await Promise.all([
     bin(`av_air_mods_${side}.glb`), bin(`av_air_ground_${side}.glb`), bin(`av_air_far_${side}.glb`), fetch(f(`av_air_place_${side}.json`)).then((r) => r.json()),
-    Promise.all([tex(f(`av_air_${side}_color_${sz}.jpg`), { aniso }), tex(f(`av_air_${side}_normal_${sz}.png`), { data: true, aniso }), tex(f(`av_air_${side}_orm_${sz}.png`), { data: true, aniso })]).then(([c, n, o]) => ({ c, n, o })),
-    tex(f(`av_air_tiles_color_${sz}.png`), { aniso }), tex(f(`av_air_tiles_nrm_${sz}.png`), { data: true, aniso }), tex(f(`av_air_mask_${side}.png`), { data: true, aniso: 2 }),
-    tex(f(`av_air_decals_${sz}.png`), { aniso }), fetch(f('av_air_cover.glsl')).then((r) => r.text()), tex(f(`av_air_wear_${side}.png`), { data: true, aniso: 2 }), tex(f(`av_air_decals_nrm_${sz}.png`), { data: true, aniso })]);
+    Promise.all(['color', 'normal', 'orm'].map((k) => kx(`av_air_${side}_${k}_${sz}`, `av_air_${side}_${k}_${sz}.${k === 'color' ? 'jpg' : 'png'}`))).then(([c, n, o]) => ({ c, n, o })),
+    kx(`av_air_tiles_color_${sz}`, `av_air_tiles_color_${sz}.png`), kx(`av_air_tiles_nrm_${sz}`, `av_air_tiles_nrm_${sz}.png`), kx(`av_air_mask_${side}`, `av_air_mask_${side}.png`, { aniso: 2 }),
+    kx(`av_air_decals_${sz}`, `av_air_decals_${sz}.png`), fetch(f('av_air_cover.glsl')).then((r) => r.text()), kx(`av_air_wear_${side}`, `av_air_wear_${side}.png`, { aniso: 2 }), kx(`av_air_decals_nrm_${sz}`, `av_air_decals_nrm_${sz}.png`)]);
   // шейдер сборщика: цвет тайлов и декалей в атласах - sRGB (three r128 в своих шейдерах не переводит) - переводим в линейный здесь
   const AVG = AVG0.replace('color = C.rgb * k;', 'color = sRGB(C.rgb) * k;').replace('vec3 c = colorA.rgb;', 'vec3 c = sRGB(colorA.rgb);');
   if (AVG === AVG0) console.warn('аэродром: av_air_cover.glsl изменился - проверить перевод sRGB');
   const Wx = { avRain: { value: 0 }, avPuddle: { value: 0 } }; // погода покрытий: плёнка воды и лужи (гроза - atmo.js uOvc)
   const t1 = performance.now();
-  const top = await tex(f(`av_air_${side}_top_4096.png`), { maxSize: phone ? 2048 : 4096, aniso: 4 });
+  const top = await kx(`av_air_${side}_top_${phone ? 2048 : 4096}`, `av_air_${side}_top_4096.png`, { maxSize: phone ? 2048 : 4096, aniso: 4 });
   const root = new THREE.Group(); root.position.set(site.x, site.h, site.z); root.updateMatrixWorld();
   const near = new THREE.Group(), mid = new THREE.Group(), far = new THREE.Group(), lights = new THREE.Group(), decals = new THREE.Group(), cover = new THREE.Group();
   root.add(near, mid, far, cover); near.add(lights, decals);
@@ -210,8 +217,11 @@ export async function createAirbase(side, site, U, { base = new URL('./airbase/'
     byKey[key] = { l0: l0.length ? merge(G, l0) : null, l1: l1.length ? merge(G, l1) : null };
   }
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1);
-  const inst = (geo, list, grp, mat) => { if (!geo || !list.length) return; const im = new THREE.InstancedMesh(geo, mat, list.length);
+  const shades = []; // экземпляры с тенью облаков: [атрибут aSh, точки мира]
+  const inst = (geo, list, grp, mat) => { if (!geo || !list.length) return; const g2 = geo.clone(), im = new THREE.InstancedMesh(g2, mat, list.length);
     list.forEach(([x, z, hdg, veh], i) => { Q.setFromAxisAngle(Y, -(hdg - (veh ? 90 : 0)) * Math.PI / 180); im.setMatrixAt(i, M.compose(P.set(x, 0, z), Q, S1)); });
+    const sh = new THREE.InstancedBufferAttribute(new Float32Array(list.length), 1); g2.setAttribute('aSh', sh);
+    shades.push([sh, list.map(([x, z]) => [site.x + x, site.h + 5, site.z + z])]);
     im.frustumCulled = false; grp.add(im); };
   const placeBy = {}; for (const p of place.place) (placeBy[p.key] = placeBy[p.key] || []).push([p.x, p.z, p.hdg, /^v_/.test(p.key)]);
   for (const [k, list] of Object.entries(placeBy)) { const g = byKey[k]; if (!g) { console.warn('аэродром: нет модуля', k); continue; } inst(g.l0, list, near, mm); inst(g.l1 || g.l0, list, mid, mm); }
@@ -239,7 +249,7 @@ export async function createAirbase(side, site, U, { base = new URL('./airbase/'
   for (const o of [...near.children, ...mid.children, ...cover.children, ...decals.children, ...lights.children]) o.frustumCulled = false;
 
   const t2 = performance.now(); console.log('аэродром', side, 'загрузка', Math.round(t1 - t0), 'мс, сборка', Math.round(t2 - t1), 'мс');
-  let lod = -1, tPrev = performance.now(); const C = new THREE.Vector3();
+  let lod = -1, tPrev = performance.now(), shT = 0; const C = new THREE.Vector3();
   function update(cam) {
     // дождь: плёнка воды - быстро (≈ 20 с), лужи копятся медленно (≈ 3 мин) и сохнут ещё медленнее
     const now = performance.now(), dt = Math.min(0.2, (now - tPrev) / 1000); tPrev = now; const rain = U.uOvc.value > 0 ? 1 : 0;
@@ -248,7 +258,8 @@ export async function createAirbase(side, site, U, { base = new URL('./airbase/'
     const d = Math.hypot(dx, dz, cam.position.y - site.h); // до прямоугольника площадки
     const l = d < NEAR ? 0 : d < MID ? 1 : d < FAR ? 2 : 3;
     if (l !== lod) { lod = l; near.visible = l === 0; mid.visible = l === 1; cover.visible = l <= 1; far.visible = l === 2; root.visible = l < 3; }
-    if (l === 0) lights.visible = d < LIGHTS;
+    if (l === 0) { lights.visible = d < LIGHTS; decals.visible = d < DECALS; }
+    if (l <= 1 && now - shT > 500) { shT = now; for (const [a, pts] of shades) { pts.forEach(([x, y, z], i) => { a.array[i] = cloudShadowJS(U, x, y, z); }); a.needsUpdate = true; } }
   }
   const tris = { lod0: 0 }; near.traverse((o) => { if (o.isMesh) tris.lod0 += o.geometry.index.count / 3 * (o.count || 1); });
   return { group: root, update, tris, place, wet: Wx };
