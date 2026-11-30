@@ -2,7 +2,7 @@
 // ПК: мышь - обзор (зажать), WASD - полёт, R/F - вверх/вниз, Shift - быстрее, колесо - скорость. Телефон: облёт сам, касание с протяжкой - обзор.
 // Параметры: ?auto=1 облёт, ?pr=1.5 плотность пикселей, ?aa=0 без MSAA, ?lv=9 колец, ?G=64 клеток, ?s0=16 шаг, ?spd=250 м/с.
 /* global THREE */
-import { worldTextures, createTerrain, heightFn } from './terrain.js?v=20261130s5';
+import { worldTextures, createTerrain, heightFn } from './terrain.js?v=20261130s9';
 
 const Q = new URLSearchParams(location.search), num = (k, d) => (Q.has(k) ? +Q.get(k) : d);
 const TOUCH = matchMedia('(pointer: coarse)').matches;
@@ -51,7 +51,7 @@ sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
 
 const tT = performance.now();
 const T = worldTextures(W, hU16, wU16, cU8);
-for (const t of [T.tH, T.tW, T.tC]) t.onUpdate = () => { t.image = { width: W.n, height: W.n, data: null }; }; // после загрузки в видеокарту копия в памяти не нужна
+for (const t of [T.tH, T.tW, T.tC, T.tNrm]) t.onUpdate = () => { t.image = { width: W.n, height: W.n, data: null }; }; // после загрузки в видеокарту копия в памяти не нужна
 const terr = createTerrain(W, T, { levels: num('lv', 9), G: num('G', 64), s0: num('s0', 16), fog: fogC, sunDir: sun });
 scene.add(terr.group);
 const H = heightFn(W, hU16);
@@ -61,7 +61,8 @@ const A = W.airs, way = [[A[0].x, A[0].z], [-40000, -24000], [-8000, -38000], [6
   [52000, 20000], [31000, 57000], [10000, 63000], [-3000, 58500], [-26000, 62000], [-40000, 50000]].map(([x, z]) => new THREE.Vector3(x, 0, z));
 const path = new THREE.CatmullRomCurve3(way, true, 'centripetal'), pathLen = path.getLength();
 
-let auto = Q.has('auto') ? Q.get('auto') !== '0' : TOUCH, waterOn = true, spd = num('spd', 250);
+let auto = Q.has('auto') ? Q.get('auto') !== '0' : TOUCH, waterOn = num('water', 1) > 0, spd = num('spd', 250);
+for (const m of terr.water) m.visible = waterOn;
 const pos = new THREE.Vector3(A[0].x - 3000, 0, A[0].z + 2000); pos.y = H(pos.x, pos.z) + 600;
 let yaw = -0.9, pitch = -0.12, autoS = 0, autoY = pos.y, lookYaw = 0, lookPitch = 0;
 document.getElementById('bAuto').onclick = () => { auto = !auto; lookYaw = lookPitch = 0; };
