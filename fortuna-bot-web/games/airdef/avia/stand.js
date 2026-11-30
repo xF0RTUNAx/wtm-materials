@@ -2,10 +2,10 @@
 // ПК: мышь - обзор (зажать), WASD - полёт, R/F - вверх/вниз, Shift - быстрее, колесо - скорость. Телефон: облёт сам, касание с протяжкой - обзор.
 // Параметры: ?auto=1 облёт, ?pr=1.5 плотность пикселей, ?aa=0 без MSAA, ?lv=9 колец, ?G=64 клеток, ?s0=16 шаг, ?spd=250 м/с.
 /* global THREE */
-import { worldTextures, createTerrain, heightFn, setDetail } from './terrain.js?v=20261130s46';
+import { worldTextures, createTerrain, heightFn, setDetail, setWaves } from './terrain.js?v=20261130s52';
 import { ktxInit, ktxLoad } from '../ktx.js?v=20261130a';
-import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261130s26';
-import { createForest } from './forest.js?v=20261130s49';
+import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261130s51';
+import { createForest } from './forest.js?v=20261130s51';
 import { GTILES_S } from '../ground-tiles-scan.js?v=20261130a';
 import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261130a';
 
@@ -72,6 +72,8 @@ if (num('det', 1) > 0) {
     .catch((e) => console.warn('детальные текстуры не загрузились:', e.message));
 }
 const H = heightFn(W, hU16);
+// волны воды: карта нормалей игры (tex/w_normals, three.js MIT)
+ktxInit(renderer); ktxLoad('w_normals').then((t) => { t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; setWaves(terr, t); }).catch((e) => console.warn('волны не загрузились:', e.message));
 // лес (forest.js): атлас наших деревьев (8 пород × 36 видов); телефон - '_lo'; ?forest=0 - без него
 let forest = null;
 if (num('forest', 1) > 0) {

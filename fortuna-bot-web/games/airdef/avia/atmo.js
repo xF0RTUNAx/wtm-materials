@@ -17,7 +17,7 @@ export const ATMO_PRESETS = {
 
 export function atmoUniforms() {
   return { uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunL: { value: new THREE.Vector3(1, 1, 1) }, uAmb: { value: new THREE.Vector3(0.3, 0.4, 0.5) },
-    uBR: { value: new THREE.Vector3(...BR) }, uBM: { value: 9e-6 }, uSunAM: { value: 1 }, uOzAM: { value: 1 }, uSunI: { value: 3 }, uSkyK: { value: 9 }, uAerK: { value: 4 }, uMieG: { value: 0.76 } };
+    uBR: { value: new THREE.Vector3(...BR) }, uBM: { value: 9e-6 }, uSunAM: { value: 1 }, uOzAM: { value: 1 }, uSkyZ: { value: new THREE.Vector3() }, uSkyH: { value: new THREE.Vector3() }, uSkyS: { value: new THREE.Vector3() }, uSunI: { value: 3 }, uSkyK: { value: 9 }, uAerK: { value: 4 }, uMieG: { value: 0.76 } };
 }
 
 // воздушная масса (Кастен-Янг): относительная длина пути через атмосферу по высоте над горизонтом sinE
@@ -33,6 +33,9 @@ export function setAtmo(U, p) {
   // свет неба на горизонтальную площадку: среднее яркости неба по полусфере (грубо - зенит и горизонт пополам), с тем же цветом солнца
   const zen = skyRadCPU([0, 1, 0], U), hor = skyRadCPU([Math.cos(az + Math.PI / 2), 0.08, Math.sin(az + Math.PI / 2)], U);
   U.uAmb.value.set(...zen.map((z, i) => (z * 0.6 + hor[i] * 0.4) * p.ambK));
+  // небо для отражений в воде: зенит, горизонт от солнца и к солнцу (дешёвая замена skyRad в каждом пикселе воды)
+  const sd = [Math.sin(az), 0.03, -Math.cos(az)];
+  U.uSkyZ.value.set(...skyRadCPU([0, 1, 0], U)); U.uSkyS.value.set(...skyRadCPU(sd, U)); U.uSkyH.value.set(...skyRadCPU([-sd[0], 0.03, -sd[2]], U));
 }
 
 // то же, что skyRad в шейдере (для света неба на процессоре)
@@ -44,7 +47,7 @@ function skyRadCPU(d, U) {
 }
 
 export const ATMO_GLSL = `
-uniform vec3 uSun, uSunL, uAmb, uBR; uniform float uBM, uSunI, uSkyK, uAerK, uMieG, uSunAM, uOzAM;
+uniform vec3 uSun, uSunL, uAmb, uBR, uSkyZ, uSkyH, uSkyS; uniform float uBM, uSunI, uSkyK, uAerK, uMieG, uSunAM, uOzAM;
 // свет солнца на высоте hs (прошёл атмосферу над этой высотой): высоко - белее, на закате у земли - красный, вершины - в зареве
 vec3 sunAt(float hs) { return uSunI * exp(-(uBR * 8000.0 * exp(-max(hs, 0.0) / 8000.0) + uBM * 1200.0 * exp(-max(hs, 0.0) / 1200.0)) * uSunAM - vec3(0.025, 0.04, 0.0015) * uOzAM); }
 // озон (слой на ~25 км) поглощает оранжево-зелёное: без него закатное небо жёлто-зелёное, с ним - синее вверху и оранжевое у солнца

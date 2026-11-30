@@ -4,7 +4,7 @@
 // к сетке следующего кольца - щелей нет. Нормаль и цвет - в каждом пикселе по карте высот и карте покрытия (освещение не зависит от густоты сетки).
 // Вода (море, озёра, водохранилище, реки) - те же кольца вторым проходом: вершина на уровне воды из карты воды, где воды нет - отброс.
 /* global THREE */
-import { ATMO_GLSL } from './atmo.js?v=20261130s26';
+import { ATMO_GLSL } from './atmo.js?v=20261130s51';
 
 // float32 → float16 (биты), для текстур половинной точности
 const F32 = new Float32Array(1), U32 = new Uint32Array(F32.buffer);
@@ -138,6 +138,8 @@ vec2 ringXZ(vec3 position, out float morph) {
 export const DET_TILES = [[0, 15], [0, 14], [0, 0], [0, 7], [0, 10], [0, 5], [1, 12], [1, 0], [0, 6], [1, 11]]; // берег, песок, трава, сухая трава, пашня, лесная подстилка, скалы, снег, болото, аэродром
 const DUMMY = () => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, THREE.RGBAFormat); t.needsUpdate = true; return t; };
 // атласы пришли: C0/N0 - лето (цвет, нормали), C1/N1 - зима; means0/means1 - средние линейные цвета клеток (ground-tiles-*.js)
+// волны: карта нормалей пришла (stand.js) - повтор, мипы
+export function setWaves(terr, t) { t.wrapS = t.wrapT = THREE.RepeatWrapping; terr.uniforms.tWN.value = t; }
 export function setDetail(terr, { C0, N0, C1, N1, means0, means1 }) {
   const U = terr.uniforms; U.tDC0.value = C0; U.tDN0.value = N0; U.tDC1.value = C1; U.tDN1.value = N1;
   DET_TILES.forEach(([a, i], k) => U.uDM.value[k].set(...(a ? means1 : means0)[i])); U.uDM.value[DET_TILES.length].set(...means0[13]); U.uDet.value = 1; // последний - макро склона
@@ -148,7 +150,7 @@ function stencil(m, bit) { m.stencilWrite = true; m.stencilRef = bit; m.stencilF
 
 export function createTerrain(W, T, { levels = 9, G = 64, s0 = 16, atmo } = {}) { // atmo - atmoUniforms() (atmo.js): общие с небом и самолётами
   const group = new THREE.Group(), meshes = [], water = [], uniforms = [];
-  const U = { tH: { value: T.tH }, tW: { value: T.tW }, tC: { value: T.tC }, tNrm: { value: T.tNrm }, tCC: { value: T.tCC }, tNoise: { value: T.tNoise }, tCan: { value: T.tCan }, uHalf: { value: W.half }, uN: { value: W.n }, uG: { value: G }, ...atmo, uCam: { value: new THREE.Vector3() }, uTime: { value: 0 },
+  const U = { tH: { value: T.tH }, tW: { value: T.tW }, tC: { value: T.tC }, tNrm: { value: T.tNrm }, tCC: { value: T.tCC }, tNoise: { value: T.tNoise }, tCan: { value: T.tCan }, tWN: { value: DUMMY() }, uHalf: { value: W.half }, uN: { value: W.n }, uG: { value: G }, ...atmo, uCam: { value: new THREE.Vector3() }, uTime: { value: 0 },
     tDC0: { value: DUMMY() }, tDN0: { value: DUMMY() }, tDC1: { value: DUMMY() }, tDN1: { value: DUMMY() }, uDet: { value: 0 }, uDM: { value: [...DET_TILES, 0].map(() => new THREE.Vector3(0.1, 0.1, 0.1)) }, uDT: { value: DET_TILES.map(([a, i]) => new THREE.Vector2(a, i)) } };
   const geos = [ringGeo(G, false), ringGeo(G, true)];
   for (let l = 0; l < levels; l++) {
@@ -251,14 +253,35 @@ uniform vec3 uCam; varying vec3 vP; varying float vWet; varying vec3 vAT, vAL;
 ${ATMO_GLSL}
 void main() { float mo; vec2 p = ringXZ(position, mo); float w = wAt(p), h = hAt(p); vWet = w - h; vP = vec3(p.x, w > -500.0 ? w : h - 200.0, p.y); /* сухо - глубоко под землёй: пиксели отсекает глубина до шейдера */ atmoVert(vP, uCam, vAT, vAL); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }`,
       fragmentShader: `${COMMON(W)}
-uniform vec3 uCam; varying vec3 vP; varying float vWet; varying vec3 vAT, vAL;
+uniform vec3 uCam; uniform sampler2D tWN; uniform float uTime; varying vec3 vP; varying float vWet; varying vec3 vAT, vAL;
 ${ATMO_GLSL}
+// волны: карта нормалей (tex/w_normals, three.js MIT) в трёх масштабах, бегут в разные стороны; гаснут, когда мельче пикселя (без мерцания)
+vec2 wave(vec2 p, float T, float ang, vec2 dir, float t, vec2 gx, vec2 gy) {
+  mat2 R = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)); vec2 u = R * p / T + dir * t; // каждый слой под своим углом - повторы не складываются в сетку
+  vec2 n = textureGrad(tWN, u, R * gx / T, R * gy / T).rg * 2.0 - 1.0;
+  return transpose(R) * n * (1.0 - smoothstep(0.12, 0.45, max(length(gx), length(gy)) / T)); // мельче ~1/5 плитки на пиксель - гаснет
+}
 void main() {
   float wet = vP.y - hAt(vP.xz); if (wet < 0.05) discard; // кромка - по карте высот в каждом пикселе (уровень плоский из вершины), не по углам крупных клеток
-  vec3 v = normalize(uCam - vP); float fr = 0.02 + 0.98 * pow(1.0 - max(v.y, 0.0), 5.0);
-  vec3 r = reflect(-v, vec3(0.0, 1.0, 0.0)); float sp = pow(max(dot(r, uSun), 0.0), 220.0) * 6.0;
-  vec3 deep = mix(vec3(0.004, 0.02, 0.03), vec3(0.01, 0.045, 0.05), smoothstep(8.0, 0.5, wet)) * (uSunL * max(uSun.y, 0.0) + uAmb); // толща воды под светом
-  vec3 col = mix(deep, skyRad(r, vP.y), fr) + sp * uSunL; // отражение - то же небо
+  vec2 p = vP.xz, gx = dFdx(p), gy = dFdy(p); float sea = 1.0 - step(1.5, abs(vP.y)); // море - уровень 0: волна крупнее, озёра и водохранилище - тише
+  vec2 nw = wave(p, mix(9.0, 14.0, sea), 0.41, vec2(0.021, 0.013), uTime, gx, gy) * 0.55 + wave(p, mix(31.0, 52.0, sea), 1.93, vec2(-0.011, 0.016), uTime, gx, gy) * 0.35
+          + wave(p, mix(110.0, 210.0, sea), -0.87, vec2(0.006, -0.004), uTime, gx, gy) * 0.3 + wave(p, mix(420.0, 900.0, sea), 2.71, vec2(-0.002, 0.003), uTime, gx, gy) * 0.2;
+  vec3 n = normalize(vec3(nw.x, 1.0 / mix(0.55, 0.95, sea), nw.y)); // сила ряби: море - сильнее
+  vec3 v = normalize(uCam - vP); float nv = max(dot(n, v), 0.0), fr = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
+  vec3 r = reflect(-v, n); r.y = abs(r.y);
+  // отражение: цвета неба из атмосферы (зенит, горизонт со стороны солнца и от него - setAtmo), без дорогого расчёта неба в пикселе
+  float ss = dot(normalize(r.xz + 1e-4), normalize(uSun.xz + 1e-4)) * 0.5 + 0.5;
+  vec3 sky = mix(mix(uSkyH, uSkyS, ss * ss), uSkyZ, pow(r.y, 0.5));
+  // солнце в воде: блик дробится волнами в дорожку (на закате - золотая, свет солнца у воды)
+  vec3 sunC = sunAt(vP.y); float sp = pow(max(dot(r, uSun), 0.0), 900.0) * 30.0 + pow(max(dot(r, uSun), 0.0), 60.0) * 0.6;
+  // толща воды: красное гаснет первым (у берега - бирюза над песчаным дном, на глубине - синева); дно - песок под светом, путь вниз и вверх
+  vec3 lt = sunC * max(uSun.y, 0.0) + uAmb, Tw = exp(-wet * vec3(0.45, 0.075, 0.045) * 2.0);
+  vec3 bed = vec3(0.17, 0.14, 0.09) * lt, deep = vec3(0.002, 0.012, 0.022) * lt;
+  vec3 body = bed * Tw + deep * (1.0 - Tw);
+  vec3 col = mix(body, sky, fr) + sunC * sp;
+  // пена у берега (до ~1,5 м глубины, у моря - шире), рвётся по ряби
+  float fm = (1.0 - smoothstep(0.1, mix(0.8, 1.6, sea), wet)) * smoothstep(0.45, 0.75, texture(tWN, p / 6.0 + vec2(0.03, 0.05) * uTime).b * 0.6 + nw.x * 0.4 + 0.3);
+  col = mix(col, vec3(0.75, 0.78, 0.8) * lt, fm * 0.85);
   gl_FragColor = vec4(col * vAT + vAL, 1.0);
   #include <tonemapping_fragment>
   #include <encodings_fragment>
