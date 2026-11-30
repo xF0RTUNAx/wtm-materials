@@ -1,37 +1,171 @@
 <!doctype html>
-<!-- «Авиа бой» - страница режима (вход из меню airdef.html через створки). Тот же код, что у стенда (airdef/avia/stand.js, window.AVIA_GAME). -->
+<!-- «Авиа бой» - страница режима (вход из меню airdef.html через створки). Тот же код, что у стенда (airdef/avia/stand.js, window.AVIA_GAME).
+     Интерфейс боя и управление - в дизайне режима «Вылет» основной игры (airdef.html): «Табло» #wpn, СПО #rwr, #warn, #msg, кнопки пауза / звук, сенсорные кнопки #touch.
+     Разметка и CSS - копии нужных блоков airdef.html (те же id и классы); логика - airdef/avia/avia-ui.js (по образцу air.js). -->
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Авиа бой</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #b8c6d4; overflow: hidden; touch-action: none; font: 12px/1.35 -apple-system, system-ui, sans-serif; }
+  /* шрифты - как в основной игре (airdef.html): Oswald - заголовки и цифры, Golos Text - текст, JetBrains Mono - числа; файлы те же (OFL) */
+  @font-face { font-family: 'Golos Text'; font-style: normal; font-weight: 400 800; font-display: swap; src: url(airdef/fonts/golos-text-cyrillic.woff2) format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+  @font-face { font-family: 'Golos Text'; font-style: normal; font-weight: 400 800; font-display: swap; src: url(airdef/fonts/golos-text-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 400 700; font-display: swap; src: url(airdef/fonts/jetbrains-mono-cyrillic.woff2) format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+  @font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 400 700; font-display: swap; src: url(airdef/fonts/jetbrains-mono-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: 'Oswald'; font-style: normal; font-weight: 400 700; font-display: swap; src: url(airdef/fonts/oswald-cyrillic.woff2) format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+  @font-face { font-family: 'Oswald'; font-style: normal; font-weight: 400 700; font-display: swap; src: url(airdef/fonts/oswald-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+</style>
+<style>
+  /* безопасные зоны (вырез, скругления) - как в основной игре; --top - верхний ряд кнопок */
+  :root { --sa-t: env(safe-area-inset-top, 0px); --sa-r: env(safe-area-inset-right, 0px); --sa-b: env(safe-area-inset-bottom, 0px); --sa-l: env(safe-area-inset-left, 0px); --tg-t: 0px; --top: calc(max(10px, var(--sa-t)) + var(--tg-t));
+    --th-bg: rgba(16,20,15,.9); --th-bg2: rgba(16,20,15,.58); --th-line: #3a4334; --th-ac: #e8b04a; --th-tx: #e9e6dc; --th-dim: #a9b19c; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0e1216; color: #eaf6ff; overscroll-behavior: none; touch-action: none; user-select: none; -webkit-user-select: none;
+    font: 12px/1.35 'Golos Text', -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   canvas { display: block; width: 100%; height: 100%; }
-  #hud { position: fixed; left: calc(8px + env(safe-area-inset-left, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); padding: 6px 9px; background: rgba(10, 16, 24, .62); color: #e8eef4; border-radius: 6px; white-space: pre; pointer-events: none; font-variant-numeric: tabular-nums; }
-  #btn { position: fixed; right: calc(8px + env(safe-area-inset-right, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); display: flex; gap: 6px; }
-  #btn button { font: inherit; padding: 6px 10px; border: 0; border-radius: 6px; background: rgba(10, 16, 24, .62); color: #e8eef4; }
-  #pc { display: none; } body.fly #pc { display: block; }
-  #stick { position: fixed; left: calc(18px + env(safe-area-inset-left, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); width: 150px; height: 150px; border-radius: 50%; background: rgba(10, 16, 24, .28); border: 1px solid rgba(232, 238, 244, .35); touch-action: none; }
-  #stick i { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: rgba(232, 238, 244, .55); }
-  #thr { position: fixed; right: calc(18px + env(safe-area-inset-right, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); width: 56px; height: 170px; border-radius: 10px; background: rgba(10, 16, 24, .35); border: 1px solid rgba(232, 238, 244, .35); touch-action: none; overflow: hidden; }
-  #thr b { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: rgba(255, 190, 90, .55); }
-  #thr span { position: absolute; left: 0; right: 0; top: 6px; text-align: center; color: #e8eef4; }
-  #pbtn { position: fixed; right: calc(86px + env(safe-area-inset-right, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 6px; }
-  #pbtn button { font: inherit; padding: 8px 12px; border: 0; border-radius: 6px; background: rgba(10, 16, 24, .62); color: #e8eef4; }
-  #pbtn button.on { background: rgba(255, 150, 60, .8); }
-  @media (pointer: fine) { #stick, #thr, #pbtn { display: none; } }
-  /* игра: отладочные строка и кнопки стенда скрыты */
+  canvas#rwr { width: 150px; height: 150px; }
+  .ic { width: 26px; height: 26px; display: block; flex: none; }
+  .ii { width: 1.05em; height: 1.05em; display: inline-block; vertical-align: -0.15em; margin-right: 2px; }
+  .sd { display: inline-block; width: .62em; height: .62em; margin: 0 .14em; border-radius: 50%; background: currentColor; vertical-align: .02em; } .sd.o { background: none; border: 1.6px solid currentColor; box-sizing: border-box; }
+  /* отладочные строка и кнопки стенда (stand.js обращается к ним) - скрыты */
   #hud, #btn { display: none !important; }
-  body { background: #0e1216; }
+
+  /* ── кнопки поверх игры: пауза, звук (airdef.html 231-235) ── */
+  #mute, #pause { position: fixed; top: var(--top); width: 36px; height: 36px; border-radius: 0; border: 1px solid var(--th-line); background: var(--th-bg2); color: var(--th-tx);
+    display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 25; padding: 0; -webkit-tap-highlight-color: transparent; }
+  #pause { right: max(10px, var(--sa-r)); } #mute { right: calc(max(10px, var(--sa-r)) + 44px); }
+  #mute .ic, #pause .ic { width: 20px; height: 20px; }
+
+  /* ── «Табло» слева вверху (airdef.html 274-305): приборы ячейками, оружие, строка прицела, ловушки и счётчики ── */
+  #wpn { position: fixed; left: max(12px, var(--sa-l)); top: var(--top); width: 280px; font-size: 12.5px; line-height: 1.35; pointer-events: auto; cursor: pointer; z-index: 11;
+    background: rgba(9,12,9,.88); border: 1px solid rgba(120,132,104,.9); color: #fff; text-shadow: none; }
+  #wpn > div + div { border-top: 1px solid rgba(96,108,82,.5); } #wpn .g3 { display: grid; grid-template-columns: 1fr 1fr 1fr; } #wpn .c { padding: 2px 9px 3px; white-space: nowrap; } #wpn .c + .c { border-left: 1px solid rgba(96,108,82,.5); }
+  #wpn .c s { display: block; text-decoration: none; font: 500 10px 'Oswald', sans-serif; letter-spacing: .13em; text-transform: uppercase; color: #dedac8; } #wpn .c b { font: 500 21px/1.05 'Oswald', sans-serif; color: #fff; } #wpn .c b small { font: 500 10.5px 'Oswald', sans-serif; color: #b9c0ad; margin-left: 2px; }
+  #wpn .c.low b { color: #ff8f7a; } #wpn .ab { margin-left: 5px; font: 600 11px 'Oswald', sans-serif; color: #ffa24d; vertical-align: 5px; }
+  #wpn .ws { display: grid; grid-template-columns: 1fr 1fr; } #wpn .w { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 8px; opacity: .6; white-space: nowrap; } #wpn .w:only-child { grid-column: 1 / -1; }
+  #wpn .w:nth-child(even) { border-left: 1px solid rgba(96,108,82,.5); } #wpn .w.out { opacity: .35; }
+  #wpn .w.sel { opacity: 1; background: rgba(232,176,74,.1); box-shadow: inset 0 2px 0 #e8b04a; } #wpn .w b { font: 500 14px 'Oswald', sans-serif; overflow: hidden; text-overflow: ellipsis; }
+  #wpn .w u { margin-left: auto; text-decoration: none; font: 600 16.5px 'Oswald', sans-serif; color: #f3c96f; } #wpn .rs { font: 500 11px 'Oswald', sans-serif; color: #b9c0ad; } #wpn .rs .ii { margin-right: 1px; }
+  #wpn .st { padding: 3px 9px; font-weight: 600; min-height: 1.35em; box-sizing: content-box; } #wpn .st.hit { background: rgba(160,30,20,.55); }
+  #wpn .cm { display: flex; flex-wrap: wrap; gap: 0 13px; padding: 3px 9px 4px; color: #d5d8c8; } #wpn .cm .ii { margin-right: 4px; color: #cdd4c2; } #wpn .cm .full { flex-basis: 100%; }
+  #wpn .dim { color: #b3baa5; } #wpn .okd { color: #86efac; } #wpn .warnc { color: #fca5a5; font-weight: 700; } #wpn .lk { color: #8be9a8; } #wpn .gh { color: #a9d2ff; }
+  body.coarse #wpn { width: 212px; font-size: 10.5px; line-height: 1.3; } body.coarse #wpn .c { padding: 1px 7px 2px; } body.coarse #wpn .c s { font-size: 8px; } body.coarse #wpn .c b { font-size: 17px; line-height: 1; } body.coarse #wpn .c b small { font-size: 8px; } body.coarse #wpn .ab { font-size: 8.5px; margin-left: 4px; vertical-align: 4px; }
+  body.coarse #wpn .w { gap: 4px; padding: 3px 5px; } body.coarse #wpn .w b { font-size: 11px; } body.coarse #wpn .w u { font-size: 13px; } body.coarse #wpn .rs { font-size: 9px; } body.coarse #wpn .st { padding: 2px 7px; } body.coarse #wpn .cm { padding: 2px 7px 3px; gap: 0 11px; }
+
+  /* ── СПО, предупреждение и сообщения (airdef.html 312, 319-320) ── */
+  #rwr { position: fixed; right: max(14px, var(--sa-r)); bottom: 14px; width: 150px; height: 150px; z-index: 11; pointer-events: none; }
+  #warn { position: fixed; top: 24%; left: 50%; transform: translateX(-50%); font: 400 16px 'Oswald', sans-serif; font-weight: 900; color: #ff5b5b; display: none; letter-spacing: .08em; text-align: center; z-index: 13; pointer-events: none; text-shadow: 0 0 5px #000; }
+  #warn.amb { color: #fde68a; }
+  #msg { position: fixed; top: 31%; left: 50%; transform: translateX(-50%); font-size: 14px; font-weight: 600; color: #fff; display: none; text-align: center; max-width: 80vw; z-index: 13; pointer-events: none;
+    padding: 5px 46px 7px; background: linear-gradient(90deg, rgba(8,10,8,0), rgba(8,10,8,.6) 14%, rgba(8,10,8,.6) 86%, rgba(8,10,8,0)); text-shadow: 0 1px 2px rgba(0,0,0,.8); }
+  body.coarse #rwr { width: 88px; height: 88px; right: auto; left: calc(50% - 44px); bottom: auto; top: max(4px, var(--sa-t)); } /* СПО - у самого верха по центру */
+  body.coarse #warn { top: calc(max(4px, var(--sa-t)) + 94px); font-size: 14px; }
+
+  /* ── сенсорное управление (airdef.html 349-390, 1041-1045): кнопки .tb, ручка, крестовина, газ ступенями и ползунком ── */
+  #touch { display: none; position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+  body.coarse #touch { display: block; }
+  #touch > * { pointer-events: auto; }
+  #stickZone { position: absolute; left: 0; top: 0; bottom: 0; width: 50%; } /* справа свободное место - протяжка пальцем там водит камеру (стенд), события идут сквозь */
+  #stickKnob { position: absolute; width: 56px; height: 56px; border-radius: 0; border: 2px solid rgba(255,255,255,.6); background: rgba(255,255,255,.12); display: none; pointer-events: none !important; }
+  .tb { position: absolute; width: 62px; height: 52px; border-radius: 0; border: 1px solid rgba(233,230,220,.26); background: rgba(16,20,15,.5); color: var(--th-tx); box-sizing: border-box;
+    font: 600 11.5px 'Golos Text', sans-serif; display: flex; flex-direction: column; gap: 2px; align-items: center; justify-content: center; text-align: center; line-height: 1.1; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .tb small { font: 600 10px 'Golos Text', sans-serif; text-transform: none; letter-spacing: 0; opacity: .9; }
+  .tb.big { width: 82px; height: 70px; border-color: var(--th-ac); font: 500 13px 'Oswald', sans-serif; letter-spacing: .05em; }
+  .tb.big .ic { width: 30px; height: 30px; }
+  .tb.on { background: rgba(232,176,74,.42); border-color: var(--th-ac); color: #fff; }
+  #tFire { --fb: 360deg; background: conic-gradient(rgba(232,176,74,.42) var(--fb), rgba(16,20,15,.5) 0); }
+  #tFire span { display: flex; flex-direction: column; align-items: center; gap: 1px; } #tFire .ic { width: 28px; height: 28px; } #tFire small { max-width: 74px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #tFire em { font: 700 11px 'JetBrains Mono', ui-monospace, monospace; font-style: normal; color: #fde68a; text-transform: none; } #tFire.dry { opacity: .32; }
+  #tBrake.on { background: rgba(200,60,40,.5); border-color: #ff8a70; }
+  /* места по умолчанию - как layoutTouch() основной игры: правый столбец 12 px от края, второй 102 px, третий 172 px */
+  #tFire, #tBrake { right: calc(12px + var(--sa-r)); bottom: 16px; } #tFlare, #tAB { right: calc(12px + var(--sa-r)); bottom: 96px; } #tGear { right: calc(12px + var(--sa-r)); bottom: 156px; }
+  #tThr { right: calc(102px + var(--sa-r)); bottom: 16px; } #tLock { right: calc(102px + var(--sa-r)); bottom: 76px; } #tWpn { right: calc(102px + var(--sa-r)); bottom: 136px; }
+  #tCam { right: calc(172px + var(--sa-r)); bottom: 16px; } #tThrS { right: calc(252px + var(--sa-r)); bottom: 16px; }
+  #tThr.ab { background: rgba(160,70,10,.65); border-color: #fb923c; }
+  .tb .ic { width: 26px; height: 26px; } body.short .tb .ic { width: 22px; height: 22px; }
+  /* смена набора: на земле и ~4 с после отрыва - взлётный (.tk: тормоз, форсаж), в воздухе - боевой (.cb: пуск, ловушки, захват, оружие, камера); плавно, чуть быстрее половины секунды */
+  .tb.tk, .tb.cb { transition: opacity .45s ease, transform .45s ease, visibility 0s; }
+  body:not(.sTake) .tb.tk, body.sTake .tb.cb { opacity: 0; transform: translateY(10px); visibility: hidden; pointer-events: none; transition: opacity .45s ease, transform .45s ease, visibility 0s linear .45s; }
+  body.sTake .tb.tk, body:not(.sTake) .tb.cb { opacity: 1; transform: none; visibility: visible; }
+  /* крестовина: ▲▼ - тангаж, ⟲⟳ - крен (Настройки основной игры → «Крестовина») */
+  #tPad { left: max(16px, var(--sa-l)); bottom: 120px; width: auto; height: auto; background: transparent; border: 0; display: grid; grid-template: repeat(3, 48px) / repeat(3, 48px); gap: 3px; align-items: stretch; justify-items: stretch; }
+  #tPad i { font-style: normal; display: flex; align-items: center; justify-content: center; border-radius: 0; border: 2px solid rgba(255,255,255,.5); background: rgba(255,255,255,.14); font-size: 18px; pointer-events: none; }
+  #tPad i .ic { width: 22px; height: 22px; margin: auto; }
+  #tPad .pu { grid-area: 1 / 2; } #tPad .pl { grid-area: 2 / 1; } #tPad .pr { grid-area: 2 / 3; } #tPad .pd { grid-area: 3 / 2; } #tPad i.on { background: rgba(255,120,60,.55); }
+  body.nopad #tPad { display: none; } body.short #tPad { bottom: 10px; grid-template: repeat(3, 42px) / repeat(3, 42px); } /* низкий экран: под «Табло» */
+  /* газ: ряд квадратиков ступеней внизу кнопки и ползунок вместо кнопки (Настройки → «Газ») */
+  #tThr { padding-bottom: 9px; }
+  #tThr .pips { position: absolute; left: 6px; right: 6px; bottom: 3px; height: 5px; pointer-events: none; }
+  #tThr .pips i { position: absolute; top: 0; width: 4px; height: 5px; margin-left: -2px; background: rgba(233,230,220,.4); } #tThr .pips i.on { background: #e9e6dc; }
+  #tThr .pips i.ab { background: rgba(232,176,74,.45); } #tThr .pips i.ab.on { background: #e8b04a; }
+  body.short #tThr { padding-bottom: 8px; } body.short #tThr .pips { bottom: 2px; }
+  #tThrS { display: none; width: 32px; height: 196px; padding: 0; touch-action: none; border-radius: 0; background: rgba(16,20,15,.55); }
+  body.thrSlider #tThrS { display: block; } body.thrSlider #tThr { display: none; }
+  #tThrS i { position: absolute; display: block; font-style: normal; pointer-events: none; }
+  #tThrS .fill { left: 0; right: 0; bottom: 0; height: 0; background: rgba(233,230,220,.18); }
+  #tThrS .abz { left: 0; right: 0; top: 0; background: repeating-linear-gradient(-45deg, rgba(232,176,74,.55) 0 5px, rgba(232,176,74,.2) 5px 10px); border-bottom: 2px solid #e8b04a; }
+  #tThrS .abz b { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; font: 700 10px 'Golos Text', sans-serif; color: #17190f; }
+  #tThrS .dt { left: 0; width: 7px; height: 1px; background: rgba(233,230,220,.85); } #tThrS .dt.r { left: auto; right: 0; }
+  #tThrS .dl { right: calc(100% + 4px); transform: translateY(50%); font: 700 9.5px/1 'Golos Text', sans-serif; color: #e9e6dc; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+  #tThrS .th { left: -5px; right: -5px; height: 22px; transform: translateY(50%); display: grid; place-items: center; background: #e9e6dc; color: #141912; font: 700 11px 'Golos Text', sans-serif; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+  #tThrS .th.ab { background: #e8b04a; }
+
+  /* вертикальный экран телефона (основная игра в нём просит повернуть, здесь - чтобы ничего не наезжало): СПО под кнопками справа, газ-ползунок между крестовиной и правыми столбцами, «Кам.» над столбцом */
+  @media (max-aspect-ratio: 1/1) { body.coarse #rwr { left: auto; right: max(10px, var(--sa-r)); top: calc(var(--top) + 44px); } body.coarse #warn { top: calc(var(--top) + 150px); }
+    body.coarse #tThrS { right: auto; left: 176px; } body.coarse #tCam { right: calc(12px + var(--sa-r)); bottom: 216px; } }
+
+  /* ── окна: пауза и итоги боя (airdef.html 60-62, 128-152, 906-910): плоские, оливковые, Oswald / Golos ── */
+  .screen { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 30; font-family: 'Golos Text', -apple-system, 'Segoe UI', sans-serif;
+    padding: calc(max(16px, var(--sa-t)) + var(--tg-t)) max(16px, var(--sa-r)) max(16px, var(--sa-b)) max(16px, var(--sa-l)); background: radial-gradient(ellipse at center, rgba(8,14,22,.72), rgba(4,8,12,.92)); }
+  .screen.on { display: flex; animation: scrIn .22s ease-out; } .screen.on > .card { animation: cardIn .28s cubic-bezier(.2,.9,.3,1.2); }
+  @keyframes scrIn { from { opacity: 0; } to { opacity: 1; } } @keyframes cardIn { from { transform: translateY(14px) scale(.98); opacity: .4; } to { transform: none; opacity: 1; } }
+  .card { width: min(94vw, 500px); max-height: 100%; overflow: auto; padding: 18px 16px 16px; text-align: center; background: rgba(16,20,15,.96); border: 1px solid var(--th-line); border-radius: 0; box-shadow: 0 10px 40px rgba(0,0,0,.55); color: var(--th-tx); box-sizing: border-box; }
+  .card h1 { margin: 0 0 2px; font: 500 23px/1.2 'Oswald', sans-serif; letter-spacing: .03em; } .card .sub { font-size: 13px; opacity: .75; margin-bottom: 10px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 12px 0; } .stt { background: rgba(233,230,220,.05); padding: 10px 6px; } .stt b { display: block; font: 500 22px 'Oswald', sans-serif; color: #f3c96f; } .stt span { font-size: 11px; opacity: .7; }
+  .btn { display: block; width: 100%; padding: 13px 14px; border: 0; border-radius: 0; margin-top: 8px; cursor: pointer; background: var(--th-ac); color: #17190f; font: 500 15px 'Oswald', sans-serif; letter-spacing: .05em; }
+  .btn.alt { background: #1c2318; color: var(--th-tx); border: 1px solid var(--th-line); font: 600 14px 'Golos Text', sans-serif; letter-spacing: 0; } .btn:hover { filter: brightness(1.08); }
+  .pauseBtns { display: flex; gap: 8px; } .pauseBtns .btn { margin: 0; flex: 1; }
+  #pauseHelp { text-align: left; font-size: 12px; line-height: 1.6; opacity: .8; margin-top: 12px; } #pauseHelp b { color: #f3c96f; font-weight: 600; } body.coarse #pauseHelp { display: none; }
 </style>
 </head>
 <body>
 <div id="hud">загрузка мира…</div>
 <div id="btn"><button id="bAtmo">Ясно</button><button id="bAuto">облёт</button><button id="bWater">вода</button><button id="bPlane">самолёт</button></div>
-<div id="pc"><div id="stick"><i></i></div><div id="thr"><b></b><span>РУД</span></div><div id="pbtn"><button id="bAB">форсаж</button><button id="bBrk">тормоз</button><button id="bGear">шасси</button><button id="bReset">заново</button></div></div>
+
+<div id="wpn"></div>
+<canvas id="rwr" width="300" height="300"></canvas>
+<div id="warn"></div><div id="msg"></div>
+<button id="pause" aria-label="Пауза"></button>
+<button id="mute" aria-label="Звук"></button>
+
+<div id="touch">
+  <div id="stickZone"></div><div id="stickKnob"></div>
+  <div class="tb big cb" id="tFire">Пуск</div><div class="tb big tk" id="tBrake">Тормоз</div>
+  <div class="tb cb" id="tFlare">Ловушки</div><div class="tb tk" id="tAB">Форсаж</div>
+  <div class="tb" id="tGear">Шасси</div>
+  <div class="tb cb" id="tLock">Захват</div><div class="tb cb" id="tWpn">Оружие</div><div class="tb cb" id="tCam">Кам.</div>
+  <div class="tb" id="tThr">Газ</div><div class="tb" id="tThrS"></div>
+  <div class="tb pad" id="tPad"><i class="pu"></i><i class="pl"></i><i class="pr"></i><i class="pd"></i></div>
+</div>
+
+<div class="screen" id="pauseScr">
+  <div class="card">
+    <h1>Пауза</h1>
+    <div class="pauseBtns"><button class="btn" id="resumeBtn">Продолжить</button><button class="btn alt" id="pauseExit">В ангар</button></div>
+    <div id="pauseHelp"><b>Стрелки</b> - тангаж и крен · <b>A / D</b> - крен · <b>W / S</b> - газ по ступеням · <b>Shift</b> - форсаж · <b>B</b> - тормоз · <b>G</b> - шасси<br>
+      <b>Пробел / F</b> - пуск · <b>Q / Tab</b> - оружие · <b>R</b> - захват, следующая цель · <b>X / C</b> (держать) - ловушки · <b>V</b> - камера · <b>Esc / P</b> - пауза</div>
+  </div>
+</div>
+<div class="screen" id="endScr">
+  <div class="card">
+    <h1>Бой окончен</h1><div class="sub" id="endWhy"></div>
+    <div class="stats"><div class="stt"><b id="endScore">0</b><span>очки</span></div><div class="stt"><b id="endKills">0</b><span>сбито</span></div><div class="stt"><b id="endDeaths">0</b><span>потеряно</span></div></div>
+    <div class="pauseBtns"><button class="btn" id="againBtn">Новый бой</button><button class="btn alt" id="endExit">В ангар</button></div>
+  </div>
+</div>
+
 <script>window.AVIA_GAME = 1;</script>
 <script src="airdef/vendor/three.r128.min.js?v=20261130a"></script>
-<script type="module" src="airdef/avia/stand.js?v=20261201g1"></script>
+<script type="module" src="airdef/avia/stand.js?v=20261201u1"></script>
 </body>
 </html>

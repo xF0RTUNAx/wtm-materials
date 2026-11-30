@@ -8,9 +8,10 @@ import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=2026
 import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201o3';
 import { createForest } from './forest.js?v=20261201o1';
 import { createAirbase } from './airbase.js?v=20261201g1';
-import { createPlane } from './plane.js?v=20261201o1';
+import { createPlane } from './plane.js?v=20261201u1';
 import { createWeather } from './weather.js?v=20261201w6';
-import { createCombat } from './combat.js?v=20261201p5';
+import { createCombat } from './combat.js?v=20261201u1';
+import { createAviaUI } from './avia-ui.js?v=20261201u1';
 import { createSound } from '../sound.js?v=20261130a';
 import { GTILES_S } from '../ground-tiles-scan.js?v=20261130a';
 import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261130a';
@@ -132,7 +133,7 @@ const keys = new Set(); addEventListener('keydown', (e) => keys.add(e.code)); ad
 addEventListener('wheel', (e) => { spd = Math.min(3000, Math.max(20, spd * (e.deltaY > 0 ? 0.85 : 1.18))); }, { passive: true });
 let drag = null;
 renderer.domElement.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; renderer.domElement.setPointerCapture(e.pointerId); });
-renderer.domElement.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag = { x: e.clientX, y: e.clientY };
+renderer.domElement.addEventListener('pointermove', (e) => { if (!drag || paused) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag = { x: e.clientX, y: e.clientY };
   if (auto || flying) { lookYaw -= dx * 0.004; lookPitch = Math.max(-1.2, Math.min(1.2, lookPitch - dy * 0.004)); } else { yaw -= dx * 0.004; pitch = Math.max(-1.5, Math.min(1.5, pitch - dy * 0.004)); } });
 addEventListener('pointerup', () => { drag = null; });
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
@@ -152,6 +153,15 @@ window.__stand = { look: (y, p) => { lookYaw = y; lookPitch = p; }, get snd() { 
 let plane = null, flying = false, combat = null;
 // звук игры (sound.js: двигатель, объёмные голоса самолётов и ракет - HRTF, взрывы с задержкой по скорости звука, СПО); включается первым касанием
 const snd = createSound(); const sndOn = () => snd.unlock(); addEventListener('pointerdown', sndOn); addEventListener('keydown', sndOn);
+// игра (GAME): интерфейс боя и управление в дизайне «Вылета» основной игры (avia-ui.js; разметка и CSS - games/avia.html). Настройки управления - те же, что в основной игре (localStorage fortuna_airdef_sens)
+let paused = false, camMode = 0; const CAM_D = [22, 40, 11]; /* камера (V): обычная, дальняя, ближняя */
+let ui = null;
+if (GAME) {
+  let sens = {}; try { sens = JSON.parse(localStorage.getItem('fortuna_airdef_sens') || '{}'); } catch (_) { /* нет хранилища */ }
+  const togglePause = () => { if (!flying || (combat && combat.over)) return; paused = !paused; ui.setPaused(paused); };
+  ui = createAviaUI({ sens, snd, hasAb: () => !(plane && plane.craft.fm && !(plane.craft.fm.s.ab > 0)), onPause: togglePause, onExit: leaveToMenu, onAgain: () => { if (combat) combat.restart(); },
+    onFire: () => { if (combat) combat.fire(); }, onLock: () => { if (combat) combat.lock(); }, onWeapon: (i) => { if (combat) combat.selectWeapon(i); }, onCm: (d) => { if (combat) combat.cmHold(d); }, onCam: () => { camMode = (camMode + 1) % CAM_D.length; } });
+}
 const sndCands = [], SV = new THREE.Vector3(), SF = new THREE.Vector3();
 const planeName = Q.get('plane') || 'mig29';
 function startPlane() {
@@ -161,26 +171,30 @@ function startPlane() {
     const ground = (x, z) => (inPad(x, z) ? Math.max(H(x, z), site.h + 0.15) : Math.max(H(x, z), 0));
     plane = createPlane(planeName, scene, terr.uniforms, { x: site.x - 1460, z: site.z - 600, hdg: 90 }, ground);
     // бой против ботов (combat.js): ?bots=0 - без боя, ?bots=N - сколько ботов
-    if (num('bots', 2) > 0) combat = createCombat({ scene, camera, AU: terr.uniforms, plane, name: planeName, ground, world: { R: W.play || 64000, CEIL: 18000 }, phone: TOUCH, bots: num('bots', 2), snd, home: site, onExit: GAME ? leaveToMenu : null });
+    if (num('bots', 2) > 0) combat = createCombat({ scene, camera, AU: terr.uniforms, plane, name: planeName, ground, world: { R: W.play || 64000, CEIL: 18000 }, phone: TOUCH, bots: num('bots', 2), snd, home: site, onExit: GAME ? leaveToMenu : null, ui });
+    if (ui) { const pr = plane.onReset; plane.onReset = () => { if (pr) pr(); ui.reset(); }; } /* новый вылет - газ на ноль, шасси и взлётный набор кнопок */
   }
   if (combat) combat.setActive(true);
+  if (ui) ui.setActive(true);
   flying = true; auto = false; lookYaw = lookPitch = 0; document.body.classList.add('fly'); document.getElementById('bPlane').textContent = 'свободно';
 }
-document.getElementById('bPlane').onclick = () => { if (flying) { flying = false; if (combat) combat.setActive(false); document.body.classList.remove('fly'); document.getElementById('bPlane').textContent = 'самолёт'; pos.copy(camera.position); } else startPlane(); };
-const ctl = { rx: 0, ry: 0, rz: 0, thrUp: false, thrDn: false, ab: undefined, brake: false, gear: false }; let thrTouch = null, abOn = false, gearReq = false;
-const stickEl = document.getElementById('stick'), knob = stickEl.querySelector('i'); let stickId = null, stickV = [0, 0];
-stickEl.addEventListener('pointerdown', (e) => { stickId = e.pointerId; stickEl.setPointerCapture(e.pointerId); e.stopPropagation(); });
-stickEl.addEventListener('pointermove', (e) => { if (e.pointerId !== stickId) return; const r = stickEl.getBoundingClientRect(), R = r.width / 2;
-  let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } stickV = [x, y]; knob.style.transform = `translate(${x * R * 0.7}px, ${y * R * 0.7}px)`; });
-const stickUp = (e) => { if (e.pointerId !== stickId) return; stickId = null; stickV = [0, 0]; knob.style.transform = ''; };
-stickEl.addEventListener('pointerup', stickUp); stickEl.addEventListener('pointercancel', stickUp);
-const thrEl = document.getElementById('thr'), thrBar = thrEl.querySelector('b');
-const thrSet = (e) => { const r = thrEl.getBoundingClientRect(); thrTouch = Math.min(1, Math.max(0, 1 - (e.clientY - r.top) / r.height)); };
-thrEl.addEventListener('pointerdown', (e) => { thrEl.setPointerCapture(e.pointerId); thrSet(e); e.stopPropagation(); }); thrEl.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') thrSet(e); });
-document.getElementById('bAB').onclick = () => { abOn = !abOn; document.getElementById('bAB').classList.toggle('on', abOn); };
-const bBrk = document.getElementById('bBrk'); let brkHold = false; bBrk.onpointerdown = () => { brkHold = true; bBrk.classList.add('on'); }; bBrk.onpointerup = bBrk.onpointerleave = () => { brkHold = false; bBrk.classList.remove('on'); };
-document.getElementById('bGear').onclick = () => { gearReq = true; }; document.getElementById('bReset').onclick = () => { if (plane) plane.reset(); };
-addEventListener('keydown', (e) => { if (!flying) return; if (e.code === 'Tab') { e.preventDefault(); abOn = !abOn; } if (e.code === 'KeyG') gearReq = true; if (e.code === 'Backspace' && plane) plane.reset(); });
+document.getElementById('bPlane').onclick = () => { if (flying) { flying = false; if (ui) ui.setActive(false); if (combat) combat.setActive(false); document.body.classList.remove('fly'); document.getElementById('bPlane').textContent = 'самолёт'; pos.copy(camera.position); } else startPlane(); };
+const ctl = { rx: 0, ry: 0, rz: 0, thrUp: false, thrDn: false, ab: undefined, brake: false, gear: false }; let thrTouch = null, abOn = false, gearReq = false, brkHold = false, stickV = [0, 0], thrBar = null;
+if (!GAME) { /* стенд: временные ручка, РУД и кнопки; в игре - интерфейс avia-ui.js */
+  const stickEl = document.getElementById('stick'), knob = stickEl.querySelector('i'); let stickId = null;
+  stickEl.addEventListener('pointerdown', (e) => { stickId = e.pointerId; stickEl.setPointerCapture(e.pointerId); e.stopPropagation(); });
+  stickEl.addEventListener('pointermove', (e) => { if (e.pointerId !== stickId) return; const r = stickEl.getBoundingClientRect(), R = r.width / 2;
+    let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } stickV = [x, y]; knob.style.transform = `translate(${x * R * 0.7}px, ${y * R * 0.7}px)`; });
+  const stickUp = (e) => { if (e.pointerId !== stickId) return; stickId = null; stickV = [0, 0]; knob.style.transform = ''; };
+  stickEl.addEventListener('pointerup', stickUp); stickEl.addEventListener('pointercancel', stickUp);
+  const thrEl = document.getElementById('thr'); thrBar = thrEl.querySelector('b');
+  const thrSet = (e) => { const r = thrEl.getBoundingClientRect(); thrTouch = Math.min(1, Math.max(0, 1 - (e.clientY - r.top) / r.height)); };
+  thrEl.addEventListener('pointerdown', (e) => { thrEl.setPointerCapture(e.pointerId); thrSet(e); e.stopPropagation(); }); thrEl.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') thrSet(e); });
+  document.getElementById('bAB').onclick = () => { abOn = !abOn; document.getElementById('bAB').classList.toggle('on', abOn); };
+  const bBrk = document.getElementById('bBrk'); bBrk.onpointerdown = () => { brkHold = true; bBrk.classList.add('on'); }; bBrk.onpointerup = bBrk.onpointerleave = () => { brkHold = false; bBrk.classList.remove('on'); };
+  document.getElementById('bGear').onclick = () => { gearReq = true; }; document.getElementById('bReset').onclick = () => { if (plane) plane.reset(); };
+  addEventListener('keydown', (e) => { if (!flying) return; if (e.code === 'Tab') { e.preventDefault(); abOn = !abOn; } if (e.code === 'KeyG') gearReq = true; if (e.code === 'Backspace' && plane) plane.reset(); });
+}
 if (Q.has('plane')) startPlane();
 // игра: страница начинается с закрытых створок (меню закрыло их и перешло сюда) - расходятся, когда самолёт загружен
 if (GAME) import('../doors.js?v=20261130a').then(({ createDoors }) => { doors = createDoors(); doors.gate = () => !!(plane && plane.ready); doors.release(true); }).catch((e) => console.warn('створки:', e.message));
@@ -231,14 +245,17 @@ function frame(now) {
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); ft.push({ t: now, d: now - last }); if (ft.length > 900) ft.splice(0, ft.length - 900); last = now; frames++;
   if (DYNR) dynRes(now - last0, now); last0 = now;
   if (flying && plane) {
-    const k = (c) => keys.has(c);
+    const k = (c) => keys.has(c), pi0 = plane.info();
+    if (ui) { // игра: управление и кнопки - из интерфейса (avia-ui.js); пауза - самолёт и бой стоят, кадр рисуется
+      if (!paused) { const u = ui.state(); ctl.rx = u.rx; ctl.ry = u.ry; ctl.rz = u.rz; ctl.thr = u.thr; ctl.ab = u.ab; ctl.brake = u.brake; ctl.gear = u.gear; ctl.turb = weather.turbAt(plane.craft.pos.y); ui.update(dt, pi0); }
+    } else {
     ctl.rx = (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0) + stickV[0]; ctl.ry = (k('KeyW') ? 1 : 0) - (k('KeyS') ? 1 : 0) - stickV[1]; /* Mark: вверх - нос вверх, вниз - вниз (без «авиационной» обратной ручки) */ ctl.rz = (k('KeyE') ? 1 : 0) - (k('KeyQ') ? 1 : 0);
     ctl.thrUp = k('ShiftLeft') || k('ShiftRight'); ctl.thrDn = k('ControlLeft') || k('ControlRight'); ctl.brake = k('KeyB') || brkHold; ctl.ab = abOn; ctl.gear = gearReq; gearReq = false; ctl.turb = weather.turbAt(plane.craft.pos.y);
-    if (thrTouch !== null) { plane.craft.thr = thrTouch; } thrBar.style.height = `${Math.round(plane.craft.thr * 100)}%`;
-    plane.step(dt, ctl); plane.camera(camera, dt, lookYaw, lookPitch); pos.copy(camera.position); if (combat) combat.update(dt);
+    if (thrTouch !== null) { plane.craft.thr = thrTouch; } thrBar.style.height = `${Math.round(plane.craft.thr * 100)}%`; }
+    if (!paused) plane.step(dt, ctl); plane.camera(camera, paused ? 0 : dt, lookYaw, lookPitch, CAM_D[camMode]); pos.copy(camera.position); if (combat && !paused) combat.update(dt);
     { const c = plane.craft, pi = plane.info(); camera.getWorldDirection(SV); SF.set(-Math.sin(c.yaw) * Math.cos(c.pitch), Math.sin(c.pitch), -Math.cos(c.yaw) * Math.cos(c.pitch));
-      snd.frame(dt, { on: pi.ready && !pi.crash, rpmTarget: c.ab ? 1 : 0.45 + 0.55 * c.thr, ab: c.ab, speed: c.speed, mach: c.speed / 330, sup: c.speed > 340, n: c.n || 1, rear: Math.min(1, Math.max(0, (SF.dot(SV) + 1) / 2)), tprop: false, agl: pi.agl, rain: AU.uOvc.value > 0 ? 1 : 0 });
-      sndCands.length = 0; if (combat) combat.voices(sndCands); snd.spatial(dt, camera, c.vel, sndCands, true); }
+      snd.frame(dt, { on: pi.ready && !pi.crash && !paused, rpmTarget: c.ab ? 1 : 0.45 + 0.55 * c.thr, ab: c.ab, speed: c.speed, mach: c.speed / 330, sup: c.speed > 340, n: c.n || 1, rear: Math.min(1, Math.max(0, (SF.dot(SV) + 1) / 2)), tprop: false, agl: pi.agl, rain: AU.uOvc.value > 0 ? 1 : 0 });
+      sndCands.length = 0; if (combat && !paused) combat.voices(sndCands); snd.spatial(dt, camera, c.vel, sndCands, true); }
     if (!drag) { lookYaw *= 1 - Math.min(1, dt * 2); lookPitch *= 1 - Math.min(1, dt * 2); }
   } else if (auto) {
     snd.frame(dt, { on: false });
@@ -257,7 +274,7 @@ function frame(now) {
   }
   if (!(flying && plane)) { camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); } tR = performance.now();
   AU.uCT.value = now / 1000 + num('ct', 0); // время поля облаков (жизнь и снос ветром); ?ct=секунды - сдвиг для проверки
-  sky.position.copy(pos); sky.material.uniforms.uCamY.value = pos.y; terr.update(camera, now / 1000); if (forest) forest.update(camera); if (clouds) clouds.update(camera); for (const ab of airbases) ab.update(camera); weather.update(camera, dt); { const r = AU.uOvc.value > 0 ? 1 : 0; const UW = terr.uniforms.uWet; if (wetInit < 0) { wetInit = r; UW.value = r; } UW.value += (r - UW.value) * Math.min(1, dt / (r ? 25 : 90)); } /* земля мокнет за ~25 с, сохнет за ~1,5 мин; бой, начатый в дождь, - сразу мокрый */
+  sky.position.copy(pos); sky.material.uniforms.uCamY.value = pos.y; terr.update(camera, now / 1000); if (forest) forest.update(camera); if (clouds) clouds.update(camera); for (const ab of airbases) ab.update(camera); weather.update(camera, paused ? 0 : dt); { const r = AU.uOvc.value > 0 ? 1 : 0; const UW = terr.uniforms.uWet; if (wetInit < 0) { wetInit = r; UW.value = r; } UW.value += (r - UW.value) * Math.min(1, dt / (r ? 25 : 90)); } /* земля мокнет за ~25 с, сохнет за ~1,5 мин; бой, начатый в дождь, - сразу мокрый */
   if (LOFX) drawLoFx(); else {
   renderer.state.buffers.stencil.setMask(0xff); // кольца земли пишут в трафарет свой бит: без полной маски очистка перед кадром снимает только последний бит - следующий кадр земли не видно
   renderer.render(scene, camera); }

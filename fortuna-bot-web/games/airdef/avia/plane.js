@@ -40,14 +40,14 @@ export function createPlane(name, scene, AU, start, ground) {
     reset(); return true;
   }
   const F = new THREE.Vector3(), Fw = new THREE.Vector3();
-  // ctl: { rx, ry, rz - ручка и педали -1…1, thrUp, thrDn, ab, brake, gear } - с клавиатуры или экрана
+  // ctl: { rx, ry, rz - ручка и педали -1…1, thrUp, thrDn (РУД плавно) или thr (0…1, РУД задан целиком), ab, brake, gear } - с клавиатуры или экрана
   function step(dt, ctl) {
     if (!model) { if (modelLoaded(name) && (modelLoaded(gearKey) || performance.now() > 8000)) build(); return; }
     // свет модели - как у земли: солнце (цвет на высоте самолёта приближённо - у земли) и небо
     sun.position.copy(craft.pos).addScaledVector(AU.uSun.value, 1000); sun.target.position.copy(craft.pos);
     const sl = AU.uSunL.value, am = AU.uAmb.value; const ds = deckSun(AU, craft.pos.y) * (1 - cloudShadowJS(AU, craft.pos.x, craft.pos.y, craft.pos.z)); /* под слоем грозы и в тени облака - темнее */ sun.color.setRGB(sl.x * ds, sl.y * ds, sl.z * ds); sun.intensity = 1; hemi.color.setRGB(am.x, am.y, am.z); hemi.groundColor.setRGB(am.x * 0.35, am.y * 0.33, am.z * 0.28); hemi.intensity = 1.2;
     if (crashT > 0) { crashT -= dt; if (crashT <= 0) reset(); return; }
-    craft.thr = clamp(craft.thr + ((ctl.thrUp ? 1 : 0) - (ctl.thrDn ? 1 : 0)) * 0.6 * dt, 0, 1);
+    if (typeof ctl.thr === 'number') craft.thr = clamp(ctl.thr, 0, 1); /* абсолютный РУД (интерфейс игры, avia-ui.js: ступени и ползунок) */ else craft.thr = clamp(craft.thr + ((ctl.thrUp ? 1 : 0) - (ctl.thrDn ? 1 : 0)) * 0.6 * dt, 0, 1);
     if (ctl.ab !== undefined) ab = ctl.ab; craft.ab = ab && craft.thr > 0.95; brake = !!ctl.brake;
     if (ctl.gear) { gearDown = !gearDown || onGround; }
     const gH = ground(craft.pos.x, craft.pos.z);
