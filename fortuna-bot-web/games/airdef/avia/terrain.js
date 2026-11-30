@@ -119,7 +119,7 @@ function ringGeo(G, hole) {
 
 const COMMON = (W) => `
 uniform sampler2D tH, tW, tC, tNrm, tCC, tNoise, tCan; uniform vec2 uCenter; uniform float uS, uG, uHalf, uN;
-vec2 wuv(vec2 p) { return (p + uHalf) / (2.0 * uHalf) * (uN - 1.0) / uN + 0.5 / uN; } // мир → текстура (центры текселей - узлы сетки)
+vec2 wuv(vec2 p) { vec2 q = (p + uHalf) / (2.0 * uHalf); q = 1.0 - abs(mod(q, 2.0) - 1.0); return q * (uN - 1.0) / uN + 0.5 / uN; } /* мир → текстура (центры текселей - узлы сетки); за краем карты - зеркальное продолжение, а не растянутые полосы */
 float hAt(vec2 p) { return textureLod(tH, wuv(p), 0.0).r; }
 float wAt(vec2 p) { return textureLod(tW, wuv(p), 0.0).r; }
 // вершина кольца: клетка (i, j) → мир, с плавным сдвигом к сетке следующего кольца у внешнего края
@@ -142,7 +142,7 @@ export function setWaves(terr, t) { t.wrapS = t.wrapT = THREE.RepeatWrapping; te
 // Cn/Nn - атлас «вблизи», Cf/Nf - «с высоты»; n, f - паспорт клеток { T, mean } (ground-tiles-avia.js)
 export function setDetail(terr, { C0, N0, C1, N1, n, f }) {
   const U = terr.uniforms; U.tDC0.value = C0; U.tDN0.value = N0; U.tDC1.value = C1; U.tDN1.value = N1;
-  n.forEach((q, i) => { U.uDM.value[i].set(...q.mean); U.uDMf.value[i].set(...f[i].mean); U.uTn.value[i] = q.T || 8; U.uTf.value[i] = f[i].T || 240; }); U.uDet.value = 1;
+  n.forEach((q, i) => { U.uDM.value[i].set(...q.mean); U.uDMf.value[i].set(...f[i].mean); U.uTn.value[i] = q.T || 8; U.uTf.value[i] = f[i].T || 240; U.uGn.value[i] = Math.min(1.25, q.g || 1); U.uGf.value[i] = Math.min(1.25, f[i].g || 1); U.uKn.value[i] = q.k || 1; U.uKf.value[i] = f[i].k || 1; }); /* g, k - выравнивание плиток: общий контраст рисунка и пестрота цвета (сканы разные) */ U.uDet.value = 1;
 }
 
 // бит трафарета: пиксель, уже занятый более мелким кольцом, крупное не трогает
@@ -151,7 +151,7 @@ function stencil(m, bit) { m.stencilWrite = true; m.stencilRef = bit; m.stencilF
 export function createTerrain(W, T, { levels = 9, G = 64, s0 = 16, atmo } = {}) { // atmo - atmoUniforms() (atmo.js): общие с небом и самолётами
   const group = new THREE.Group(), meshes = [], water = [], uniforms = [];
   const U = { tH: { value: T.tH }, tW: { value: T.tW }, tC: { value: T.tC }, tNrm: { value: T.tNrm }, tCC: { value: T.tCC }, tNoise: { value: T.tNoise }, tCan: { value: T.tCan }, tWN: { value: DUMMY() }, uHalf: { value: W.half }, uN: { value: W.n }, uG: { value: G }, ...atmo, uCam: { value: new THREE.Vector3() }, uTime: { value: 0 },
-    tDC0: { value: DUMMY() }, tDN0: { value: DUMMY() }, tDC1: { value: DUMMY() }, tDN1: { value: DUMMY() }, uDet: { value: 0 }, uDM: { value: DET_TILES.map(() => new THREE.Vector3(0.1, 0.1, 0.1)) }, uDMf: { value: DET_TILES.map(() => new THREE.Vector3(0.1, 0.1, 0.1)) }, uTn: { value: DET_TILES.map(() => 8) }, uTf: { value: DET_TILES.map(() => 240) } };
+    tDC0: { value: DUMMY() }, tDN0: { value: DUMMY() }, tDC1: { value: DUMMY() }, tDN1: { value: DUMMY() }, uDet: { value: 0 }, uDM: { value: DET_TILES.map(() => new THREE.Vector3(0.1, 0.1, 0.1)) }, uDMf: { value: DET_TILES.map(() => new THREE.Vector3(0.1, 0.1, 0.1)) }, uTn: { value: DET_TILES.map(() => 8) }, uTf: { value: DET_TILES.map(() => 240) }, uGn: { value: DET_TILES.map(() => 1) }, uGf: { value: DET_TILES.map(() => 1) }, uKn: { value: DET_TILES.map(() => 1) }, uKf: { value: DET_TILES.map(() => 1) } };
   const geos = [ringGeo(G, false), ringGeo(G, true)];
   for (let l = 0; l < levels; l++) {
     const u = { ...U, uCenter: { value: new THREE.Vector2() }, uS: { value: s0 * 2 ** l }, uFine: { value: new THREE.Vector3() } }; uniforms.push(u);
@@ -163,7 +163,7 @@ void main() { float mo; vec2 p = ringXZ(position, mo); vMorph = mo; vP = vec3(p.
       fragmentShader: `${COMMON(W)}
 uniform vec3 uCam; varying vec3 vP; varying float vMorph; varying vec3 vAT, vAL, vSunC;
 ${ATMO_GLSL}
-uniform sampler2D tDC0, tDN0, tDC1, tDN1; uniform float uDet; uniform vec3 uDM[16], uDMf[16]; uniform float uTn[16], uTf[16];
+uniform sampler2D tDC0, tDN0, tDC1, tDN1; uniform float uDet; uniform vec3 uDM[16], uDMf[16]; uniform float uTn[16], uTf[16], uGn[16], uGf[16], uKn[16], uKf[16];
 // клетка атласа: плитка - 7/8 клетки, поля по 1/16 (как city-render.js atUV); след выборки не больше половины поля - соседняя клетка не просвечивает
 vec2 atUV(float s, vec2 p, float T) { return (vec2(mod(s, 4.0), floor(s * 0.25 + 0.01)) + 0.0625 + fract(p / T) * 0.875) * 0.25; }
 vec2 gc(vec2 g) { float l = length(g); return l > 0.0078 ? g * (0.0078 / l) : g; }
@@ -183,11 +183,29 @@ void det(int id, vec2 p, vec2 gx, vec2 gy, float dw, out vec3 r, out vec2 nd) {
     else { c = textureGrad(tDC1, uv, gc(g1), gc(g2)); if (k == 1) nn = textureGrad(tDN1, uv, gc(g1), gc(g2)).rg; }
     if (k == 2) nn = vec2(0.5);
     float ct = k == 0 ? 1.0 : (k == 1 ? 0.85 : 0.5);
-    r *= mix(vec3(1.0), pow(clamp(c.rgb * c.rgb / m, 0.25, 2.6), vec3(ct)), w); nd += (nn * 2.0 - 1.0) * w * 0.8 * ct;
+    vec3 rr = c.rgb * c.rgb / m; float L = (rr.r + rr.g + rr.b) / 3.0; /* сканы разные: рисунок яркости - к общему контрасту (g), цветовой разброс - приглушён у пёстрых (k) */
+    rr = max(1.0 + (L - 1.0) * (k == 0 ? uGn[id] : uGf[id]), 0.05) * (1.0 + (rr / max(L, 1e-3) - 1.0) * (k == 0 ? uKn[id] : uKf[id]));
+    r *= mix(vec3(1.0), pow(clamp(rr, 0.3, 2.2), vec3(ct)), w); nd += (nn * 2.0 - 1.0) * w * 0.8 * ct;
   }
 }
 // класс покрытия → плитка (поля: трава / сухая трава / пашня лоскутами)
-int detId(float c, float fld, float soil, float fs, float fs2) { return c < 1.5 ? (fs > 0.62 ? 10 : 11) : c < 2.5 ? 9 : c < 3.5 ? (soil > 0.5 ? 2 : (fld > 0.5 ? (fs < 0.42 ? 1 : (fs < 0.62 ? 3 : 4)) : 0)) : c < 4.5 ? (fs2 > 0.55 ? 6 : 5) : c < 5.5 ? 14 : c < 6.5 ? 15 : c < 7.5 ? 8 : 0; }
+// класс покрытия → две плитки и доля второй: смена плитки внутри класса - плавной полосой по шуму, без шва
+void detPick(float c, float fl, float so, float fs, float fs2, out int a, out int b, out float t) {
+  a = 0; b = 0; t = 0.0;
+  if (c < 1.5) { a = 11; b = 10; t = smoothstep(0.57, 0.67, fs); }
+  else if (c < 2.5) { a = 9; b = 9; }
+  else if (c < 3.5) {
+    int fi = fs < 0.52 ? 1 : 3, fj = fs < 0.52 ? 3 : 4; float ft = fs < 0.52 ? smoothstep(0.38, 0.46, fs) : smoothstep(0.58, 0.66, fs);
+    float tf = smoothstep(0.47, 0.53, fl), ts = smoothstep(0.68, 0.76, so);
+    if (tf > 0.01 && tf < 0.99) { a = 0; b = fi; t = tf; } /* край поля */
+    else if (tf >= 0.99) { a = fi; b = fj; t = ft; } /* внутри поля - смена культуры */
+    if (ts > 0.01) { a = t < 0.5 ? a : b; b = 2; t = ts; } /* пашня по пятнам - поверх */
+  }
+  else if (c < 4.5) { a = 5; b = 6; t = smoothstep(0.5, 0.6, fs2); }
+  else if (c < 5.5) { a = 14; b = 14; }
+  else if (c < 6.5) { a = 15; b = 15; }
+  else if (c < 7.5) { a = 8; b = 8; }
+}
 // шум: ячейка в метрах → координата текстуры шума (32 ячейки на плитку)
 vec4 nz(vec2 p, float cell) { return texture(tNoise, p / (cell * 32.0)); }
 vec3 coverCol(float c, float n, float fld) {
@@ -209,7 +227,7 @@ void main() {
   vec2 gx = dFdx(p), gy = dFdy(p); // производные - до любых ветвлений
   // вдали (клетка карты меньше ~1,5 пикселя) - цвет из карты дальнего цвета с уменьшенными копиями: без ряби границ; вблизи - 4 клетки классов
   float kFar = smoothstep(0.8, 1.8, max(length(gx), length(gy)) * (uN - 1.0) / (2.0 * uHalf));
-  vec4 A = nz(p, 90.0), B = nz(p, 23.0); float n11 = nz(p, 11.0).r, soil = step(0.72, nz(p, 410.0).g); vec3 farC = texture(tCC, wuv(p)).rgb; float dens = texture(tNoise, p / 4800.0).r; // все неявные выборки - до ветвлений
+  vec4 A = nz(p, 90.0), B = nz(p, 23.0); float n11 = nz(p, 11.0).r, soR = nz(p, 410.0).g; vec3 farC = texture(tCC, wuv(p)).rgb; float dens = texture(tNoise, p / 4800.0).r; // все неявные выборки - до ветвлений
   vec4 F310 = nz(p, 310.0); float n = A.r * 0.6 + B.g * 0.4, fld = step(0.5, F310.b), fs = F310.a, fs2 = nz(p, 530.0).r;
   vec3 col; float c, dw = 1.0;
   if (kFar < 0.999) {
@@ -241,7 +259,7 @@ void main() {
   }
   if (uDet > 0.5 && kFar < 0.999) { // детальные текстуры (класс + скала на крутизне); вдали их уже не видно
     vec3 r; vec2 nd;
-    if (wr < 0.99) { det(detId(c, fld, soil, fs, fs2), p, gx, gy, dw, r, nd); } else { r = vec3(1.0); nd = vec2(0.0); }
+    if (wr < 0.99) { int ia, ib; float tb; detPick(c, F310.b, soR, fs, fs2, ia, ib, tb); det(ia, p, gx, gy, dw, r, nd); if (tb > 0.01 && ib != ia) { vec3 rb; vec2 nb; det(ib, p, gx, gy, dw, rb, nb); r = mix(r, rb, tb); nd = mix(nd, nb, tb); } } else { r = vec3(1.0); nd = vec2(0.0); }
     if (wr > 0.01) { vec3 r2; vec2 n2; det(12, p, gx, gy, 1.0, r2, n2); r = mix(r, r2, wr); nd = mix(nd, n2, wr); }
     col *= mix(r, vec3(1.0), kFar); nrm = normalize(nrm + vec3(nd.x, 0.0, nd.y) * (1.0 - kFar));
   }
@@ -307,5 +325,6 @@ void main() {
 // высота земли на процессоре (по тем же данным; для камеры, столкновений, расстановки)
 export function heightFn(W, hU16) {
   const n = W.n, st = 2 * W.half / (n - 1), at = (i, j) => hU16[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))] / 10 - 500;
-  return (x, z) => { const fx = (x + W.half) / st, fz = (z + W.half) / st, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j; return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v; };
+  const mir = (v) => { const L = 2 * W.half, q = ((v + W.half) % (2 * L) + 2 * L) % (2 * L); return (q > L ? 2 * L - q : q) - W.half; }; /* за краем карты - зеркально, как wuv в шейдере */
+  return (x, z) => { x = mir(x); z = mir(z); const fx = (x + W.half) / st, fz = (z + W.half) / st, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j; return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v; };
 }
