@@ -23,15 +23,16 @@ float n1(float x) { float i = floor(x), f = fract(x); return mix(h1(i), h1(i + 1
 void main() {
   /* по роликам Mark (форсаж МиГ-29 и J-8): струя полупрозрачная, у сопла оранжево-жёлтая, дальше лососево-розовая, без белого;
      поперёк всей струи - кольца скачков уплотнения; длина растёт при розжиге ~1 с */
-  float u = vQ.y / max(uGrow, 0.05), r = abs(vQ.x); if (u > 1.0) discard;
+  float u0 = vQ.y, u = vQ.y / max(uGrow, 0.001), r = abs(vQ.x); if (u > 1.0 && u0 > 0.2) discard; /* струя - только когда выдвинулась (uGrow); свечение без форсажа - у среза */
   float fl = 0.85 + 0.15 * n1(uT * 23.0 + u * 6.0) + 0.1 * n1(uT * 41.0);
   float shell = exp(-r * r * 2.4), core = exp(-r * r * 7.0), tail = 1.0 - smoothstep(0.45, 1.0, u), head = smoothstep(0.0, 0.03, u);
-  float step = 0.95 * 2.0 * uR / (uLen * max(uGrow, 0.05)), k = u / step;
+  float stp = 0.95 * 2.0 * uR / (uLen * max(uGrow, 0.05)), k = u / stp;
   float ring = pow(max(0.0, 1.0 - abs(fract(k) - 0.5) * 2.0), 3.0) * exp(-k * 0.18) * smoothstep(0.02, 0.08, u);
   vec3 cNear = vec3(1.0, 0.6, 0.22), cFar = vec3(1.0, 0.38, 0.42);
   vec3 c = mix(cNear, cFar, smoothstep(0.05, 0.45, u));
   vec3 ab = c * (shell * (0.3 + 0.7 * ring) * 1.6 + core * 0.45) * tail * head * fl;
-  vec3 dry = vec3(1.0, 0.35, 0.1) * shell * (1.0 - smoothstep(0.0, 0.2, u)) * 0.2 * uThr * fl;
+  vec3 dry = vec3(1.0, 0.35, 0.1) * shell * (1.0 - smoothstep(0.0, 0.2, u0)) * 0.2 * uThr * fl;
+  ab *= step(u, 1.0) * smoothstep(0.0, 0.15, uGrow);
   vec3 col = mix(dry, ab, uAB) / uLight;
   gl_FragColor = vec4(col, clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0));
 }`;
@@ -46,9 +47,10 @@ void main() { /* срез на форсаже - кипящий оранжево-
   vec2 q = vP / max(length(vP) > 0.0 ? 1.0 : 1.0, 1.0); float r = length(vP) * 2.0;
   float boil = vn(vP * 9.0 + vec2(uT * 1.7, -uT * 2.3)) * 0.6 + vn(vP * 23.0 - uT * 3.1) * 0.4;
   float rim = smoothstep(0.75, 0.95, r) * smoothstep(0.0, -0.4, vP.y / max(length(vP), 1e-3)) * step(0.82, vn(vec2(atan(vP.y, vP.x) * 6.0, uT * 4.0)));
-  vec3 hot = mix(vec3(1.0, 0.45, 0.1), vec3(1.0, 0.82, 0.45), boil) * 1.5 + vec3(1.0, 0.9, 0.6) * rim * 2.0;
-  /* розжиг (Mark): огонь заливает срез от ободка к центру, неровным фронтом - не весь сразу */
-  float front = 1.0 - uFill, fill = smoothstep(front - 0.1, front + 0.06, r + (boil - 0.5) * 0.25);
+  float fk = clamp(uFill, 0.0, 1.0); /* пока заливается - тусклее и краснее, к полному - оранжево-жёлтый */
+  vec3 hot = mix(vec3(0.9, 0.28, 0.06) * 0.55, mix(vec3(1.0, 0.45, 0.1), vec3(1.0, 0.82, 0.45), boil) * 1.5, fk * fk) + vec3(1.0, 0.9, 0.6) * rim * 2.0;
+  /* розжиг (ролик Mark, 6 к/с): сначала ровное оранжевое кольцо по внутренней стенке, равномерно утолщается к центру; искры по нижней кромке */
+  float front = 1.0 - uFill + 0.06 * (vP.y / max(length(vP), 1e-3)) * (1.0 - uFill), fill = smoothstep(front - 0.12, front + 0.12, r); /* ровное кольцо по стенке, чуть раньше сверху (ролик) */
   vec3 c = mix(vec3(0.6, 0.16, 0.04) * 0.35 * uThr, hot, uAB * fill) * (1.0 - r * r * 0.6) * smoothstep(0.15, 0.6, vV) / uLight;
   gl_FragColor = vec4(c, clamp(max(c.r, c.g), 0.0, 1.0)); }`;
 
@@ -70,13 +72,17 @@ export function createFlames(root, nozzles, nr, U0) {
     const d = new THREE.Mesh(new THREE.CircleGeometry(nr * 0.95, 20), dmat); d.position.copy(n).add(new THREE.Vector3(0, 0, -0.05)); d.frustumCulled = false; d.renderOrder = 269; root.add(d);
     items.push(m, d);
   }
-  let ab = 0, grow = 0, fill = 0;
+  let ab = 0, grow = 0, fill = 0, tI = 0;
   return {
     // thr 0…1, ab - форсаж, light - яркость сцены (≈ 1 днём, меньше в сумерках и грозу), dt - с
     update(dt, thr, abOn, light) {
       /* розжиг (ролики Mark): нутро сопла разгорается за ~0,3 с, струя выдвигается назад за ~1 с; гаснет быстрее */
-      ab += ((abOn ? 1 : 0) - ab) * Math.min(1, dt * (abOn ? 6 : 8)); fill = abOn ? Math.min(1.2, fill + dt * 2.4) : Math.max(0, fill - dt * 4); U.uFill.value = fill; /* заливка среза от ободка ~0,5 с */ grow += ((abOn ? 1 : 0) - grow) * Math.min(1, dt * (abOn ? 1.6 : 5));
-      U.uT.value += dt; U.uAB.value = ab; U.uGrow.value = Math.max(grow, 0.08); U.uThr.value = thr; U.uLight.value = Math.max(0.35, light);
+      /* розжиг по ролику Mark: 0-0,3 с темно; 0,3-1,5 с кольцо по стенке утолщается к центру (срез залит к ~1,5 с); только потом струя выдвигается за ~1,2 с.
+         выключение - всё гаснет за ~0,5 с */
+      tI = abOn ? tI + dt : Math.max(0, Math.min(tI, 1.6) - dt * 3.2);
+      const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+      ab = sm(0.25, 1.0, tI); fill = sm(0.3, 1.5, tI) * 1.15; grow = sm(1.45, 2.7, tI); U.uFill.value = fill;
+      U.uT.value += dt; U.uAB.value = ab; U.uGrow.value = grow; U.uThr.value = thr; U.uLight.value = Math.max(0.35, light);
       U.uLen.value = nr * 18; for (const it of items) it.visible = thr > 0.05 || ab > 0.02;
     },
     dispose() { for (const it of items) it.parent && it.parent.remove(it); },
