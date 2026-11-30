@@ -17,30 +17,38 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
 const FS = `
-uniform float uT, uAB, uThr, uLight, uSeed, uLen, uR; varying vec2 vQ; varying float vView;
+uniform float uT, uAB, uGrow, uThr, uLight, uSeed, uLen, uR; varying vec2 vQ; varying float vView;
 float h1(float x) { return fract(sin(x * 127.1 + uSeed) * 43758.5453); }
 float n1(float x) { float i = floor(x), f = fract(x); return mix(h1(i), h1(i + 1.0), f * f * (3.0 - 2.0 * f)); }
 void main() {
-  float u = vQ.y, r = abs(vQ.x);
+  /* по роликам Mark (форсаж МиГ-29 и J-8): струя полупрозрачная, у сопла оранжево-жёлтая, дальше лососево-розовая, без белого;
+     поперёк всей струи - кольца скачков уплотнения; длина растёт при розжиге ~1 с */
+  float u = vQ.y / max(uGrow, 0.05), r = abs(vQ.x); if (u > 1.0) discard;
   float fl = 0.85 + 0.15 * n1(uT * 23.0 + u * 6.0) + 0.1 * n1(uT * 41.0);
-  /* поперечный профиль: ядро уже оболочки; вдоль - тает к хвосту */
-  float core = exp(-r * r * 9.0), shell = exp(-r * r * 2.6), tail = 1.0 - smoothstep(0.55, 1.0, u), head = smoothstep(0.0, 0.04, u);
-  /* скачки уплотнения: узлы с шагом ~0,9 диаметра сопла, слабеют к хвосту */
-  float step = 0.9 * 2.0 * uR / uLen, k = u / step, dia = pow(max(0.0, 1.0 - abs(fract(k) - 0.5) * 2.0), 6.0) * exp(-k * 0.35) * smoothstep(0.02, 0.1, u);
-  vec3 cOuter = vec3(1.0, 0.42, 0.12), cCore = vec3(0.55, 0.7, 1.0), cDia = vec3(1.0, 0.85, 0.7);
-  vec3 ab = (cOuter * shell * 0.8 + cCore * core * 0.5 + cDia * dia * core * 1.6) * tail * head * fl; /* днём - оранжевая оболочка, ядро слабее (не белит) */
-  /* без форсажа: короткое тусклое свечение у среза */
-  vec3 dry = vec3(1.0, 0.35, 0.1) * shell * (1.0 - smoothstep(0.0, 0.25, u)) * 0.25 * uThr * fl;
+  float shell = exp(-r * r * 2.4), core = exp(-r * r * 7.0), tail = 1.0 - smoothstep(0.45, 1.0, u), head = smoothstep(0.0, 0.03, u);
+  float step = 0.95 * 2.0 * uR / (uLen * max(uGrow, 0.05)), k = u / step;
+  float ring = pow(max(0.0, 1.0 - abs(fract(k) - 0.5) * 2.0), 3.0) * exp(-k * 0.18) * smoothstep(0.02, 0.08, u);
+  vec3 cNear = vec3(1.0, 0.6, 0.22), cFar = vec3(1.0, 0.38, 0.42);
+  vec3 c = mix(cNear, cFar, smoothstep(0.05, 0.45, u));
+  vec3 ab = c * (shell * (0.3 + 0.7 * ring) * 1.6 + core * 0.45) * tail * head * fl;
+  vec3 dry = vec3(1.0, 0.35, 0.1) * shell * (1.0 - smoothstep(0.0, 0.2, u)) * 0.2 * uThr * fl;
   vec3 col = mix(dry, ab, uAB) / uLight;
-  float a = clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0);
-  gl_FragColor = vec4(col, a);
+  gl_FragColor = vec4(col, clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0));
 }`;
 // нутро сопла: диск на срезе, светится, когда смотришь сзади в сопло
 const DVS = `uniform vec3 uCam; varying float vV; varying vec2 vP;
 void main() { vec3 o = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz, ax = normalize(mat3(modelMatrix) * vec3(0.0, 0.0, 1.0)); vV = max(0.0, dot(ax, normalize(uCam - o))); vP = position.xy;
   gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }`;
-const DFS = `uniform float uAB, uThr, uLight; varying float vV; varying vec2 vP;
-void main() { float r = length(vP) * 2.0; vec3 c = mix(vec3(0.9, 0.3, 0.08) * 0.35 * uThr, vec3(1.0, 0.7, 0.35) * 1.4, uAB) * (1.0 - r * r) * smoothstep(0.2, 0.7, vV) / uLight; gl_FragColor = vec4(c, clamp(max(c.r, c.g), 0.0, 1.0)); }`;
+const DFS = `uniform float uAB, uThr, uLight, uT, uSeed; varying float vV; varying vec2 vP;
+float hh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7)) + uSeed) * 43758.5453); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1.0, 0.0)), f.x), mix(hh(i + vec2(0.0, 1.0)), hh(i + vec2(1.0, 1.0)), f.x), f.y); }
+void main() { /* срез на форсаже - кипящий оранжево-жёлтый огонь (ролики Mark), по нижней кромке - яркие точки; без форсажа - тёмно-красное нутро */
+  vec2 q = vP / max(length(vP) > 0.0 ? 1.0 : 1.0, 1.0); float r = length(vP) * 2.0;
+  float boil = vn(vP * 9.0 + vec2(uT * 1.7, -uT * 2.3)) * 0.6 + vn(vP * 23.0 - uT * 3.1) * 0.4;
+  float rim = smoothstep(0.75, 0.95, r) * smoothstep(0.0, -0.4, vP.y / max(length(vP), 1e-3)) * step(0.82, vn(vec2(atan(vP.y, vP.x) * 6.0, uT * 4.0)));
+  vec3 hot = mix(vec3(1.0, 0.45, 0.1), vec3(1.0, 0.82, 0.45), boil) * 1.5 + vec3(1.0, 0.9, 0.6) * rim * 2.0;
+  vec3 c = mix(vec3(0.6, 0.16, 0.04) * 0.35 * uThr, hot, uAB) * (1.0 - r * r * 0.6) * smoothstep(0.15, 0.6, vV) / uLight;
+  gl_FragColor = vec4(c, clamp(max(c.r, c.g), 0.0, 1.0)); }`;
 
 const QG = (() => { const g = new THREE.BufferGeometry(), P = [], I = [], N = 24; // лента: x -1…1 поперёк, y 0…1 вдоль
   for (let i = 0; i <= N; i++) { const y = i / N; P.push(-1, y, 0, 1, y, 0); if (i < N) { const a = i * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
@@ -51,7 +59,7 @@ export function sceneLight(U) { const s = U.uSunL.value, a = U.uAmb.value, sun =
 
 // root - модель самолёта; nozzles - точки сопел (оси модели, срез), nr - радиус среза, м
 export function createFlames(root, nozzles, nr, U0) {
-  const U = { uCam: U0.uCam, uT: { value: 0 }, uAB: { value: 0 }, uThr: { value: 0 }, uLight: { value: 1 }, uSeed: { value: Math.random() * 100 }, uLen: { value: nr * 14 }, uR: { value: nr } };
+  const U = { uCam: U0.uCam, uT: { value: 0 }, uAB: { value: 0 }, uGrow: { value: 0 }, uThr: { value: 0 }, uLight: { value: 1 }, uSeed: { value: Math.random() * 100 }, uLen: { value: nr * 14 }, uR: { value: nr } };
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const dmat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: DVS, fragmentShader: DFS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const items = [];
@@ -60,12 +68,14 @@ export function createFlames(root, nozzles, nr, U0) {
     const d = new THREE.Mesh(new THREE.CircleGeometry(nr * 0.95, 20), dmat); d.position.copy(n).add(new THREE.Vector3(0, 0, -0.05)); d.frustumCulled = false; d.renderOrder = 269; root.add(d);
     items.push(m, d);
   }
-  let ab = 0;
+  let ab = 0, grow = 0;
   return {
     // thr 0…1, ab - форсаж, light - яркость сцены (≈ 1 днём, меньше в сумерках и грозу), dt - с
     update(dt, thr, abOn, light) {
-      ab += ((abOn ? 1 : 0) - ab) * Math.min(1, dt * 4); U.uT.value += dt; U.uAB.value = ab; U.uThr.value = thr; U.uLight.value = Math.max(0.35, light);
-      U.uLen.value = nr * (6 + 10 * ab + 2 * thr); for (const it of items) it.visible = thr > 0.05 || ab > 0.02;
+      /* розжиг (ролики Mark): нутро сопла разгорается за ~0,3 с, струя выдвигается назад за ~1 с; гаснет быстрее */
+      ab += ((abOn ? 1 : 0) - ab) * Math.min(1, dt * (abOn ? 6 : 8)); grow += ((abOn ? 1 : 0) - grow) * Math.min(1, dt * (abOn ? 1.6 : 5));
+      U.uT.value += dt; U.uAB.value = ab; U.uGrow.value = Math.max(grow, 0.08); U.uThr.value = thr; U.uLight.value = Math.max(0.35, light);
+      U.uLen.value = nr * 18; for (const it of items) it.visible = thr > 0.05 || ab > 0.02;
     },
     dispose() { for (const it of items) it.parent && it.parent.remove(it); },
   };
