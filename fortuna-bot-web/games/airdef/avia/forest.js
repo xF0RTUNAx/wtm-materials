@@ -11,12 +11,16 @@ const SP = [[9.49, 5.18, 10.36], [7.396, 4.76, 9.52], [8.472, 6.355, 12.71], [5.
 const CONIFER = [2, 6]; // сосна, ель - их больше в горах
 
 // rings: [шаг клетки м, клеток по стороне, множитель высоты, внутренний радиус (м, там деревья даёт кольцо ближе)]
-export function createForest(terrU, tA, tN, { rings = [[12, 120, 1.0, 0], [30, 100, 1.8, 720]] } = {}) { // рядом до ~720 м, дальше до 1,5 км (замер iPhone: прежние 9 м / 2 км - +15 % видеокарты)
+export function createForest(terrU, tA, tN, { rings = [[12, 66, 1.0, 0]], crowns = null } = {}) { // карточки - до ~400 м, дальше до 1,5 км - объёмные кроны (замер iPhone: карточки до 1,5 км над лесом - 76 %)
   const group = new THREE.Group(), mats = [];
   const quad = new THREE.PlaneGeometry(1, 1);
   for (const [S, N, hk, rIn] of rings) {
     const g = new THREE.InstancedBufferGeometry(); g.index = quad.index; g.setAttribute('position', quad.getAttribute('position'));
-    const id = new Float32Array(N * N * 2); for (let j = 0, q = 0; j < N; j++) for (let i = 0; i < N; i++) { id[q++] = i - N / 2; id[q++] = j - N / 2; }
+    // клетки - от камеры наружу (сетка всегда вокруг камеры): ближние деревья рисуются первыми, закрытые ими дальние отсекаются по глубине
+    // до расчёта цвета (у карточек с отбросом прозрачного видеокарта iPhone не отбрасывает скрытое сама)
+    const cells = []; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) cells.push([i - N / 2, j - N / 2]);
+    cells.sort((a, b) => (a[0] * a[0] + a[1] * a[1]) - (b[0] * b[0] + b[1] * b[1]));
+    const id = new Float32Array(N * N * 2); cells.forEach(([i, j], k) => { id[k * 2] = i; id[k * 2 + 1] = j; });
     g.setAttribute('aCell', new THREE.InstancedBufferAttribute(id, 2)); g.instanceCount = N * N;
     const U = { ...terrU, tA: { value: tA }, tN: { value: tN }, uSp: { value: SP.map(([R, cy, H]) => new THREE.Vector4(R / H, cy / H, 0, 0)) },
       uGC: { value: new THREE.Vector2() }, uStep: { value: S }, uHk: { value: hk }, uRin: { value: rIn }, uRout: { value: S * N / 2 }, uInv: { value: rIn > 0 ? 1 : 0 } };
@@ -46,7 +50,7 @@ void main() {
   if (gy > 900.0 && r.z < smoothstep(900.0, 1500.0, gy) * 0.85) s = r.w > 0.5 ? 6 : 2; // в горах - хвойные
   if (ed > 0.5 && r.w < 0.45) s = 3; // на опушке - кусты
   vSp = float(s); vec4 P = uSp[s];
-  float H = (8.0 + 12.0 * nC.b + 4.0 * fract(r.z * 7.13)) * uHk * (ed > 0.5 ? 0.65 : 1.0); vec3 ctr = vec3(base.x, gy + P.y * H, base.y); float R = P.x * H;
+  float H = (8.0 + 12.0 * nC.b + 4.0 * fract(r.z * 7.13)) * uHk * (ed > 0.5 ? 0.65 : 1.0) * vFade; vFade = 1.0; /* край кольца - деревья уменьшаются (без растворения по пикселям - не видно штриховки) */ vec3 ctr = vec3(base.x, gy + P.y * H, base.y); float R = P.x * H;
   vec3 V = normalize(uCam - ctr), Vl = normalize(vec3(V.x, max(V.y, 0.0) + 1e-3, V.z));
   vec2 pp = Vl.xz / (abs(Vl.x) + Vl.y + abs(Vl.z)), o = vec2(pp.x + pp.y, pp.x - pp.y); // полу-октаэдр → кадр атласа (как при запекании)
   vec2 gg = (o * 0.5 + 0.5) * 6.0 - 0.5; vG0 = clamp(floor(gg), 0.0, 5.0); vG1 = min(vG0 + 1.0, 5.0); vF = clamp(gg - vG0, 0.0, 1.0);
@@ -87,7 +91,67 @@ void main() {
   #include <tonemapping_fragment>
   #include <encodings_fragment>
 }` });
-    const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 50; group.add(mesh); mats.push(m);
+    const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 50 + mats.length; group.add(mesh); mats.push(m); // ближнее кольцо - раньше дальнего
+  }
+  // ── объёмные кроны (400 м … 1,5 км): 24 треугольника без прозрачности - видеокарта iPhone отбрасывает закрытое до расчёта цвета
+  // (карточки с отбросом прозрачного - не может). Лиственные - округлые, хвойные - конусом; порода, высота, поляны, куртины - как у карточек.
+  // Проявляются и гаснут ростом (масштаб 0 → 1), без отброса пикселей; на стыке с карточками те растворяются.
+  if (crowns) {
+    const [S, N] = crowns, rIn = rings[rings.length - 1][0] * rings[rings.length - 1][1] / 2, cg = new THREE.InstancedBufferGeometry();
+    const P = [[0, 1, 0]], NR = []; for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; P.push([Math.cos(a) * 0.78, 0.72, Math.sin(a) * 0.78]); }
+    for (let k = 0; k < 6; k++) { const a = (k + 0.5) * Math.PI / 3; P.push([Math.cos(a), 0.3, Math.sin(a)]); } P.push([0, 0, 0]);
+    const I = []; for (let k = 0; k < 6; k++) { const a = 1 + k, b = 1 + (k + 1) % 6, c = 7 + k, d = 7 + (k + 1) % 6; I.push(0, b, a, a, b, c, b, d, c, c, d, 13); }
+    for (const q of P) { const v = [q[0], (q[1] - 0.45) * 1.4, q[2]], l = Math.hypot(...v) || 1; NR.push(v[0] / l, v[1] / l, v[2] / l); }
+    cg.setAttribute('position', new THREE.Float32BufferAttribute(P.flat(), 3)); cg.setAttribute('normal', new THREE.Float32BufferAttribute(NR, 3)); cg.setIndex(I);
+    const cells = []; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) cells.push([i - N / 2, j - N / 2]);
+    cells.sort((a, b) => (a[0] * a[0] + a[1] * a[1]) - (b[0] * b[0] + b[1] * b[1]));
+    const id = new Float32Array(N * N * 2); cells.forEach(([i, j], k) => { id[k * 2] = i; id[k * 2 + 1] = j; });
+    cg.setAttribute('aCell', new THREE.InstancedBufferAttribute(id, 2)); cg.instanceCount = N * N;
+    const U = { ...terrU, uGC: { value: new THREE.Vector2() }, uStep: { value: S }, uRin: { value: rIn }, uRout: { value: S * N / 2 } };
+    const m = new THREE.ShaderMaterial({ uniforms: U, vertexShader: `
+uniform sampler2D tH, tC, tNoise; uniform float uHalf, uN, uStep, uRin, uRout; uniform vec2 uGC; uniform vec3 uCam;
+attribute vec2 aCell; varying vec3 vN, vW, vAT, vAL, vSunC; varying float vY, vTone, vCon, vBack;
+${ATMO_GLSL}
+vec2 wuv(vec2 p) { return (p + uHalf) / (2.0 * uHalf) * (uN - 1.0) / uN + 0.5 / uN; }
+vec4 h4(vec2 c) { vec4 p = fract(vec4(c.xyxy) * vec4(0.1031, 0.103, 0.0973, 0.1099)); p += dot(p, p.wzxy + 33.33); return fract((p.xxyz + p.yzzw) * p.zywx); }
+void main() {
+  vec2 cell = uGC + aCell * uStep; vec4 r = h4(cell + 29.0);
+  vec2 base = cell + (r.xy - 0.5) * uStep * 0.9;
+  float c = textureLod(tC, wuv(base), 0.0).r * 255.0, d = distance(base, uCam.xz);
+  bool on = (c > 3.5 && c < 4.5) || (c > 6.5 && c < 7.5 && r.z > 0.82);
+  vec4 nA = textureLod(tNoise, base / 4800.0, 0.0), nB = textureLod(tNoise, base / 3520.0, 0.0), nC = textureLod(tNoise, base / 1920.0, 0.0);
+  float dens = nA.r; if (dens < 0.28 || (dens < 0.42 && r.z < (0.42 - dens) * 5.0)) on = false;
+  float grow = smoothstep(uRin * 0.8, uRin * 0.98, d) * (1.0 - smoothstep(uRout * 0.8, uRout * 0.98, d)); // рост у краёв кольца
+  if (!on || grow < 0.02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float gy = textureLod(tH, wuv(base), 0.0).r;
+  int s = int(floor(fract(nB.g * 3.7 + r.w * 0.3) * 7.999)); if (gy > 900.0 && r.z < smoothstep(900.0, 1500.0, gy) * 0.85) s = r.w > 0.5 ? 6 : 2;
+  float con = (s == 2 || s == 6) ? 1.0 : 0.0; vCon = con; vTone = r.y;
+  float H = (8.0 + 12.0 * nC.b + 4.0 * fract(r.z * 7.13)) * 1.15 * grow;
+  float rad = H * mix(0.74, 0.4, con), y0 = gy + H * mix(0.3, 0.12, con), hh = H * mix(0.72, 0.9, con); // крупнее живого дерева: вдали крона - группа деревьев, полог смыкается
+  vec3 lp = position; lp.xz *= 0.78 + 0.44 * fract(sin(dot(position.xz + r.zw * 7.0, vec2(12.99, 78.23))) * 43758.55); /* неровный край кроны */ if (con > 0.5) lp.xz *= max(0.05, 1.08 - lp.y); // хвойная - конус
+  float an = r.x * 6.2832, ca = cos(an), sa = sin(an); lp.xz = mat2(ca, -sa, sa, ca) * lp.xz * (0.85 + 0.3 * r.y);
+  vec3 wp = vec3(base.x + lp.x * rad, y0 + lp.y * hh, base.y + lp.z * rad);
+  vec3 nn = normal; nn.xz = mat2(ca, -sa, sa, ca) * nn.xz; vN = normalize(vec3(nn.x / rad, nn.y / hh, nn.z / rad) * vec3(1.0, 1.0, 1.0)); vW = wp; vY = position.y;
+  vBack = pow(max(dot(normalize(wp - uCam), uSun), 0.0), 4.0);
+  atmoVert(wp, uCam, vAT, vAL); vSunC = sunAt(wp.y);
+  gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+}`,
+      fragmentShader: `
+uniform sampler2D tNoise; uniform vec3 uSun, uAmb; varying vec3 vN, vW, vAT, vAL, vSunC; varying float vY, vTone, vCon, vBack;
+void main() {
+  vec3 n = normalize(vN);
+  // листва комками: шум по месту (ячейки ~2 и 0,7 м) - неровная освещённость кроны, как у карточек
+  float cl = texture2D(tNoise, vW.xz / 64.0 + vW.y / 48.0).r * 0.6 + texture2D(tNoise, vW.xz / 22.0 - vW.y / 17.0).g * 0.4;
+  float c2 = texture2D(tNoise, vW.xz / 9.0 + vW.y / 7.0).b; // мелкие комки листвы
+  n = normalize(mix(normalize(n + vec3(cl - 0.5, 0.0, c2 - 0.5) * 1.1), vec3(0.0, 1.0, 0.0), 0.3)); // как у карточек: свет по комкам, без гладкости «камня»
+  vec3 alb = mix(vec3(0.085, 0.12, 0.045), vec3(0.045, 0.07, 0.04), vCon) * (0.75 + 0.5 * vTone) * (0.55 + 0.6 * cl + 0.3 * c2);
+  float ao = mix(0.6, 1.0, smoothstep(0.0, 0.85, vY)) * (0.65 + 0.35 * c2); // низ кроны и провалы между комками - в тени
+  vec3 lt = uAmb * ao * (0.7 + 0.3 * n.y) * 1.1 + vSunC * max(dot(n, uSun) * 0.8 + 0.2, 0.0) * ao * 0.85 + vSunC * vBack * (1.0 - ao * 0.5) * 0.3;
+  gl_FragColor = vec4(alb * lt * vAT + vAL, 1.0);
+  #include <tonemapping_fragment>
+  #include <encodings_fragment>
+}` });
+    const mesh = new THREE.Mesh(cg, m); mesh.frustumCulled = false; mesh.renderOrder = 50 + mats.length; group.add(mesh); mats.push(m);
   }
   // кадр: центр сетки каждого кольца - камера, привязанная к шагу клетки (деревья стоят на месте)
   function update(cam) { for (const m of mats) { const S = m.uniforms.uStep.value; m.uniforms.uGC.value.set(Math.round(cam.position.x / S) * S, Math.round(cam.position.z / S) * S); } }

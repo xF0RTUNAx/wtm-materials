@@ -43,7 +43,7 @@ export function worldTextures(W, hU16, wU16, cU8) {
   const tNrm = Object.assign(tex(nr, THREE.UnsignedByteType, THREE.RGFormat, THREE.LinearFilter), { internalFormat: 'RG8' }); tNrm.mipmaps = mips(nr, n, 2, 'b'); tNrm.minFilter = THREE.LinearMipmapLinearFilter; // r128 сам RG8 не выбирает
   const tCC = new THREE.DataTexture(cc, n2, n2, THREE.RGBAFormat, THREE.UnsignedByteType); tCC.wrapS = tCC.wrapT = THREE.ClampToEdgeWrapping; tCC.mipmaps = mips(cc, n2, 4, 'b');
   tCC.minFilter = THREE.LinearMipmapLinearFilter; tCC.magFilter = THREE.LinearFilter; tCC.generateMipmaps = false; tCC.needsUpdate = true;
-  return { tH, tW: tex(w, THREE.HalfFloatType, THREE.RedFormat, THREE.LinearFilter), tC: tex(cU8, THREE.UnsignedByteType, THREE.RedFormat, THREE.NearestFilter), tNrm, tCC, tNoise: noiseTex() };
+  return { tH, tW: tex(w, THREE.HalfFloatType, THREE.RedFormat, THREE.LinearFilter), tC: tex(cU8, THREE.UnsignedByteType, THREE.RedFormat, THREE.NearestFilter), tNrm, tCC, tNoise: noiseTex(), tCan: canopyTex() };
 }
 
 // средний цвет класса покрытия (как coverCol в шейдере при шуме 0,5) - для карты дальнего цвета
@@ -66,6 +66,25 @@ function mips(data, n, ch, kind) {
   return out;
 }
 function fromHalf(b) { const s = b & 0x8000 ? -1 : 1, e = (b >> 10) & 31, m = b & 1023; return e === 0 ? s * m * 2 ** -24 : e === 31 ? s * Infinity : s * (1 + m / 1024) * 2 ** (e - 15); }
+
+// полог леса сверху (256², бесшовная, плитка 256 м): купола крон 32×32 на плитку (ячейка 8 м), радиус и место - случайные;
+// R - высота купола (0 - просвет между кронами), G - тон кроны (порода, возраст). Земля рисует по ней лес дальше живых деревьев
+function canopyTex() {
+  const S = 256, C = 32, k = S / C, out = new Uint8Array(S * S * 4); let seed = 777;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const pts = []; for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) pts.push([(i + 0.15 + 0.7 * rnd()) * k, (j + 0.15 + 0.7 * rnd()) * k, (0.5 + 0.35 * rnd()) * k, rnd()]);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    let h = 0, t = 0; const ci = Math.floor(x / k), cj = Math.floor(y / k);
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      const I = (ci + di + C) % C, J = (cj + dj + C) % C, [px, py, r, tone] = pts[J * C + I];
+      let dx = x + 0.5 - px, dy = y + 0.5 - py; dx -= Math.round(dx / S) * S; dy -= Math.round(dy / S) * S;
+      const q = 1 - (dx * dx + dy * dy) / (r * r); if (q > 0) { const v = Math.sqrt(q) * (0.75 + 0.25 * tone); if (v > h) { h = v; t = tone; } }
+    }
+    const o = (y * S + x) * 4; out[o] = Math.round(h * 255); out[o + 1] = Math.round(t * 255); out[o + 2] = 0; out[o + 3] = 255;
+  }
+  const t = new THREE.DataTexture(out, S, S, THREE.RGBAFormat, THREE.UnsignedByteType);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
 
 // шум для земли - готовой текстурой (256², 4 независимых канала, бесшовный, 32 ячейки на плитку): в пикселе выборка вместо ~50 синусов
 function noiseTex() {
@@ -98,7 +117,7 @@ function ringGeo(G, hole) {
 }
 
 const COMMON = (W) => `
-uniform sampler2D tH, tW, tC, tNrm, tCC, tNoise; uniform vec2 uCenter; uniform float uS, uG, uHalf, uN;
+uniform sampler2D tH, tW, tC, tNrm, tCC, tNoise, tCan; uniform vec2 uCenter; uniform float uS, uG, uHalf, uN;
 vec2 wuv(vec2 p) { return (p + uHalf) / (2.0 * uHalf) * (uN - 1.0) / uN + 0.5 / uN; } // мир → текстура (центры текселей - узлы сетки)
 float hAt(vec2 p) { return textureLod(tH, wuv(p), 0.0).r; }
 float wAt(vec2 p) { return textureLod(tW, wuv(p), 0.0).r; }
@@ -129,7 +148,7 @@ function stencil(m, bit) { m.stencilWrite = true; m.stencilRef = bit; m.stencilF
 
 export function createTerrain(W, T, { levels = 9, G = 64, s0 = 16, atmo } = {}) { // atmo - atmoUniforms() (atmo.js): общие с небом и самолётами
   const group = new THREE.Group(), meshes = [], water = [], uniforms = [];
-  const U = { tH: { value: T.tH }, tW: { value: T.tW }, tC: { value: T.tC }, tNrm: { value: T.tNrm }, tCC: { value: T.tCC }, tNoise: { value: T.tNoise }, uHalf: { value: W.half }, uN: { value: W.n }, uG: { value: G }, ...atmo, uCam: { value: new THREE.Vector3() }, uTime: { value: 0 },
+  const U = { tH: { value: T.tH }, tW: { value: T.tW }, tC: { value: T.tC }, tNrm: { value: T.tNrm }, tCC: { value: T.tCC }, tNoise: { value: T.tNoise }, tCan: { value: T.tCan }, uHalf: { value: W.half }, uN: { value: W.n }, uG: { value: G }, ...atmo, uCam: { value: new THREE.Vector3() }, uTime: { value: 0 },
     tDC0: { value: DUMMY() }, tDN0: { value: DUMMY() }, tDC1: { value: DUMMY() }, tDN1: { value: DUMMY() }, uDet: { value: 0 }, uDM: { value: [...DET_TILES, 0].map(() => new THREE.Vector3(0.1, 0.1, 0.1)) }, uDT: { value: DET_TILES.map(([a, i]) => new THREE.Vector2(a, i)) } };
   const geos = [ringGeo(G, false), ringGeo(G, true)];
   for (let l = 0; l < levels; l++) {
@@ -184,7 +203,7 @@ void main() {
   vec2 gx = dFdx(p), gy = dFdy(p); // производные - до любых ветвлений
   // вдали (клетка карты меньше ~1,5 пикселя) - цвет из карты дальнего цвета с уменьшенными копиями: без ряби границ; вблизи - 4 клетки классов
   float kFar = smoothstep(0.8, 1.8, max(length(gx), length(gy)) * (uN - 1.0) / (2.0 * uHalf));
-  vec4 A = nz(p, 90.0), B = nz(p, 23.0); float n11 = nz(p, 11.0).r, soil = step(0.72, nz(p, 410.0).g); vec3 farC = texture(tCC, wuv(p)).rgb; // все неявные выборки - до ветвлений
+  vec4 A = nz(p, 90.0), B = nz(p, 23.0); float n11 = nz(p, 11.0).r, soil = step(0.72, nz(p, 410.0).g); vec3 farC = texture(tCC, wuv(p)).rgb; float dens = texture(tNoise, p / 4800.0).r; // все неявные выборки - до ветвлений
   float n = A.r * 0.6 + B.g * 0.4, fld = step(0.5, nz(p, 310.0).b);
   vec3 col; float c, dw = 1.0;
   if (kFar < 0.999) {
@@ -201,11 +220,18 @@ void main() {
   } else { col = farC * (0.9 + 0.2 * n); c = textureLod(tC, wuv(p), 0.0).r * 255.0; }
   float sl = 1.0 - nrm.y, wr = smoothstep(0.35, 0.6, sl) * step(0.5, c) * (1.0 - step(5.5, c) * step(c, 6.5));
   col = mix(col, vec3(0.36, 0.33, 0.29) * (0.85 + 0.3 * B.b), wr); // крутые склоны - скалой
+  float fcls = step(3.5, c) * (1.0 - step(4.5, c)), clr = fcls * (1.0 - smoothstep(0.25, 0.31, dens + (n11 - 0.5) * 0.06)); // поляны в лесу - тот же шум, что у живых деревьев (forest.js), край неровный
+  col = mix(col, mix(vec3(0.36, 0.42, 0.21), vec3(0.3, 0.36, 0.2), n) * (0.85 + 0.3 * n11), clr);
   col = pow(col, vec3(2.2)); // палитра задана в цветах экрана, свет считается линейно
   { // лес дальше живых деревьев (forest.js, ~2 км): рисунок крон из шума - пятна размером с крону (7 и 3 м), гаснет, когда ячейка мельче пикселя
     float fw = (1.0 - step(4.5, c)) * step(3.5, c), cv = 1.0 - smoothstep(1.5, 4.0, max(length(gx), length(gy)) / 3.0);
-    fw *= 1.0 - 0.45 * (1.0 - smoothstep(1250.0, 1550.0, distance(vP, uCam))); /* под живыми деревьями (forest.js, до 1,5 км) земля в тени крон */ col *= mix(1.0, 0.7, step(3.5, c) * (1.0 - step(4.5, c)) * (1.0 - smoothstep(1250.0, 1550.0, distance(vP, uCam))));
-    if (fw * cv > 0.01) { float k7 = 1.0 / 224.0, k3 = 1.0 / 96.0, cr = textureGrad(tNoise, p * k7, gx * k7, gy * k7).r * 0.65 + textureGrad(tNoise, p * k3, gx * k3, gy * k3).g * 0.35; col *= mix(1.0, 0.55 + 0.9 * cr * cr, fw * cv); }
+    fw *= 1.0 - 0.45 * (1.0 - smoothstep(330.0, 420.0, distance(vP, uCam))); /* под живыми деревьями (forest.js, до ~400 м) земля в тени крон */ col *= mix(1.0, 0.7, step(3.5, c) * (1.0 - step(4.5, c)) * (1.0 - smoothstep(330.0, 420.0, distance(vP, uCam))));
+    fw *= 1.0 - clr;
+    if (fw * cv > 0.01) { /* полог: купола крон (tCan), свет и тень - разница высоты купола к солнцу (сдвиг ~2 м): объём без геометрии */
+      float kc = 1.0 / 256.0; vec2 so = normalize(uSun.xz + vec2(1e-4)) * 2.0;
+      vec2 ch = textureGrad(tCan, p * kc, gx * kc, gy * kc).rg; float cs = textureGrad(tCan, (p + so) * kc, gx * kc, gy * kc).r;
+      float lit = clamp(0.85 + (ch.x - cs) * 2.2 / max(uSun.y + 0.25, 0.3), 0.35, 1.45); /* сторона к солнцу светлее, от солнца и просветы - в тени */
+      col *= mix(1.0, (0.35 + 0.8 * ch.x) * (0.8 + 0.4 * ch.y) * lit, fw * cv); }
   }
   if (uDet > 0.5 && kFar < 0.999) { // детальные текстуры (класс + скала на крутизне); вдали их уже не видно
     vec3 r; vec2 nd;
