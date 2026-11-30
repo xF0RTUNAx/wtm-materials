@@ -108,6 +108,11 @@ for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
   for (const A of AIRS) { const ax = Math.max(0, Math.abs(x - A.x) - A.w / 2), az = Math.max(0, Math.abs(z - A.z) - A.d / 2), ad = Math.hypot(ax, az); if (ad < 3000) H[q] = H[q] * sm(0, 3000, ad) + A.h * (1 - sm(0, 3000, ad)); }
   if (H[q] < 0 && (z > coastZ(x) - 6000)) W[q] = Math.max(W[q], 0); // море
 }
+// низины рядом с водой ниже её уровня - тоже вода (до 8 клеток, 500 м): иначе берег ступеньками по краю русла
+{ let fr = []; for (let q = 0; q < N * N; q++) if (W[q] > -1e3) fr.push(q);
+  for (let it = 0; it < 8 && fr.length; it++) { const nx = [];
+    for (const q of fr) { const i = q % N; for (const nb of [i > 0 ? q - 1 : -1, i < N - 1 ? q + 1 : -1, q - N, q + N]) if (nb >= 0 && nb < N * N && W[nb] <= -1e3 && H[nb] < W[q] - 0.05) { W[nb] = W[q]; nx.push(nb); } }
+    fr = nx; } }
 log(`каньон, реки, дельта, водохранилище (уровень ${RES_Y} м), озёра, аэродромы`);
 
 // ── покрытие (для шейдера земли и растительности): 0 море, 1 пресная вода, 2 песок/галька, 3 поле/луг, 4 лес, 5 скалы, 6 снег, 7 болото, 8 аэродром ──
