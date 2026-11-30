@@ -21,7 +21,8 @@ const TOUCH = matchMedia('(pointer: coarse)').matches;
 // пресеты графики - как в основной игре (main.js PRESETS: Низкий / Средний / Высокий / Ультра); ?gfx=low|medium|high|ultra; по умолчанию телефон - «Высокий», ПК - «Ультра»
 // pr - плотность пикселей, aa - сглаживание, dk - детали земли (uDK: 1 вблизи, 2 с высоты, 4 антиповтор, 8/16 нормали), fr - дальнее кольцо леса (×19 м), cr - поле облаков (×2,5 км), abN - подробный аэродром до, м
 const GFX = { low: { pr: 1.25, aa: 0, dk: 2, fr: 44, cr: 6, abN: 600 }, medium: { pr: 1.5, aa: 0, dk: 3, fr: 64, cr: 8, abN: 900 }, high: { pr: 2, aa: 0, dk: 11, fr: 80, cr: 10, abN: 1200 }, ultra: { pr: 2, aa: 1, dk: 31, fr: 80, cr: 10, abN: 2600 } };
-const GQ = GFX[new URLSearchParams(location.search).get('gfx')] || (TOUCH ? GFX.high : GFX.ultra);
+let gfxLS = null; try { gfxLS = window.AVIA_GAME ? localStorage.getItem('fortuna_airdef_gfx') : null; } catch (_) { /* нет хранилища */ }
+const GQ = GFX[new URLSearchParams(location.search).get('gfx')] || GFX[gfxLS] || (TOUCH ? GFX.high : GFX.ultra); /* игра: пресет из Настроек основной игры (Кастомный - как по умолчанию) */
 const hud = document.getElementById('hud');
 
 async function load(url, onp) {
@@ -32,7 +33,8 @@ async function load(url, onp) {
 }
 
 const t0 = performance.now();
-const WD = (new URLSearchParams(location.search).get('world') || '') === 'provence' ? 'world-provence/' : 'world/'; /* ?world=provence - реальная местность (tools/avia/world-real.py) */
+const GAME = !!window.AVIA_GAME; let doors = null; const leaveToMenu = () => { const go = () => { if (doors) doors.carry('menu'); location.replace(new URL('airdef.html', location.href).href); }; if (doors) doors.run(go); else go(); }; /* игра (games/avia.html): Прованс, пресет из Настроек, створки, выход в ангар; стенд - avia/stand.html */
+const WD = new URL((new URLSearchParams(location.search).get('world') || (GAME ? 'provence' : '')) === 'provence' ? 'world-provence/' : 'world/', import.meta.url).href; /* от модуля, не от страницы: игра лежит в games/, стенд - в games/airdef/avia/ */ /* ?world=provence - реальная местность (tools/avia/world-real.py) */
 const W = await (await fetch(WD + 'world.json')).json();
 const prog = { h: 0, w: 0, c: 0 }, total = W.n * W.n * 5;
 const show = () => { hud.textContent = `загрузка мира… ${Math.round((prog.h + prog.w + prog.c) / total * 100)} %`; };
@@ -75,7 +77,7 @@ const terr = createTerrain(W, T, { levels: num('lv', 9), G: num('G', 64), s0: nu
 applyAtmo();
 document.getElementById('bAtmo').onclick = () => { const k = Object.keys(ATMO_PRESETS); atmoKey = k[(k.indexOf(atmoKey) + 1) % k.length]; applyAtmo(); };
 scene.add(terr.group); terr.uniforms.uDK.value = num('dk', GQ.dk);
-if (WD !== 'world/') { ktxInit(renderer); ktxLoadUrl(new URL(WD + `colour_${num('sat', 4096)}.ktx2`, location.href).href).then((t) => { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = num('an', 8); setSat(terr, t); }).catch((e) => console.warn('цвет со спутника не загрузился:', e.message)); } /* реальная местность: цвет со спутника (KTX2, строка 0 - север) */
+if (!WD.endsWith('/world/')) { ktxInit(renderer); ktxLoadUrl(WD + `colour_${num('sat', 4096)}.ktx2`).then((t) => { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = num('an', 8); setSat(terr, t); }).catch((e) => console.warn('цвет со спутника не загрузился:', e.message)); } /* реальная местность: цвет со спутника (KTX2, строка 0 - север) */
 // детальные текстуры: атласы «Авиа: лето» по CC0-сканам (av_n - вблизи, av_f - с высоты, 16 классов); телефон - 'lo', ПК - 'hi'; ?det=0 - без них
 let tDet = 0;
 if (num('det', 1) > 0) {
@@ -159,7 +161,7 @@ function startPlane() {
     const ground = (x, z) => (inPad(x, z) ? Math.max(H(x, z), site.h + 0.15) : Math.max(H(x, z), 0));
     plane = createPlane(planeName, scene, terr.uniforms, { x: site.x - 1460, z: site.z - 600, hdg: 90 }, ground);
     // бой против ботов (combat.js): ?bots=0 - без боя, ?bots=N - сколько ботов
-    if (num('bots', 2) > 0) combat = createCombat({ scene, camera, AU: terr.uniforms, plane, name: planeName, ground, world: { R: W.play || 64000, CEIL: 18000 }, phone: TOUCH, bots: num('bots', 2), snd, home: site });
+    if (num('bots', 2) > 0) combat = createCombat({ scene, camera, AU: terr.uniforms, plane, name: planeName, ground, world: { R: W.play || 64000, CEIL: 18000 }, phone: TOUCH, bots: num('bots', 2), snd, home: site, onExit: GAME ? leaveToMenu : null });
   }
   if (combat) combat.setActive(true);
   flying = true; auto = false; lookYaw = lookPitch = 0; document.body.classList.add('fly'); document.getElementById('bPlane').textContent = 'свободно';
@@ -180,6 +182,8 @@ const bBrk = document.getElementById('bBrk'); let brkHold = false; bBrk.onpointe
 document.getElementById('bGear').onclick = () => { gearReq = true; }; document.getElementById('bReset').onclick = () => { if (plane) plane.reset(); };
 addEventListener('keydown', (e) => { if (!flying) return; if (e.code === 'Tab') { e.preventDefault(); abOn = !abOn; } if (e.code === 'KeyG') gearReq = true; if (e.code === 'Backspace' && plane) plane.reset(); });
 if (Q.has('plane')) startPlane();
+// игра: страница начинается с закрытых створок (меню закрыло их и перешло сюда) - расходятся, когда самолёт загружен
+if (GAME) import('../doors.js?v=20261130a').then(({ createDoors }) => { doors = createDoors(); doors.gate = () => !!(plane && plane.ready); doors.release(true); }).catch((e) => console.warn('створки:', e.message));
 
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), tmp = new THREE.Vector3(), tan = new THREE.Vector3();
 let tBuild = 0;

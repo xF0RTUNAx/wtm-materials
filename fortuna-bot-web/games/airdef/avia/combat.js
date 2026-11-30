@@ -67,7 +67,7 @@ void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1
 }
 
 // plane - createPlane (plane.js), name - модель самолёта игрока; ground(x, z) - высота земли; world - арена { R, CEIL, cx, cz }
-export function createCombat({ scene, camera, AU, plane, name, ground, world, home = null, phone = false, bots = 2, snd = null }) {
+export function createCombat({ scene, camera, AU, plane, name, ground, world, home = null, phone = false, bots = 2, snd = null, onExit = null }) {
   const S_ = snd || new Proxy({}, { get: () => () => false }); // звук (airdef/sound.js) - необязателен
   let sid = 0; const dist = (p) => p.distanceTo(camera.position);
   const me = AVIA_AC[name] || AVIA_AC.mig29, foeName = me.side === 'east' ? 'f16' : 'mig29', foe = AVIA_AC[foeName];
@@ -124,7 +124,9 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
   });
   function lost(why) { deaths++; sorties--; plane.crash(why); if (sorties <= 0) end('вылеты кончились'); else say(`${why} · осталось вылетов: ${sorties}`, 4); }
   function end(why) { if (over) return; over = { why, score, kills, deaths }; overEl.innerHTML = `<b>Бой окончен</b><br>${why}<br>очки ${score} · сбито ${kills} · потеряно ${deaths}<br>`;
-    const b = document.createElement('button'); b.textContent = 'новый бой'; b.style.cssText = 'margin-top:10px;font:inherit;padding:8px 16px;border:0;border-radius:6px;background:#2f6b47;color:#fff;pointer-events:auto;'; b.onclick = restart; overEl.appendChild(b); overEl.style.display = ''; }
+    const b = document.createElement('button'); b.textContent = 'новый бой'; b.style.cssText = 'margin-top:10px;font:inherit;padding:8px 16px;border:0;border-radius:6px;background:#2f6b47;color:#fff;pointer-events:auto;'; b.onclick = restart; overEl.appendChild(b);
+    if (onExit) { const x = document.createElement('button'); x.textContent = 'в ангар'; x.style.cssText = b.style.cssText + 'margin-left:8px;background:#4a5563;'; x.onclick = () => onExit(over); overEl.appendChild(x); } /* игра (avia.html): выход в меню через створки */
+    overEl.style.display = ''; }
   function restart() { over = null; overEl.style.display = 'none'; score = 0; kills = 0; deaths = 0; timeLeft = RULES.time; sorties = RULES.sorties; started = false;
     for (const e of enemies) { e.dead = true; const sh = meshes.get(e); if (sh) { scene.remove(sh); meshes.delete(e); } } enemies.length = 0; spawnT = -1; for (const m of B.missiles) { m.dead = true; if (m.mesh) scene.remove(m.mesh); } B.missiles.length = 0; plane.reset(); }
   function boom(p, k) { for (let i = 0; i < 10 * k; i++) fire.add(V.copy(p).add(V2.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(8 * k)), 0.5 + Math.random() * 0.4, 18 * k, 1.5);

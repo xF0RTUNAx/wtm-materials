@@ -1265,6 +1265,8 @@ C.start = function (game) {
   C.playT0 = performance.now(); // автоподстройка детализации (dynRes) - не первые 10 с боя (загрузка)
   if (C.doors && C.doors.busy && game !== 'online' && game !== 'photo') waitMusic.start(); // «В бой»: створки закрыты - тихая музыка до их расхода (music.js)
   if (game === 'online') { C.online.again(); return; } // «Ещё раз» после онлайн-боя - снова в поиск
+  if (game === 'avia') { /* «Авиа бой» - своя страница (avia.html): тяжёлые модули режима грузятся только там; створки закрыты - она начнётся с них */
+    ls.set('fortuna_airdef_setup', JSON.stringify(C.setup)); C.doors.carry('go'); const u = new URL('avia.html', location.href); u.searchParams.set('plane', C.setup.avPlane || 'mig29'); u.searchParams.set('atmo', C.setup.avWx || 'clear'); location.replace(u.href); return; }
   // самолёт ↔ вертолёт: у них разные карты (город / «Туманная топь») - карта строится при загрузке: перезагрузка сразу в вылет
   // «Ещё раз» после потери контекста WebGL (текстуры моделей не вернуть): новый бой - с перезагрузкой, адрес страницы тот же (карта, вертолёт - как были)
   if (C.reloadAfterBattle && (game === 'air' || game === 'defense' || game === 'training' || game === 'multi')) { ls.set('fortuna_airdef_setup', JSON.stringify(C.setup)); C.doors.carry('go'); const u = new URL(location.href); u.searchParams.set('go', game); u.searchParams.set('weather', W_KEY); if (game === 'air' && MAP === 'autumn') u.searchParams.set('hlo', C.setup.lo); /* hlo и weather при загрузке из адреса убраны - вернуть: вертолёт «Топи» и её погода */ C.leave(u.href); return; }

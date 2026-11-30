@@ -24,6 +24,7 @@ const GAMES = [
   { k: 'air', name: tr('Вылет'), desc: tr('за самолёт: прорвать ПВО и уничтожить цели') },
   { k: 'defense', name: tr('Оборона'), desc: tr('за ПВО: отразить волны налётов на город') },
   { k: 'multi', name: tr('Мульти-волна'), desc: tr('ракеты, дроны и баллистика: за атакующую волну или за ПВО') },
+  { k: 'avia', name: tr('Авиа бой'), desc: tr('истребители против ботов над Провансом: взлёт, бой ракетами, посадка') },
   { k: 'training', name: tr('Обучение'), desc: tr('по шагам, с объяснениями, проиграть нельзя') },
   { k: 'online', name: tr('Онлайн'), desc: tr('командные бои с другими игроками: авиация против ПВО') },
   { k: 'photo', name: tr('Режим съёмки'), desc: tr('автобой и свободная камера: красивые кадры') },
@@ -122,6 +123,7 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
       return;
     }
     if (g === 'multi') { el.innerHTML = renderMulti(); return; }
+    if (g === 'avia') { el.innerHTML = renderAvia(); return; }
     if (g === 'photo') { el.innerHTML = renderPhoto(); return; }
     let h = `<div class="prow"><span>${tr('Режим')}</span>${seg('diff', setup.diff, Object.entries(MODES).map(([k, m]) => [k, trIf(m.name)]))}</div><p class="hint">${trIf(MODES[setup.diff].desc)}</p>
       <div class="prow"><span>${tr('Ранг')}</span>${seg('era', setup.era, ERAS.filter((e) => LOADOUTS[e.id]).map((e) => [e.id, e.short]))}</div>
@@ -360,7 +362,7 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
         if (id === 'pmap') setup.pmap = v; else setup.pwx = { ...(setup.pwx || {}), [C.MAP]: v };
         save(); const u = new URL(location.href); u.searchParams.delete('weather'); u.searchParams.delete('map'); C.leave(u.href); return;
       }
-      if (id === 'pside') { const ms = photoMs(); setup.pside = v; setup.side = v === 'def' ? ms : ms === 'east' ? 'west' : 'east'; } else if (id === 'pms') setup.side = (setup.pside || 'air') === 'def' ? v : v === 'east' ? 'west' : 'east'; else if (id === 'palt') setup.palt = v; else if (id === 'pvs') setup.pvs = v; else if (id === 'op') setup.op = v === 'op'; else if (id === 'mrole') setup.mrole = v; else if (id === 'cs') setup.cs = v === 'on'; else if (id === 'diff') setup.diff = v; else if (id === 'era') { setup.era = +v; setup.lo = 0; } else if (id === 'side') setup.side = v; else if (id === 'aside') setup.side = v === 'east' ? 'west' : 'east'; else if (id === 'tnat') setup.side = setup.tside !== 'def' ? (v === 'east' ? 'west' : 'east') : v; /* обучение: своя техника; setup.side - сторона ПВО */ else if (id === 'tside') { setup.tside = v; setup.tl = 0; trSec = null; } else if (id === 'tbook') { setup.tside = v === 'multi' ? 'matk' : 'air'; setup.tl = 0; trSec = null; }
+      if (id === 'pside') { const ms = photoMs(); setup.pside = v; setup.side = v === 'def' ? ms : ms === 'east' ? 'west' : 'east'; } else if (id === 'pms') setup.side = (setup.pside || 'air') === 'def' ? v : v === 'east' ? 'west' : 'east'; else if (id === 'palt') setup.palt = v; else if (id === 'pvs') setup.pvs = v; else if (id === 'op') setup.op = v === 'op'; else if (id === 'mrole') setup.mrole = v; else if (id === 'cs') setup.cs = v === 'on'; else if (id === 'diff') setup.diff = v; else if (id === 'avPlane' || id === 'avWx') setup[id] = v; else if (id === 'era') { setup.era = +v; setup.lo = 0; } else if (id === 'side') setup.side = v; else if (id === 'aside') setup.side = v === 'east' ? 'west' : 'east'; else if (id === 'tnat') setup.side = setup.tside !== 'def' ? (v === 'east' ? 'west' : 'east') : v; /* обучение: своя техника; setup.side - сторона ПВО */ else if (id === 'tside') { setup.tside = v; setup.tl = 0; trSec = null; } else if (id === 'tbook') { setup.tside = v === 'multi' ? 'matk' : 'air'; setup.tl = 0; trSec = null; }
     } else if (e.target.closest('[data-psam]')) setup.psam = e.target.closest('[data-psam]').dataset.psam; else if (e.target.closest('[data-pmun]')) setup.pmun = e.target.closest('[data-pmun]').dataset.pmun;
     else if (lo) setup.lo = +lo.dataset.lo; else if (lo1) setup.lo1 = +lo1.dataset.lo1; else if (lo2) setup.lo2 = +lo2.dataset.lo2; else if (tl) setup.tl = +tl.dataset.tl; else return;
     save(); render();
@@ -595,6 +597,14 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
       : g === 'multi' ? (s.multi ? tr('Рекорд «Мульти-волны»: <b>{0}</b> очков · боёв {1}', [s.multi.best.toLocaleString(LOC), s.multi.runs]) : tr('Мульти-волну пока не играли.'))
       : g === 'air' ? (s.air ? tr('Рекорд вылета: <b>{0}</b> очков · вылетов {1}', [s.air.best.toLocaleString(LOC), s.air.runs]) : tr('Вылетов пока не было.'))
         : (s.defense ? tr('Рекорд обороны: <b>{0}</b> очков · лучший итог - {1} волн', [s.defense.best.toLocaleString(LOC), s.defense.waves]) : tr('Обороны пока не было.'));
+  }
+  // «Авиа бой» (avia.html, AVIA_DESIGN.md): самолёт и погода; графика - общий пресет из Настроек
+  const AV_PLANES = [['mig29', 'МиГ-29'], ['e_su27', 'Су-27СМ'], ['f16', 'F-16D'], ['e_f15e', 'F-15E']];
+  function renderAvia() {
+    return `<div class="prow"><span>${tr('Самолёт')}</span>${seg('avPlane', setup.avPlane || 'mig29', AV_PLANES)}</div>
+      <div class="prow"><span>${tr('Погода')}</span>${seg('avWx', setup.avWx || 'clear', [['clear', tr('Ясно')], ['sunset', tr('Закат')], ['storm', tr('Гроза')]])}</div>
+      <p class="hint">${tr('Взлёт с аэродрома, бой ракетами против пар ботов, 15 минут, 3 вылета. Посадка на свой аэродром - ремонт и перезарядка. Карта - реальный Прованс 190 × 190 км.')}</p>
+      <p class="hint">${tr('Графика - по пресету из Настроек.')}</p>`;
   }
   let tipI = Math.floor(Math.random() * TIPS.length), tipT = 0;
   function showTip(next) { if (next) tipI = (tipI + 1) % TIPS.length; const el = $('lobbyTip'); el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); el.innerHTML = `<b>${tr('Совет.')}</b> ${TIPS[tipI]}`; }
