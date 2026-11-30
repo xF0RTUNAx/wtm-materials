@@ -10,7 +10,7 @@ import { createForest } from './forest.js?v=20261201w1';
 import { createAirbase } from './airbase.js?v=20261201k2';
 import { createPlane } from './plane.js?v=20261201b5';
 import { createWeather } from './weather.js?v=20261201s1';
-import { createCombat } from './combat.js?v=20261201s1';
+import { createCombat } from './combat.js?v=20261201r1';
 import { createSound } from '../sound.js?v=20261130a';
 import { GTILES_S } from '../ground-tiles-scan.js?v=20261130a';
 import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261130a';
@@ -152,7 +152,7 @@ function startPlane() {
     const ground = (x, z) => (inPad(x, z) ? Math.max(H(x, z), site.h + 0.15) : Math.max(H(x, z), 0));
     plane = createPlane(planeName, scene, AU, { x: site.x - 1460, z: site.z - 600, hdg: 90 }, ground);
     // бой против ботов (combat.js): ?bots=0 - без боя, ?bots=N - сколько ботов
-    if (num('bots', 2) > 0) combat = createCombat({ scene, camera, AU, plane, name: planeName, ground, world: { R: 96000, CEIL: 18000 }, phone: TOUCH, bots: num('bots', 2), snd });
+    if (num('bots', 2) > 0) combat = createCombat({ scene, camera, AU, plane, name: planeName, ground, world: { R: W.play || 64000, CEIL: 18000 }, phone: TOUCH, bots: num('bots', 2), snd, home: site });
   }
   if (combat) combat.setActive(true);
   flying = true; auto = false; lookYaw = lookPitch = 0; document.body.classList.add('fly'); document.getElementById('bPlane').textContent = 'свободно';
