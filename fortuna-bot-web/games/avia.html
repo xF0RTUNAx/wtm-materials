@@ -82,7 +82,11 @@
   #tThr { right: calc(102px + var(--sa-r)); bottom: 16px; } #tLock { right: calc(102px + var(--sa-r)); bottom: 76px; } #tWpn { right: calc(102px + var(--sa-r)); bottom: 136px; }
   #tCam { right: calc(172px + var(--sa-r)); bottom: 16px; } #tThrS { right: calc(252px + var(--sa-r)); bottom: 16px; }
   #tThr.ab { background: rgba(160,70,10,.65); border-color: #fb923c; }
-  .tb .ic { width: 26px; height: 26px; } body.short .tb .ic { width: 22px; height: 22px; }
+  /* размер иконки - под кнопку и под саму картинку (Mark 2026-12-01: «оптимальный масштаб для каждой кнопки»): плотные (колесо, «стоп») - меньше, ажурные (ловушки, форсаж) - крупнее; с подписью - меньше */
+  .tb .ic { width: 30px; height: 30px; }
+  #tFlare .ic, #tAB .ic { width: 36px; height: 36px; } #tGear .ic, #tCam .ic { width: 32px; height: 32px; }
+  #tLock .ic { width: 34px; height: 34px; } #tWpn .ic { width: 26px; height: 26px; } #tThr .ic { width: 24px; height: 24px; }
+  #tBrake .ic { width: 44px; height: 44px; } #tFire .ic { width: 32px; height: 32px; }
   /* смена набора: на земле и ~4 с после отрыва - взлётный (.tk: тормоз, форсаж), в воздухе - боевой (.cb: пуск, ловушки, захват, оружие, камера); плавно, чуть быстрее половины секунды */
   .tb.tk, .tb.cb { transition: opacity .45s ease, transform .45s ease, visibility 0s; }
   body:not(.sTake) .tb.tk, body.sTake .tb.cb { opacity: 0; transform: translateY(10px); visibility: hidden; pointer-events: none; transition: opacity .45s ease, transform .45s ease, visibility 0s linear .45s; }
@@ -165,6 +169,6 @@
 
 <script>window.AVIA_GAME = 1;</script>
 <script src="airdef/vendor/three.r128.min.js?v=20261130a"></script>
-<script type="module" src="airdef/avia/stand.js?v=20261201t1"></script>
+<script type="module" src="airdef/avia/stand.js?v=20261201i1"></script>
 </body>
 </html>

@@ -18,7 +18,8 @@ const G = 9.81, KMH = 3.6;
 export function createPlane(name, scene, AU, start, ground) {
   setModelBase(new URL('../', import.meta.url).href);
   const meta = planeMeta(name) || {}, gearKey = meta.gearModel || `${name}_gear`;
-  wantModel(name); wantModel(gearKey);
+  const avKey = meta.avModel || null; /* модель с вырезанными нишами шасси (Су-27СМ: e_su27_av) - створки в модели шасси */
+  wantModel(name); wantModel(gearKey); if (avKey) wantModel(avKey);
   const ship = new THREE.Group(); ship.rotation.order = 'YXZ'; scene.add(ship);
   const sun = new THREE.DirectionalLight(0xffffff, 1), hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1); scene.add(sun, sun.target, hemi);
   const craft = makeCraft({ gmax: 9, wCap: 0.95, agil: 6, vStall: 60, speed: 0, thr: 0 });
@@ -36,6 +37,7 @@ export function createPlane(name, scene, AU, start, ground) {
   }
   function build() {
     const pm = planeModel(meta.side || 'east', meta.cls || 'fighter', name); if (!pm) return false;
+    if (avKey && modelLoaded(avKey)) { const o = anyModel(avKey); o.traverse((q) => { if (q.isMesh) q.castShadow = true; }); pm.obj = o; } /* та же модель, но с нишами: подвеска, сопла и паспорт - от основной */
     model = pm.obj; ship.add(model); api.model = model; api.stations = pm.stations || []; flames = createFlames(model, pm.nozzles, pm.nr || 0.45, AU); /* пламя сопел (flame.js) */ // точки подвески (оси модели) - ракеты на пилонах (combat.js)
     if (modelLoaded(gearKey)) { gear = anyModel(gearKey); gear.position.set(0, 0, 0); gr = gearRig(gear, gearKey); model.add(gear); } // таблицу клипа rig считает до того, как стойки встали в мир
     sr = surfRig(model, meta);
@@ -45,7 +47,7 @@ export function createPlane(name, scene, AU, start, ground) {
   const F = new THREE.Vector3(), Fw = new THREE.Vector3();
   // ctl: { rx, ry, rz - ручка и педали -1…1, thrUp, thrDn (РУД плавно) или thr (0…1, РУД задан целиком), ab, brake, gear } - с клавиатуры или экрана
   function step(dt, ctl) {
-    if (!model) { if (modelLoaded(name) && (modelLoaded(gearKey) || performance.now() > 8000)) build(); return; }
+    if (!model) { if (modelLoaded(name) && ((modelLoaded(gearKey) && (!avKey || modelLoaded(avKey))) || performance.now() > 8000)) build(); return; }
     // свет модели - как у земли: солнце (цвет на высоте самолёта приближённо - у земли) и небо
     sun.position.copy(craft.pos).addScaledVector(AU.uSun.value, 1000); sun.target.position.copy(craft.pos);
     const sl = AU.uSunL.value, am = AU.uAmb.value; const ds = deckSun(AU, craft.pos.y) * (1 - cloudShadowJS(AU, craft.pos.x, craft.pos.y, craft.pos.z)); /* под слоем грозы и в тени облака - темнее */ sun.color.setRGB(sl.x * ds, sl.y * ds, sl.z * ds); sun.intensity = 1; hemi.color.setRGB(am.x, am.y, am.z); hemi.groundColor.setRGB(am.x * 0.35, am.y * 0.33, am.z * 0.28); hemi.intensity = 1.2;

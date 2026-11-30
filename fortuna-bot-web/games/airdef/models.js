@@ -445,7 +445,7 @@ const GLB_V_OWN = {
   e_tu22m2: '20261114b', e_tu22m2_gear: '20261114b', e_t4: '20261114b', e_t4_gear: '20261114b', // свои Ту-22М2 и Т-4 «Сотка»
   su30: '20261118a', su30_gear: '20261118a', // свой Су-30СМ
   e_su33: '20261118a', e_su33_gear: '20261118a', // свой Су-33
-  e_su27: '20261119a', e_su27_gear: '20261119a', // свой Су-27СМ
+  e_su27: '20261119a', e_su27_gear: '20261201a', e_su27_av: '20261201a', // свой Су-27СМ (12-01: стойки и створки с клипом уборки; e_su27_av - с нишами, только «Авиа бой»)
   e_su35: '20261120a', e_su35_gear: '20261120a', // свой Су-35С
   mig29: '20261120a', mig29_gear: '20261120a', // свой МиГ-29СМТ
   e_tu160: '20261120a', e_tu160_gear: '20261120a', // свой Ту-160
@@ -668,7 +668,8 @@ if (paintOn) META.e_tu22m2_gear = { lazy: true, matte: true, paint: true, statio
 if (paintOn) META.e_t4_gear = { lazy: true, matte: true, paint: true, stations: [] }; // стойки своей Т-4 для ангара
 if (paintOn) META.su30_gear = { lazy: true, matte: true, paint: true, stations: [] }; // стойки своего Су-30СМ для ангара
 if (paintOn) META.e_su33_gear = { lazy: true, matte: true, paint: true, stations: [] }; // стойки своего Су-33 для ангара
-if (paintOn) META.e_su27_gear = { lazy: true, matte: true, paint: true, stations: [] }; // стойки своего Су-27СМ для ангара
+if (paintOn) META.e_su27_gear = { lazy: true, matte: true, paint: true, stations: [], anim: true }; // стойки своего Су-27СМ: ангар (выпущено), «Авиа бой» - уборка по клипу (models/e_su27_gear.anim.json)
+if (paintOn) { META.e_su27_av = { lazy: true, paint: true, clearGlass: true, stations: [] }; META.e_su27.avModel = 'e_su27_av'; } // Су-27СМ с вырезанными нишами - только самолёт игрока «Авиа боя» (avia/plane.js): створки - в e_su27_gear; подвеска, сопла, зоны - от e_su27
 if (paintOn) META.e_su35_gear = { lazy: true, matte: true, paint: true, stations: [] }; // стойки своего Су-35С для ангара
 if (paintOn) META.mig29_gear = { lazy: true, matte: true, paint: true, stations: [] }; // стойки своего МиГ-29 для ангара
 if (paintOn) META.e_tu160_gear = { lazy: true, matte: true, paint: true, stations: [] }; // стойки своего Ту-160 для ангара

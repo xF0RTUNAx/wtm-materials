@@ -29,8 +29,8 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
   $('mute').onclick = () => { if (!snd) return; snd.unlock(); snd.setMuted(!snd.muted); muteIco(); };
   $('pause').onclick = () => { if (onPause) onPause(); };
   for (const [id, n] of [['.pu', 'triU'], ['.pl', 'rollL'], ['.pr', 'rollR'], ['.pd', 'triD']]) $('tPad').querySelector(id).innerHTML = ico(n);
-  $('tLock').innerHTML = `${ico('target')}<small>${tr('Захват')}</small>`; $('tWpn').innerHTML = `${ico('rotCw')}<small>${tr('Оружие')}</small>`; $('tCam').innerHTML = ico('camera'); $('tCam').title = tr('Камера');
-  $('tFlare').innerHTML = ico('flares'); $('tFlare').title = tr('Ловушки'); $('tGear').textContent = L10N.gear; // «Шасси» в avia.html по словарю вышло бы «Chassis» (машина) - подпись кнопки своя
+  setIco('tLock', 'target', tr('Захват')); /* без подписи (Mark 2026-12-01) */ $('tWpn').innerHTML = `${ico('rotCw')}<small>${tr('Оружие')}</small>`; $('tCam').innerHTML = ico('camera'); $('tCam').title = tr('Камера');
+  $('tFlare').innerHTML = ico('flares'); $('tFlare').title = tr('Ловушки'); setIco('tGear', 'wheel', L10N.gear); setIco('tAB', 'afterburn', tr('Форсаж')); setIco('tBrake', 'stop', tr('Тормоз')); /* иконки вместо текста, как у кнопок «Вылета»; подпись - во всплывающей подсказке (L10N.gear: «Шасси» по словарю вышло бы «Chassis») */
   $('pauseHelp').innerHTML = tr('<b>Стрелки</b> - тангаж и крен · <b>A / D</b> - крен · <b>W / S</b> - газ по ступеням · <b>Shift</b> - форсаж · <b>B</b> - тормоз · <b>G</b> - шасси') + '<br>'
     + tr('<b>Пробел / F</b> - пуск · <b>Q / Tab</b> - оружие · <b>R</b> - захват, следующая цель · <b>X / C</b> (держать) - ловушки · <b>V</b> - камера · <b>Esc / P</b> - пауза'); $('tFire').innerHTML = `<span>${ico('fire')}<small></small><em></em></span>`;
 
