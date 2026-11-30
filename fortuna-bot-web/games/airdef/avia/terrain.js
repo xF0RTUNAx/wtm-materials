@@ -204,6 +204,7 @@ void main() {
   col = pow(col, vec3(2.2)); // палитра задана в цветах экрана, свет считается линейно
   { // лес дальше живых деревьев (forest.js, ~2 км): рисунок крон из шума - пятна размером с крону (7 и 3 м), гаснет, когда ячейка мельче пикселя
     float fw = (1.0 - step(4.5, c)) * step(3.5, c), cv = 1.0 - smoothstep(1.5, 4.0, max(length(gx), length(gy)) / 3.0);
+    fw *= 1.0 - 0.45 * (1.0 - smoothstep(1250.0, 1550.0, distance(vP, uCam))); /* под живыми деревьями (forest.js, до 1,5 км) земля в тени крон */ col *= mix(1.0, 0.7, step(3.5, c) * (1.0 - step(4.5, c)) * (1.0 - smoothstep(1250.0, 1550.0, distance(vP, uCam))));
     if (fw * cv > 0.01) { float k7 = 1.0 / 224.0, k3 = 1.0 / 96.0, cr = textureGrad(tNoise, p * k7, gx * k7, gy * k7).r * 0.65 + textureGrad(tNoise, p * k3, gx * k3, gy * k3).g * 0.35; col *= mix(1.0, 0.55 + 0.9 * cr * cr, fw * cv); }
   }
   if (uDet > 0.5 && kFar < 0.999) { // детальные текстуры (класс + скала на крутизне); вдали их уже не видно
