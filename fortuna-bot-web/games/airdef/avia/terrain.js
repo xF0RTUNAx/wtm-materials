@@ -4,7 +4,8 @@
 // к сетке следующего кольца - щелей нет. Нормаль и цвет - в каждом пикселе по карте высот и карте покрытия (освещение не зависит от густоты сетки).
 // Вода (море, озёра, водохранилище, реки) - те же кольца вторым проходом: вершина на уровне воды из карты воды, где воды нет - отброс.
 /* global THREE */
-import { ATMO_GLSL } from './atmo.js?v=20261130s51';
+import { ATMO_GLSL } from './atmo.js?v=20261130s54';
+import { CLOUD_GLSL } from './clouds.js?v=20261130s55';
 
 // float32 → float16 (биты), для текстур половинной точности
 const F32 = new Float32Array(1), U32 = new Uint32Array(F32.buffer);
@@ -158,7 +159,8 @@ export function createTerrain(W, T, { levels = 9, G = 64, s0 = 16, atmo } = {}) 
     const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: `${COMMON(W)}
 uniform vec3 uCam; varying vec3 vP; varying float vMorph; varying vec3 vAT, vAL, vSunC;
 ${ATMO_GLSL}
-void main() { float mo; vec2 p = ringXZ(position, mo); vMorph = mo; vP = vec3(p.x, textureLod(tH, wuv(p), max(0.0, log2(uS * (1.0 + mo) * (uN - 1.0) / (2.0 * uHalf)))).r, p.y); /* высота, сглаженная под шаг кольца (у края - под шаг следующего) */ atmoVert(vP, uCam, vAT, vAL); vSunC = sunAt(vP.y); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }`,
+${CLOUD_GLSL}
+void main() { float mo; vec2 p = ringXZ(position, mo); vMorph = mo; vP = vec3(p.x, textureLod(tH, wuv(p), max(0.0, log2(uS * (1.0 + mo) * (uN - 1.0) / (2.0 * uHalf)))).r, p.y); /* высота, сглаженная под шаг кольца (у края - под шаг следующего) */ atmoVert(vP, uCam, vAT, vAL); vSunC = sunAt(vP.y) * (1.0 - cloudShadow(vP, uSun)); /* тени облаков - по вершинам (облака крупные, края мягкие) */ gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }`,
       fragmentShader: `${COMMON(W)}
 uniform vec3 uCam; varying vec3 vP; varying float vMorph; varying vec3 vAT, vAL, vSunC;
 ${ATMO_GLSL}
@@ -201,9 +203,9 @@ vec3 coverCol(float c, float n, float fld) {
 }
 void main() {
   vec2 p = vP.xz;
-  // под водой (глубже 20 см) землю закрывает вода, а дно на мелководье она рисует сама: здесь - сразу простой цвет, без деталей
+  // под водой (глубже 3 м) землю закрывает вода, а дно на мелководье она рисует сама: здесь - сразу простой цвет, без деталей
   // (вода с отбросом по кромке не даёт видеокарте iPhone отбросить закрытое дно заранее - иначе море считалось дважды)
-  if (textureLod(tW, wuv(p), 0.0).r - vP.y > 0.2) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+  if (textureLod(tW, wuv(p), 0.0).r - vP.y > 3.0) { gl_FragColor = vec4(vec3(0.004, 0.014, 0.022) * (uAmb + vSunC * 0.3) * vAT + vAL, 1.0); return; } /* глубже 3 м - цвет глубокой воды (там, где край воды вдали не закрыл пиксель) */
   vec2 tn = texture(tNrm, wuv(p)).rg * 2.0 - 1.0; vec3 nrm = vec3(tn.x, sqrt(max(0.0, 1.0 - dot(tn, tn))), tn.y);
   vec2 gx = dFdx(p), gy = dFdy(p); // производные - до любых ветвлений
   // вдали (клетка карты меньше ~1,5 пикселя) - цвет из карты дальнего цвета с уменьшенными копиями: без ряби границ; вблизи - 4 клетки классов
@@ -252,11 +254,12 @@ void main() {
 }` });
     stencil(m, 1); const mesh = new THREE.Mesh(geos[l ? 1 : 0], m); mesh.frustumCulled = false; mesh.renderOrder = l; group.add(mesh); meshes.push(mesh);
     const wm = new THREE.ShaderMaterial({ uniforms: u, transparent: false, vertexShader: `${COMMON(W)}
-uniform vec3 uCam; varying vec3 vP; varying float vWet; varying vec3 vAT, vAL;
+uniform vec3 uCam; varying vec3 vP; varying float vWet; varying vec3 vAT, vAL, vSunC;
 ${ATMO_GLSL}
-void main() { float mo; vec2 p = ringXZ(position, mo); float w = wAt(p), h = hAt(p); vWet = w - h; vP = vec3(p.x, w > -500.0 ? w : h - 200.0, p.y); /* сухо - глубоко под землёй: пиксели отсекает глубина до шейдера */ atmoVert(vP, uCam, vAT, vAL); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }`,
+${CLOUD_GLSL}
+void main() { float mo; vec2 p = ringXZ(position, mo); float w = wAt(p), h = hAt(p); vWet = w - h; vP = vec3(p.x, w > -500.0 ? w : h - 200.0, p.y); /* сухо - глубоко под землёй: пиксели отсекает глубина до шейдера */ atmoVert(vP, uCam, vAT, vAL); vSunC = sunAt(vP.y) * (1.0 - cloudShadow(vP, uSun)); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }`,
       fragmentShader: `${COMMON(W)}
-uniform vec3 uCam; uniform sampler2D tWN; uniform float uTime; varying vec3 vP; varying float vWet; varying vec3 vAT, vAL;
+uniform vec3 uCam; uniform sampler2D tWN; uniform float uTime; varying vec3 vP; varying float vWet; varying vec3 vAT, vAL, vSunC;
 ${ATMO_GLSL}
 // волны: карта нормалей (tex/w_normals, three.js MIT) в трёх масштабах, бегут в разные стороны; гаснут, когда мельче пикселя (без мерцания)
 vec2 wave(vec2 p, float T, float ang, vec2 dir, float t, vec2 gx, vec2 gy) {
@@ -276,7 +279,7 @@ void main() {
   float ss = dot(normalize(r.xz + 1e-4), normalize(uSun.xz + 1e-4)) * 0.5 + 0.5;
   vec3 sky = mix(mix(uSkyH, uSkyS, ss * ss), uSkyZ, pow(r.y, 0.5));
   // солнце в воде: блик дробится волнами в дорожку (на закате - золотая, свет солнца у воды)
-  vec3 sunC = sunAt(vP.y); float sp = pow(max(dot(r, uSun), 0.0), 900.0) * 30.0 + pow(max(dot(r, uSun), 0.0), 60.0) * 0.6;
+  vec3 sunC = vSunC; float sp = pow(max(dot(r, uSun), 0.0), 900.0) * 30.0 + pow(max(dot(r, uSun), 0.0), 60.0) * 0.6;
   // толща воды: красное гаснет первым (у берега - бирюза над песчаным дном, на глубине - синева); дно - песок под светом, путь вниз и вверх
   vec3 lt = sunC * max(uSun.y, 0.0) + uAmb, Tw = exp(-wet * vec3(0.45, 0.075, 0.045) * 2.0);
   vec3 bed = vec3(0.17, 0.14, 0.09) * lt, deep = vec3(0.002, 0.012, 0.022) * lt;

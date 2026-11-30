@@ -2,10 +2,11 @@
 // ПК: мышь - обзор (зажать), WASD - полёт, R/F - вверх/вниз, Shift - быстрее, колесо - скорость. Телефон: облёт сам, касание с протяжкой - обзор.
 // Параметры: ?auto=1 облёт, ?pr=1.5 плотность пикселей, ?aa=0 без MSAA, ?lv=9 колец, ?G=64 клеток, ?s0=16 шаг, ?spd=250 м/с.
 /* global THREE */
-import { worldTextures, createTerrain, heightFn, setDetail, setWaves } from './terrain.js?v=20261130s53';
+import { worldTextures, createTerrain, heightFn, setDetail, setWaves } from './terrain.js?v=20261130s55';
 import { ktxInit, ktxLoad } from '../ktx.js?v=20261130a';
-import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261130s51';
-import { createForest } from './forest.js?v=20261130s51';
+import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261130s54';
+import { CLOUD_PRESETS, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261130s55';
+import { createForest } from './forest.js?v=20261130s54';
 import { GTILES_S } from '../ground-tiles-scan.js?v=20261130a';
 import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261130a';
 
@@ -39,8 +40,8 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 3, 160000);
 // атмосфера (atmo.js): одно небо для неба, света и дали; ?atmo=sunset - закат
-const AU = atmoUniforms(); let atmoKey = ATMO_PRESETS[Q.get('atmo')] ? Q.get('atmo') : 'clear';
-const applyAtmo = () => { const p = ATMO_PRESETS[atmoKey]; setAtmo(AU, p); renderer.toneMappingExposure = p.exp; document.getElementById('bAtmo').textContent = p.name; };
+const AU = Object.assign(atmoUniforms(), cloudUniforms()); const CLOUDS = num('clouds', 1) > 0; let atmoKey = ATMO_PRESETS[Q.get('atmo')] ? Q.get('atmo') : 'clear';
+const applyAtmo = () => { const p = ATMO_PRESETS[atmoKey]; setAtmo(AU, p); setClouds(AU, CLOUDS ? CLOUD_PRESETS[atmoKey] : { cov: 0, base: 1600, top: 1000 }); renderer.toneMappingExposure = p.exp; document.getElementById('bAtmo').textContent = p.name; };
 
 // небо: купол вокруг камеры, рисуется первым, без глубины; диск солнца поверх рассеянного света
 const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), new THREE.ShaderMaterial({
@@ -72,6 +73,8 @@ if (num('det', 1) > 0) {
     .catch((e) => console.warn('детальные текстуры не загрузились:', e.message));
 }
 const H = heightFn(W, hU16);
+// облака (clouds.js): поле общее с землёй (тени); ?clouds=0 - без облаков и теней
+const clouds = CLOUDS ? createClouds(AU, T.tNoise) : null; if (clouds) scene.add(clouds.mesh);
 // волны воды: карта нормалей игры (tex/w_normals, three.js MIT)
 ktxInit(renderer); ktxLoad('w_normals').then((t) => { t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; setWaves(terr, t); }).catch((e) => console.warn('волны не загрузились:', e.message));
 // лес (forest.js): атлас наших деревьев (8 пород × 36 видов); телефон - '_lo'; ?forest=0 - без него
@@ -134,7 +137,7 @@ function frame(now) {
     pos.y = Math.max(pos.y, Math.max(H(pos.x, pos.z), 0) + 4);
   }
   camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); tR = performance.now();
-  sky.position.copy(pos); sky.material.uniforms.uCamY.value = pos.y; terr.update(camera, now / 1000); if (forest) forest.update(camera);
+  sky.position.copy(pos); sky.material.uniforms.uCamY.value = pos.y; terr.update(camera, now / 1000); if (forest) forest.update(camera); if (clouds) clouds.update(camera);
   renderer.render(scene, camera);
   // ?gt=1 - время кадра на видеокарте: ждём конца отрисовки (чтение 1 пикселя) - мс, не зависят от частоты видеокарты (в отличие от % загрузки)
   if (GT) { const t0 = performance.now(); renderer.getContext().readPixels(0, 0, 1, 1, renderer.getContext().RGBA, renderer.getContext().UNSIGNED_BYTE, GTPX); gts.push(performance.now() - t0 + (t0 - tR)); if (gts.length > 300) gts.shift(); }

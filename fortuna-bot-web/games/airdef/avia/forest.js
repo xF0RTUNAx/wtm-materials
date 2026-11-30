@@ -4,7 +4,8 @@
 // каждая снята с 6×6 направлений полусферы - «полу-октаэдр», как treeImpMat в city-render.js), 4 соседних кадра смешиваются.
 // Дальше ~2 км деревьев нет - лес остаётся цветом земли. Без процессора: при полёте меняется только центр сетки.
 /* global THREE */
-import { ATMO_GLSL } from './atmo.js?v=20261130s51';
+import { ATMO_GLSL } from './atmo.js?v=20261130s54';
+import { CLOUD_GLSL } from './clouds.js?v=20261130s55';
 
 // породы атласа city2: [радиус описанной сферы, центр по высоте, высота модели] (city-render.js TREE_IMP.city2.sp)
 const SP = [[9.49, 5.18, 10.36], [7.396, 4.76, 9.52], [8.472, 6.355, 12.71], [5.621, 3.56, 7.12], [8.385, 6.5, 13], [9.84, 5.6, 11.2], [9.35, 8.5, 17], [6.875, 5.5, 11]];
@@ -31,6 +32,7 @@ export function createForest(terrU, tA, tN, { rings = [[13.5, 90, 1.0, 0], [38, 
 uniform sampler2D tH, tC, tNoise; uniform float uHalf, uN, uStep, uHk, uRin, uRout; uniform vec2 uGC; uniform vec4 uSp[8]; uniform vec3 uCam;
 attribute vec2 aCell; varying vec2 vUv, vG0, vG1, vF; varying float vSp, vFade, vTone, vVy, vBack; varying vec3 vAT, vAL, vSunC;
 ${ATMO_GLSL}
+${CLOUD_GLSL}
 vec2 wuv(vec2 p) { return (p + uHalf) / (2.0 * uHalf) * (uN - 1.0) / uN + 0.5 / uN; }
 vec4 h4(vec2 c) { vec4 p = fract(vec4(c.xyxy) * vec4(0.1031, 0.103, 0.0973, 0.1099)); p += dot(p, p.wzxy + 33.33); return fract((p.xxyz + p.yzzw) * p.zywx); }
 void main() {
@@ -66,7 +68,7 @@ void main() {
   vec3 rt = normalize(cross(up, Vl)); up = cross(Vl, rt);
   vUv = position.xy + 0.5; vTone = r.y; vVy = Vl.y; vBack = pow(max(dot(-V, uSun), 0.0), 4.0); // против солнца - просвечивание листвы
   vec3 wp = ctr + (rt * position.x + up * position.y) * 2.0 * R;
-  atmoVert(wp, uCam, vAT, vAL); vSunC = sunAt(wp.y);
+  atmoVert(wp, uCam, vAT, vAL); vSunC = sunAt(wp.y) * (1.0 - cloudShadow(ctr, uSun));
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`,
       fragmentShader: `
