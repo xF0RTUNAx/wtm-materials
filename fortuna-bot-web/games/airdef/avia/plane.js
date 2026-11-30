@@ -7,6 +7,7 @@ import { setModelBase, wantModel, modelLoaded, anyModel, planeModel, planeMeta }
 import { flightModel, SPECS, accel } from '../sim/flight.js?v=20261130a';
 import { deckSun } from './atmo.js?v=20261201r3';
 import { cloudShadowJS } from './clouds.js?v=20261201f1';
+import { createFlames, sceneLight } from './flame.js?v=20261201n2';
 import { makeCraft, pilotStep, fwdOf, clamp } from '../../drone/sim/core.js?v=20261130a';
 
 const G = 9.81, KMH = 3.6;
@@ -20,7 +21,7 @@ export function createPlane(name, scene, AU, start, ground) {
   const sun = new THREE.DirectionalLight(0xffffff, 1), hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1); scene.add(sun, sun.target, hemi);
   const craft = makeCraft({ gmax: 9, wCap: 0.95, agil: 6, vStall: 60, speed: 0, thr: 0 });
   craft.fm = flightModel(SPECS[name] ? name : meta.side === 'west' ? 'f16' : 'mig29');
-  let gT = 0; const gP = [0, 1, 2, 3, 4, 5].map(() => Math.random() * 6.28);
+  let gT = 0, flames = null; const gP = [0, 1, 2, 3, 4, 5].map(() => Math.random() * 6.28);
   let model = null, gear = null, gearY = 2, gearDown = true, onGround = true, ab = false, brake = false, crashT = 0, msg = '';
   const vStall = () => craft.fm.vStall(craft), vRot = () => vStall() * 1.12;
   let api = null;
@@ -33,7 +34,7 @@ export function createPlane(name, scene, AU, start, ground) {
   }
   function build() {
     const pm = planeModel(meta.side || 'east', meta.cls || 'fighter', name); if (!pm) return false;
-    model = pm.obj; ship.add(model); api.model = model; api.stations = pm.stations || []; // точки подвески (оси модели) - ракеты на пилонах (combat.js)
+    model = pm.obj; ship.add(model); api.model = model; api.stations = pm.stations || []; flames = createFlames(model, pm.nozzles, pm.nr || 0.45, AU); /* пламя сопел (flame.js) */ // точки подвески (оси модели) - ракеты на пилонах (combat.js)
     if (modelLoaded(gearKey)) { gear = anyModel(gearKey); gear.position.set(0, 0, 0); model.add(gear); }
     const b = new THREE.Box3().setFromObject(gear || model); gearY = -b.min.y; // ось модели над землёй - по низу колёс
     reset(); return true;
@@ -80,6 +81,7 @@ export function createPlane(name, scene, AU, start, ground) {
     }
     if (gear) gear.visible = gearDown;
     ship.position.copy(craft.pos); ship.rotation.set(craft.pitch, craft.yaw, craft.roll);
+    if (flames) flames.update(dt, crashT > 0 ? 0 : craft.thr, crashT <= 0 && craft.ab, sceneLight(AU));
   }
   // камера сзади-сверху, плавно; look - доп. поворот обзора (протяжка пальцем / мышью)
   const camPos = new THREE.Vector3(), camAt = new THREE.Vector3(), V = new THREE.Vector3();

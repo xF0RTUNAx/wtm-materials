@@ -12,6 +12,7 @@ import { flightModel, SPECS } from '../sim/flight.js?v=20261130a';
 import { planeModel, wantModel, modelLoaded, planeMeta } from '../models.js?v=20261130a';
 import { initDamage, hitZones, burnRate, dmgBrief } from '../sim/damage.js?v=20261130a';
 import { planeDamageVis, updateDebris } from '../plane-damage.js?v=20261130a';
+import { createFlames, sceneLight } from './flame.js?v=20261201n2';
 
 const EVN = { consL: 'оторвало левую консоль', consR: 'оторвало правую консоль', tailL: 'повреждён хвост', tailR: 'повреждён хвост', tailAll: 'оторвало хвост', fire: 'ПОЖАР' };
 const NEG_Z = new THREE.Vector3(0, 0, -1), KM = (m) => `${(m / 1000).toFixed(m < 10000 ? 1 : 0).replace('.', ',')} км`;
@@ -144,7 +145,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
   }
   function botMesh(e) {
     let sh = meshes.get(e); if (sh) return sh; if (!modelLoaded(e.model)) return null;
-    const pm = planeModel(foe.side, 'fighter', e.model); if (!pm) return null; sh = new THREE.Group(); sh.rotation.order = 'YXZ'; sh.add(pm.obj); scene.add(sh); meshes.set(e, sh); return sh;
+    const pm = planeModel(foe.side, 'fighter', e.model); if (!pm) return null; sh = new THREE.Group(); sh.rotation.order = 'YXZ'; sh.add(pm.obj); scene.add(sh); meshes.set(e, sh); e.flames = createFlames(pm.obj, pm.nozzles, pm.nr || 0.45, AU); return sh;
   }
 
   // оружие: «радио» (ПАРГС/АРГС) и «ИК»; пуск
@@ -228,7 +229,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     }
     B.updateCMs(dt); for (const c of B.cms) if (c.type === 'flare' && c.life > 0 && Math.random() < 0.5) fire.add(c.pos, 0.12, 4, 1.2);
     // модели ботов
-    for (const e of enemies) { const sh = botMesh(e); if (sh) { sh.position.copy(e.pos); sh.rotation.set(e.pitch, e.yaw, e.roll); } }
+    const lt = sceneLight(AU); for (const e of enemies) { const sh = botMesh(e); if (sh) { sh.position.copy(e.pos); sh.rotation.set(e.pitch, e.yaw, e.roll); if (e.flames) e.flames.update(dt, e.thr ?? 1, e.ab, lt); } }
     smoke.flush(); fire.flush();
     const txt = (hudT -= dt) <= 0; if (txt) { hudT = 0.1; hud(info); } drawMarks(txt); // строка и подписи - 10 раз в секунду (DOM на телефоне дорог), метки - каждый кадр
   }
