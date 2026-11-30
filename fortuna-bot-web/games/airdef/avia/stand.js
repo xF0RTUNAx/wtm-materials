@@ -2,7 +2,10 @@
 // ПК: мышь - обзор (зажать), WASD - полёт, R/F - вверх/вниз, Shift - быстрее, колесо - скорость. Телефон: облёт сам, касание с протяжкой - обзор.
 // Параметры: ?auto=1 облёт, ?pr=1.5 плотность пикселей, ?aa=0 без MSAA, ?lv=9 колец, ?G=64 клеток, ?s0=16 шаг, ?spd=250 м/с.
 /* global THREE */
-import { worldTextures, createTerrain, heightFn } from './terrain.js?v=20261130s9';
+import { worldTextures, createTerrain, heightFn, setDetail } from './terrain.js?v=20261130s17';
+import { ktxInit, ktxLoad } from '../ktx.js?v=20261130a';
+import { GTILES_S } from '../ground-tiles-scan.js?v=20261130a';
+import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261130a';
 
 const Q = new URLSearchParams(location.search), num = (k, d) => (Q.has(k) ? +Q.get(k) : d);
 const TOUCH = matchMedia('(pointer: coarse)').matches;
@@ -51,9 +54,17 @@ sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
 
 const tT = performance.now();
 const T = worldTextures(W, hU16, wU16, cU8);
-for (const t of [T.tH, T.tW, T.tC, T.tNrm]) t.onUpdate = () => { t.image = { width: W.n, height: W.n, data: null }; }; // после загрузки в видеокарту копия в памяти не нужна
+for (const t of [T.tH, T.tW, T.tC, T.tNrm, T.tCC]) t.onUpdate = () => { t.image = { width: t.image.width, height: t.image.height, data: null }; t.mipmaps = []; }; // после загрузки в видеокарту копия в памяти не нужна
 const terr = createTerrain(W, T, { levels: num('lv', 9), G: num('G', 64), s0: num('s0', 16), fog: fogC, sunDir: sun });
 scene.add(terr.group);
+// детальные текстуры: наши атласы земли по сканам (лето + зима: скалы, снег); телефон - 'lo', ПК - 'hi'; ?det=0 - без них
+let tDet = 0;
+if (num('det', 1) > 0) {
+  ktxInit(renderer); const lod = TOUCH ? 'lo' : 'hi', t1 = performance.now();
+  Promise.all(['sgt_c', 'sgt_n', 'sgw_c', 'sgw_n'].map((f) => ktxLoad(`${f}_${lod}`).then((t) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t; })))
+    .then(([C0, N0, C1, N1]) => { setDetail(terr, { C0, N0, C1, N1, means0: GTILES_S.gt.map((t) => t.mean), means1: GTILES_SEASON.w.map((t) => t.mean) }); tDet = performance.now() - t1; })
+    .catch((e) => console.warn('детальные текстуры не загрузились:', e.message));
+}
 const H = heightFn(W, hU16);
 
 // облёт: замкнутый маршрут по самым разным местам карты (аэродромы, озёра, горы, плотина, плато, острова, дельта)
