@@ -89,7 +89,7 @@ const n2 = (v) => Math.round(v).toLocaleString(LOCALE);
 // значения карточки из progress.js (cardStats): «480 км/ч», «1,5-30 км», «2,5 т», «есть» - единицы и запятая на выбранном языке
 const trVal = (v) => (!XL ? v : LANG === 'en' ? numLoc(trIf(v).replace(/^none$/, 'no')) : numLoc(trIf(v)));
 // миниатюры ракет «Авиа боя» (thumbs/aam_<ключ>) есть не у всех: без файла - серый силуэт ракеты, не битая картинка
-const AAM_THUMB = new Set(['r60m', 'aim9p', 'r73', 'r77', 'r27r', 'r27er', 'r27et', 'r33', 'r37m', 'r74m', 'k74m2', 'aim7m', 'aim7f', 'aim9m', 'aim9l', 'aim9x', 'aim120a', 'aim120b', 'aim120c', 'aim120d', 'mica_em', 'mica_ir', 'iris_t', 'asraam', 'meteor']);
+const AAM_THUMB = new Set(['r60m', 'aim9p', 'r73', 'r77', 'r27r', 'r27er', 'r27et', 'r33', 'r37m', 'r74m', 'k74m2', 'aim7m', 'aim7f', 'aim9m', 'aim9l', 'aim9x', 'aim120a', 'aim120b', 'aim120c', 'aim120d', 'mica_em', 'mica_ir', 'iris_t', 'asraam', 'meteor', 'aim7e', 'aim9j', 'rb24j', 'rb74']);
 const AAM_PH = 'data:image/svg+xml,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'><g fill='#6f7866'><path d='M8 27 Q8 30 8 33 L96 33 Q112 31 114 30 Q112 29 96 27 Z'/><path d='M96 27 L112 30 L96 33 Z' fill='#818a77'/><path d='M14 27 L24 14 L34 14 L30 27 Z'/><path d='M14 33 L24 46 L34 46 L30 33 Z'/><path d='M76 27 L82 19 L88 19 L86 27 Z'/><path d='M76 33 L82 41 L88 41 L86 33 Z'/></g></svg>").replace(/'/g, '%27');
 const aamThumb = (k) => (AAM_THUMB.has(k) ? `airdef/thumbs/aam_${k}.webp?v=20261130a` : AAM_PH);
 const thumb = (n) => (n.branch === 'avia' ? aamThumb(n.key) : `airdef/thumbs/${n.branch}_${n.key}.webp?v=20261130a`);

@@ -22,6 +22,12 @@ export const AAM = {
   av_aim7f: from('aim7m', { name: 'AIM-7F Sparrow', short: 'AIM-7F', burn: 5, kd: 1.0, eccm: 0.45, model: 'aim7m' }),
   av_aim9l: from('aim9l', { name: 'AIM-9L Sidewinder', short: 'AIM-9L', acc: 165, burn: 2.8, ir: { range: 8000, fov: 12, slaved: 27, aspect: 180, irccm: 0.45, loal: false, sun: false }, model: 'aim9m' }),
   // AIM-9P (свой сборщик, 2026-12-01; F-5E, F-111F - АР 1-2): между 9B и 9L - дальше и манёвреннее 9B, ГСН с захватом сбоку-сзади (не всеракурсная, как 9L), солнце мешает
+  // снаружи почти копии готовых (Mark 2026-12-01: «те, что визуально не отличаются - готовые модели»): AIM-7E - модель AIM-7F (обе - aim7m), AIM-9J и Rb 24J
+  // (шведская AIM-9J) - модель AIM-9P (9P - доработка 9J), Rb 74 (шведская AIM-9L) - модель AIM-9L; характеристики - свои
+  av_aim7e: from('aim7e', { name: 'AIM-7E Sparrow', short: 'AIM-7E', model: 'aim7m' }),
+  av_aim9j: from('aim9l', { name: 'AIM-9J Sidewinder', short: 'AIM-9J', acc: 150, burn: 2.4, kd: 2.1, g: 20, life: 20, ir: { range: 5500, fov: 8, slaved: 12, aspect: 90, irccm: 0.2, loal: false, sun: true }, model: 'aim9p' }),
+  av_rb24j: from('aim9l', { name: 'Rb 24J', short: 'Rb 24J', acc: 150, burn: 2.4, kd: 2.1, g: 20, life: 20, ir: { range: 5500, fov: 8, slaved: 12, aspect: 90, irccm: 0.2, loal: false, sun: true }, model: 'aim9p' }),
+  av_rb74: from('aim9l', { name: 'Rb 74', short: 'Rb 74', acc: 165, burn: 2.8, ir: { range: 8000, fov: 12, slaved: 27, aspect: 180, irccm: 0.45, loal: false, sun: false }, model: 'aim9m' }),
   av_aim9p: from('aim9l', { name: 'AIM-9P Sidewinder', short: 'AIM-9P', acc: 160, burn: 2.6, kd: 2.0, g: 22, life: 22, ir: { range: 6000, fov: 8, slaved: 12, aspect: 90, irccm: 0.25, loal: false, sun: true }, model: 'aim9p' }),
   av_aim7m: from('aim7m', { name: 'AIM-7M Sparrow', short: 'AIM-7M', burn: 5.5, kd: 0.98, model: 'aim7m' }),
   av_r77: from('r77', { name: trIf('Р-77-1'), short: trIf('Р-77-1'), burn: 7, kd: 0.95, model: 'r77' }),
