@@ -10,10 +10,10 @@ import { createForest } from './forest.js?v=20261201x1';
 import { createFlora } from './flora.js?v=20261201u1';
 import { createHouses } from './houses.js?v=20261201u1';
 import { createAirbase } from './airbase.js?v=20261201r3';
-import { createPlane } from './plane.js?v=20261201s9';
+import { createPlane } from './plane.js?v=20261201t2';
 import { loadFlameAtlas } from './flame.js?v=20261201q2';
 import { createWeather } from './weather.js?v=20261201x1';
-import { createCombat } from './combat.js?v=20261201s9';
+import { createCombat } from './combat.js?v=20261201t2';
 import { createAviaUI } from './avia-ui.js?v=20261201f1';
 import { tr, trDom } from '../i18n.js?v=20261130a';
 import { assetsBase } from '../offline.js?v=20261130a';
@@ -176,7 +176,7 @@ const sndCands = [], SV = new THREE.Vector3(), SF = new THREE.Vector3();
 const planeName = Q.get('plane') || 'mig29';
 function startPlane() {
   if (!plane) {
-    const side = planeName === 'f16' || /^e_(f|a10|b|rafale|mirage|typhoon|gripen)/.test(planeName) ? 'west' : 'east', site = W.airs.find((a) => a.side === side) || W.airs[0];
+    const side = /^(f16|f18)$/.test(planeName) || /^e_(f|a10|b|rafale|mirage|typhoon|gripen)/.test(planeName) ? 'west' : 'east', site = W.airs.find((a) => a.side === side) || W.airs[0];
     const sa = Math.sin(site.a || 0), ca = Math.cos(site.a || 0), loc = (x, z) => [(x - site.x) * ca - (z - site.z) * sa, (x - site.x) * sa + (z - site.z) * ca]; /* площадка повёрнута по реальной полосе */
     const inPad = (x, z) => { const [lx, lz] = loc(x, z); return Math.abs(lx) < site.w / 2 && Math.abs(lz) < site.d / 2; };
     const padH = (x, z) => { const [lx, lz] = loc(x, z); return site.h + (site.gx || 0) * lx + (site.gz || 0) * lz; }; /* наклонная плоскость площадки */

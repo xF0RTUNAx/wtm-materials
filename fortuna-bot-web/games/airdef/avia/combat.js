@@ -4,7 +4,7 @@
 // игрока), правила AVIA_DESIGN.md: без пушек, «призрак» 15 с после отрыва (нельзя захватывать и пускать, по нему - тоже), одна перезарядка в воздухе
 // через 10 с после последней ракеты. Картинка: дымные следы, факел двигателя, вспышки ловушек, взрывы; прицельные метки, СПО, строка оружия.
 /* global THREE */
-import { AVIA_AC } from './aam.js?v=20261201s7';
+import { AVIA_AC } from './aam.js?v=20261201t2';
 import { tr, LANG } from '../i18n.js?v=20261130a';
 import { MISSILES } from '../../drone/missiles.js?v=20260930m';
 import { createBattle, AC } from '../../drone/sim/battle.js?v=20261201b1';
@@ -14,8 +14,8 @@ import { planeModel, wantModel, modelLoaded, planeMeta } from '../models.js?v=20
 import { initDamage, hitZones, burnRate, dmgBrief } from '../sim/damage.js?v=20261130a';
 import { planeDamageVis, updateDebris } from '../plane-damage.js?v=20261130a';
 import { createFlames, sceneLight } from './flame.js?v=20261201q2';
-import { surfRig } from './rig.js?v=20261201s6';
-import { aviaFM, hlStep } from './hilift.js?v=20261201s8';
+import { surfRig } from './rig.js?v=20261201t2';
+import { aviaFM, hlStep } from './hilift.js?v=20261201t2';
 import { assetsBase } from '../offline.js?v=20261130a';
 
 const EVN = { consL: tr('оторвало левую консоль'), consR: tr('оторвало правую консоль'), tailL: tr('повреждён хвост'), tailR: tr('повреждён хвост'), tailAll: tr('оторвало хвост'), fire: tr('ПОЖАР') };
@@ -101,6 +101,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     const st = (plane.stations || []).filter((v) => Math.abs(v.x) > 1).sort((a, b) => Math.abs(a.x) - Math.abs(b.x) || a.x - b.x);
     const uniq = []; for (const v of st) if (!uniq.some((u) => u.distanceTo(v) < 0.3)) uniq.push(v);
     mounts = me.load.map((k, i) => ({ st: uniq[i] || null, mesh: null, key: k }));
+    if ((planeMeta(name) || {}).internal) return; /* F-22A, F-35A: ракеты в отсеках - снаружи не видны (отсеки пока не открываются) */
     mounts.forEach((mt) => { if (!mt.st) return; aamModel(MISSILES[mt.key].model).then((t) => { if (!t) return; mt.mesh = t.clone(); mt.mesh.position.copy(mt.st).add(V2.set(0, -0.24, 0)); plane.model.add(mt.mesh); showMounts(); }); });
   }
   // повреждения своего самолёта: зоны, отрыв частей, дым и огонь из зон (plane-damage.js основной игры)

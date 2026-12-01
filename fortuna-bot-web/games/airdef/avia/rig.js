@@ -14,7 +14,7 @@ import { modelAnim } from '../models.js?v=20261130a';
 
 const D2R = Math.PI / 180, c01 = (x) => Math.max(0, Math.min(1, x)), c11 = (x) => Math.max(-1, Math.min(1, x));
 // скорость хода: рули - гидроприводы ~60°/с, механизация ~15°/с, щиток ~30°/с
-const RATE = { ail: 60, flaperon: 60, stab: 50, rud: 60, flap: 15, slat: 20, brake: 30, canard: 50, elev: 60, spoiler: 70, levcon: 25 }; // canard - ПГО, elev - руль высоты (Су-25), spoiler - интерцептор (плюс - поднят), levcon - отклоняемый наплыв (Су-57)
+const RATE = { ail: 60, flaperon: 60, stab: 50, rud: 60, flap: 15, slat: 20, brake: 30, canard: 50, elevon: 60, elev: 60, spoiler: 70, levcon: 25 }; // canard - ПГО, elev - руль высоты (Су-25), spoiler - интерцептор (плюс - поднят), levcon - отклоняемый наплыв (Су-57)
 
 // gear - объект стоек (уже добавлен к модели в 0,0,0, позу ещё не меняли), key - ключ его модели
 export function gearRig(gear, key) {
@@ -53,8 +53,10 @@ export function surfRig(model, meta) {
   const L = [], SF = (meta && meta.surf) || {}, PV = (meta && meta.pivots) || {};
   for (const [n, d] of Object.entries(SF)) {
     const o = model.getObjectByName(n), h = PV[n]; if (!o || !h || !RATE[d[0]]) continue;
-    L.push({ o, kind: d[0], plus: d[1] * D2R, minus: (d[2] ?? d[1]) * D2R, side: Math.sign(h[0][0]) || 1, ax: new THREE.Vector3(...h[1]).normalize(), a: 0, rate: RATE[d[0]] * D2R });
+    const kind = d[0] === 'stab' && /^canard/.test(n) ? 'canard' : d[0]; /* сборщик запада сдаёт ПГО видом stab - у ПГО тангаж обратный */
+    L.push({ o, kind, plus: d[1] * D2R, minus: (d[2] ?? d[1]) * D2R, side: Math.sign(h[0][0]) || 1, ax: new THREE.Vector3(...h[1]).normalize(), a: 0, rate: RATE[d[0]] * D2R });
   }
+  if (!L.some((q) => q.kind === 'stab' || q.kind === 'elev')) for (const q of L) if (q.kind === 'ail') q.kind = 'elevon'; /* бесхвостка (Rafale, Typhoon, Gripen, Mirage 2000): элевоны - и крен, и тангаж */
   let flapK = 0, slatK = 0, brakeK = 0; const noBrake = !L.some((q) => q.kind === 'brake') && L.filter((q) => q.kind === 'rud').length >= 2; // без щитка (Су-35С) тормозят рули направления - расходятся наружу
   // c: { roll, pitch, yaw - -1…1 (крен вправо, нос вверх, нос вправо), kmh, aoaK - доля предельного угла атаки 0…1, gear - шасси выпущено, brake }
   function step(dt, c) {
@@ -75,6 +77,7 @@ export function surfRig(model, meta) {
         case 'brake': d = brakeK; break;
         case 'canard': d = c11(c.pitch * 0.8); break; // ПГО перед центром тяжести: нос вверх - задняя кромка вниз
         case 'elev': d = -c.pitch; break;
+        case 'elevon': d = c11(-s.side * c.roll - c.pitch * 0.8); break; // нос вверх - задняя кромка вверх (минус), крен - как элерон
         case 'spoiler': d = Math.max(Math.max(0, s.side * c.roll), brakeK); break; // поднят на опускающемся крыле, оба - как тормоз
         case 'levcon': d = slatK; break;
         default: d = 0;
