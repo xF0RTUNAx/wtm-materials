@@ -9,7 +9,7 @@ import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } 
 import { createForest } from './forest.js?v=20261201x1';
 import { createFlora } from './flora.js?v=20261201v3';
 import { createHouses } from './houses.js?v=20261201v1';
-import { createAirbase } from './airbase.js?v=20261201r3';
+import { createAirbase } from './airbase.js?v=20261201v4';
 import { createPlane } from './plane.js?v=20261201u5';
 import { loadFlameAtlas } from './flame.js?v=20261201q3';
 import { createAviaRun } from './avia-progress.js?v=20261201a';

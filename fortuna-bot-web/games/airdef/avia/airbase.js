@@ -270,7 +270,7 @@ export async function createAirbase(side, site, U, { base = assetsBase() + 'avia
     const d = Math.hypot(dx, dz, cam.position.y - site.h); // до прямоугольника площадки
     const l = d < nearD ? 0 : d < MID ? 1 : d < FAR ? 2 : 3; /* телефон: подробные модели только до 1,2 км (замер iPhone: аэродром стоил ~3 мс с 2 км) */
     if (l !== lod) { lod = l; near.visible = l === 0; mid.visible = l === 1; cover.visible = l <= 1; far.visible = l === 2; root.visible = l < 3; }
-    if (l === 0) { lights.visible = d < LIGHTS; decals.visible = d < DECALS;
+    if (l === 0) { lights.visible = d < LIGHTS && !(phone && U.uSun.value.y > 0.25 && U.uOvc.value < 0.5); decals.visible = d < DECALS; /* телефон ясным днём - без арматуры огней (~62 тыс. тр., замер iPhone ~2 мс; днём её почти не видно) */
       const lx = ex * ca - ez * sa, lz = ex * sa + ez * ca, hy = cam.position.y - site.h; /* камера в осях площадки */
       for (const [im, x0, z0] of vegCells) im.visible = Math.hypot(Math.max(0, x0 - lx, lx - x0 - 400), Math.max(0, z0 - lz, lz - z0 - 400), hy) < VEG_D; }
     if (ABX) { if (ABX & 1) cover.visible = false; if (ABX & 2) mid.visible = false; if (ABX & 4) far.visible = false; if (ABX & 8) near.visible = false; if (ABX & 16) { lights.visible = decals.visible = false; } } /* ?abx= - отладка цены частей аэродрома: 1 покров, 2 средний, 4 дальний, 8 ближний, 16 огни и разметка, 32 без пересчёта теней облаков */
