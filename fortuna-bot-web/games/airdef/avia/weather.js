@@ -2,8 +2,8 @@
 // дождь (струи вокруг камеры - с учётом её скорости, полосы ливня под мощными облаками поля clouds.js), молнии (разряд облако-земля с ветвями,
 // вспышка подсвечивает низ слоя, облака и всё освещение). Включается погодой «Гроза» (atmo.js: uOvc > 0). Свет и даль - atmo.js.
 /* global THREE */
-import { ATMO_GLSL } from './atmo.js?v=20261201r3';
-import { CLOUD_GLSL } from './clouds.js?v=20261201o3';
+import { ATMO_GLSL } from './atmo.js?v=20261201s5';
+import { CLOUD_GLSL } from './clouds.js?v=20261201s5';
 
 const DECK_TH = 700; // толщина слоя, м: внутри - мгла
 
@@ -15,7 +15,7 @@ export function createWeather(U0, tNoise, ground, { phone = false } = {}) {
   const U = { ...U0, tNoise: { value: tNoise }, uT: { value: 0 }, uFlashP: { value: new THREE.Vector3(0, -1e6, 0) }, uCamV: { value: new THREE.Vector3() }, uRain: { value: 0 } };
 
   // ── слой: плоскость 120 × 120 км за камерой, вершины - по сетке (даль и солнце по вершинам) ──
-  const deckGeo = new THREE.PlaneGeometry(120000, 120000, 48, 48).rotateX(-Math.PI / 2);
+  const deckGeo = new THREE.PlaneGeometry(330000, 330000, 66, 66).rotateX(-Math.PI / 2); /* до дальней плоскости камеры (160 км): сверху слой до горизонта, за краем - не земля (Mark: «чёрные полоски») */
   const deck = new THREE.Mesh(deckGeo, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: `
 uniform vec3 uCam; varying vec3 vP, vAT, vAL, vSunC;
 ${ATMO_GLSL}
@@ -29,7 +29,7 @@ void main() {
   float d = clamp(a * 0.55 + b * 0.3 + c * 0.15, 0.0, 1.0); /* густота: тёмные валы и светлее в разрывах */
   bool below = uCam.y < vP.y;
   vec3 col = below ? uOvcC * (0.5 + 0.75 * (1.0 - d)) * (0.85 + 0.3 * c)
-                   : vSunC * (0.42 + 0.18 * d) * 0.6 + uAmb * (0.7 + 0.3 * d);
+                   : (vSunC * (0.3 + 0.5 * d) * 0.7 + uAmb * (0.5 + 0.5 * d)) * (0.72 + 0.28 * smoothstep(0.25, 0.75, d)) * (0.9 + 0.2 * c); /* верх: валы туч - светлые вершины, тени в ложбинах */
   col += uOvcC * uFlash * 9.0 * exp(-distance(vP.xz, uFlashP.xz) / 2500.0);
   gl_FragColor = vec4(col * vAT + vAL, uOvc * (0.9 + 0.1 * d));
   #include <tonemapping_fragment>

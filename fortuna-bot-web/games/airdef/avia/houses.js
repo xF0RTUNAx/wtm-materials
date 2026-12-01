@@ -8,8 +8,8 @@
 // Штукатурка и ставни - перекраска по палитре экземпляра (паспорт сборщика), кровля ×0,9-1,1. Свет - как у леса: солнце, небо, тень облаков,
 // воздушная перспектива. Уровни LOD0 / 1 / 2 - ближайшие дома с бюджетом по пресету графики.
 /* global THREE */
-import { ATMO_GLSL } from './atmo.js?v=20261201r3';
-import { CLOUD_GLSL, cloudShadowJS } from './clouds.js?v=20261201o3';
+import { ATMO_GLSL } from './atmo.js?v=20261201s5';
+import { CLOUD_GLSL, cloudShadowJS } from './clouds.js?v=20261201s5';
 import { ktxLoadUrl } from '../ktx.js?v=20261130a';
 import { assetsBase } from '../offline.js?v=20261130a';
 

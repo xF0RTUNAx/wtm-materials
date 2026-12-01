@@ -77,12 +77,16 @@ vec3 inscat(float c, float oR, float oM, float K, float hs, out vec3 T) {
 }
 // небо в направлении d с высоты h; ниже горизонта - как у горизонта (дальняя земля уходит в него же)
 vec3 skyRad(vec3 d, float h) {
+  bool deckA = uOvc > 0.5 && h > uDeck, deckB = deckA && d.y < 0.0; float dy0 = d.y; if (deckA) d.y = max(d.y, 0.02); /* над слоем грозы ниже горизонта - верх слоя с дымкой до горизонта, не тёмная земля (Mark 2026-12-01: «чёрные полоски»; конец функции) */
   float m = airmass(max(d.y, 0.0)), c = dot(d, uSun); vec3 T;
   vec3 L = inscat(c, 8000.0 * exp(-h / 8000.0) * m, 1200.0 * exp(-h / 1200.0) * m, uSkyK, min(h, 1200.0) + 12000.0 * clamp(d.y * 1.5, 0.0, 1.0), T); // рассеяние вверх - выше, где солнце ещё не покраснело
   L += uAmb * 0.04 * (1.0 - T); // многократное рассеяние - чуть света неба
   /* под слоем грозы небо - его низ (сам слой рисует weather.js, здесь - чтобы даль и горизонт были серыми); вспышка молнии подсвечивает */
   float ov = uOvc * step(h, uDeck) * smoothstep(-0.03, 0.06, d.y);
-  return mix(L, uOvcC, ov) + uOvcC * uFlash * 2.5 * uOvc;
+  vec3 R = mix(L, uOvcC, ov) + uOvcC * uFlash * 2.5 * uOvc;
+  if (deckB) { float D = (h - uDeck) / max(-dy0, 1e-4); vec3 T2 = exp(-(uBR * od(h, uDeck, D, 8000.0) + uBM * od(h, uDeck, D, 1200.0)) * uAerK);
+    vec3 top = (sunAt(uDeck + 900.0) * 0.385 + uAmb * 0.75) * 0.86; R = top * T2 + R * (1.0 - T2); } /* как верх слоя вдали (weather.js): цвет туч сквозь дымку того же пути */
+  return R;
 }
 // то же по вершинам (даль и цвет неба меняются плавно - в пикселе остаётся одно смешивание col * T + L): T - пропускание, L - рассеянный свет
 void atmoVert(vec3 P, vec3 cam, out vec3 T, out vec3 L) {
