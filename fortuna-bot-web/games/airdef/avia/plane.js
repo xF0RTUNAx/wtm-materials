@@ -11,7 +11,7 @@ import { deckSun } from './atmo.js?v=20261201r3';
 import { cloudShadowJS } from './clouds.js?v=20261201o3';
 import { createFlames, sceneLight } from './flame.js?v=20261201p5';
 import { makeCraft, pilotStep, fwdOf, clamp } from '../../drone/sim/core.js?v=20261130a';
-import { gearRig, surfRig } from './rig.js?v=20261201s5';
+import { gearRig, surfRig } from './rig.js?v=20261201s6';
 
 const G = 9.81, KMH = 3.6;
 

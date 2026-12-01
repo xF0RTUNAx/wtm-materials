@@ -929,6 +929,7 @@ async function load(name, base) {
   // створки отсеков (bay.js): начало части - на шарнире; userData.fx - зоны повреждений их не режут
   // части самолёта на шарнирах (pivots: крыло B-1B, B-52H): начало - на оси, поворот - setPose
   if (MM.pivots && (MM.cls || MM.surf)) for (const [n, d] of Object.entries(MM.pivots)) { const pt = parts[n]; if (!pt) continue; for (const q of pt.children) { q.geometry.translate(-d[0][0], -d[0][1], -d[0][2]); q.geometry.computeBoundingSphere(); } pt.position.set(...d[0]); pt.userData.piv = 1; } // зоны повреждений режут и крыло: куски остаются в части (plane-damage moving)
+  if (MM.surfParent) for (const [n, pn] of Object.entries(MM.surfParent)) { const pt = parts[n], par = parts[pn]; if (pt && par && pt.parent !== par) { pt.position.sub(par.position); par.add(pt); } } // руль на поворотной / складной консоли - ребёнок консоли (ходит вместе с ней); оси - в положении файла
   if (MM.bay) for (const [n, d] of Object.entries(MM.bay.doors)) { const pt = parts[n]; if (!pt) continue; for (const q of pt.children) { q.geometry.translate(-d[0][0], -d[0][1], -d[0][2]); q.geometry.computeBoundingSphere(); q.userData.fx = true; } pt.position.set(...d[0]); }
   // винты (части prop*, Ту-95): ось - вдоль самолёта через центр ступицы; соосные ряды (чётный / нечётный номер) - в разные
   // стороны; крутит игра (spinProps). В userData - только число (клон модели копирует userData через JSON)
