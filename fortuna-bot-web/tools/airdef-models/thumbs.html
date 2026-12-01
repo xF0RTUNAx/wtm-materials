@@ -4,6 +4,8 @@
 <body><div id="g"></div>
 <!-- Миниатюры для карточек прокачки (games/airdef/progress.js): модель игры как в бою (models.js / units-render.js) на прозрачном
      фоне, 3/4 спереди. ?ids=air:su30,pvo:s400 (по умолчанию — всё дерево); window.__thumbs — { id: dataURL png }.
+     Ракеты «воздух-воздух» режима «Авиа бой»: aam:<ключ AAM без av_> (aam:r73, aam:aim120a), aam:all — все ключи avia/aam.js; модель -
+     avia/aam/<model>.glb (PBR), вид - как у wpn_* (камера и кадр те же). Подбор: &aamenc=srgb|raw &aamenv=<сила отражений> &aamrig=old (свет всех миниатюр; по умолчанию естественный) &sat= &exp=
      Сохраняет tools/airdef-headless/thumbs-bake.js → games/airdef/thumbs/<ветка>_<ключ>.webp -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script type="module">
@@ -13,7 +15,8 @@ import { AG, SAM } from '../../games/airdef/arsenal.js?v=20261130a';
 import { cylPose } from '../../games/airdef/launchers.js?v=20261130a';
 import { TREE, NODE } from '../../games/airdef/progress.js?v=20261130a';
 import { POD } from '../../games/airdef/sim/combined.js?v=20261130a';
-const Q = new URLSearchParams(location.search), IDS = Q.get('ids') ? Q.get('ids').split(',') : TREE.map((n) => n.id);
+import { AAM } from '../../games/airdef/avia/aam.js?v=20261130a';
+const Q = new URLSearchParams(location.search), IDS = (Q.get('ids') ? Q.get('ids').split(',') : TREE.map((n) => n.id)).flatMap((i) => (i === 'aam:all' ? Object.keys(AAM).map((k) => 'aam:' + k.slice(3)) : [i]));
 const W = 480, H = 270, r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setPixelRatio(2); r.setSize(W, H); // 960×540 — досье показывает крупно r.outputEncoding = THREE.sRGBEncoding; r.setClearColor(0, 0);
 const unitMat = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x222222, shininess: 18 }), wMat = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x444444, shininess: 40 });
 const BALL = { iskander: 'l_iskander', tochka: 'l_tochka', r17: 'l_scud', atacms: 'l_himars', shahed: 'd_shahed', uav_w: 'd_uav' }; // удар — его пусковая или сам дрон
@@ -81,7 +84,31 @@ async function himarsObj(wk) {
   w.position.copy(M).addScaledVector(dir, out); w.lookAt(w.position.clone().addScaledVector(dir, Q.has('mflip') ? 1 : -1)); g.add(w); // нос ракеты - вверх по оси трубы
   const t = new THREE.Group(); g.rotation.y = +(Q.get('hyaw') || -0.94); t.add(g); return t; // боком, кабиной вправо - как пусковые остальных ударов (Mark 2026-11-15; было 2.2 - кабиной влево)
 }
+// ракета «Авиа боя»: glb (PBR, меши с узлами) → группа; загрузка - как avia/combat.js buildGlb. Тон: у wpn_* Phong + вершинные цвета, кадр без sRGB-кодирования
+// (см. строку с r.setSize), поэтому текстуру цвета читаем «как есть» (aamenc=raw, по умолчанию), отражения неба (PMREM) приглушены (aamenv)
+async function buildGlb(buf) {
+  const dv = new DataView(buf), jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), bin = 28 + jl;
+  const T = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array, 5121: Uint8Array }, NC = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+  const acc = (i) => { const a = J.accessors[i], bv = J.bufferViews[a.bufferView], C = T[a.componentType], o = bin + (bv.byteOffset || 0) + (a.byteOffset || 0); return new C(buf.slice(o, o + a.count * NC[a.type] * C.BYTES_PER_ELEMENT)); };
+  const imgs = await Promise.all((J.images || []).map((im) => { const bv = J.bufferViews[im.bufferView], o = bin + (bv.byteOffset || 0); return createImageBitmap(new Blob([buf.slice(o, o + bv.byteLength)], { type: im.mimeType })).catch(() => null); }));
+  const tex = (ti, srgb) => { if (ti === undefined || !J.textures[ti] || !imgs[J.textures[ti].source]) return null; const t = new THREE.Texture(imgs[J.textures[ti].source]); t.flipY = false; if (srgb && Q.get('aamenc') === 'srgb') t.encoding = THREE.sRGBEncoding; t.needsUpdate = true; return t; };
+  const EV = +(Q.get('aamenv') ?? 0.2), MET = +(Q.get('aammet') ?? 0.6);
+  const mats = (J.materials || []).map((m) => { const p = m.pbrMetallicRoughness || {}, orm = tex(p.metallicRoughnessTexture && p.metallicRoughnessTexture.index);
+    return new THREE.MeshStandardMaterial({ map: tex(p.baseColorTexture && p.baseColorTexture.index, true), normalMap: tex(m.normalTexture && m.normalTexture.index), normalScale: new THREE.Vector2(1, -1), roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: MET, envMapIntensity: EV, side: m.doubleSided ? THREE.DoubleSide : THREE.FrontSide }); });
+  const node = (ni) => { const n = J.nodes[ni], o = new THREE.Group();
+    if (n.translation) o.position.fromArray(n.translation); if (n.rotation) o.quaternion.fromArray(n.rotation); if (n.scale) o.scale.fromArray(n.scale);
+    if (n.mesh !== undefined) for (const p of J.meshes[n.mesh].primitives) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(acc(p.attributes.POSITION), 3));
+      if (p.attributes.NORMAL !== undefined) g.setAttribute('normal', new THREE.BufferAttribute(acc(p.attributes.NORMAL), 3)); if (p.attributes.TEXCOORD_0 !== undefined) g.setAttribute('uv', new THREE.BufferAttribute(acc(p.attributes.TEXCOORD_0), 2));
+      if (p.indices !== undefined) g.setIndex(new THREE.BufferAttribute(acc(p.indices), 1)); o.add(new THREE.Mesh(g, mats[p.material] || new THREE.MeshStandardMaterial())); }
+    for (const c of n.children || []) o.add(node(c)); return o; };
+  const root = new THREE.Group(); for (const ni of J.scenes[J.scene || 0].nodes) root.add(node(ni)); return root;
+}
+async function aamObj(model) {
+  const rs = await fetch(new URL(`../../games/airdef/avia/aam/${model}.glb`, location.href)); if (!rs.ok) return null;
+  return buildGlb(await rs.arrayBuffer());
+}
 async function objOf(n) {
+  if (n.branch === 'aam') return aamObj(n.model);
   if (n.branch === 'air') { wantModel(n.key); await wait(() => anyModel(n.key)); const pm = planeModel(n.side, 'strike', n.key); if (pm && n.key === 'e_t4') setPose(pm.obj, 'e_t4', 'ground', 1); return pm && pm.obj; } // Т-4: нос с кабиной опущен, как на стоянке в ангаре
   if (n.branch === 'heli') { wantModel(n.key); return wait(() => anyModel(n.key)); } // вертолёт — лопасти неподвижные (spinProps не вызываем: без призраков и диска)
   if (n.branch === 'pvo') return unitObj(n.key);
@@ -121,7 +148,7 @@ rigNat.add(new THREE.HemisphereLight(0xe6edf5, 0x6e6a5f, +(Q.get('hemi') || 1.35
   sc.environment = new THREE.PMREMGenerator(r).fromScene(es, 0.04).texture; }
 const out = {}, grid = document.getElementById('g');
 for (const id of IDS) {
-  const n = NODE[id]; if (!n) continue;
+  let n = NODE[id]; if (!n && id.startsWith('aam:')) { const A = AAM['av_' + id.slice(4)]; if (A && A.model) n = { branch: 'aam', key: id.slice(4), model: A.model, short: A.short }; else console.warn('ракета без модели (пропуск)', id); } if (!n) continue;
   let o = null; try { o = await objOf(n); } catch (e) { console.warn(id, e); }
   if (!o || !o.isObject3D) { console.warn('нет модели', id); continue; }
   // запечённое затенение в стыках (AO) — вдвое мягче: снизу машину в карточке видно, в бою — почти нет
@@ -143,7 +170,8 @@ for (const id of IDS) {
     for (let i = 0; i < a.count; i += st) { V.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld).project(cam); x0 = Math.min(x0, V.x); x1 = Math.max(x1, V.x); y0 = Math.min(y0, V.y); y1 = Math.max(y1, V.y); } });
   const z = Math.min(1.74 / Math.max(0.01, x1 - x0), 1.64 / Math.max(0.01, y1 - y0)); cam.zoom = z; cam.updateProjectionMatrix();
   cam.setViewOffset(W, H, (x0 + x1) / 2 * z * W / 2, -(y0 + y1) / 2 * z * H / 2, W, H);
-  const nat = ALLNAT || NATURAL.has(id), sat = nat ? +(Q.get('sat') || 0.8) : 1; rigOld.visible = !nat; rigNat.visible = nat; r.toneMappingExposure = nat ? +(Q.get('exp') || 1.2) : 1.1;
+  const aam = n.branch === 'aam'; // ракеты Авиа боя (PBR): естественный свет, цвет без обесцвечивания, экспозиция 1,1 - по пробам рядом с wpn_agm88 / kh59m / kh28 (aamrig=old - свет всех миниатюр)
+  const nat = ALLNAT || NATURAL.has(id) || (aam && Q.get('aamrig') !== 'old'), sat = nat ? +(Q.get('sat') || (aam ? 1 : 0.8)) : 1; rigOld.visible = !nat; rigNat.visible = nat; r.toneMappingExposure = nat ? +(Q.get('exp') || (aam ? 1.1 : 1.2)) : 1.1;
   r.render(sc, cam); out[id] = sat === 1 ? r.domElement.toDataURL('image/webp', 0.92) : desat(r.domElement, sat); sc.remove(o);
   const f = document.createElement('figure'); f.innerHTML = `<img src="${out[id]}"><figcaption>${n.short} · ${id}</figcaption>`; grid.appendChild(f);
 }

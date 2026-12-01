@@ -931,6 +931,8 @@ export default {
   "«призрак» {0} с": "«fantasma» {0} s",
   "корпус": "casco",
   "ремонт и пополнение: {0} с": "reparación y rearme: {0} s",
+  "ремонт и пополнение": "reparación y rearme",
+  "перезарядка": "recarga",
   "×{0}с": "×{0}s",
   "Шасси выпущены": "Tren abajo",
   "Шасси убраны": "Tren arriba",

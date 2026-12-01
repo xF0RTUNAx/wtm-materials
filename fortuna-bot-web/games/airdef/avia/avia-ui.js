@@ -170,7 +170,12 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
     if (d.rearm) cnt.push(`<span class="dim">${tr('перезарядка ×1')}</span>`);
     if (d.ghost > 0) cnt.push(`<span class="gh">${tr('«призрак» {0} с', [Math.ceil(d.ghost)])}</span>`);
     if (d.hull < 100) cnt.push(`<span class="full"><b style="color:${d.hull < 35 ? '#ff8f7a' : '#fde68a'}">${tr('корпус')} ${Math.max(0, Math.round(d.hull))} %</b>${d.dmg ? ` <span class="dim">· ${d.dmg}</span>` : ''}</span>`);
-    if (d.repair > 0) cnt.push(`<span class="full"><b class="okd">${tr('ремонт и пополнение: {0} с', [Math.ceil(d.repair)])}</b></span>`);
+    { /* кольцо ремонта / перезарядки по центру внизу (#svc): ремонт на площадке 30 с, перезарядка в воздухе 10 с */
+      const el = $('svc'), rp = d.repair > 0, ra = !rp && d.rearmT > 0, on = rp || ra;
+      if (el && (on || el.classList.contains('on'))) { el.classList.toggle('on', on); el.classList.toggle('air', ra);
+        if (on) { const left = rp ? d.repair : d.rearmT, tot = rp ? (d.repairMax || 30) : 10, p = clamp(1 - left / tot, 0, 1), k = `${Math.ceil(left)}|${rp}`;
+          el.querySelector('.pg').style.strokeDashoffset = String(169.6 * (1 - p));
+          if (el._k !== k) { el._k = k; el.querySelector('b').textContent = Math.ceil(left); el.querySelector('em').textContent = rp ? tr('ремонт и пополнение') : tr('перезарядка'); } } } }
     hudPart('cm', cnt.join(''), 'cm');
     // кнопка «Пуск»: название и число ×N выбранного оружия, заливка по часовой - перезарядка единственной подвески (rearmT из 10 с)
     const sw = d.weapons.find((w) => w.sel), b = $('tFire'), n = sw ? sw.count : 0, rl = !n && d.rearmT > 0, p = rl ? clamp(1 - d.rearmT / 10, 0, 1) : n > 0 ? 1 : 0, fk = `${sw ? sw.name : ''}|${n}|${rl ? Math.ceil(d.rearmT) : ''}|${Math.round(p * 60)}`;

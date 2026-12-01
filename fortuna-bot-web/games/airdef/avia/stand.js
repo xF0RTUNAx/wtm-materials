@@ -10,11 +10,11 @@ import { createForest } from './forest.js?v=20261201x1';
 import { createFlora } from './flora.js?v=20261201u1';
 import { createHouses } from './houses.js?v=20261201u1';
 import { createAirbase } from './airbase.js?v=20261201r3';
-import { createPlane } from './plane.js?v=20261201t7';
+import { createPlane } from './plane.js?v=20261201t8';
 import { loadFlameAtlas } from './flame.js?v=20261201q3';
 import { createWeather } from './weather.js?v=20261201x1';
 import { createCombat } from './combat.js?v=20261201t7';
-import { createAviaUI } from './avia-ui.js?v=20261201f1';
+import { createAviaUI } from './avia-ui.js?v=20261201u2';
 import { tr, trDom } from '../i18n.js?v=20261130a';
 import { assetsBase } from '../offline.js?v=20261130a';
 import { createSound } from '../sound.js?v=20261130a';
@@ -164,7 +164,7 @@ let plane = null, flying = false, combat = null;
 // звук игры (sound.js: двигатель, объёмные голоса самолётов и ракет - HRTF, взрывы с задержкой по скорости звука, СПО); включается первым касанием
 const snd = createSound(); const sndOn = () => snd.unlock(); addEventListener('pointerdown', sndOn); addEventListener('keydown', sndOn);
 // игра (GAME): интерфейс боя и управление в дизайне «Вылета» основной игры (avia-ui.js; разметка и CSS - games/avia.html). Настройки управления - те же, что в основной игре (localStorage fortuna_airdef_sens)
-let paused = false, camMode = 0; const CAM_D = [22, 40, 11]; /* камера (V): обычная, дальняя, ближняя */
+let paused = false, camMode = 0; const CAM_D = [1.35, 2.4, 0.75]; /* камера (V): обычная, дальняя, ближняя - в длинах самолёта (plane.js camera) */
 let ui = null;
 if (GAME) {
   let sens = {}; try { sens = JSON.parse(localStorage.getItem('fortuna_airdef_sens') || '{}'); } catch (_) { /* нет хранилища */ }

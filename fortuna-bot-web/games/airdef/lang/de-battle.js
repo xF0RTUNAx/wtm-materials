@@ -931,6 +931,8 @@ export default {
   "«призрак» {0} с": "„Geist“ {0} s",
   "корпус": "Rumpf",
   "ремонт и пополнение: {0} с": "Reparatur und Aufmunitionieren: {0} s",
+  "ремонт и пополнение": "Reparatur und Aufmunitionieren",
+  "перезарядка": "Nachladen",
   "×{0}с": "×{0}s",
   "Шасси выпущены": "Fahrwerk ausgefahren",
   "Шасси убраны": "Fahrwerk eingefahren",

@@ -56,6 +56,17 @@
   #rwr { position: fixed; right: max(14px, var(--sa-r)); bottom: 14px; width: 150px; height: 150px; z-index: 11; pointer-events: none; }
   #warn { position: fixed; top: 24%; left: 50%; transform: translateX(-50%); font: 400 16px 'Oswald', sans-serif; font-weight: 900; color: #ff5b5b; display: none; letter-spacing: .08em; text-align: center; z-index: 13; pointer-events: none; text-shadow: 0 0 5px #000; }
   #warn.amb { color: #fde68a; }
+  /* ремонт на аэродроме и перезарядка в воздухе (Mark 2026-12-01): по центру ближе к низу - число секунд и кольцо, которое заполняется по ходу */
+  #svc { position: fixed; left: 50%; bottom: calc(max(14px, var(--sa-b, 0px)) + 64px); width: 78px; margin-left: -39px; z-index: 12; pointer-events: none; display: none; text-align: center; color: #fff; }
+  #svc.on { display: block; }
+  #svc svg { width: 64px; height: 64px; display: block; margin: 0 auto; transform: rotate(-90deg); filter: drop-shadow(0 0 4px rgba(0,0,0,.6)); }
+  #svc circle { fill: rgba(10,12,9,.55); stroke-width: 5; }
+  #svc .bg { stroke: rgba(255,255,255,.18); }
+  #svc .pg { fill: none; stroke: var(--th-acc, #e6b450); stroke-linecap: round; stroke-dasharray: 169.6; stroke-dashoffset: 169.6; transition: stroke-dashoffset .12s linear; }
+  #svc.air .pg { stroke: #8cf0a8; }
+  #svc b { position: absolute; left: 0; right: 0; top: 18px; font: 700 22px/28px Oswald, sans-serif; text-shadow: 0 0 4px #000; }
+  #svc em { display: block; margin-top: 3px; font-style: normal; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; text-shadow: 0 0 3px #000; white-space: nowrap; }
+  body.coarse #svc { bottom: max(4px, var(--sa-b, 0px)); } body.coarse #svc svg { width: 54px; height: 54px; } body.coarse #svc b { top: 13px; } /* на телефоне - у самого низа, не на самолёте */
   #msg { position: fixed; top: 31%; left: 50%; transform: translateX(-50%); font-size: 14px; font-weight: 600; color: #fff; display: none; text-align: center; max-width: 80vw; z-index: 13; pointer-events: none;
     padding: 5px 46px 7px; background: linear-gradient(90deg, rgba(8,10,8,0), rgba(8,10,8,.6) 14%, rgba(8,10,8,.6) 86%, rgba(8,10,8,0)); text-shadow: 0 1px 2px rgba(0,0,0,.8); }
   body.coarse #rwr { width: 88px; height: 88px; right: auto; left: calc(50% - 44px); bottom: auto; top: max(4px, var(--sa-t)); } /* СПО - у самого верха по центру */
@@ -143,6 +154,7 @@
 <div id="wpn"></div>
 <canvas id="rwr" width="300" height="300"></canvas>
 <div id="warn"></div><div id="msg"></div>
+<div id="svc"><svg viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="27"/><circle class="pg" cx="32" cy="32" r="27"/></svg><b></b><em></em></div>
 <button id="pause" aria-label="Пауза"></button>
 <button id="mute" aria-label="Звук"></button>
 
@@ -173,6 +185,6 @@
 
 <script>window.AVIA_GAME = 1;</script>
 <script src="airdef/vendor/three.r128.min.js?v=20261130a"></script>
-<script type="module" src="airdef/avia/stand.js?v=20261201t7"></script>
+<script type="module" src="airdef/avia/stand.js?v=20261201t8"></script>
 </body>
 </html>

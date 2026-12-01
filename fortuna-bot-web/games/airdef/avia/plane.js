@@ -33,7 +33,7 @@ export function createPlane(name, scene, AU, start, ground) {
   let flaps = false; // закрылки: команда (доля выпуска - craft.flapT, щитки - craft.brakeT; hilift.js)
   let api = null, gr = gearRig(null), sr = null; // шасси по клипу уборки и рули с механизацией (rig.js)
   function crash(m) { if (crashT > 0) return; crashT = 3; msg = m; craft.speed = 0; } // сбит в бою (combat.js) - через 3 с заново на полосе
-  function reset() {
+  function reset() { camInit = false; /* камера - сразу на место */
     craft.pos.set(start.x, 0, start.z); craft.pos.y = ground(start.x, start.z) + gearY;
     craft.yaw = -start.hdg * Math.PI / 180; craft.pitch = 0; craft.roll = 0; craft.speed = 0; craft.thr = 0; craft.wp = craft.wr = craft.wz = 0; craft.q = null;
     onGround = true; gearDown = true; ab = false; crashT = 0; msg = ''; gr.set(true, true); flaps = false; craft.flapT = craft.brakeT = craft.flapCl = craft.addCd = 0;
@@ -95,14 +95,19 @@ export function createPlane(name, scene, AU, start, ground) {
     ship.position.copy(craft.pos); ship.rotation.set(craft.pitch, craft.yaw, craft.roll);
     if (flames) flames.update(dt, crashT > 0 ? 0 : craft.thr, crashT <= 0 && craft.ab, sceneLight(AU), { alt: craft.pos.y });
   }
-  // камера сзади-сверху, плавно; look - доп. поворот обзора (протяжка пальцем / мышью)
-  const camPos = new THREE.Vector3(), camAt = new THREE.Vector3(), V = new THREE.Vector3();
-  function camera(cam, dt, lookYaw = 0, lookPitch = 0, dist = 22) {
+  // камера сзади-сверху (Mark 2026-12-01: «ближе к самолёту», «дёргается в полёте»). Раньше сглаживалось ПОЛОЖЕНИЕ камеры (lerp к точке позади):
+  // на 300 м/с отставание - десятки метров и прыгает при неровном шаге кадров - казалось, что дёргается самолёт. Теперь камера всегда ровно
+  // на своём расстоянии от самолёта, плавно (по времени, не по кадрам) догоняет только НАПРАВЛЕНИЕ взгляда; расстояние - от длины самолёта.
+  const camDir = new THREE.Vector3(), camFw = new THREE.Vector3(), camPos = new THREE.Vector3(), camAt = new THREE.Vector3(), V = new THREE.Vector3(); let camInit = false, camL = 0;
+  function camera(cam, dt, lookYaw = 0, lookPitch = 0, k = 1) {
+    if (!camL && model) { const b = new THREE.Box3(), bb = new THREE.Box3(); model.updateMatrixWorld(true); model.traverse((o) => { if (o.isMesh && !o.userData.fx && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); b.union(bb); } }); const sz = b.getSize(V); camL = Math.max(10, Math.min(30, Math.max(sz.x, sz.z))); } /* габарит без пламени и эффектов */
+    const dist = (camL || 18) * k;
     fwdOf(craft, Fw); const yaw = craft.yaw + lookYaw, pitch = clamp(craft.pitch * 0.7 + lookPitch - 0.12, -1.3, 1.3);
-    V.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(dist);
-    const want = V.add(craft.pos), k = Math.min(1, 8 * dt); camPos.lerp(want, camPos.lengthSq() ? k : 1);
-    camPos.y = Math.max(camPos.y, ground(camPos.x, camPos.z) + 1.5);
-    camAt.copy(craft.pos).addScaledVector(Fw, 12); cam.position.copy(camPos); cam.lookAt(camAt); cam.updateMatrixWorld();
+    V.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+    const a = camInit ? 1 - Math.exp(-7 * dt) : 1, af = camInit ? 1 - Math.exp(-12 * dt) : 1; camInit = true;
+    camDir.lerp(V, a).normalize(); camFw.lerp(Fw, af).normalize();
+    camPos.copy(craft.pos).addScaledVector(camDir, dist); camPos.y = Math.max(camPos.y, ground(camPos.x, camPos.z) + 1.5);
+    camAt.copy(craft.pos).addScaledVector(camFw, dist * 0.55); cam.position.copy(camPos); cam.lookAt(camAt); cam.updateMatrixWorld();
   }
   const info = () => ({ v: craft.speed * KMH, h: craft.pos.y - gearY, agl: craft.pos.y - gearY - ground(craft.pos.x, craft.pos.z), thr: craft.thr, ab: craft.ab, gear: gearDown, gearK: gr.k, flaps, flapK: craft.flapT || 0, brakeK: craft.brakeT || 0, ground: onGround,
     vs: vStall() * KMH, n: craft.n, msg, crash: crashT > 0, ready: !!model });

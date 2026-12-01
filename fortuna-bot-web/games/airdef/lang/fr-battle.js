@@ -931,6 +931,8 @@ export default {
   "«призрак» {0} с": "« fantôme » {0} s",
   "корпус": "coque",
   "ремонт и пополнение: {0} с": "réparation et réarmement : {0} s",
+  "ремонт и пополнение": "réparation et réarmement",
+  "перезарядка": "rechargement",
   "×{0}с": "×{0}s",
   "Шасси выпущены": "Train sorti",
   "Шасси убраны": "Train rentré",
