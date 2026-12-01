@@ -4,7 +4,7 @@
 // игрока), правила AVIA_DESIGN.md: без пушек, «призрак» 15 с после отрыва (нельзя захватывать и пускать, по нему - тоже), одна перезарядка в воздухе
 // через 10 с после последней ракеты. Картинка: дымные следы, факел двигателя, вспышки ловушек, взрывы; прицельные метки, СПО, строка оружия.
 /* global THREE */
-import { AVIA_AC } from './aam.js?v=20261201i2';
+import { AVIA_AC } from './aam.js?v=20261201a3';
 import { tr, LANG } from '../i18n.js?v=20261130a';
 import { MISSILES } from '../../drone/missiles.js?v=20260930m';
 import { createBattle, AC } from '../../drone/sim/battle.js?v=20261201b1';

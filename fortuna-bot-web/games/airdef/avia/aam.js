@@ -33,6 +33,8 @@ export const AAM = {
   av_r33: from('r33', { name: trIf('Р-33С'), short: trIf('Р-33С'), model: 'r33' }),
   // IRIS-T (свой сборщик, 2026-12-01): тепловизионная ГСН, вектор тяги; носители - Typhoon, Gripen, Tornado, F-16 ряда стран (в бою режима пока не у кого): в каталоге
   av_iris_t: from('iris_t', { name: 'IRIS-T', short: 'IRIS-T', model: 'irist' }),
+  // ASRAAM (AIM-132, свой сборщик): двигатель 166 мм - быстрее и дальше AIM-9X (≈ 25-50 км), матричная ГСН, захват после пуска; носители - Typhoon, F-35, Tornado (в бою режима пока некому)
+  av_asraam: from('aim9x', { name: 'ASRAAM', short: 'ASRAAM', acc: 215, burn: 4.2, kd: 1.25, g: 50, mass: 88, ir: { range: 12500, fov: 90, slaved: 90, aspect: 180, irccm: 0.85, loal: true, sun: false }, model: 'asraam' }),
 };
 Object.assign(MISSILES, AAM);
 
