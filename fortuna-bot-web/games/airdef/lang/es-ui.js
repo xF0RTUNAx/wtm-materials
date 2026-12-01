@@ -1404,4 +1404,8 @@ export default {
   "опыта": "de experiencia",
   "серебра": "de plata",
   "Воздушные победы": "Victorias aéreas",
+  "Топливо кончилось - двигатели остановлены": "Sin combustible: motores parados",
+  "Топливо на исходе!": "¡Combustible casi agotado!",
+  "Топливо: пора на аэродром": "Combustible: hora de volver a la base",
+  "топливо {0} %": "combustible {0} %",
 };

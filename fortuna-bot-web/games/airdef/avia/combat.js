@@ -92,12 +92,18 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
   const P = plane.craft;
   Object.assign(P, { human: true, team: 0, hp: 100, r: 8, ir: me.ir, rcs: () => me.rcs, radarSpec: me.radar, radar: { contacts: new Map(), lock: null, lostT: 0, scanT: 0, t: 0 }, flares: Math.round(me.cm * 2 * MODE.cmK), chaff: Math.round(me.cm * 2 * MODE.cmK) });
   // правила боя (AVIA_DESIGN.md, раздел 3): 15 мин, 3 вылета, очки (сбитие 100, попадание 20, посадка с повреждением +20), граница карты
-  const RULES = { time: 900, sorties: 3, kill: 100, hit: 20, saved: 20, outT: 10, repairT: 30 };
+  const RULES = { time: 1200, sorties: 3, kill: 100, hit: 20, saved: 20, outT: 10, repairT: 30 }; // Mark 2026-12-01: бой до 20 минут, в «Про» и «Аркаде» по 3 вылета
+  // топливо (Mark 2026-12-01: «по топливу сбалансировано, чтобы хватило»): не по реальным расходам, а одинаково для всех - полный бак на максимале
+  // ~22 мин, на форсаже ~7 мин; самолёты с большим запасом (доля топлива во взлётной массе) - до +20 %, с малым - до -15 %. Вылет на встречу
+  // от аэродрома (~70 км туда, 6-8 мин боя с форсажем, ~70 км обратно) расходует ~85 %. Пусто - двигатели глохнут; на своей площадке - полный бак
+  const FUEL_RF = (() => { const s = SPECS[name0] || SPECS.mig29, f = s.fuel / (s.empty + s.fuel); return Math.min(1.2, Math.max(0.85, f / 0.3)); })();
+  const fuelBurn = (thr, ab) => (0.12 + 0.88 * thr * thr) / (22 * 60 * FUEL_RF) + (ab ? 1 / (7 * 60 * FUEL_RF) - 1 / (22 * 60 * FUEL_RF) : 0);
+  let fuelWarn = 0; P.fuel = 1;
   let score = 0, timeLeft = RULES.time, sorties = RULES.sorties, started = false, over = null, outT = -1, repairT = -1;
   let load = me.load.slice(), rearm = MODE.rearms, rearmT = -1, sel = 'radar', ghostT = 0, wasGround = true, kills = 0, deaths = 0, msgT = 0, msg = '', spawnT = -1, hitT = 0;
   const seeker = { target: null, t: 0, locked: false, why: null };
   const say = (t, s = 2.5) => { msg = t; msgT = s; };
-  plane.onReset = () => { if (dmgVis) { initDamage(P); dmgVis.sync(P); } P.hp = 100; load = me.load.slice(); rearm = MODE.rearms; rearmT = -1; P.radar.lock = null; P.flares = P.chaff = Math.round(me.cm * 2 * MODE.cmK); ghostT = 0; wasGround = true; showMounts(); };
+  plane.onReset = () => { if (dmgVis) { initDamage(P); dmgVis.sync(P); } P.hp = 100; P.fuel = 1; fuelWarn = 0; load = me.load.slice(); rearm = MODE.rearms; rearmT = -1; P.radar.lock = null; P.flares = P.chaff = Math.round(me.cm * 2 * MODE.cmK); ghostT = 0; wasGround = true; showMounts(); };
 
   const V = new THREE.Vector3(), V2 = new THREE.Vector3();
   // ракеты на пилонах: точки подвески модели парами от фюзеляжа к законцовкам (без точек на оси), подвеска по порядку: пара 1 - load[0..1] …
@@ -239,6 +245,8 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     updateDebris(scene, dt, ground, WIND);
     for (const e of enemies) if (!e.dead && e.hp < 65 && Math.random() < dt * (e.hp < 35 ? 30 : 12)) smoke.add(e.pos, 6, e.hp < 35 ? 9 : 6, e.hp < 35 ? 0.15 : 0.35); // подбитый бот дымит: серым, сильно подбитый - чёрным
     if (!info.ground) started = true;
+    if (started && !P.dead && !over) { P.fuel = Math.max(0, P.fuel - fuelBurn(P.thr, P.ab) * dt);
+      const fw = P.fuel <= 0 ? 3 : P.fuel < 0.1 ? 2 : P.fuel < 0.25 ? 1 : 0; if (fw > fuelWarn) say(fw === 3 ? tr('Топливо кончилось - двигатели остановлены') : fw === 2 ? tr('Топливо на исходе!') : tr('Топливо: пора на аэродром'), 4); fuelWarn = fw; }
     if (started && !over) { timeLeft -= dt; if (timeLeft <= 0) end(tr('время вышло')); }
     // граница карты: вне арены - предупреждение и 10 с, потом борт потерян
     const rOut = Math.max(Math.abs(P.pos.x - (world.cx || 0)), Math.abs(P.pos.z - (world.cz || 0))) > world.R; // игровая зона - квадрат ±R (128 км)
@@ -247,7 +255,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     const hx = home ? P.pos.x - home.x : 0, hz = home ? P.pos.z - home.z : 0, hs = Math.sin(home && home.a || 0), hc = Math.cos(home && home.a || 0); const onPad = home && info.ground && Math.abs(hx * hc - hz * hs) < home.w / 2 && Math.abs(hx * hs + hz * hc) < home.d / 2; /* площадка повёрнута (a) */
     if (onPad && P.speed < 1 && !P.dead && started) { if (repairT < 0) repairT = RULES.repairT; repairT -= dt;
       if (repairT <= 0) { const dmged = P.hp < 99 || (P.dz && (P.dz.wingL < 1 || P.dz.wingR < 1 || P.dz.tail < 1)); if (dmged) { score += RULES.saved; say(tr('борт сохранён +{0}', [RULES.saved]), 3); } else say(tr('ремонт и перезарядка готовы'), 3);
-        if (dmgVis) { initDamage(P); dmgVis.sync(P); } P.hp = 100; load = me.load.slice(); rearm = MODE.rearms; rearmT = -1; P.flares = P.chaff = Math.round(me.cm * 2 * MODE.cmK); showMounts(); repairT = -1; } } else repairT = -1;
+        if (dmgVis) { initDamage(P); dmgVis.sync(P); } P.hp = 100; P.fuel = 1; fuelWarn = 0; load = me.load.slice(); rearm = MODE.rearms; rearmT = -1; P.flares = P.chaff = Math.round(me.cm * 2 * MODE.cmK); showMounts(); repairT = -1; } } else repairT = -1;
     if (!P.dead) { B.updateRadar(P, dt); updateSeeker(dt); }
     if (rearmT > 0 && (rearmT -= dt) <= 0) { load = me.load.slice(); rearm -= 1; rearmT = -1; showMounts(); say(tr('перезарядка: подвески полные')); }
     // ракеты: движок, модель, след, факел
@@ -284,7 +292,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
       const grp = (kk) => { const ks = me.load.filter((x) => (kk === 'ir') === (kindOf(x) === 'ir')); if (!ks.length) return null; const cur = load.filter((x) => x && ks.includes(x)); const k0 = cur[0] || ks[0]; return { kind: kk, key: k0.replace(/^av_/, ''), name: MISSILES[k0].short, count: cur.length }; }; /* key - миниатюра thumbs/aam_<key>.webp */
       wlist = ['radar', 'ir'].map(grp).filter(Boolean); const sk = k ? (kindOf(k) === 'ir' ? 'ir' : 'radar') : sel; for (const g of wlist) g.sel = g.kind === sk;
       const mm = timeLeft;
-      ui.hud({ v: info.v, h: Math.max(0, info.agl), ab: info.ab, thrPct: info.thr * 100, time: mm, score, sorties, sortiesMax: RULES.sorties, kills, deaths, weapons: wlist, st, hit: hitT > 0, cm: P.flares, rearm, rearmT, ghost: ghostT, hull: P.hp, dmg: db, repair: repairT,
+      ui.hud({ v: info.v, h: Math.max(0, info.agl), ab: info.ab, thrPct: info.thr * 100, time: mm, score, sorties, sortiesMax: RULES.sorties, kills, deaths, weapons: wlist, st, hit: hitT > 0, cm: P.flares, rearm, rearmT, ghost: ghostT, hull: P.hp, fuel: P.fuel, dmg: db, repair: repairT,
         msg: msgT > 0 ? msg : '', warn: outT >= 0 ? tr('ВЕРНИТЕСЬ В ЗОНУ: {0} с', [Math.ceil(outT)]) : mt || wLock ? w : '', warnRed: true });
       return;
     }

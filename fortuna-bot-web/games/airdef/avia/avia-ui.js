@@ -172,6 +172,7 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
     const cnt = [`<span>${ico('flares', 'ii')}${d.cm}</span>`, `<span>${tr('сбито {0}', [d.kills])}</span>`, `<span>${tr('потеряно {0}', [d.deaths])}</span>`];
     if (d.rearm) cnt.push(`<span class="dim">${d.rearm === 1 ? tr('перезарядка ×1') : `${tr('перезарядка')} ×${d.rearm}`}</span>`); /* «Аркада» - две перезарядки в воздухе */
     if (d.ghost > 0) cnt.push(`<span class="gh">${tr('«призрак» {0} с', [Math.ceil(d.ghost)])}</span>`);
+    if (d.fuel !== undefined) cnt.push(`<span class="full"><b style="color:${d.fuel < 0.1 ? '#ff8f7a' : d.fuel < 0.25 ? '#fde68a' : '#e7f0ea'}">${tr('топливо {0} %', [Math.max(0, Math.round(d.fuel * 100))])}</b></span>`); /* топливо (combat.js fuelBurn): жёлтое - пора домой, красное - на исходе */
     if (d.hull < 100) cnt.push(`<span class="full"><b style="color:${d.hull < 35 ? '#ff8f7a' : '#fde68a'}">${tr('корпус')} ${Math.max(0, Math.round(d.hull))} %</b>${d.dmg ? ` <span class="dim">· ${d.dmg}</span>` : ''}</span>`);
     { /* кольцо ремонта / перезарядки по центру внизу (#svc): ремонт на площадке 30 с, перезарядка в воздухе 10 с */
       const el = $('svc'), rp = d.repair > 0, ra = !rp && d.rearmT > 0, on = rp || ra;

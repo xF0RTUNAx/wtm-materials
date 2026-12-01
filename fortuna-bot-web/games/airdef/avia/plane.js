@@ -58,6 +58,7 @@ export function createPlane(name, scene, AU, start, ground) {
     if (crashT > 0) { crashT -= dt; if (crashT <= 0) reset(); return; }
     if (typeof ctl.thr === 'number') craft.thr = clamp(ctl.thr, 0, 1); /* абсолютный РУД (интерфейс игры, avia-ui.js: ступени и ползунок) */ else craft.thr = clamp(craft.thr + ((ctl.thrUp ? 1 : 0) - (ctl.thrDn ? 1 : 0)) * 0.6 * dt, 0, 1);
     if (ctl.ab !== undefined) ab = ctl.ab; craft.ab = ab && craft.thr > 0.95 && !meta.dry; /* A-10A, Су-25, Super Étendard - без форсажа */ brake = !!ctl.brake;
+    if (craft.fuel !== undefined && craft.fuel <= 0) { craft.thr = 0; craft.ab = false; } /* топливо кончилось (combat.js) - двигатели не тянут */
     if (ctl.gear) { gearDown = !gearDown || onGround; gr.set(gearDown); }
     if (ctl.flap) { flaps = !flaps; msg = flaps ? 'закрылки выпущены' : 'закрылки убраны'; }
     if (hlStep(craft, dt, flaps, brake && !onGround, gr.k, craft.speed * KMH)) { flaps = false; msg = 'закрылки убраны: скорость'; } // предельная скорость выпущенных закрылков - своя у каждого

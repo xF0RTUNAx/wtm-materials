@@ -1404,4 +1404,8 @@ export default {
   "опыта": "EP",
   "серебра": "Silber",
   "Воздушные победы": "Luftsiege",
+  "Топливо кончилось - двигатели остановлены": "Treibstoff leer - Triebwerke aus",
+  "Топливо на исходе!": "Treibstoff fast leer!",
+  "Топливо: пора на аэродром": "Treibstoff: zurück zum Flugplatz",
+  "топливо {0} %": "Treibstoff {0} %",
 };

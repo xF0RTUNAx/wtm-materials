@@ -1434,4 +1434,8 @@ export default {
   "опыта": "XP",
   "серебра": "silver",
   "Воздушные победы": "Air victories",
+  "Топливо кончилось - двигатели остановлены": "Out of fuel - engines stopped",
+  "Топливо на исходе!": "Fuel critical!",
+  "Топливо: пора на аэродром": "Fuel: time to head back to base",
+  "топливо {0} %": "fuel {0}%",
 };
