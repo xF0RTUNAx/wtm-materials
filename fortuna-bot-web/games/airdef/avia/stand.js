@@ -7,7 +7,8 @@ import { ktxInit, ktxLoad, ktxLoadUrl } from '../ktx.js?v=20261130a';
 import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261201r3';
 import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201o3';
 import { createForest } from './forest.js?v=20261201x1';
-import { createFlora } from './flora.js?v=20261201p2';
+import { createFlora } from './flora.js?v=20261201d1';
+import { createHouses } from './houses.js?v=20261201d1';
 import { createAirbase } from './airbase.js?v=20261201w1';
 import { createPlane } from './plane.js?v=20261201h1';
 import { createWeather } from './weather.js?v=20261201x1';
@@ -111,13 +112,14 @@ if (num('air', 1) > 0) for (const a of W.airs) createAirbase(a.side === 'east' ?
 // волны воды: карта нормалей игры (tex/w_normals, three.js MIT)
 ktxInit(renderer); ktxLoad('w_normals').then((t) => { t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; setWaves(terr, t); }).catch((e) => console.warn('волны не загрузились:', e.message));
 // лес (forest.js): атлас наших деревьев (8 пород × 36 видов); телефон - '_lo'; ?forest=0 - без него
-let forest = null, flora = null;
+let forest = null, flora = null, houses = null;
 if (num('forest', 1) > 0) {
   ktxInit(renderer); const sfx = TOUCH ? '_lo' : '';
   Promise.all([ktxLoad(`tr_city2_a${sfx}`), ktxLoad(`tr_city2_n${sfx}`)]).then(([tA, tN]) => {
     for (const t of [tA, tN]) { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; }
     forest = createForest(terr.uniforms, tA, tN, { rings: [[13.5, 90, 1.0, 0], [38, GQ.fr, 1.95, 607]] }); scene.add(forest.group);
-    if (!WD.endsWith('/world/') && num('flora', 1) > 0) createFlora({ AU: terr.uniforms, W, cU8, H, sites: W.airs, phone: TOUCH, k: num('fl', GQ.fl) }).then((f) => { flora = f; scene.add(f.group); }).catch((e) => console.warn('растительность не загрузилась:', e.message)); /* Прованс: свои кипарисы, оливы, пинии, гарига у аэродромов; ?flora=0 - без них, ?fl= - доля лимита */
+    if (!WD.endsWith('/world/') && num('flora', 1) > 0) { const fk = num('fl', GQ.fl); createHouses({ AU: terr.uniforms, W, cU8, H, sites: W.airs, phone: TOUCH, k: num('houses', 1) > 0 ? fk : 0 }).catch((e) => { console.warn('дома не загрузились:', e.message); return null; })
+      .then((h) => { if (h) { houses = h; scene.add(h.group); } return createFlora({ AU: terr.uniforms, W, cU8, H, sites: W.airs, phone: TOUCH, k: fk, extra: h && h.trees, occ: h && h.occ }); }).then((f) => { flora = f; scene.add(f.group); }).catch((e) => console.warn('растительность не загрузилась:', e.message)); } /* Прованс: свои дома (деревни, масы, виллы) и растительность у аэродромов */ /* Прованс: свои кипарисы, оливы, пинии, гарига у аэродромов; ?flora=0 - без них, ?fl= - доля лимита */
   }).catch((e) => console.warn('лес не загрузился:', e.message));
 }
 
@@ -281,7 +283,7 @@ function frame(now) {
   }
   if (!(flying && plane)) { camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); } tR = performance.now();
   AU.uCT.value = now / 1000 + num('ct', 0); // время поля облаков (жизнь и снос ветром); ?ct=секунды - сдвиг для проверки
-  sky.position.copy(pos); sky.material.uniforms.uCamY.value = pos.y; terr.update(camera, now / 1000); if (forest) forest.update(camera); if (flora) flora.update(camera, now / 1000); if (clouds) clouds.update(camera); for (const ab of airbases) ab.update(camera); weather.update(camera, paused ? 0 : dt); { const r = AU.uOvc.value > 0 ? 1 : 0; const UW = terr.uniforms.uWet; if (wetInit < 0) { wetInit = r; UW.value = r; } UW.value += (r - UW.value) * Math.min(1, dt / (r ? 25 : 90)); } /* земля мокнет за ~25 с, сохнет за ~1,5 мин; бой, начатый в дождь, - сразу мокрый */
+  sky.position.copy(pos); sky.material.uniforms.uCamY.value = pos.y; terr.update(camera, now / 1000); if (forest) forest.update(camera); if (flora) flora.update(camera, now / 1000); if (houses) houses.update(camera, now / 1000); if (clouds) clouds.update(camera); for (const ab of airbases) ab.update(camera); weather.update(camera, paused ? 0 : dt); { const r = AU.uOvc.value > 0 ? 1 : 0; const UW = terr.uniforms.uWet; if (wetInit < 0) { wetInit = r; UW.value = r; } UW.value += (r - UW.value) * Math.min(1, dt / (r ? 25 : 90)); } /* земля мокнет за ~25 с, сохнет за ~1,5 мин; бой, начатый в дождь, - сразу мокрый */
   if (LOFX) drawLoFx(); else {
   renderer.state.buffers.stencil.setMask(0xff); // кольца земли пишут в трафарет свой бит: без полной маски очистка перед кадром снимает только последний бит - следующий кадр земли не видно
   renderer.render(scene, camera); }

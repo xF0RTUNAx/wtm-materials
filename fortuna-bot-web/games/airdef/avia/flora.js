@@ -12,6 +12,7 @@ import { ATMO_GLSL } from './atmo.js?v=20261201r3';
 import { CLOUD_GLSL } from './clouds.js?v=20261201o3';
 import { ktxLoadUrl } from '../ktx.js?v=20261130a';
 import { assetsBase } from '../offline.js?v=20261130a';
+import { okey } from './houses.js?v=20261201d1';
 
 const h2 = (x, z, s) => { let h = (Math.round(x * 1.7) * 374761393 + Math.round(z * 1.7) * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const vnoise = (x, z, s) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = h2(i, j, s), b = h2(i + 1, j, s), c = h2(i, j + 1, s), d = h2(i + 1, j + 1, s), su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v); return (a * (1 - su) + b * su) * (1 - sv) + (c * (1 - su) + d * su) * sv; };
@@ -31,7 +32,7 @@ const LIMR = (k, phone) => ({ n: [Math.round((phone ? 25 : 90) * k), Math.round(
 const ROWS = { pv_vine_row: 2.4, pv_lavender_row: 1.8, pv_lavender_row_cut: 1.8, pv_orchard: 6 }; // междурядье, м
 const LIM = (k, phone) => ({ n: [Math.round((phone ? 8 : 25) * k), Math.round((phone ? 60 : 160) * k), Math.round((phone ? 220 : 700) * k)], d: phone ? [90, 320, 750] : [180, 600, 1300] });
 
-export async function createFlora({ AU, W, cU8, H, sites, phone = false, k = 1, base = assetsBase() + 'avia/flora/' }) {
+export async function createFlora({ AU, W, cU8, H, sites, phone = false, k = 1, base = assetsBase() + 'avia/flora/', extra = null, occ = null }) { // extra - деревья у домов (houses.js: кипарисы у масов, платаны улиц, пинии вилл), occ - занятые домами клетки
   const group = new THREE.Group(); group.name = 'flora';
   if (!(k > 0)) return { group, update() {}, count: 0 };
   const [J, binBuf] = await Promise.all([fetch(base + 'pv.json').then((r) => r.json()), fetch(base + 'pv.bin').then((r) => r.arrayBuffer())]);
@@ -49,12 +50,15 @@ export async function createFlora({ AU, W, cU8, H, sites, phone = false, k = 1, 
         const x = gx + (h2(gx, gz, salt + 1) - 0.5) * step * 0.9, z = gz + (h2(gx, gz, salt + 2) - 0.5) * step * 0.9;
         const [lx, lz] = loc(x, z); if (Math.abs(lx) > HW || Math.abs(lz) > HD) continue;
         if (Math.abs(lx) < s.w / 2 + 60 && Math.abs(lz) < s.d / 2 + 60) continue; // площадка и обочины - пусто
-        if (cls(x, z) !== +ci) continue;
+        if (cls(x, z) !== +ci || (occ && occ.has(okey(x, z)))) continue;
         const dens = p * (0.35 + 1.3 * vnoise(x / 140, z / 140, salt)); if (r0 > dens) continue; // куртины и поляны (шум 140 м)
         const key = pick(h2(x, z, salt + 3), T); const y = H(x, z); if (y < 0.3) continue;
         inst.get(key).push(x, y, z, h2(x, z, salt + 4) * 6.2832, 0.85 + 0.3 * h2(x, z, salt + 5), h2(x, z, salt + 6));
       }
     }
+  }
+  if (extra) for (const [key, l] of Object.entries(extra)) if (inst.has(key)) inst.get(key).push(...l);
+  {
     // поля (класс 11) - ряды виноградника, лаванды и оливковых садов: генерируются вокруг камеры по ходу полёта (rowGen)
   }
   // ── геометрия и материалы ──
@@ -146,7 +150,7 @@ void main() {
         for (let o = -158; o <= 158; o += sp) for (let a = -155; a <= 155; a += 10) {
           const u = uc + du * a - dv * o, v = vc + dv * a + du * o; if (Math.abs(u - uc) > 110 || Math.abs(v - vc) > 110) continue;
           if (Math.abs(u) < s.w / 2 + 120 && Math.abs(v) < s.d / 2 + 120) continue;
-          const x = s.x + u * ca + v * sa, z = s.z - u * sa + v * ca; if ((x - cx) * (x - cx) + (z - cz) * (z - cz) > R * R || cls(x, z) !== 11) continue;
+          const x = s.x + u * ca + v * sa, z = s.z - u * sa + v * ca; if ((x - cx) * (x - cx) + (z - cz) * (z - cz) > R * R || cls(x, z) !== 11 || (occ && occ.has(okey(x, z)))) continue;
           const y = H(x, z); if (y < 0.3) continue; list.push(x, y, z, rot, 1, h2(x, z, 24));
         }
       }
