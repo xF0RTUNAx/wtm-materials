@@ -142,9 +142,12 @@ void main() {
 }` });
 }
 // декали (резина, масло, выбоины, заплаты, кайма у грунта; разметка - paint): шейдер сборщика avDecal
-function decalMat(U, D, paint, AVG, Wx) {
-  return new THREE.ShaderMaterial({ defines: { AV_HEX: 0, AV_PAINT: paint ? 1 : 0 }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 - (paint ? 4 : 0), side: THREE.DoubleSide,
-    uniforms: { ...U, ...Wx, decColor: { value: D.c }, decNrm: { value: D.n }, wearMask: { value: D.wear } }, vertexShader: `
+function decalMat(U, D, paint, AVG, Wx, T, ex = {}, phone = false) {
+  const cells = ex.cells || [0], c5 = [0, 1, 2, 3, 4].map((i) => cells[Math.min(i, cells.length - 1)]), q = ex.q || [0, 0]; /* ред. 3: плита под декалью - те же униформы, что у покрытия этого вида */
+  return new THREE.ShaderMaterial({ defines: { AV_HEX: phone ? 0 : 1, AV_PAINT: paint ? 1 : 0 }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 - (paint ? 4 : 0), side: THREE.DoubleSide,
+    uniforms: { ...U, ...Wx, decColor: { value: D.c }, decNrm: { value: D.n }, wearMask: { value: D.wear }, tilesColor: { value: T.tc }, tilesNrm: { value: T.tn }, siteMask: { value: T.mask },
+      cvCells: { value: c5 }, cvN: { value: cells.length }, cvQuant: { value: new THREE.Vector2(q[0], q[1]) }, cvWear: { value: ex.wear || 0 }, cvRate: { value: ex.rate || 1.7320508 },
+      cvPorosity: { value: ex.porosity ?? 0.6 }, cvT: { value: ex.cells ? ex.T : 0 } }, vertexShader: `
 attribute vec2 uv2; varying vec2 vUv0, vUv1;
 ${LIGHT_V}
 void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vUv0 = uv; vUv1 = uv2; lightV(wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
@@ -221,15 +224,20 @@ export async function createAirbase(side, site, U, { base = assetsBase() + 'avia
   }
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1);
   const shades = []; // экземпляры с тенью облаков: [атрибут aSh, точки мира]
-  const inst = (geo, list, grp, mat) => { if (!geo || !list.length) return; const g2 = geo.clone(), im = new THREE.InstancedMesh(g2, mat, list.length);
-    list.forEach(([x, z, hdg, veh], i) => { Q.setFromAxisAngle(Y, -(hdg - (veh ? 90 : 0)) * Math.PI / 180); im.setMatrixAt(i, M.compose(P.set(x, 0, z), Q, S1)); });
+  const inst = (geo, list, grp, mat, noSh = false) => { /* noSh - без тени облаков (трава, конусы, ограда: тысячи экземпляров, тень на них не заметна) */ if (!geo || !list.length) return; const g2 = geo.clone(), im = new THREE.InstancedMesh(g2, mat, list.length);
+    list.forEach(([x, z, hdg, veh], i) => { Q.setFromAxisAngle(Y, -(hdg - (veh ? 90 : 180)) * Math.PI / 180); im.setMatrixAt(i, M.compose(P.set(x, 0, z), Q, S1)); });
     const sh = new THREE.InstancedBufferAttribute(new Float32Array(list.length), 1); g2.setAttribute('aSh', sh);
-    shades.push([sh, list.map(([x, z]) => { const [wx, wz] = toW(x, z); return [wx, site.h + 5, wz]; })]);
+    if (!noSh) shades.push([sh, list.map(([x, z]) => { const [wx, wz] = toW(x, z); return [wx, site.h + 5, wz]; })]);
     im.frustumCulled = false; grp.add(im); };
   const placeBy = {}; for (const p of place.place) (placeBy[p.key] = placeBy[p.key] || []).push([p.x, p.z, p.hdg, /^v_/.test(p.key)]);
-  for (const [k, list] of Object.entries(placeBy)) { const g = byKey[k]; if (!g) { console.warn('аэродром: нет модуля', k); continue; } inst(g.l0, list, near, mm); inst(g.l1 || g.l0, list, mid, mm); }
+  const VEG = /^(tuft|cone)/, vegCells = []; /* ред. 3: трава и конусы - кусками 400 × 400 м, только вблизи камеры (VEG_D), в среднем слое их нет */
+  for (const [k, list] of Object.entries(placeBy)) { const g = byKey[k]; if (!g) { console.warn('аэродром: нет модуля', k); continue; }
+    if (VEG.test(k)) { const cells = {}; for (const p of list) { const ck = Math.floor(p[0] / 400) + ',' + Math.floor(p[1] / 400); (cells[ck] = cells[ck] || []).push(p); }
+      for (const [ck, cl] of Object.entries(cells)) { const [i, j] = ck.split(',').map(Number); inst(g.l0, cl, near, mm, true); const im = near.children[near.children.length - 1]; im.name = k; vegCells.push([im, i * 400, j * 400]); } continue; }
+    inst(g.l0, list, near, mm); near.children[near.children.length - 1].name = k; inst(g.l1 || g.l0, list, mid, mm); mid.children[mid.children.length - 1].name = k; } /* имена - для замеров (?abx) */
+  const VEG_D = phone ? 250 : 500;
   for (const [kind, list] of Object.entries(place.lights || {})) { const g = byKey[LIGHT_KEY[kind]]; if (g) inst(g.l0, list.map(([x, z, h]) => [x, z, h || 0, false]), lights, mm); }
-  if (place.fence && byKey.fence) inst(byKey.fence.l0, place.fence, near, fm);
+  if (place.fence && byKey.fence) inst(byKey.fence.l0, place.fence, near, fm, true); if (place.fence && byKey.fence) near.children[near.children.length - 1].name = 'fence';
 
   // покрытия + декали
   const GG = glb(gb), T = { tc, tn, mask, wear }, D = { c: dc, n: dn, wear };
@@ -237,8 +245,8 @@ export async function createAirbase(side, site, U, { base = assetsBase() + 'avia
     if (n.mesh === undefined) continue; const prims = GG.json.meshes[n.mesh].primitives, m0 = nodeMat(n);
     for (const p of prims) {
       const mat = GG.json.materials[p.material] || {}, ex = mat.extras || {}, geo = merge(GG, [{ p, m: m0 }]);
-      if (/decals_low/.test(n.name)) { const me = new THREE.Mesh(geo, decalMat(U, D, false, AVG, Wx)); me.renderOrder = 1; decals.add(me); }
-      else if (/decals_paint/.test(n.name)) { const me = new THREE.Mesh(geo, decalMat(U, D, true, AVG, Wx)); me.renderOrder = 2; decals.add(me); }
+      if (/decals_low/.test(n.name)) { const me = new THREE.Mesh(geo, decalMat(U, D, false, AVG, Wx, T, ex, phone)); me.renderOrder = 1; decals.add(me); }
+      else if (/decals_paint/.test(n.name)) { const me = new THREE.Mesh(geo, decalMat(U, D, true, AVG, Wx, T, ex, phone)); me.renderOrder = 2; decals.add(me); }
       else { const me = new THREE.Mesh(geo, coverMat(U, T, ex, phone, AVG, Wx)); cover.add(me); }
     }
   }
@@ -262,7 +270,9 @@ export async function createAirbase(side, site, U, { base = assetsBase() + 'avia
     const d = Math.hypot(dx, dz, cam.position.y - site.h); // до прямоугольника площадки
     const l = d < nearD ? 0 : d < MID ? 1 : d < FAR ? 2 : 3; /* телефон: подробные модели только до 1,2 км (замер iPhone: аэродром стоил ~3 мс с 2 км) */
     if (l !== lod) { lod = l; near.visible = l === 0; mid.visible = l === 1; cover.visible = l <= 1; far.visible = l === 2; root.visible = l < 3; }
-    if (l === 0) { lights.visible = d < LIGHTS; decals.visible = d < DECALS; }
+    if (l === 0) { lights.visible = d < LIGHTS; decals.visible = d < DECALS;
+      const lx = ex * ca - ez * sa, lz = ex * sa + ez * ca, hy = cam.position.y - site.h; /* камера в осях площадки */
+      for (const [im, x0, z0] of vegCells) im.visible = Math.hypot(Math.max(0, x0 - lx, lx - x0 - 400), Math.max(0, z0 - lz, lz - z0 - 400), hy) < VEG_D; }
     if (ABX) { if (ABX & 1) cover.visible = false; if (ABX & 2) mid.visible = false; if (ABX & 4) far.visible = false; if (ABX & 8) near.visible = false; if (ABX & 16) { lights.visible = decals.visible = false; } } /* ?abx= - отладка цены частей аэродрома: 1 покров, 2 средний, 4 дальний, 8 ближний, 16 огни и разметка, 32 без пересчёта теней облаков */
     if (!(ABX & 32) && l <= 1 && (shI % Math.max(1, shades.length) !== 0 || shJ !== 0 || now - shT > 2000)) { /* тень облаков на объектах: проход раз в 2 с, по 300 точек за кадр (облака плывут медленно; каждый кадр - лишние ~1,5 мс на телефоне) */
       if (shI % Math.max(1, shades.length) === 0 && shJ === 0) { shT = now; shI = 0; }
@@ -272,5 +282,5 @@ export async function createAirbase(side, site, U, { base = assetsBase() + 'avia
         if (shJ >= pts.length) { shJ = 0; shI++; if (shI % shades.length === 0) break; } } }
   }
   const tris = { lod0: 0 }; near.traverse((o) => { if (o.isMesh) tris.lod0 += o.geometry.index.count / 3 * (o.count || 1); });
-  return { group: root, update, tris, place, wet: Wx };
+  return { group: root, update, tris, place, wet: Wx, near, mid, far, cover, decals, lights };
 }
