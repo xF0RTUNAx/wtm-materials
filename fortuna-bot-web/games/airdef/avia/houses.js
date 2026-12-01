@@ -9,7 +9,7 @@
 // воздушная перспектива. Уровни LOD0 / 1 / 2 - ближайшие дома с бюджетом по пресету графики.
 /* global THREE */
 import { ATMO_GLSL } from './atmo.js?v=20261201r3';
-import { CLOUD_GLSL } from './clouds.js?v=20261201o3';
+import { CLOUD_GLSL, cloudShadowJS } from './clouds.js?v=20261201o3';
 import { ktxLoadUrl } from '../ktx.js?v=20261130a';
 import { assetsBase } from '../offline.js?v=20261130a';
 
@@ -116,7 +116,7 @@ export async function createHouses({ AU, W, cU8, H, sites, phone = false, k = 1,
   const tex = { value: null }; ktxLoadUrl(`${base}house_c${phone ? '_lo' : ''}.ktx2`).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; tex.value = t; }).catch(() => {});
   const mkMat = (kit) => new THREE.ShaderMaterial({ defines: { KIT: kit ? 1 : 0 }, side: kit ? THREE.DoubleSide : THREE.FrontSide, uniforms: { ...AU, map: kit ? texK : tex, uWall: { value: (kit ? [...CARS, ...WALL.slice(0, 1)] : WALL).map((c) => new THREE.Vector3(...c)) }, uShut: { value: SHUT.map((c) => new THREE.Vector3(...c)) } }, vertexShader: `
 uniform vec3 uCam; uniform vec3 uWall[${kit ? CARS.length + 1 : WALL.length}], uShut[${SHUT.length}];
-attribute vec4 aNrm, aCol; attribute float aPart; attribute vec3 aI;
+attribute vec4 aNrm, aCol; attribute float aPart; attribute vec4 aI;
 varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vTint; varying float vDirt, vRoof;
 ${ATMO_GLSL}
 ${CLOUD_GLSL}
@@ -124,7 +124,7 @@ void main() {
   vec3 wp = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz; vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * aNrm.xyz); vUv = uv;
   vRoof = aPart > 2.5 ? 1.0 : 0.0; vDirt = aCol.a < 0.999 ? aCol.a : 0.0; /* COLOR_0.A - грязь у основания (1 у земли → 0 на 0,7 м); старые файлы - A = 1 везде */
   vTint = aCol.rgb * (aPart < 0.5 ? vec3(1.0) : aPart < 1.5 ? (aI.x < -0.5 ? vec3(1.0) : uWall[int(aI.x + 0.5)]) : aPart < 2.5 ? uShut[int(aI.y + 0.5)] : vec3(0.9 + 0.2 * aI.z)); // штукатурка и ставни - по палитре экземпляра
-  atmoVert(wp, uCam, vAT, vAL); vSunC = sunAt(wp.y) * (1.0 - cloudShadow(instanceMatrix[3].xyz + vec3(0.0, 6.0, 0.0), uSun));
+  atmoVert(wp, uCam, vAT, vAL); vSunC = sunAt(wp.y) * (1.0 - aI.w); /* тень облаков - одно число на дом (update: cloudShadowJS) */
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`, fragmentShader: `
 uniform sampler2D map; uniform vec3 uSun, uAmb;
@@ -171,7 +171,7 @@ void main() { gl_FragColor = vec4(0.05, 0.05, 0.06, 0.5 * vA * (1.0 - 0.8 * uOvc
       g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(bin, pt.col, pt.nv * 4), 4, true));
       g.setAttribute('aPart', new THREE.BufferAttribute(new Uint8Array(bin, pt.part, pt.nv), 1));
       g.setIndex(new THREE.BufferAttribute(pt.i32 ? new Uint32Array(bin, pt.idx, pt.ni) : new Uint16Array(bin, pt.idx, pt.ni), 1));
-      g.setAttribute('aI', new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3));
+      g.setAttribute('aI', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
       const m = new THREE.InstancedMesh(g, K.mat === 'kit' ? matK : mat, cap); m.name = key + ':' + lod; m.count = 0; m.frustumCulled = false; group.add(m); ls[lod] = { m, cap };
       if (lod < (phone ? 1 : 2) && K.mat !== 'kit' || lod === 0 && K.mat === 'kit' && !phone) { const sm = new THREE.InstancedMesh(g, shMat, cap); sm.instanceMatrix = m.instanceMatrix; sm.count = 0; sm.frustumCulled = false; sm.renderOrder = 5; group.add(sm); ls[lod].sh = sm; } /* тень - те же экземпляры */
     });
@@ -179,17 +179,21 @@ void main() { gl_FragColor = vec4(0.05, 0.05, 0.06, 0.5 * vA * (1.0 - 0.8 * uOvc
   }
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
   let t0 = -1, cnt = 0; const near = [], ord = [];
-  function update(cam, t) {
+  // gs - площадка, на земле которой стоит камера (stand.js gndSite): рисуется только то, что внутри ограды (+60 м - внешний ряд у ограды);
+  // за полосой деревьев периметра остального не видно (Mark 2026-12-01)
+  let gs0 = null; const outG = (gs, x, z) => { const dx = x - gs.x, dz = z - gs.z, ca = Math.cos(gs.a || 0), sa = Math.sin(gs.a || 0); return Math.abs(dx * ca - dz * sa) > gs.w / 2 + 60 || Math.abs(dx * sa + dz * ca) > gs.d / 2 + 60; };
+  function update(cam, t, gs = null) {
+    if (gs !== gs0) { gs0 = gs; t0 = -1; }
     if (t0 >= 0 && t - t0 < 0.5) return; t0 = t; cnt = 0; near.length = 0; ord.length = 0;
     const cx = cam.position.x, cz = cam.position.z, cy = cam.position.y, D2 = L.d[2] * L.d[2];
-    KS.forEach((K, ki) => { const l = K.list, N = l.length / 6; for (let i = 0; i < N; i++) { const dx = l[i * 6] - cx, dz = l[i * 6 + 2] - cz, dy = l[i * 6 + 1] - cy, d2 = dx * dx + dz * dz + dy * dy; if (d2 < D2) { ord.push(near.length); near.push(d2, ki, i); } } K.fill = [0, 0, 0]; });
+    KS.forEach((K, ki) => { const l = K.list, N = l.length / 6; for (let i = 0; i < N; i++) { const dx = l[i * 6] - cx, dz = l[i * 6 + 2] - cz, dy = l[i * 6 + 1] - cy, d2 = dx * dx + dz * dz + dy * dy; if (d2 < D2 && !(gs && outG(gs, l[i * 6], l[i * 6 + 2]))) { ord.push(near.length); near.push(d2, ki, i); } } K.fill = [0, 0, 0]; });
     ord.sort((a, b) => near[a] - near[b]); const used = [0, 0, 0];
     for (const j of ord) {
       const d = Math.sqrt(near[j]), K = KS[near[j + 1]], i = near[j + 2], l = K.list; let lod = d < L.d[0] ? 0 : d < L.d[1] ? 1 : 2;
       while (lod < 3 && (!K.ls[lod] || used[lod] + K.w > L.n[lod] || K.fill[lod] >= K.ls[lod].cap)) lod++; if (lod > 2) continue;
       used[lod] += K.w; const s = K.ls[lod], k = K.fill[lod]++;
       M4.compose(P.set(l[i * 6], l[i * 6 + 1], l[i * 6 + 2]), Q.setFromAxisAngle(Y, l[i * 6 + 3]), ONE); s.m.setMatrixAt(k, M4);
-      const a = s.m.geometry.attributes.aI.array; a[k * 3] = l[i * 6 + 4]; a[k * 3 + 1] = l[i * 6 + 5]; a[k * 3 + 2] = h2(l[i * 6], l[i * 6 + 2], 99);
+      const a = s.m.geometry.attributes.aI.array; a[k * 4] = l[i * 6 + 4]; a[k * 4 + 1] = l[i * 6 + 5]; a[k * 4 + 2] = h2(l[i * 6], l[i * 6 + 2], 99); a[k * 4 + 3] = cloudShadowJS(AU, l[i * 6], l[i * 6 + 1] + 6, l[i * 6 + 2]);
     }
     for (const K of KS) K.ls.forEach((s, lod) => { if (!s) return; s.m.count = K.fill[lod]; if (s.sh) s.sh.count = K.fill[lod]; s.m.instanceMatrix.needsUpdate = true; s.m.geometry.attributes.aI.needsUpdate = true; cnt += K.fill[lod]; });
   }

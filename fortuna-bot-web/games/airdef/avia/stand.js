@@ -6,15 +6,15 @@ import { worldTextures, createTerrain, heightFn, setDetail, setWaves, setSat } f
 import { ktxInit, ktxLoad, ktxLoadUrl } from '../ktx.js?v=20261130a';
 import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261201r3';
 import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201o3';
-import { createForest } from './forest.js?v=20261201x1';
-import { createFlora } from './flora.js?v=20261201v3';
-import { createHouses } from './houses.js?v=20261201v1';
+import { createForest } from './forest.js?v=20261201x2';
+import { createFlora } from './flora.js?v=20261201vc';
+import { createHouses } from './houses.js?v=20261201v3';
 import { createAirbase } from './airbase.js?v=20261201v5';
-import { createPlane } from './plane.js?v=20261201u6';
+import { createPlane } from './plane.js?v=20261201u7';
 import { loadFlameAtlas } from './flame.js?v=20261201q3';
 import { createAviaRun } from './avia-progress.js?v=20261201a';
 import { createWeather } from './weather.js?v=20261201x1';
-import { createCombat } from './combat.js?v=20261201u7';
+import { createCombat } from './combat.js?v=20261201u8';
 import { createAviaUI } from './avia-ui.js?v=20261201u4';
 import { tr, trDom } from '../i18n.js?v=20261130a';
 import { assetsBase } from '../offline.js?v=20261130a';
@@ -154,6 +154,9 @@ const ft = []; let last = performance.now(), frames = 0, hudT = 0;
 const stats = () => { const now = performance.now(), a = ft.filter((f) => f.t > now - 5000).map((f) => f.d).sort((x, y) => x - y); if (!a.length) return null;
   const q = (p) => a[Math.min(a.length - 1, Math.floor(a.length * p))]; return { med: +(1000 / q(0.5)).toFixed(1), p5: +(1000 / q(0.95)).toFixed(1), min: +(1000 / a[a.length - 1]).toFixed(1), n: a.length }; };
 window.__fps = stats;
+// камера на земле аэродрома (ниже 12 м, выход - выше 18 м) внутри ограды: лес, дома и поля за периметром не рисуются (?gm=0 - рисовать всё)
+let gndSite = null; const GM = num('gm', 1) > 0;
+function gndOf(p) { if (!GM) return null; for (const s of W.airs || []) { const ca = Math.cos(s.a || 0), sa = Math.sin(s.a || 0), dx = p.x - s.x, dz = p.z - s.z; if (Math.abs(dx * ca - dz * sa) < s.w / 2 && Math.abs(dx * sa + dz * ca) < s.d / 2 && p.y - H(p.x, p.z) < (gndSite ? 18 : 12)) return s; } return null; }
 const GT = num('gt', 0) > 0, GTPX = new Uint8Array(4), gts = []; let tR = 0;
 window.__gt = () => { const a = gts.slice().sort((x, y) => x - y); return a.length ? { med: +a[a.length >> 1].toFixed(2), p90: +a[Math.floor(a.length * 0.9)].toFixed(2), n: a.length } : null; };
 window.__stand = { look: (y, p) => { lookYaw = y; lookPitch = p; }, get snd() { return snd; }, get combat() { return combat; }, weather, scene, tick: (ms) => frame(ms), get plane() { return plane; }, startPlane, airbases, W, renderer, camera, terr, H, AU, get forest() { return forest; }, atmo: (k) => { atmoKey = k; applyAtmo(); }, get pos() { return pos; }, setAuto: (v) => { auto = v; }, view: (x, y, z, yw, pt) => { auto = false; pos.set(x, y, z); yaw = yw; pitch = pt; }, info: () => ({ load: Math.round(tLoad), build: Math.round(tBuild), ...renderer.info.render, mem: renderer.info.memory }) };
@@ -288,7 +291,7 @@ function frame(now) {
   }
   if (!(flying && plane)) { camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); } tR = performance.now();
   AU.uCT.value = now / 1000 + num('ct', 0); // время поля облаков (жизнь и снос ветром); ?ct=секунды - сдвиг для проверки
-  sky.position.copy(pos); sky.material.uniforms.uCamY.value = pos.y; terr.update(camera, now / 1000); if (forest) forest.update(camera); if (flora) flora.update(camera, now / 1000); if (houses) houses.update(camera, now / 1000); if (clouds) clouds.update(camera); for (const ab of airbases) ab.update(camera); weather.update(camera, paused ? 0 : dt); { const r = AU.uOvc.value > 0 ? 1 : 0; const UW = terr.uniforms.uWet; if (wetInit < 0) { wetInit = r; UW.value = r; } UW.value += (r - UW.value) * Math.min(1, dt / (r ? 25 : 90)); } /* земля мокнет за ~25 с, сохнет за ~1,5 мин; бой, начатый в дождь, - сразу мокрый */
+  sky.position.copy(pos); sky.material.uniforms.uCamY.value = pos.y; terr.update(camera, now / 1000); const gs = gndOf(camera.position); if (gs !== gndSite) { gndSite = gs; if (forest && forest.setGround) forest.setGround(!!gs); } if (forest) forest.update(camera); if (flora) flora.update(camera, now / 1000, gs); if (houses) houses.update(camera, now / 1000, gs); if (clouds) clouds.update(camera); for (const ab of airbases) ab.update(camera); weather.update(camera, paused ? 0 : dt); { const r = AU.uOvc.value > 0 ? 1 : 0; const UW = terr.uniforms.uWet; if (wetInit < 0) { wetInit = r; UW.value = r; } UW.value += (r - UW.value) * Math.min(1, dt / (r ? 25 : 90)); } /* земля мокнет за ~25 с, сохнет за ~1,5 мин; бой, начатый в дождь, - сразу мокрый */
   if (LOFX) drawLoFx(); else {
   renderer.state.buffers.stencil.setMask(0xff); // кольца земли пишут в трафарет свой бит: без полной маски очистка перед кадром снимает только последний бит - следующий кадр земли не видно
   renderer.render(scene, camera); }

@@ -14,7 +14,7 @@ const CONIFER = [2, 6]; // сосна, ель - их больше в горах
 // rings: [шаг клетки м, клеток по стороне, множитель высоты, внутренний радиус (м, там деревья даёт кольцо ближе)]
 const FDBG = typeof location !== 'undefined' ? +(new URLSearchParams(location.search).get('fdbg') || 0) : 0; // отладка цены леса (стенд)
 export function createForest(terrU, tA, tN, { rings = [[13.5, 90, 1.0, 0], [38, 80, 1.95, 607]], crowns = null } = {}) { // карточки: рядом до 600 м, дальше реже и крупнее до 1,5 км (кроны-«камни» и полог в земле Mark отверг) // карточки - до ~400 м, дальше до 1,5 км - объёмные кроны (замер iPhone: карточки до 1,5 км над лесом - 76 %)
-  const group = new THREE.Group(), mats = [];
+  const group = new THREE.Group(), mats = [], ringM = [];
   // карточка - восьмиугольник по контуру кроны (углы квадрата в кадрах атласа пустые): пустых пикселей с отбросом ~20 % меньше
   const quad = new THREE.BufferGeometry(); quad.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, -0.15, -0.5, 0, 0.15, -0.5, 0, 0.5, -0.12, 0, 0.5, 0.22, 0, 0.22, 0.5, 0, -0.22, 0.5, 0, -0.5, 0.22, 0, -0.5, -0.12, 0], 3));
   quad.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 6, 0, 6, 7, 0, 7, 8, 0, 8, 1]);
@@ -115,7 +115,7 @@ void main() {
   #include <tonemapping_fragment>
   #include <encodings_fragment>
 }` });
-    const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 50 + mats.length; group.add(mesh); mats.push(m); // ближнее кольцо - раньше дальнего
+    const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 50 + mats.length; group.add(mesh); mats.push(m); ringM.push(mesh); // ближнее кольцо - раньше дальнего
   }
   // ── объёмные кроны (400 м … 1,5 км): 24 треугольника без прозрачности - видеокарта iPhone отбрасывает закрытое до расчёта цвета
   // (карточки с отбросом прозрачного - не может). Лиственные - округлые, хвойные - конусом; порода, высота, поляны, куртины - как у карточек.
@@ -179,5 +179,8 @@ void main() {
   }
   // кадр: центр сетки каждого кольца - камера, привязанная к шагу клетки (деревья стоят на месте)
   function update(cam) { for (const m of mats) { const S = m.uniforms.uStep.value; m.uniforms.uGC.value.set(Math.round(cam.position.x / S) * S, Math.round(cam.position.z / S) * S); } }
-  return { group, update, mats };
+  // на земле аэродрома лес за полосой деревьев периметра не виден (Mark 2026-12-01: «деревья периметром - перекрывали остальной вид»):
+  // карточки колец не рисуются, дальние кроны остаются
+  function setGround(on) { for (const m of ringM) m.visible = !on; }
+  return { group, update, mats, setGround };
 }

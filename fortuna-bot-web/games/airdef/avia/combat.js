@@ -16,7 +16,7 @@ import { initDamage, hitZones, burnRate, dmgBrief } from '../sim/damage.js?v=202
 import { planeDamageVis, updateDebris } from '../plane-damage.js?v=20261130a';
 import { createFlames, sceneLight } from './flame.js?v=20261201q3';
 import { surfRig } from './rig.js?v=20261201u5';
-import { aviaFM, hlStep } from './hilift.js?v=20261201u6';
+import { aviaFM, hlStep } from './hilift.js?v=20261201u7';
 import { assetsBase } from '../offline.js?v=20261130a';
 
 const EVN = { consL: tr('оторвало левую консоль'), consR: tr('оторвало правую консоль'), tailL: tr('повреждён хвост'), tailR: tr('повреждён хвост'), tailAll: tr('оторвало хвост'), fire: tr('ПОЖАР') };

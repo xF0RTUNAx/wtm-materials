@@ -9,10 +9,10 @@
 // (COLOR_0: R гибкость, G фаза ветки, B дрожь края; A - затенение кроны), оттенок листвы - по снимку в этой точке (как forest.js).
 /* global THREE */
 import { ATMO_GLSL } from './atmo.js?v=20261201r3';
-import { CLOUD_GLSL } from './clouds.js?v=20261201o3';
+import { CLOUD_GLSL, cloudShadowJS } from './clouds.js?v=20261201o3';
 import { ktxLoadUrl } from '../ktx.js?v=20261130a';
 import { assetsBase } from '../offline.js?v=20261130a';
-import { okey } from './houses.js?v=20261201u1';
+import { okey } from './houses.js?v=20261201v3';
 
 const h2 = (x, z, s) => { let h = (Math.round(x * 1.7) * 374761393 + Math.round(z * 1.7) * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const vnoise = (x, z, s) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = h2(i, j, s), b = h2(i + 1, j, s), c = h2(i, j + 1, s), d = h2(i + 1, j + 1, s), su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v); return (a * (1 - su) + b * su) * (1 - sv) + (c * (1 - su) + d * su) * sv; };
@@ -30,13 +30,14 @@ const RULES = {
 // ряды на полях (по 10 м отрезку): свои лимиты и дальности - их много, они низкие
 const LIMR = (k, phone) => ({ n: [Math.round((phone ? 0 : 60) * k), Math.round((phone ? 40 : 300) * k), Math.round((phone ? 140 : 700) * k)], d: phone ? [60, 180, 420] : [120, 350, 800] });
 const ROWS = { pv_vine_row: 2.4, pv_lavender_row: 1.8, pv_lavender_row_cut: 1.8, pv_orchard: 6 }; // междурядье, м
-const LIM = (k, phone) => ({ n: [Math.round((phone ? 0 : 20) * k), Math.round((phone ? 24 : 120) * k), Math.round((phone ? 100 : 450) * k)], d: phone ? [90, 320, 750] : [180, 600, 1300] });
+const LIM = (k, phone) => ({ n: [Math.round((phone ? 0 : 20) * k), Math.round((phone ? 24 : 120) * k), Math.round((phone ? 100 : 450) * k)], d: phone ? [90, 320, 750] : [180, 600, 1300] }); // телефон без полных моделей: 6 штук рядом стоили 3-4 мс (замер iPhone 2026-12-01)
 
 export async function createFlora({ AU, W, cU8, H, sites, phone = false, k = 1, base = assetsBase() + 'avia/flora/', extra = null, occ = null }) { // extra - деревья у домов (houses.js: кипарисы у масов, платаны улиц, пинии вилл), occ - занятые домами клетки
   const group = new THREE.Group(); group.name = 'flora';
   if (!(k > 0)) return { group, update() {}, count: 0 };
   const [J, binBuf] = await Promise.all([fetch(base + 'pv.json').then((r) => r.json()), fetch(base + 'pv.bin').then((r) => r.arrayBuffer())]);
   const L = LIM(k, phone), LR = LIMR(k, phone), sfx = phone ? '_lo' : '';
+  const DQ = new URLSearchParams(globalThis.location ? location.search : ''), FLDEF = {}; if (DQ.get('flcv') === '1') FLDEF.FL_CV = ''; if (DQ.get('flnd') === '1') FLDEF.FL_ND = ''; const LODMIN = +(DQ.get('fllod') || 0); /* замеры iPhone 2026-12-01 */
   // ── расстановка (один раз): клетки вокруг каждой площадки (прямоугольник площадки + 1,6 км), без самой площадки и её обочин ──
   const n = W.n, st = 2 * W.half / (n - 1), cls = (x, z) => { const i = Math.round((x + W.half) / st), j = Math.round((z + W.half) / st); return i < 0 || j < 0 || i >= n || j >= n ? 0 : cU8[j * n + i]; };
   const inst = new Map(); for (const key of Object.keys(J.keys)) inst.set(key, []);
@@ -75,12 +76,24 @@ export async function createFlora({ AU, W, cU8, H, sites, phone = false, k = 1, 
       const len = horiz ? FX : FZ, off = sgn * (L0 + (out ? 44 : 0));
       for (let t = -len; t <= len; t += 13) { const lx = horiz ? t : off, lz = horiz ? off : t; if (vnoise(lx / 220, lz / 220, 311 + out) < 0.42 || h2(lx, lz, 312) < 0.12) continue; if (!out && (blocked(lx, lz, 0) || nearP(lx, lz, 18))) continue;
         put(out ? 'pv_cypress' : ROW[Math.floor(h2(lx, lz, 313) * ROW.length)], lx + (h2(lx, lz, 314) - 0.5) * 3, lz + (h2(lx, lz, 315) - 0.5) * 3, 1, 316); } }
-    // вдоль полос (Mark: «по бокам полосы деревья и кусты»): снаружи - два ряда деревьев в 150-195 м от оси и гарига ближе, с 85 м; внутри (между полосами - рулёжки и стоянки) - редкие кусты
-    for (const r of RW) { const so = Math.sign(r.z) || 1, hw = r.width / 2, xa = Math.min(r.x0, r.x1) - 250, xb = Math.max(r.x0, r.x1) + 250;
-      for (const [dz, step, T] of [[hw + 65, 22, ['pv_olive', 'pv_olive_y', 'pv_holmoak']], [hw + 120, 12, ROW], [hw + 165, 15, ROW]]) for (let lx = xa; lx <= xb; lx += step) { const lz = r.z + so * dz + (h2(lx, dz, 340) - 0.5) * 6; if (vnoise(lx / 180, dz, 341) < 0.25 || h2(lx, dz, 342) < 0.08 || nearP(lx, lz, 16)) continue; put(T[Math.floor(h2(lx, lz, 343) * T.length)], lx, lz, 1, 344); }
-      for (let lx = xa; lx <= xb; lx += 16) for (let k = 0; k < 3; k++) { const lz = r.z + so * (hw + 55 + h2(lx, k, 345) * 60), x0 = lx + (h2(lx, k, 346) - 0.5) * 14; if (h2(x0, lz, 347) > 0.85 * vnoise(x0 / 120, lz / 120, 348) || nearP(x0, lz, 14)) continue; put(G[Math.floor(h2(x0, lz, 349) * G.length)], x0, lz, 0.9, 350); }
-      for (let lx = xa; lx <= xb; lx += 12) { const lz = r.z - so * (hw + 55 + h2(lx, 0, 351) * 22); if (h2(lx, lz, 352) > 0.55 * vnoise(lx / 140, 1, 355) + 0.1 || blocked(lx, lz, 0) || nearP(lx, lz, 30)) continue; put(G[Math.floor(h2(lx, lz, 353) * G.length)], lx, lz, 0.85, 354); }
-      for (let lx = xa; lx <= xb; lx += 26) { const lz = r.z - so * (hw + 60) + (h2(lx, 2, 356) - 0.5) * 6; if (vnoise(lx / 200, 3, 357) < 0.4 || blocked(lx, lz, 0) || nearP(lx, lz, 40)) continue; put(h2(lx, lz, 358) < 0.6 ? 'pv_olive' : 'pv_holmoak', lx, lz, 0.9, 359); } } // внутри - редкий ряд олив
+    // вдоль полос - периметр (Mark 2026-12-01: «деревья и кусты рядом с полосой, периметром - чтобы перекрывали остальной вид, вблизи красиво, покачивались»;
+    // «ближе к полосе и плотнее - у нас много новых красивых деревьев»): от края полосы через 8 м - опушка гариги (Mark: «снизу свободное пространство»), за ней ряды деревьев всех пород Прованса
+    // ступенями по высоте (низкие ближе, высокие дальше), разрывы редкие. Снаружи - семь рядов до 120 м от края; внутри (до рулёжки ~160 м) - шесть рядов («справа промежутки»),
+    // кроме выездов на рулёжку (знаки у выездов), курсо-глиссадных антенн и конусов ветра. На земле аэродрома всё за периметром не рисуется (stand.js gndSite)
+    const PB = P.filter((q) => !/^(tuft|cone)/.test(q.key)), nearB = (lx, lz, r) => PB.some((q) => Math.abs(lx - q.x) < r && Math.abs(lz - q.z) < r);
+    const LOW = ['pv_olive', 'pv_olive_y', 'pv_holmoak_b', 'pv_olive', 'pv_aleppo_b'], MID = ['pv_holmoak', 'pv_aleppo', 'pv_cypress', 'pv_olive', 'pv_holmoak_b', 'pv_aleppo_b'],
+      TALL = ['pv_umbrella', 'pv_cypress_b', 'pv_aleppo', 'pv_plane', 'pv_cypress', 'pv_holmoak', 'pv_plane_b', 'pv_umbrella'];
+    for (const r of RW) { const so = Math.sign(r.z) || 1, hw = r.width / 2, xa = Math.min(r.x0, r.x1) - 150, xb = Math.max(r.x0, r.x1) + 150;
+      const exits = SG.filter((q) => Math.sign(q.z) === so).map((q) => q.x), inner = (lx, lz) => exits.some((x) => Math.abs(lx - x) < 38) || nearB(lx, lz, 26);
+      for (const [side, rows] of [[so, [[8, 4, null, 0.1], [20, 5, null, 0.15], [30, 9, LOW, 0.07], [46, 8, MID, 0.05], [62, 9, TALL, 0.05], [82, 10, MID, 0.1], [106, 11, TALL, 0.12]]], [-so, [[8, 4, null, 0.12], [20, 5, null, 0.18], [30, 9, LOW, 0.07], [46, 9, MID, 0.06], [64, 10, TALL, 0.07], [86, 11, MID, 0.12]]]]) {
+        for (const [dz, step, T, gap] of rows) for (let lx = xa; lx <= xb; lx += step) {
+          const x0 = lx + (h2(lx, dz * side, 339) - 0.5) * step * 0.6, lz = r.z + side * (hw + dz + (h2(lx, dz * side, 340) - 0.5) * (T ? 7 : 5));
+          if (vnoise(lx / 140, dz * side, 341) < gap || h2(lx, dz * side, 342) < 0.04 || nearB(x0, lz, T ? 14 : 8) || side !== so && inner(x0, lz)) continue;
+          if (!T) { for (let k = 0; k < 2; k++) { const xk = x0 + (h2(x0, k, 346) - 0.5) * 4, zk = lz + side * h2(x0, k, 345) * 6; put(G[Math.floor(h2(xk, zk, 349) * G.length)], xk, zk, 0.95 + 0.25 * h2(xk, zk, 348), 350); } continue; }
+          put(T[Math.floor(h2(x0, lz, 343) * T.length)], x0, lz, 0.92 + 0.18 * h2(lx, dz, 338), 344);
+        }
+      }
+    }
     const CL = ['pv_plane', 'pv_umbrella', 'pv_olive', 'pv_holmoak', 'pv_aleppo'];
     for (const q of P) { if (h2(q.x, q.z, 320) > 0.3) continue; const n = 2 + Math.floor(h2(q.x, q.z, 321) * 4); // купы у построек
       for (let i = 0; i < n; i++) { const a = h2(q.x + i, q.z, 322) * 6.2832, d = 22 + h2(q.x, q.z + i, 323) * 30, lx = q.x + Math.cos(a) * d, lz = q.z + Math.sin(a) * d; if (Math.abs(lx) > FX || Math.abs(lz) > FZ || blocked(lx, lz, 0) || nearP(lx, lz, 14)) continue; put(CL[Math.floor(h2(lx, lz, 324) * CL.length)], lx, lz, 1, 325); } }
@@ -98,7 +111,7 @@ export async function createFlora({ AU, W, cU8, H, sites, phone = false, k = 1, 
     let m = mats.get(name); if (m) return m;
     const U = { ...AU, map: { value: null }, uLeaf: { value: leaf ? 1 : 0 } };
     texP(name).then((t) => { U.map.value = t; m.needsUpdate = true; });
-    m = new THREE.ShaderMaterial({ uniforms: U, side: THREE.FrontSide, vertexShader: `
+    m = new THREE.ShaderMaterial({ uniforms: U, defines: FLDEF, side: THREE.FrontSide, vertexShader: `
 uniform sampler2D tSat; uniform float uHalf, uSat, uLeaf; uniform vec4 uWind; uniform vec3 uCam;
 attribute vec4 aNrm, aCol; attribute vec4 aI;
 varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vK, vW, vCN; varying float vAO, vDist, vDirt, vCH;
@@ -118,14 +131,19 @@ void main() {
   vec2 sq = (base.xz + uHalf) / (2.0 * uHalf); sq = 1.0 - abs(mod(sq, 2.0) - 1.0); vec3 sc = pow(textureLod(tSat, sq, 1.0).rgb, vec3(2.2));
   vK = mix(vec3(1.0), clamp(pow(sc / vec3(0.08, 0.105, 0.05), vec3(0.6)), vec3(0.55), vec3(1.35)), uSat * uLeaf * 0.45) * (0.9 + 0.2 * aI.x); // листва - в тон местности на снимке, ±10 % по экземпляру
   vDist = distance(wp, uCam);
-  atmoVert(wp, uCam, vAT, vAL); vSunC = sunAt(wp.y) * (1.0 - cloudShadow(base + vec3(0.0, Hm * 0.5, 0.0), uSun));
+  atmoVert(wp, uCam, vAT, vAL); vSunC = sunAt(wp.y) * (1.0 - aI.w); /* тень облаков - одно число на дерево (update: cloudShadowJS), не поле 3×3 в каждой вершине: замер iPhone - вершины деревьев дороги */
+#ifdef FL_CV
+  vAT = vec3(1.0); vAL = vec3(0.0); vSunC = vec3(uSunI); vK = vec3(1.0);
+#endif
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`, fragmentShader: `
 uniform sampler2D map; uniform vec3 uSun, uAmb, uCam; uniform float uLeaf;
 varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vK, vW, vCN; varying float vAO, vDist, vDirt, vCH;
 void main() {
   vec4 a = texture2D(map, vUv);
+#ifndef FL_ND
   if (uLeaf > 0.5) { vec2 ts = vUv * 1024.0; float ml = 0.5 * log2(max(max(dot(dFdx(ts), dFdx(ts)), dot(dFdy(ts), dFdy(ts))), 1.0)); if (a.a < mix(0.5, 0.28, clamp((ml - 1.5) / 4.0, 0.0, 1.0))) discard; } // вдали порог ниже - крона не «облезает» (мипы альфы)
+#endif
   vec3 alb = pow(a.rgb, vec3(2.2)) * vK;
   alb *= mix(vec3(1.0), vec3(0.62, 0.55, 0.45), vDirt); /* грязь и пыль у основания ствола (маска сборщика) */
   if (uLeaf > 0.5) { float ll = dot(alb, vec3(0.3, 0.59, 0.11)); alb = mix(vec3(ll) * vec3(1.0, 1.0, 0.82), alb, 0.8) / (1.0 + 4.0 * ll); } /* тон листвы - как у леса и деревьев города (яркие сжаты, тёмные почти не тронуты): виноградник не «неоновый» */
@@ -149,7 +167,7 @@ void main() {
     const row = key in ROWS, list = inst.get(key) || []; if (!list.length && !row) continue; if (row) inst.set(key, list);
     const N = list.length / 6, Hm = (K.size ? K.size[1] : 10) - 0.5;
     K.lods.forEach((parts, lod) => {
-      const cap = row ? LR.n[lod] : Math.min(N, L.n[lod]); if (!cap) return;
+      const cap = row ? LR.n[lod] : Math.min(N, L.n[lod] * (lod === 2 ? 3 : 2)); if (!cap) return; // ×2 - запас для земли аэродрома (update: gs)
       const meshes = parts.map((pt) => {
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(bin, pt.pos, pt.nv * 3), 3));
@@ -167,7 +185,7 @@ void main() {
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S3 = new THREE.Vector3();
   const byKey = new Map(); for (const s of sets) { (byKey.get(s.key) || byKey.set(s.key, []).get(s.key))[s.lod] = s; }
   // общий бюджет на все породы (кусты гариги - 0,4 дерева): ближние - подробнее; уровень заполнен - экземпляр уходит в следующий
-  const KS = [...byKey.entries()].map(([key, ls]) => ({ key, ls, list: ls.find(Boolean).list, w: /garrigue/.test(key) ? 0.4 : 1, g: key in ROWS ? 1 : 0 }));
+  const KS = [...byKey.entries()].map(([key, ls]) => ({ key, ls, list: ls.find(Boolean).list, w: /garrigue/.test(key) ? 0.25 : 1, g: key in ROWS ? 1 : 0 }));
   // ряды на полях: поле - блок 220 × 220 м в осях площадки, тип блока по хешу (виноградник чаще всего - Кот-дю-Рон у Оранжа, Вар у Кюэра),
   // ряды вдоль или поперёк оси площадки с разбросом ±4°; отрезки 10 м, торцы стыкуются; только на пашне (класс 11), не у полос
   const FT = [['pv_vine_row', 0.38], ['pv_lavender_row', 0.07], ['pv_lavender_row_cut', 0.05], ['pv_orchard', 0.1]];
@@ -212,20 +230,27 @@ void main() {
 uniform float uOvc; varying vec2 vQ; varying float vA;
 void main() { float r = length(vQ); if (r > 1.0) discard; gl_FragColor = vec4(0.04, 0.05, 0.04, 0.5 * vA * (1.0 - 0.8 * uOvc) * (1.0 - smoothstep(0.5, 1.0, r))); }` }), BCAP);
   blob.count = 0; blob.frustumCulled = false; blob.renderOrder = 5; group.add(blob); let bn = 0; const BM = new THREE.Matrix4(), BS = new THREE.Vector3(), BQ = new THREE.Quaternion();
+  // на земле аэродрома (лес, дома и поля за периметром не рисуются): ПК - вдвое больше деревьев и дальше; телефон - только простых дальних (×2 всех уровней
+  // стоило ~9 мс - телефон упирается в вершины), ближние - как в полёте; ?gmk= - множитель для замеров
+  const GMK = +(DQ.get('gmk') || (phone ? 1.6 : 2)), LGS = phone ? { n: [L.n[0], L.n[1], Math.round(L.n[2] * 2.6 * GMK / 2)], d: [L.d[0], L.d[1], L.d[2] * 1.7] } : { n: L.n.map((v) => Math.round(v * GMK)), d: [L.d[0], L.d[1], L.d[2] * (GMK > 1 ? 1.6 : 1)] };
   let t0 = -1, cnt = 0; const near = [], ord = [];
-  function update(cam, t) {
+  // gs - площадка, на земле которой стоит камера (stand.js gndSite): рисуется только то, что внутри ограды (+60 м - внешний ряд у ограды);
+  // за полосой деревьев периметра остального не видно (Mark 2026-12-01)
+  let gs0 = null; const outG = (gs, x, z) => { const dx = x - gs.x, dz = z - gs.z, ca = Math.cos(gs.a || 0), sa = Math.sin(gs.a || 0); return Math.abs(dx * ca - dz * sa) > gs.w / 2 + 60 || Math.abs(dx * sa + dz * ca) > gs.d / 2 + 60; };
+  function update(cam, t, gs = null) {
+    if (gs !== gs0) { gs0 = gs; t0 = -1; }
     if (t0 >= 0 && t - t0 < 0.4) return; t0 = t; cnt = 0;
     const cx = cam.position.x, cz = cam.position.z, cy = cam.position.y; near.length = 0; ord.length = 0;
-    if (Math.hypot(cx - gx0, cz - gz0) > 120) rowGen(cx, cz); const LG = [L, LR], DG = [L.d[2] * L.d[2], LR.d[2] * LR.d[2]];
-    KS.forEach((K, ki) => { const l = K.list, N = l.length / 6; for (let i = 0; i < N; i++) { const dx = l[i * 6] - cx, dz = l[i * 6 + 2] - cz, dy = l[i * 6 + 1] - cy, d2 = dx * dx + dz * dz + dy * dy; if (d2 < DG[K.g]) { ord.push(near.length); near.push(d2, ki, i); } } });
+    if (Math.hypot(cx - gx0, cz - gz0) > 120) rowGen(cx, cz); const LG = [gs ? LGS : L, LR], DG = [(LG[0].d[2]) ** 2, LR.d[2] * LR.d[2]]; // на земле аэродрома - вдвое больше деревьев и дальше: лес, дома и поля за периметром не рисуются
+    KS.forEach((K, ki) => { if (gs && K.g) return; const l = K.list, N = l.length / 6; for (let i = 0; i < N; i++) { const dx = l[i * 6] - cx, dz = l[i * 6 + 2] - cz, dy = l[i * 6 + 1] - cy, d2 = dx * dx + dz * dz + dy * dy; if (d2 < DG[K.g] && !(gs && outG(gs, l[i * 6], l[i * 6 + 2]))) { ord.push(near.length); near.push(d2, ki, i); } } });
     ord.sort((a, b) => near[a] - near[b]);
     const used = [[0, 0, 0], [0, 0, 0]]; for (const K of KS) K.fill = [0, 0, 0]; bn = 0;
     for (const j of ord) {
-      const d = Math.sqrt(near[j]), K = KS[near[j + 1]], i = near[j + 2], ls = K.ls, l = K.list, LL = LG[K.g], U = used[K.g]; let lod = d < LL.d[0] ? 0 : d < LL.d[1] ? 1 : 2;
+      const d = Math.sqrt(near[j]), K = KS[near[j + 1]], i = near[j + 2], ls = K.ls, l = K.list, LL = LG[K.g], U = used[K.g]; let lod = Math.max(LODMIN, d < LL.d[0] ? 0 : d < LL.d[1] ? 1 : 2);
       while (lod < 3 && (!ls[lod] || U[lod] + K.w > LL.n[lod] || K.fill[lod] >= ls[lod].cap)) lod++; if (lod > 2) continue;
       U[lod] += K.w; const s = ls[lod], k = K.fill[lod]++, sc = l[i * 6 + 4];
-      M4.compose(P.set(l[i * 6], l[i * 6 + 1], l[i * 6 + 2]), Q.setFromAxisAngle(Y, l[i * 6 + 3]), S3.setScalar(sc));
-      for (const m of s.meshes) { m.setMatrixAt(k, M4); const a = m.geometry.attributes.aI.array; a[k * 4] = l[i * 6 + 5]; a[k * 4 + 1] = l[i * 6 + 5]; a[k * 4 + 2] = s.Hm * sc; }
+      M4.compose(P.set(l[i * 6], l[i * 6 + 1], l[i * 6 + 2]), Q.setFromAxisAngle(Y, l[i * 6 + 3]), S3.setScalar(sc)); const csh = cloudShadowJS(AU, l[i * 6], l[i * 6 + 1] + s.Hm * sc * 0.5, l[i * 6 + 2]);
+      for (const m of s.meshes) { m.setMatrixAt(k, M4); const a = m.geometry.attributes.aI.array; a[k * 4] = l[i * 6 + 5]; a[k * 4 + 1] = l[i * 6 + 5]; a[k * 4 + 2] = s.Hm * sc; a[k * 4 + 3] = csh; }
       if (d < (phone ? 450 : 800) && K.g === 0 && bn < BCAP) { const Hh = s.Hm * sc, R = Hh * (/garrigue/.test(K.key) ? 0.5 : /cypress/.test(K.key) ? 0.2 : 0.38); BM.compose(P, BQ, BS.set(R, Hh, R)); blob.setMatrixAt(bn++, BM); } /* тень под кроной */
     }
     blob.count = bn; blob.instanceMatrix.needsUpdate = true;
