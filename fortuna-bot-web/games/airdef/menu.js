@@ -7,7 +7,8 @@ import { combinedOk, COMBINED_NAME, levelIn, levelOfSams } from './sim/combined.
 import { MODES } from './sim/strike.js?v=20261130a';
 import { WEATHERS } from '../drone/world.js?v=20261130a';
 import { WINTER_KEYS } from './winter-render.js?v=20261130a';
-import { LESSONS } from './training.js?v=20261130a';
+import { LESSONS as BASE_LESSONS } from './training.js?v=20261130a';
+import { AVIA_LESSONS } from './avia/lessons.js?v=20261201k1';
 import { MODEL_CREDITS, modelUrls, planeMeta, stationsFor, podBuiltIn } from './models.js?v=20261130a';
 import { storageInfo, prefetchAll, prefetchSize, offlineOk } from './offline.js?v=20261130a';
 import { openLayoutEditor } from './layout.js?v=20261130a';
@@ -45,6 +46,9 @@ const TIPS = [
   tr('Засада: комплекс с выключенной РЛС не виден на СПО и включается, только когда сеть ПВО сообщит о цели рядом.'),
   tr('Пушкам нужно упреждение: ведите ствол в кружок впереди самолёта, а не на сам самолёт.'),
 ];
+
+// учебник: ветки основных режимов (training.js) и «Авиа бой» (avia/lessons.js: уроки идут на странице режима avia.html?lesson=<id>)
+const LESSONS = { ...BASE_LESSONS, avia: AVIA_LESSONS };
 
 export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
   const { $, setup, ls, snd } = C;
@@ -108,17 +112,18 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
       const done = lessonsDone(), list = LESSONS[setup.tside], sl = [...el.querySelectorAll('.trSecs, .seg')].map((n) => n.scrollLeft); // прокрутка вбок закладок и переключателей переживает перерисовку
       // учебник: уроки по разделам («Основы», «Системы», «Бомбы»… / «Оборона», «Комплексы»…), номер - сквозной
       if (C.AUTUMN_OFF && setup.tside === 'heli') setup.tside = 'air'; // «Туманная топь» закрыта (event.js) - уроков вертолёта нет
-      const mw = setup.tside === 'matk' || setup.tside === 'mdef'; // учебник «Мульти-волны» - свои две ветки
+      const mw = setup.tside === 'matk' || setup.tside === 'mdef', av = setup.tside === 'avia'; // учебник «Мульти-волны» - свои две ветки; «Авиа бой» - одна, без выбора стороны
       // раздел (закладка) - тот, где выбранный урок; клик по закладке только переключает показ (trSec), урок не меняется
       const secs = [...new Set(list.map((l) => l.sec))], cur = secs.includes(trSec) ? trSec : (list[setup.tl] || list[0]).sec, L0 = list[setup.tl] || list[0];
-      let h = `<p class="hint trWiz"><button class="fsl" data-fs="wiz"><b>${tr('Первые шаги')}</b><small>${tr('подобрать урок по ответам')}</small></button></p><div class="prow"><span>${tr('Учебник')}</span>${seg('tbook', mw ? 'multi' : 'base', [['base', tr('Вылет и оборона')], ['multi', tr('Мульти-волна')]])}</div>
+      let h = `<p class="hint trWiz"><button class="fsl" data-fs="wiz"><b>${tr('Первые шаги')}</b><small>${tr('подобрать урок по ответам')}</small></button></p><div class="prow"><span>${tr('Учебник')}</span>${seg('tbook', av ? 'avia' : mw ? 'multi' : 'base', [['base', tr('Вылет и оборона')], ['multi', tr('Мульти-волна')], ['avia', tr('Авиа бой')]])}</div>${av ? '' : `
         <div class="prow"><span>${tr('Сторона')}</span>${seg('tside', setup.tside, mw ? [['matk', tr('За волну')], ['mdef', tr('За ПВО')]] : (C.AUTUMN_OFF ? [['air', tr('За самолёт')], ['def', tr('За ПВО')]] : [['air', tr('За самолёт')], ['heli', tr('За вертолёт')], ['def', tr('За ПВО')]]))}</div>${mw ? '' : `
-        <div class="prow"><span>${tr('Чьей техникой')}</span>${seg('tnat', setup.tside !== 'def' ? (setup.side === 'east' ? 'west' : 'east') : setup.side, [['east', tr('Восток')], ['west', tr('Запад')]])}</div>`}`;
+        <div class="prow"><span>${tr('Чьей техникой')}</span>${seg('tnat', setup.tside !== 'def' ? (setup.side === 'east' ? 'west' : 'east') : setup.side, [['east', tr('Восток')], ['west', tr('Запад')]])}</div>`}`}`;
       // учебник: уроки по разделам («Основы», «Системы», «Бомбы»… / «Оборона», «Комплексы»…) - закладки с «пройдено k/n»; под ними карточки уроков раздела, номер - сквозной
       h += `<div class="trSecs">${secs.map((sec, j) => { const q = list.filter((l) => l.sec === sec); return `<button class="trSec ${sec === cur ? 'on' : ''}" data-trsec="${j}"><span>${trIf(sec)}</span><em>${q.filter((l) => done[l.id]).length}/${q.length}</em></button>`; }).join('')}</div><div class="trGrid">`;
       list.forEach((l, i) => { if (l.sec === cur) h += `<button class="opt trCard ${i === setup.tl ? 'on' : ''} ${done[l.id] ? 'done' : ''}" data-tl="${i}"><i class="trNum">${i + 1}</i><b class="trNm">${trIf(l.name)}</b>${done[l.id] ? '<i class="trMk"></i>' : ''}</button>`; });
       h += `</div><div class="trDesc"><b>${setup.tl + 1}. ${trIf(L0.name)}</b><span>${trIf(L0.desc)}</span></div>`;
-      el.innerHTML = h + (mw ? '<p class="hint">' + tr('Каждый урок: объяснение и шаги с подсказками в панели «Урок» (кнопка вверху справа; пока она открыта, игра на паузе). Уроки идут по порядку: от карты и первой покупки до контрольной волны.') + '</p>'
+      el.innerHTML = h + (av ? '<p class="hint">' + tr('Уроки «Авиа боя» - на МиГ-29 над Провансом: карточка с объяснением, затем шаги с подсказками в панели сверху («?» - снова карточка). Проиграть нельзя: самолёт неуязвим, ракеты пополняются.') + '</p>'
+        : mw ? '<p class="hint">' + tr('Каждый урок: объяснение и шаги с подсказками в панели «Урок» (кнопка вверху справа; пока она открыта, игра на паузе). Уроки идут по порядку: от карты и первой покупки до контрольной волны.') + '</p>'
         : '<p class="hint">' + tr('Каждый урок: объяснение, показ (самолёт всё делает сам), затем вы. Проиграть нельзя: урона нет, боеприпасы пополняются. Шаги - в панели «Урок» вверху справа (пока она открыта, игра на паузе). Кнопка «?» объясняет оружие или комплекс.') + '</p>');
       [...el.querySelectorAll('.trSecs, .seg')].forEach((n, i) => { n.scrollLeft = sl[i] || 0; });
       const bar = el.querySelector('.trSecs'), on = bar && bar.querySelector('.on'); // выбранная закладка - в видимой части ряда
@@ -352,7 +357,7 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
   $('tab-play').onclick = (e) => {
     if (setup.game === 'online') { C.online.onClick(e); return; }
     const sum = e.target.closest('[data-hgset]'); if (sum) { snd.click(); hgSet = !hgSet; render(); return; }
-    if (e.target.closest('[data-avtrain]')) { snd.click(); orientGate(() => { C.avTrain = true; C.lastGame = 'avia'; setup.evd = false; C.doors.run(() => C.start('avia')); }); return; } // «Авиа бой» → «Обучение» (main.js C.start: адрес avia.html?train=1&…)
+    if (e.target.closest('[data-avtrain]')) { snd.click(); avTrainTab(); return; } // «Авиа бой» → вкладка «Обучение», ветка «Авиа бой» (первый непройденный урок)
     const fw = e.target.closest('.hgl.on .hgr:not(.inb) [data-fw]'); if (fw) { snd.click(); C.hangar.focusWeapon(fw.dataset.fw); render(); return; }
     const ops = e.target.closest('[data-ops]'); if (ops) { const n = +ops.dataset.ops; if (n !== opSlot) { snd.click(); opSlot = n; render(); } return; } // «Операция»: какой вылет выбирать в ленте // оружие выбранной подвески - камера подлетает
     const ts = e.target.closest('[data-trsec]'); if (ts) { const secs = [...new Set(LESSONS[setup.tside].map((l) => l.sec))]; snd.click(); trSec = secs[+ts.dataset.trsec]; render(); return; }
@@ -366,7 +371,7 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
         if (id === 'pmap') setup.pmap = v; else setup.pwx = { ...(setup.pwx || {}), [C.MAP]: v };
         save(); const u = new URL(location.href); u.searchParams.delete('weather'); u.searchParams.delete('map'); C.leave(u.href); return;
       }
-      if (id === 'pside') { const ms = photoMs(); setup.pside = v; setup.side = v === 'def' ? ms : ms === 'east' ? 'west' : 'east'; } else if (id === 'pms') setup.side = (setup.pside || 'air') === 'def' ? v : v === 'east' ? 'west' : 'east'; else if (id === 'palt') setup.palt = v; else if (id === 'pvs') setup.pvs = v; else if (id === 'op') setup.op = v === 'op'; else if (id === 'mrole') setup.mrole = v; else if (id === 'cs') setup.cs = v === 'on'; else if (id === 'diff') setup.diff = v; else if (id === 'avPlane' || id === 'avWx' || id === 'avLoad') setup[id] = v; else if (id === 'avSide') { setup.avSide = v; setup.avPlane = null; } else if (id === 'era') { setup.era = +v; setup.lo = 0; } else if (id === 'side') setup.side = v; else if (id === 'aside') setup.side = v === 'east' ? 'west' : 'east'; else if (id === 'tnat') setup.side = setup.tside !== 'def' ? (v === 'east' ? 'west' : 'east') : v; /* обучение: своя техника; setup.side - сторона ПВО */ else if (id === 'tside') { setup.tside = v; setup.tl = 0; trSec = null; } else if (id === 'tbook') { setup.tside = v === 'multi' ? 'matk' : 'air'; setup.tl = 0; trSec = null; }
+      if (id === 'pside') { const ms = photoMs(); setup.pside = v; setup.side = v === 'def' ? ms : ms === 'east' ? 'west' : 'east'; } else if (id === 'pms') setup.side = (setup.pside || 'air') === 'def' ? v : v === 'east' ? 'west' : 'east'; else if (id === 'palt') setup.palt = v; else if (id === 'pvs') setup.pvs = v; else if (id === 'op') setup.op = v === 'op'; else if (id === 'mrole') setup.mrole = v; else if (id === 'cs') setup.cs = v === 'on'; else if (id === 'diff') setup.diff = v; else if (id === 'avPlane' || id === 'avWx' || id === 'avLoad') setup[id] = v; else if (id === 'avSide') { setup.avSide = v; setup.avPlane = null; } else if (id === 'era') { setup.era = +v; setup.lo = 0; } else if (id === 'side') setup.side = v; else if (id === 'aside') setup.side = v === 'east' ? 'west' : 'east'; else if (id === 'tnat') setup.side = setup.tside !== 'def' ? (v === 'east' ? 'west' : 'east') : v; /* обучение: своя техника; setup.side - сторона ПВО */ else if (id === 'tside') { setup.tside = v; setup.tl = 0; trSec = null; } else if (id === 'tbook') { setup.tside = v === 'multi' ? 'matk' : v === 'avia' ? 'avia' : 'air'; setup.tl = 0; trSec = null; }
     } else if (e.target.closest('[data-psam]')) setup.psam = e.target.closest('[data-psam]').dataset.psam; else if (e.target.closest('[data-pmun]')) setup.pmun = e.target.closest('[data-pmun]').dataset.pmun;
     else if (e.target.closest('[data-avl]')) setup.avLoad = e.target.closest('[data-avl]').dataset.avl; // «Авиа бой»: карточка подвески
     else if (lo) setup.lo = +lo.dataset.lo; else if (lo1) setup.lo1 = +lo1.dataset.lo1; else if (lo2) setup.lo2 = +lo2.dataset.lo2; else if (tl) setup.tl = +tl.dataset.tl; else return;
@@ -612,8 +617,13 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
   const avOwnP = (k) => !realLock() || avPlaneFree(k) || owned(C.progress.P, 'air:' + k);
   const avMiss = (load) => (realLock() ? [...new Set(load)].filter((m) => !owned(C.progress.P, 'avia:' + m)) : []);
   const aamTiles = (load) => avCount(load).map(([k, n]) => `<span class="hgt"><span class="im"><img src="airdef/thumbs/aam_${k}.webp?v=20261201a" alt="" onerror="this.style.visibility='hidden'"></span><em>${trIf(AV_AAM[k].short)}<u>×${n}</u></em></span>`).join('');
-  // «Обучение» режима (avia.html?train=1, avia/training.js): плашка под настройками режима; пройдено - галочка (localStorage fortuna_avia_train)
-  const avTrDone = () => { try { return localStorage.getItem('fortuna_avia_train') === '1'; } catch (_) { return false; } };
+  // «Обучение» режима: плашка под настройками режима ведёт в «Обучение» на ветку «Авиа бой» (уроки avia/lessons.js); все пройдены - галочка
+  const avTrDone = () => { const d = lessonsDone(); return AVIA_LESSONS.every((l) => d[l.id]); };
+  function avTrainTab() {
+    const d = lessonsDone(), i = AVIA_LESSONS.findIndex((l) => !d[l.id]);
+    setup.game = 'training'; setup.tlist = true; setup.tside = 'avia'; setup.tl = Math.max(0, i); setup.evd = false; trSec = null; save();
+    if (tab !== 'play') { tab = 'play'; showTab(); } if (C.ctrl && C.ctrl.modeChanged) C.ctrl.modeChanged(); panel(true); render();
+  }
   const avTrBtn = (hg) => (hg ? `<button class="hgSum hgSf hgTrn${avTrDone() ? ' done' : ''}" data-avtrain="1"><span class="hgTx">${tr('Обучение')}</span>${avTrDone() ? `<i class="hgOk">${ico('ok')}</i>` : ''}</button>`
     : `<div class="prow"><span>${tr('Обучение')}</span><div class="seg"><button data-avtrain="1">${avTrDone() ? ico('ok', 'ii') + ' ' : ''}${tr('Пройти')}</button></div></div>`);
   function renderAvia() {
@@ -652,6 +662,7 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
   setInterval(() => { if (C.state === 'menu' && (tipT += 1) > 12) { tipT = 0; showTip(true); } }, 1000);
   $('startBtn').onclick = () => orientGate(() => { if (setup.game === 'online') { C.online.primary(); return; }
     if (C.realBlock && (setup.game === 'air' || setup.game === 'avia')) { snd.deny && snd.deny(); C.research.open(C.realNeed || undefined); return; } // «Про»: нет купленной подвески - в «Исследования»
+    if (setup.game === 'training' && setup.tside === 'avia') { const L = AVIA_LESSONS[setup.tl] || AVIA_LESSONS[0]; C.avLesson = L.id; C.lastGame = 'training'; C.doors.run(() => C.start('avia')); return; } // урок «Авиа боя» - на странице режима (main.js C.start: avia.html?lesson=…)
     setup.evd = false; C.lastGame = setup.game; C.doors.run(() => C.start(setup.game)); }); // на телефоне вертикально - сначала совет повернуть; вход в бой - за створками
   // опыт и серебро над режимами (тап - «Исследования»); гость - пусто (вход - в строке аккаунта выше)
   function renderPg() {

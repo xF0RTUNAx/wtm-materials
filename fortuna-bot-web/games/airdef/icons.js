@@ -122,6 +122,12 @@ const DOT = { '●': 'sd', '○': 'sd o', '◆': 'sd d' };
 // те же кнопки в английском тексте - в «…» и в "…" (переводчики пишут по-разному): "Countermeasures", "Map", "Target", "Auto", "Throttle", "View", "Cam.", "Fire" / "Launch", "Binoculars", "Radar", "Help", "Players"
 for (const [icon, names] of Object.entries({ flares: ['Flares', 'Countermeasures', 'CMs'], map: ['Map'], target: ['Target'], auto: ['Auto'], throttle: ['Throttle'], camera: ['View', 'Look', 'Cam.', 'Camera'], fire: ['Fire', 'Launch'], bino: ['Binos', 'Binoculars'], radar: ['Radar'], help: ['Help'], players: ['Players'], lesson: ['?'] }))
   for (const n of names) { TOK['«' + n + '»'] = icon; TOK['"' + n + '"'] = icon; }
+// кнопки «Авиа боя» (avia/avia-ui.js: значки вместо подписей) - в тексте уроков значок рядом с названием (Mark 2026-12-01: «иконки в обучении - понятно, какая кнопка»);
+// названия - на языке игры через tr (в английском «Шасси» по словарю - Chassis, поэтому ещё Gear / Landing gear)
+for (const [n, icon] of [['Шасси', 'wheel'], ['Форсаж', 'afterburn'], ['Тормоз', 'stop'], ['Закрылки', 'flaps'], ['Захват', 'target'], ['Пуск', 'fire'], ['Газ', 'throttle'], ['Ловушки', 'flares'], ['Кам.', 'camera']])
+  for (const t of new Set([n, tr(n)])) { TOK['«' + t + '»'] = icon; TOK['"' + t + '"'] = icon; }
+for (const [icon, names] of Object.entries({ wheel: ['Gear', 'Landing gear'], afterburn: ['Afterburner'], stop: ['Brake', 'Brakes'], flaps: ['Flaps'], target: ['Lock'] }))
+  for (const n of names) { TOK['«' + n + '»'] = icon; TOK['"' + n + '"'] = icon; }
 const TRE = new RegExp([...Object.keys(TOK), ...Object.keys(DOT)].map((k) => k.replace(/[.?]/g, '\\$&')).join('|'), 'g');
 export const iconize = (h) => String(h ?? '').replace(TRE, (m) => {
   if (DOT[m]) return `<i class="${DOT[m]}"></i>`;

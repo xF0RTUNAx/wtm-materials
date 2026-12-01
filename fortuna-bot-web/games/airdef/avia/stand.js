@@ -10,13 +10,13 @@ import { createForest } from './forest.js?v=20261201x3';
 import { createFlora } from './flora.js?v=20261201vc';
 import { createHouses } from './houses.js?v=20261201v3';
 import { createAirbase } from './airbase.js?v=20261201v6';
-import { createPlane } from './plane.js?v=20261201u8';
+import { createPlane } from './plane.js?v=20261201k1';
 import { loadFlameAtlas } from './flame.js?v=20261201q3';
 import { createAviaRun } from './avia-progress.js?v=20261201a';
 import { createWeather } from './weather.js?v=20261201x1';
-import { createCombat } from './combat.js?v=20261201z8';
-import { createTraining } from './training.js?v=20261201y1';
-import { createAviaUI } from './avia-ui.js?v=20261201u5';
+import { createCombat } from './combat.js?v=20261201m1';
+import { createTraining } from './training.js?v=20261201m3';
+import { createAviaUI } from './avia-ui.js?v=20261201k1';
 import { tr, trDom } from '../i18n.js?v=20261130a';
 import { assetsBase } from '../offline.js?v=20261130a';
 import { createSound } from '../sound.js?v=20261130a';
@@ -165,15 +165,15 @@ window.__stand = { look: (y, p) => { lookYaw = y; lookPitch = p; }, get snd() { 
 // самолёт (plane.js): ?plane=mig29 (по умолчанию) / f16 / e_su27 …; кнопка «самолёт». Старт - начало северной полосы своего аэродрома, курс 90°.
 // ПК: W/S - нос вверх / вниз, A/D - крен, Q/E - педали, Shift/Ctrl - РУД, Tab - форсаж, B - тормоз, G - шасси, Backspace - заново; мышь - обзор.
 // Телефон: ручка слева (вверх - нос вверх), РУД справа, кнопки форсаж / тормоз / шасси; протяжка по экрану - обзор.
-let plane = null, flying = false, combat = null, training = null; const TRAIN = GAME && Q.get('train') === '1'; /* ?train=1 - «Обучение» (training.js): без ботов боя, времени и опыта */
+let plane = null, flying = false, combat = null, training = null; const TRAIN = GAME && (Q.has('lesson') || Q.get('train') === '1'); /* ?lesson=<id> - урок «Обучения» (training.js, avia/lessons.js; ?train=1 - первый урок): без ботов боя, времени и опыта */
 // звук игры (sound.js: двигатель, объёмные голоса самолётов и ракет - HRTF, взрывы с задержкой по скорости звука, СПО); включается первым касанием
 const snd = createSound(); const sndOn = () => snd.unlock(); addEventListener('pointerdown', sndOn); addEventListener('keydown', sndOn);
 // игра (GAME): интерфейс боя и управление в дизайне «Вылета» основной игры (avia-ui.js; разметка и CSS - games/avia.html). Настройки управления - те же, что в основной игре (localStorage fortuna_airdef_sens)
 let paused = false, camMode = 0, avRun = null, avClaimed = false; const CAM_D = [1.35, 2.4, 0.75]; /* камера (V): обычная, дальняя, ближняя - в длинах самолёта (plane.js camera) */
-let ui = null;
+let ui = null, sens = {};
 if (GAME) {
-  let sens = {}; try { sens = JSON.parse(localStorage.getItem('fortuna_airdef_sens') || '{}'); } catch (_) { /* нет хранилища */ }
-  const togglePause = () => { if (!flying || (combat && combat.over)) return; paused = !paused; ui.setPaused(paused); };
+  try { sens = JSON.parse(localStorage.getItem('fortuna_airdef_sens') || '{}'); } catch (_) { /* нет хранилища */ }
+  const togglePause = () => { if (!flying || (combat && combat.over) || (training && training.carding)) return; paused = !paused; ui.setPaused(paused); }; /* карточка урока открыта - пауза уже стоит */
   ui = createAviaUI({ sens, snd, hasAb: () => !(plane && plane.craft.fm && !(plane.craft.fm.s.ab > 0)), onPause: togglePause, onExit: leaveToMenu, onAgain: () => { if (combat) combat.restart(); if (avRun) { avRun.start(); avClaimed = false; } }, onEnd: () => { if (paused) togglePause(); if (combat) combat.finish(tr('Бой завершён досрочно')); },
     onFire: () => { if (combat) combat.fire(); }, onLock: () => { if (combat) combat.lock(); }, onWeapon: (i) => { if (combat) combat.selectWeapon(i); }, onCm: (d) => { if (combat) combat.cmHold(d); }, onCam: () => { camMode = (camMode + 1) % CAM_D.length; } });
 }
@@ -189,9 +189,12 @@ function startPlane() {
     plane = createPlane(planeName, scene, terr.uniforms, { x: site.x - 1460 * ca - 600 * sa, z: site.z + 1460 * sa - 600 * ca, hdg: 90 - (site.a || 0) * 180 / Math.PI }, ground);
     // бой против ботов (combat.js): ?bots=0 - без боя, ?bots=N - сколько ботов
     if (num('bots', 2) > 0) combat = createCombat({ scene, camera, AU: terr.uniforms, plane, name: planeName, ground, world: { R: W.play || 64000, CEIL: 18000 }, phone: TOUCH, bots: num('bots', 2), snd, home: site, onExit: GAME ? leaveToMenu : null, ui, loadKind: Q.get('load') === 'modern' ? 'modern' : 'base', diff: Q.get('mode') === 'real' ? 'real' : 'arcade', train: TRAIN }); /* «Аркада» / «Про» из меню */
-    if (combat && TRAIN) { training = createTraining({ combat, plane, ground, home: site, touch: TOUCH, onExit: leaveToMenu }); const pt = plane.onReset; plane.onReset = () => { if (pt) pt(); training.reset(); }; }
+    if (combat && TRAIN) { /* урок: карточка на паузе без окна паузы (hold), старт урока - на полосе или в воздухе (plane.setStart), обзор камерой - view */
+      training = createTraining({ combat, plane, ground, home: site, runway: { x: site.x - 1460 * ca - 600 * sa, z: site.z + 1460 * sa - 600 * ca, hdg: 90 - (site.a || 0) * 180 / Math.PI }, touch: TOUCH, sens, lesson: Q.get('lesson'), onExit: leaveToMenu,
+        hold: (on) => { paused = on; if (ui) ui.setPaused(on, true); }, view: () => ({ look: Math.hypot(lookYaw, lookPitch), cam: camMode }) });
+      const pt = plane.onReset; plane.onReset = () => { if (pt) pt(); training.reset(); }; }
     if (combat && GAME && !TRAIN) { avRun = createAviaRun({ plane: planeName, modern: Q.get('load') === 'modern', mode: Q.get('mode') === 'real' ? 'real' : 'arcade' }); avRun.start(); avClaimed = false; } /* опыт и серебро за бой (как «Вылет») */
-    if (ui) { const pr = plane.onReset; plane.onReset = () => { if (pr) pr(); ui.reset(); }; } /* новый вылет - газ на ноль, шасси и взлётный набор кнопок */
+    if (ui) { const pr = plane.onReset; plane.onReset = () => { if (pr) pr(); ui.reset(plane.info().ground ? null : plane.craft.thr); }; } /* новый вылет - газ на ноль, шасси и взлётный набор кнопок (старт урока в воздухе - газ как у самолёта, боевой набор) */
   }
   if (combat) combat.setActive(true);
   if (ui) ui.setActive(true);

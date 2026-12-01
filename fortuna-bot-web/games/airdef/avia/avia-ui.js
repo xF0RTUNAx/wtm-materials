@@ -4,7 +4,7 @@
 // Смена наборов (Mark 2026-11-30): на земле и ~4 с после отрыва - взлётный (тормоз, форсаж), потом плавно боевой (пуск, ловушки, захват, оружие, камера); посадка - обратно.
 // createAviaUI({ sens, snd, hasAb, onPause, onExit, onAgain, onFire, onLock, onWeapon(i), onCm(down), onCam }) → { state, update, hud, rwr, over, setPaused, reset, setActive }
 //   state() → { rx, ry, rz, thr (0…1, абсолютный), ab, brake, gear }: gear - одноразовый запрос (читается один раз); update(dt, { ground, gear }) - каждый кадр;
-//   hud(data) - «Табло», строка сообщения и предупреждение (10 раз в секунду); rwr(list, mws) - СПО; over(info, h) - итоги боя.
+//   hud(data) - «Табло», строка сообщения и предупреждение (10 раз в секунду); rwr(list, mws) - СПО; over(info, h) - итоги боя; reset(air) - новый вылет.
 import { ico } from '../icons.js?v=20261130a';
 import { tr, L10N } from '../i18n.js?v=20261130a';
 
@@ -224,10 +224,10 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
     hud, rwr, click,
     // итоги боя: info - { why, score, kills, deaths } или null (скрыть); h - не нужен, кнопки заданы при создании
     over(info) { const s = $('endScr'); s.classList.toggle('on', !!info); if (!info) return; $('endWhy').textContent = info.why; $('endScore').textContent = info.score; $('endKills').textContent = info.kills; $('endDeaths').textContent = info.deaths; },
-    setPaused(p) { paused = !!p; $('pauseScr').classList.toggle('on', paused); if (paused) { keys.clear(); cmSrc.clear(); if (onCm) onCm(false); brakeBtn = false; stick.id = null; stick.x = stick.y = 0; knob.style.display = 'none'; padReset(); } },
+    setPaused(p, quiet = false) { paused = !!p; $('pauseScr').classList.toggle('on', paused && !quiet); if (paused) { /* quiet - пауза без окна (карточка урока «Обучения» поверх) */ keys.clear(); cmSrc.clear(); if (onCm) onCm(false); brakeBtn = false; stick.id = null; stick.x = stick.y = 0; knob.style.display = 'none'; padReset(); } },
     get paused() { return paused; },
     setActive(v) { active = !!v; },
-    // новый вылет (самолёт возвращён на полосу): газ на ноль, шасси выпущены, взлётный набор
-    reset() { thrBuild(false); thrI = 0; thrFree = null; slDraw(); padReset(); gearReq = flapReq = false; lastFlap = null; tAir = 0; takeMode = true; B.classList.add('sTake'); lastGear = null; },
+    // новый вылет (самолёт возвращён на полосу): газ на ноль, шасси выпущены, взлётный набор; air - старт в воздухе (урок «Обучения»): газ - ближайшая ступень к air (0…1), боевой набор
+    reset(air = null) { thrBuild(false); thrI = air === null ? 0 : thrNear(air); thrFree = null; slDraw(); padReset(); gearReq = flapReq = false; lastFlap = null; tAir = air === null ? 0 : TAKE_HOLD; takeMode = air === null; B.classList.toggle('sTake', takeMode); lastGear = null; },
   };
 }

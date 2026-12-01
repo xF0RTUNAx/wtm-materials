@@ -18,7 +18,8 @@ const G = 9.81, KMH = 3.6;
 // закрылки, щитки, шасси - механика лётной модели, цифры у каждого самолёта свои (hilift.js)
 
 // name - модель (mig29, f16, e_su27…); start: { x, z, y, hdg } - начало полосы (мир, курс в градусах по часовой от севера); ground(x, z) - высота земли
-export function createPlane(name, scene, AU, start, ground) {
+export function createPlane(name, scene, AU, start0, ground) {
+  let start = start0; // место старта; setStart - другое (урок «Обучения»: в воздухе, на заходе)
   setModelBase(new URL('../', import.meta.url).href);
   const meta = planeMeta(name) || {}, gearKey = meta.avGear || meta.gearModel || `${name}_gear`;
   const avKey = meta.avModel || null; /* модель с вырезанными нишами шасси (Су-27СМ: e_su27_av) - створки в модели шасси */
@@ -37,6 +38,8 @@ export function createPlane(name, scene, AU, start, ground) {
     craft.pos.set(start.x, 0, start.z); craft.pos.y = ground(start.x, start.z) + gearY;
     craft.yaw = -start.hdg * Math.PI / 180; craft.pitch = 0; craft.roll = 0; craft.speed = 0; craft.thr = 0; craft.wp = craft.wr = craft.wz = 0; craft.q = null;
     onGround = true; gearDown = true; ab = false; crashT = 0; msg = ''; gr.set(true, true); flaps = false; craft.flapT = craft.brakeT = craft.flapCl = craft.addCd = 0;
+    if (start.air) { /* старт в воздухе (уроки «Обучения», training.js): шасси убраны, start.air - метров над землёй (не ниже start.y), скорость и газ */
+      onGround = false; gearDown = false; gr.set(false, true); craft.pos.y = Math.max(craft.pos.y + start.air, start.y || 0); craft.speed = (start.kmh || 600) / KMH; craft.thr = start.thr ?? 0.8; }
     if (api && api.onReset) api.onReset();
   }
   function build() {
@@ -110,10 +113,10 @@ export function createPlane(name, scene, AU, start, ground) {
     camPos.copy(craft.pos).addScaledVector(camDir, dist); camPos.y = Math.max(camPos.y, ground(camPos.x, camPos.z) + 1.5);
     camAt.copy(craft.pos).addScaledVector(camFw, dist * 0.55); cam.position.copy(camPos); cam.lookAt(camAt); cam.updateMatrixWorld();
   }
-  const info = () => ({ v: craft.speed * KMH, h: craft.pos.y - gearY, agl: craft.pos.y - gearY - ground(craft.pos.x, craft.pos.z), thr: craft.thr, ab: craft.ab, gear: gearDown, gearK: gr.k, flaps, flapK: craft.flapT || 0, brakeK: craft.brakeT || 0, ground: onGround,
+  const info = () => ({ v: craft.speed * KMH, h: craft.pos.y - gearY, agl: craft.pos.y - gearY - ground(craft.pos.x, craft.pos.z), thr: craft.thr, ab: craft.ab, gear: gearDown, gearK: gr.k, flaps, flapK: craft.flapT || 0, brakeK: craft.brakeT || 0, brake, ground: onGround,
     vs: vStall() * KMH, n: craft.n, msg, crash: crashT > 0, ready: !!model });
   // проверка посадки: в воздухе над полосой на высоте agl, скорость (км/ч), тангаж (рад), шасси выпущено
   function testAir(agl, kmh, pitch) { reset(); onGround = false; craft.pos.y += agl; craft.speed = kmh / KMH; craft.pitch = pitch; craft.q = null; craft.thr = 0.3; }
-  api = { craft, ship, step, camera, info, reset, testAir, crash, get ready() { return !!model; } };
+  api = { craft, ship, step, camera, info, reset, testAir, crash, setStart(s) { start = s; }, get ready() { return !!model; } };
   return api;
 }
