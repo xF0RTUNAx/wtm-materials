@@ -31,6 +31,8 @@ export const AAM = {
   // большой дальности - носитель МиГ-31 (в «Авиа бое» его пока нет): в каталоге, для будущих самолётов
   av_r37m: from('r33', { name: trIf('Р-37М'), short: trIf('Р-37М'), kind: 'arh', burn: 12, kd: 0.7, g: 25, life: 90, pitbull: 12000, eccm: 0.75, model: 'r37m' }),
   av_r33: from('r33', { name: trIf('Р-33С'), short: trIf('Р-33С'), model: 'r33' }),
+  // IRIS-T (свой сборщик, 2026-12-01): тепловизионная ГСН, вектор тяги; носители - Typhoon, Gripen, Tornado, F-16 ряда стран (в бою режима пока не у кого): в каталоге
+  av_iris_t: from('iris_t', { name: 'IRIS-T', short: 'IRIS-T', model: 'irist' }),
 };
 Object.assign(MISSILES, AAM);
 
