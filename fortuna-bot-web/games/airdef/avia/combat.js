@@ -6,7 +6,7 @@
 /* global THREE */
 import { AVIA_AC, loadReady } from './aam.js?v=20261201u8';
 import { avPlaneAr } from './avia-data.js?v=20261201a';
-import { tr, LANG } from '../i18n.js?v=20261130a';
+import { tr, trIf, LANG } from '../i18n.js?v=20261130a';
 import { MISSILES } from '../../drone/missiles.js?v=20260930m';
 import { createBattle, AC } from '../../drone/sim/battle.js?v=20261201b1';
 import { setGround, fwdOf, irCanSee, irWhy, angleBetween, dlz, closingOf, D2R } from '../../drone/sim/core.js?v=20260930m';
@@ -19,6 +19,7 @@ import { createFlames, sceneLight } from './flame.js?v=20261201q3';
 import { surfRig } from './rig.js?v=20261201u5';
 import { aviaFM, hlStep } from './hilift.js?v=20261201u7';
 import { assetsBase } from '../offline.js?v=20261130a';
+import { createRemotes } from './remote.js?v=20261201r1';
 
 const EVN = { consL: tr('оторвало левую консоль'), consR: tr('оторвало правую консоль'), tailL: tr('повреждён хвост'), tailR: tr('повреждён хвост'), tailAll: tr('оторвало хвост'), fire: tr('ПОЖАР') };
 const DEC = LANG === 'en' ? '.' : ','; // десятичный знак на языке игры
@@ -97,32 +98,36 @@ void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1
 // train - «Обучение» (training.js): боты сами не появляются (их ставит урок: trainBot / trainFoes / trainShoot), время боя и счёт вылетов не идут, ракеты по игроку урона не наносят
 // (учебное повреждение - trainHurt, пожар не доводит до гибели);
 // события для сценария: on('lock' | 'fire' | 'kill' | 'hurt' | 'mslEnd' | 'repaired' | 'lost', fn)
-export function createCombat({ scene, camera, AU, plane, name, ground, world, home = null, phone = false, bots = 2, snd = null, onExit = null, ui = null, loadKind = 'base', diff = 'arcade', train = false }) {
+// net - онлайн (avia/net.js, бой уже начат: net.start): своих ботов нет, чужие самолёты - по снимкам (remote.js), пуски, ловушки, захват и «ремонт готов» -
+// командами серверу (свою ракету видно сразу, сервер подтверждает ml или отклоняет deny), урон по себе - только по hurt, свои потери (земля, топливо,
+// граница, пожар) - self; сбитие, новый вылет, очки, время, вылеты и итог - с сервера (AVIA_DESIGN.md §9 «Что делает клиент»)
+export function createCombat({ scene, camera, AU, plane, name, ground, world, home = null, phone = false, bots = 2, snd = null, onExit = null, ui = null, loadKind = 'base', diff = 'arcade', train = false, net = null }) {
+  const NET = !!net, ST = NET ? net.start : null; /* онлайн: start сервера - правила, место, подвеска */
   const S_ = snd || new Proxy({}, { get: () => () => false }); // звук (airdef/sound.js) - необязателен
   let sid = 0; const dist = (p) => p.distanceTo(camera.position);
   const EV = {}, emit = (n, ...a) => { for (const f of EV[n] || []) f(...a); }; /* события боя для обучения (training.js) */
   // подвеска из меню: базовая / современная - у игрока и у ботов одинаковая эпоха; если у выбранной нет моделей ракет - другая (ракеты ещё собираются)
   const LM = (k) => { const ac = AVIA_AC[k], m = loadKind === 'modern' ? loadReady(k, true) || !loadReady(k) : !loadReady(k) && loadReady(k, true); return m ? { ...ac, load: ac.loadM } : ac; };
-  const name0 = AVIA_AC[name] ? name : 'mig29', me = LM(name0), myAr = avPlaneAr(name0);
+  const name0 = AVIA_AC[name] ? name : 'mig29', me = NET ? { ...AVIA_AC[name0], load: ST.load.slice() } : LM(name0), myAr = avPlaneAr(name0); /* онлайн: подвеска - с сервера */
   // соперник - самолёт другой стороны с готовой подвеской и моделью, АР не дальше ±1 от игрока (ближе - чаще); нет таких - МиГ-29 / F-16
-  const foeName = (() => { const c = Object.keys(AVIA_AC).filter((k) => AVIA_AC[k].side !== me.side && (loadReady(k) || loadReady(k, true)) && planeMeta(k) && Math.abs(avPlaneAr(k) - myAr) <= 1);
+  const foeName = NET ? (me.side === 'east' ? 'f16' : 'mig29') : (() => { const c = Object.keys(AVIA_AC).filter((k) => AVIA_AC[k].side !== me.side && (loadReady(k) || loadReady(k, true)) && planeMeta(k) && Math.abs(avPlaneAr(k) - myAr) <= 1);
     if (!c.length) return me.side === 'east' ? 'f16' : 'mig29'; const w = c.map((k) => (avPlaneAr(k) === myAr ? 3 : 1)); let r = Math.random() * w.reduce((a, b) => a + b); for (let i = 0; i < c.length; i++) if ((r -= w[i]) < 0) return c[i]; return c[0]; })(), foe = LM(foeName);
-  wantModel(foeName); for (const k of new Set([...me.load, ...foe.load])) aamModel(MISSILES[k].model);
+  if (!NET) wantModel(foeName); for (const k of new Set([...me.load, ...(NET ? [] : foe.load)])) aamModel(MISSILES[k].model); /* онлайн: модели чужих ракет - по пуску (ml) */
   setGround(ground);
   // «Аркада» / «Про» (как MODES основной игры, sim/strike.js): урон по игроку, мастерство ботов, ловушки, перезарядки в воздухе, метки целей
-  const PRO = diff === 'real', MODE = PRO ? { aiSkill: 1, dmgTaken: 1, gunHome: 0, cmK: 1, rearms: 1, marks: 'seen' } : { aiSkill: 0.8, dmgTaken: 0.75, gunHome: 0, cmK: 1.4, rearms: 2, marks: 'all' }, enemies = [], meshes = new Map();
+  const PRO = diff === 'real', MODE = PRO ? { aiSkill: 1, dmgTaken: 1, gunHome: 0, cmK: 1, rearms: 1, marks: 'seen' } : { aiSkill: 0.8, dmgTaken: 0.75, gunHome: 0, cmK: 1.4, rearms: 2, marks: 'all' }, meshes = new Map(); let enemies = []; /* онлайн - противники из снимков (remote.js) */
   const smoke = particles(phone ? 1600 : 4000, false), fire = particles(phone ? 500 : 1200, true); scene.add(smoke.pts, fire.pts);
   // игрок: аппарат лётной модели plane.js + поля боя «Летки»
   const P = plane.craft;
   Object.assign(P, { human: true, team: 0, hp: 100, r: 8, ir: me.ir, rcs: () => me.rcs, radarSpec: me.radar, radar: { contacts: new Map(), lock: null, lostT: 0, scanT: 0, t: 0 }, flares: Math.round(me.cm * 2 * MODE.cmK), chaff: Math.round(me.cm * 2 * MODE.cmK) });
   // правила боя (AVIA_DESIGN.md, раздел 3): 15 мин, 3 вылета, очки (сбитие 100, попадание 20, посадка с повреждением +20), граница карты
-  const RULES = { time: 1200, sorties: 3, kill: 100, hit: 20, saved: 20, outT: 10, repairT: 30 }; // Mark 2026-12-01: бой до 20 минут, в «Про» и «Аркаде» по 3 вылета
+  const RULES = { time: NET ? ST.len : 1200, sorties: NET ? ST.sorties : 3, kill: 100, hit: 20, saved: 20, outT: 10, repairT: NET ? ST.repairT : 30 }; // Mark 2026-12-01: бой до 20 минут, в «Про» и «Аркаде» по 3 вылета
   // топливо (Mark 2026-12-01: «по топливу сбалансировано, чтобы хватило»): не по реальным расходам, а одинаково для всех - полный бак на максимале
   // ~22 мин, на форсаже ~7 мин; самолёты с большим запасом (доля топлива во взлётной массе) - до +20 %, с малым - до -15 %. Вылет на встречу
   // от аэродрома (~70 км туда, 6-8 мин боя с форсажем, ~70 км обратно) расходует ~85 %. Пусто - двигатели глохнут; на своей площадке - полный бак
   const FUEL_RF = (() => { const s = SPECS[name0] || SPECS.mig29, f = s.fuel / (s.empty + s.fuel); return Math.min(1.2, Math.max(0.85, f / 0.3)); })();
   const fuelBurn = (thr, ab) => (0.12 + 0.88 * thr * thr) / (22 * 60 * FUEL_RF) + (ab ? 1 / (7 * 60 * FUEL_RF) - 1 / (22 * 60 * FUEL_RF) : 0);
-  let fuelWarn = 0; P.fuel = 1;
+  let fuelWarn = 0; P.fuel = 1; let netDown = false, cdT = NET ? ST.cd : 0; /* онлайн: самолёт потерян (ждём новый вылет от сервера); отсчёт до начала боя */
   let score = 0, timeLeft = RULES.time, sorties = RULES.sorties, started = false, over = null, outT = -1, repairT = -1;
   let load = me.load.slice(), rearm = MODE.rearms, rearmT = -1, sel = 'radar', ghostT = 0, wasGround = true, kills = 0, deaths = 0, msgT = 0, msg = '', spawnT = -1, hitT = 0;
   const seeker = { target: null, t: 0, locked: false, why: null };
@@ -145,10 +150,14 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
   // взрывы, следы ракет и дым подбитых - модуль эффектов основных режимов (units-render.js createFx; Mark 2026-12-01: «взрывы ракет из основных режимов»):
   // разрыв в воздухе и сбитый самолёт - листы симуляции со светом сцены (ex6 air), след ракеты - лента и клубы как у ракет основной игры, подбитый бот - клубы дыма
   const FX = createFx(scene, { particles: phone ? 1500 : 3000, fxLo: phone, airOnly: true }); FX.cam = () => camera; FX.wind = () => WIND;
+  // онлайн: чужие самолёты по снимкам (remote.js) - их «аппараты» видят РЛС и ИК-ГСН, метки, СПО и карта; своя команда - из комнаты
+  const myId = () => (net && net.me ? net.me.id : 0), myP = () => (NET && net.room ? net.room.players.find((q) => q.id === myId()) : null);
+  const myTeam = NET ? (myP() || { team: me.side === 'east' ? 0 : 1 }).team : 0;
+  const R_ = NET ? createRemotes({ scene, AU, FX, me: () => P, myId, team: () => myTeam }) : null; if (R_) { enemies = R_.enemies; if (net.room) R_.setRoom(net.room); }
   function setupDamage() { if (dmgVis || !plane.ready || !plane.model) return; initDamage(P); dmgVis = planeDamageVis(scene, plane.model, name, planeMeta(name), FX); /* дым и огонь из зон - клубами основной игры (FX.zoneTrail) */ dmgVis.sync(P); }
   function showMounts() { if (mounts) mounts.forEach((mt, i) => { if (mt.mesh) mt.mesh.visible = !!load[i]; }); }
   const B = createBattle({
-    mode: () => MODE, noGuns: true, ground, world,
+    mode: () => MODE, noGuns: true, ground, world, remoteCM: () => NET, /* онлайн: увод ракет ловушками считает сервер, здесь - только картинка */
     opponents: (o) => (o.team === 0 ? enemies : [P]),
     targetable: (t) => !t.dead && !(t === P && ghostT > 0),
     canAct: () => !P.dead,
@@ -168,12 +177,13 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
       radarLost() { say(tr('срыв захвата')); },
     },
   });
-  function lost(why) { if (train) { plane.crash(why); say(tr('{0} · вылет заново', [why]), 3); emit('lost', why); return; } /* обучение: гибель - новый вылет без счёта вылетов */ deaths++; sorties--; plane.crash(why); if (sorties <= 0) end(tr('вылеты кончились')); else say(tr('{0} · осталось вылетов: {1}', [why, sorties]), 4); }
+  function lost(why, self = 'crash') { if (NET) { if (netDown) return; netDown = true; plane.crash(why); net.self(self); say(why, 4); return; } /* онлайн: потерю засчитывает сервер (kill) - вылеты и новый вылет оттуда */
+    if (train) { plane.crash(why); say(tr('{0} · вылет заново', [why]), 3); emit('lost', why); return; } /* обучение: гибель - новый вылет без счёта вылетов */ deaths++; sorties--; plane.crash(why); if (sorties <= 0) end(tr('вылеты кончились')); else say(tr('{0} · осталось вылетов: {1}', [why, sorties]), 4); }
   function end(why) { if (over) return; over = { why, score, kills, deaths }; if (ui) { ui.over(over); return; } overEl.innerHTML = `<b>Бой окончен</b><br>${why}<br>очки ${score} · сбито ${kills} · потеряно ${deaths}<br>`;
     const b = document.createElement('button'); b.textContent = 'новый бой'; b.style.cssText = 'margin-top:10px;font:inherit;padding:8px 16px;border:0;border-radius:6px;background:#2f6b47;color:#fff;pointer-events:auto;'; b.onclick = restart; overEl.appendChild(b);
     if (onExit) { const x = document.createElement('button'); x.textContent = 'в ангар'; x.style.cssText = b.style.cssText + 'margin-left:8px;background:#4a5563;'; x.onclick = () => onExit(over); overEl.appendChild(x); } /* игра (avia.html): выход в меню через створки */
     overEl.style.display = ''; }
-  function restart() { over = null; if (ui) ui.over(null); overEl.style.display = 'none'; score = 0; kills = 0; deaths = 0; timeLeft = RULES.time; sorties = RULES.sorties; started = false;
+  function restart() { if (NET) return; over = null; if (ui) ui.over(null); overEl.style.display = 'none'; score = 0; kills = 0; deaths = 0; timeLeft = RULES.time; sorties = RULES.sorties; started = false;
     for (const e of enemies) { e.dead = true; const sh = meshes.get(e); if (sh) { scene.remove(sh); meshes.delete(e); } } enemies.length = 0; spawnT = -1; for (const m of B.missiles) { m.dead = true; if (m.mesh) scene.remove(m.mesh); } B.missiles.length = 0; plane.reset(); }
   function boom(p, k) { FX.explosion(p, k >= 1.5 ? 30 : 6 + 4 * k, k >= 1.5 ? 'plane' : 'air'); } /* разрыв ракеты / сбитый самолёт - взрывы основных режимов */
 
@@ -265,17 +275,17 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     const M_ = MISSILES[k]; let t = null;
     if (M_.kind === 'ir') { if (!seeker.locked) { const w = seeker.why; say(!w ? tr('ГСН не видит цель') : w.why === 'range' ? tr('далеко - видит с {0}', [KM(w.maxR)]) : w.why === 'aspect' ? tr('зайдите в хвост') : tr('наведите нос на цель')); return; } t = seeker.target; }
     else { t = P.radar.lock; if (!t || t.dead) { say(tr('нет захвата РЛС')); return; } const d = t.pos.distanceTo(P.pos); if (d < M_.rmin) { say(tr('слишком близко')); return; } }
-    const i = load.indexOf(k); B.launchMissile(P, k, t, { i }); load[i] = null; showMounts(); say(tr('пуск {0}', [M_.short]), 1.5); emit('fire', k, t);
+    const i = load.indexOf(k); if (NET) { net.launch(k, i, t ? t.cid : 0, netSt(plane.info())); netLaunch(k, i, t); } else B.launchMissile(P, k, t, { i }); load[i] = null; /* онлайн: пуск - команда серверу, своя ракета видна сразу */ showMounts(); say(tr('пуск {0}', [M_.short]), 1.5); emit('fire', k, t);
     if (!load.some((x) => x) && rearm) rearmT = 10;
   }
   function lock() {
     if (ghostT > 0) { say(tr('«призрак» - захват нельзя')); return; }
-    const c = [...P.radar.contacts.entries()].filter(([e, ct]) => !e.dead && !ct.jam).sort((a, b) => Math.abs(a[1].az) - Math.abs(b[1].az) || a[1].r - b[1].r);
+    const c = [...P.radar.contacts.entries()].filter(([e, ct]) => !e.dead && !ct.jam && !e.ghost).sort((a, b) => Math.abs(a[1].az) - Math.abs(b[1].az) || a[1].r - b[1].r);
     if (!c.length) { S_.deny(); say(tr('РЛС: целей нет')); return; }
     const i = c.findIndex(([e]) => e === P.radar.lock), e = c[(i + 1) % c.length][0];
-    if (B.radarSees(P, e) === true) { P.radar.lock = e; P.radar.lostT = 0; S_.lock(); say(tr('захват: {0}, {1}', [e.S.name, KM(e.pos.distanceTo(P.pos))]), 1.5); emit('lock', e); } else say(tr('цель в провале - захват не держится'));
+    if (B.radarSees(P, e) === true) { P.radar.lock = e; P.radar.lostT = 0; S_.lock(); if (NET) net.lock(e.cid); say(tr('захват: {0}, {1}', [e.S.name, KM(e.pos.distanceTo(P.pos))]), 1.5); emit('lock', e); } else say(tr('цель в провале - захват не держится'));
   }
-  const cm = () => { B.dropCM(P, 'flare'); B.dropCM(P, 'chaff'); };
+  const cm = () => { B.dropCM(P, 'flare'); B.dropCM(P, 'chaff'); if (NET && !P.dead) { net.cm('flare'); net.cm('chaff'); } }; /* онлайн: увод ракет и срыв захватов - на сервере */
 
   // ── кнопки и метки ──
   const hudEl = document.createElement('div'); hudEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;font:12px/1.3 "Golos Text",-apple-system,system-ui,sans-serif;color:#dff5e6;';
@@ -285,7 +295,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
   const top = ui ? null : document.createElement('div'); if (top) top.style.cssText = 'position:fixed;right:calc(10px + env(safe-area-inset-right,0px));top:calc(52px + env(safe-area-inset-top,0px));padding:4px 9px;border-radius:6px;background:rgba(10,16,24,.62);font-variant-numeric:tabular-nums;white-space:pre;text-align:right;';
   const overEl = document.createElement('div'); overEl.style.cssText = 'position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);padding:16px 22px;border-radius:10px;background:rgba(10,16,24,.85);text-align:center;font-size:15px;line-height:1.6;display:none;';
   if (ui) hudEl.append(overEl); else hudEl.append(bar, rwr, top, overEl); /* с ui остаются только метки целей: «Табло», СПО и итоги - в интерфейсе игры */
-  const marks = [0, 1, 2, 3, 4, 5].map(() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:26px;height:26px;margin:-13px 0 0 -13px;will-change:transform;border:1.5px solid #8cf0a8;display:none;'; const t = document.createElement('span'); t.style.cssText = 'position:absolute;left:30px;top:-2px;white-space:pre;font-size:11px;text-shadow:0 0 3px #000;'; d.appendChild(t); hudEl.appendChild(d); return d; });
+  const marks = Array.from({ length: NET ? 12 : 6 }, () => { /* онлайн: до 11 чужих - противники и союзники */ const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:26px;height:26px;margin:-13px 0 0 -13px;will-change:transform;border:1.5px solid #8cf0a8;display:none;'; const t = document.createElement('span'); t.style.cssText = 'position:absolute;left:30px;top:-2px;white-space:pre;font-size:11px;text-shadow:0 0 3px #000;'; d.appendChild(t); hudEl.appendChild(d); return d; });
   const pbtn = ui ? null : document.getElementById('pbtn');
   if (pbtn) for (const [t, f] of [['пуск', fire1], ['захват', lock], ['оружие', () => { sel = sel === 'ir' ? 'radar' : 'ir'; }], ['ловушки', cm]]) { const b = document.createElement('button'); b.textContent = t; b.onclick = f; pbtn.prepend(b); }
   if (!ui) addEventListener('keydown', (e) => { if (!active) return; if (e.code === 'Space') { e.preventDefault(); fire1(); } if (e.code === 'KeyL' || e.code === 'KeyX') lock(); if (e.code === 'KeyT') sel = sel === 'ir' ? 'radar' : 'ir'; if (e.code === 'KeyC') cm(); });
@@ -299,42 +309,49 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     smoke.U.uPx.value = fire.U.uPx.value = innerHeight * (devicePixelRatio || 1) * 0.6;
     if (cmHeld && !P.dead && (cmT -= dt) <= 0) { cm(); cmT = 0.6; }
     P.dead = info.crash; if (msgT > 0) msgT -= dt; if (hitT > 0) hitT -= dt;
+    if (NET && info.crash && !netDown && !over) { netDown = true; net.self(P.fuel <= 0 ? 'fuel' : 'ground'); boom(P.pos, 1.6); } /* онлайн: разбился о землю (или сел без топлива) - потеря у себя */
+    if (cdT > 0) cdT -= dt;
     // «призрак» после отрыва; боты - после первого взлёта
-    if (wasGround && !info.ground) { ghostT = train ? 0 : 15; if (!train && spawnT < 0 && !enemies.length) spawnT = 3; } /* обучение: без «призрака» - захват и пуск сразу после взлёта */
+    if (wasGround && !info.ground) { ghostT = train ? 0 : NET ? ST.ghostT : 15; if (!train && !NET && spawnT < 0 && !enemies.length) spawnT = 3; } /* обучение: без «призрака» - захват и пуск сразу после взлёта */
     wasGround = info.ground; if (ghostT > 0) ghostT -= dt;
     if (spawnT > 0 && (spawnT -= dt) <= 0) { for (let i = 0; i < bots; i++) spawnBot(i); spawnT = -1; }
-    for (const e of enemies) if (!e.dead) botHL(e, dt);
-    for (let i = enemies.length - 1; i >= 0; i--) { const e = enemies[i]; if (!e.dead) { if (e.train) trainFly(e, dt); else B.updateAI(e, dt); } if (e.dead) enemies.splice(i, 1); }
-    if (!train && !enemies.length && spawnT < 0 && !info.ground && kills + deaths > 0) spawnT = 12; // новая пара через 12 с
-    if (dmgVis && !P.dead) { const br = burnRate(P); if (br > 0) { P.hp -= br * dt; if (train) P.hp = Math.max(P.hp, 15); /* обучение: пожар не губит */ if (P.hp <= 0) { lost(tr('сгорел')); boom(P.pos, 1.6); } } dmgVis.update(dt, P, WIND); }
+    if (!NET) for (const e of enemies) if (!e.dead) botHL(e, dt);
+    if (!NET) for (let i = enemies.length - 1; i >= 0; i--) { const e = enemies[i]; if (!e.dead) { if (e.train) trainFly(e, dt); else B.updateAI(e, dt); } if (e.dead) enemies.splice(i, 1); }
+    if (!train && !NET && !enemies.length && spawnT < 0 && !info.ground && kills + deaths > 0) spawnT = 12; // новая пара через 12 с
+    if (dmgVis && !P.dead) { const br = burnRate(P); if (br > 0) { P.hp -= br * dt; if (train) P.hp = Math.max(P.hp, 15); /* обучение: пожар не губит */ if (P.hp <= 0) { lost(tr('сгорел'), 'fire'); boom(P.pos, 1.6); } } dmgVis.update(dt, P, WIND); }
     updateDebris(scene, dt, ground, WIND);
-    for (const e of enemies) if (!e.dead && e.hp < 65) FX.damageSmoke(e, dt, e.hp / 130, WIND); /* подбитый бот: клубы следа основной игры (сильнее подбит - темнее и гуще) */ // подбитый бот дымит: серым, сильно подбитый - чёрным
+    if (!NET) for (const e of enemies) if (!e.dead && e.hp < 65) FX.damageSmoke(e, dt, e.hp / 130, WIND); /* подбитый бот: клубы следа основной игры (сильнее подбит - темнее и гуще) */ // подбитый бот дымит: серым, сильно подбитый - чёрным
     if (!info.ground) started = true;
     if (started && !P.dead && !over) { P.fuel = Math.max(0, P.fuel - fuelBurn(P.thr, P.ab) * dt);
       const fw = P.fuel <= 0 ? 3 : P.fuel < 0.1 ? 2 : P.fuel < 0.25 ? 1 : 0; if (fw > fuelWarn) say(fw === 3 ? tr('Топливо кончилось - двигатели остановлены') : fw === 2 ? tr('Топливо на исходе!') : tr('Топливо: пора на аэродром'), 4); fuelWarn = fw; }
-    if (started && !over && !train) { timeLeft -= dt; if (timeLeft <= 0) end(tr('время вышло')); } /* обучение: время боя не идёт */
+    if (NET) timeLeft = Math.max(0, RULES.time - net.serverNow()); /* онлайн: время боя - сервера, конец - его end */
+    else if (started && !over && !train) { timeLeft -= dt; if (timeLeft <= 0) end(tr('время вышло')); } /* обучение: время боя не идёт */
     // граница карты: вне арены - предупреждение и 10 с, потом борт потерян
     const rOut = Math.max(Math.abs(P.pos.x - (world.cx || 0)), Math.abs(P.pos.z - (world.cz || 0))) > world.R; // игровая зона - квадрат ±R (128 км)
-    if (rOut && !P.dead && !over) { if (outT < 0) outT = RULES.outT; outT -= dt; if (outT <= 0) { outT = -1; lost(tr('вне зоны боя')); } } else outT = -1;
+    if (rOut && !P.dead && !over) { if (outT < 0) outT = RULES.outT; outT -= dt; if (outT <= 0) { outT = -1; lost(tr('вне зоны боя'), 'zone'); } } else outT = -1;
     // посадка на свой аэродром: остановился на площадке - через 30 с ремонт, топливо, ракеты, ловушки и перезарядка в воздухе снова есть
     const hx = home ? P.pos.x - home.x : 0, hz = home ? P.pos.z - home.z : 0, hs = Math.sin(home && home.a || 0), hc = Math.cos(home && home.a || 0); const onPad = home && info.ground && Math.abs(hx * hc - hz * hs) < home.w / 2 && Math.abs(hx * hs + hz * hc) < home.d / 2; /* площадка повёрнута (a) */
     if (onPad && P.speed < 1 && !P.dead && started) { if (repairT < 0) repairT = RULES.repairT; repairT -= dt;
-      if (repairT <= 0) { const dmged = P.hp < 99 || (P.dz && (P.dz.wingL < 1 || P.dz.wingR < 1 || P.dz.tail < 1)); if (dmged) { score += RULES.saved; say(tr('борт сохранён +{0}', [RULES.saved]), 3); } else say(tr('ремонт и перезарядка готовы'), 3);
+      if (repairT <= 0 && NET) { net.repair(); repairT = -1; } /* онлайн: «ремонт готов» - серверу, пополнение - из repaired */
+      else if (repairT <= 0) { const dmged = P.hp < 99 || (P.dz && (P.dz.wingL < 1 || P.dz.wingR < 1 || P.dz.tail < 1)); if (dmged) { score += RULES.saved; say(tr('борт сохранён +{0}', [RULES.saved]), 3); } else say(tr('ремонт и перезарядка готовы'), 3);
         if (dmgVis) { initDamage(P); dmgVis.sync(P); } P.hp = 100; P.fuel = 1; fuelWarn = 0; load = me.load.slice(); rearm = MODE.rearms; rearmT = -1; P.flares = P.chaff = Math.round(me.cm * 2 * MODE.cmK); showMounts(); repairT = -1; emit('repaired'); } } else repairT = -1;
     if (!P.dead) { B.updateRadar(P, dt); updateSeeker(dt); const sk = selKey(); S_.growl(sk && kindOf(sk) === 'ir' && !info.ground ? (seeker.locked ? 0.05 : seeker.target ? 0.03 : 0) : 0, seeker.locked ? 900 : seeker.target ? 560 : 420); /* тон ИК-ГСН (sound.js growl, как у оператора в обороне): цель в поле - ровный, захват - высокий */ }
-    if (rearmT > 0 && (rearmT -= dt) <= 0) { load = me.load.slice(); rearm -= 1; rearmT = -1; showMounts(); say(tr('перезарядка: подвески полные')); }
+    if (rearmT > 0 && (rearmT -= dt) <= 0 && !NET) { load = me.load.slice(); rearm -= 1; rearmT = -1; showMounts(); say(tr('перезарядка: подвески полные')); } /* онлайн: подвески - из rearm сервера */
     // ракеты: движок, модель, след, факел
     puffT += dt; const puff = puffT > (phone ? 0.05 : 0.03); if (puff) puffT = 0;
-    for (let i = B.missiles.length - 1; i >= 0; i--) {
-      const m = B.missiles[i]; if (!m.dead) B.updateMissile(m, dt);
+    if (NET) netMissiles(dt); const ML = NET ? NM : B.missiles; /* онлайн: ракеты - по снимкам и событиям сервера */
+    for (let i = ML.length - 1; i >= 0; i--) {
+      const m = ML[i]; if (!m.dead && !NET) B.updateMissile(m, dt);
       if (m.mesh) { m.mesh.position.copy(m.pos); m.mesh.quaternion.setFromUnitVectors(NEG_Z, m.dir); }
       if (!m.dead && m.motorOn) { V.copy(m.pos).addScaledVector(m.dir, -2.2); fire.add(V, 0.06, 2.2, 1.6); FX.wpnTrail(m.tw || (m.tw = { pos: m.pos, dir: m.dir, key: '', W: { kind: 'aam', vis: { r: mslR(m.M) } } }), V); } /* след - лента и клубы, как у ракет основной игры */
-      if (m.dead) { if (m.mesh) { scene.remove(m.mesh); m.mesh = null; } B.missiles.splice(i, 1); }
+      if (m.dead) { if (m.mesh) { scene.remove(m.mesh); m.mesh = null; } ML.splice(i, 1); }
     }
     B.updateCMs(dt); for (const c of B.cms) if (c.type === 'flare' && c.life > 0 && Math.random() < 0.5) fire.add(c.pos, 0.12, 4, 1.2);
     // модели ботов
-    const lt = sceneLight(AU); for (const e of enemies) { const sh = botMesh(e); if (sh) { sh.position.copy(e.pos); sh.rotation.set(e.pitch, e.yaw, e.roll); if (e.flames) e.flames.update(dt, e.thr ?? 1, e.ab, lt, { alt: e.pos.y }); if (e.rig && e.rig.count && dt > 0) { const dr = (e.roll - e.r0) / dt; e.r0 = e.roll; const v = Math.max(e.speed || 1, 1), vs = e.fm ? e.fm.vStall(e) : 60; e.rig.step(dt, { roll: Math.max(-1, Math.min(1, -dr / 2)), pitch: Math.max(-1, Math.min(1, (e.wp || 0) / 0.35)), yaw: 0, kmh: v * 3.6, aoaK: Math.max(0, Math.min(1, (e.n || 1) * (vs / v) * (vs / v))), gear: false, brake: false }); } } }
+    if (NET) R_.update(dt, net, camera, WIND); /* чужие самолёты: модель по расстоянию, факел, дым подбитых */
+    const lt = sceneLight(AU); if (!NET) for (const e of enemies) { const sh = botMesh(e); if (sh) { sh.position.copy(e.pos); sh.rotation.set(e.pitch, e.yaw, e.roll); if (e.flames) e.flames.update(dt, e.thr ?? 1, e.ab, lt, { alt: e.pos.y }); if (e.rig && e.rig.count && dt > 0) { const dr = (e.roll - e.r0) / dt; e.r0 = e.roll; const v = Math.max(e.speed || 1, 1), vs = e.fm ? e.fm.vStall(e) : 60; e.rig.step(dt, { roll: Math.max(-1, Math.min(1, -dr / 2)), pitch: Math.max(-1, Math.min(1, (e.wp || 0) / 0.35)), yaw: 0, kmh: v * 3.6, aoaK: Math.max(0, Math.min(1, (e.n || 1) * (vs / v) * (vs / v))), gear: false, brake: false }); } } }
     smoke.flush(); fire.flush(); FX.update(dt);
+    if (NET && !netDown && !over) net.tickState(dt, netSt(info)); /* своё состояние серверу, 20 раз в секунду */
     const txt = (hudT -= dt) <= 0; if (txt) { hudT = 0.1; hud(info); } drawMarks(txt); // строка и подписи - 10 раз в секунду (DOM на телефоне дорог), метки - каждый кадр
   }
   function hud(info) {
@@ -343,22 +360,22 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     zone = null; if (M_ && L && !L.dead && M_.kind !== 'ir') { const z = dlz(M_, P.pos.y, P.speed, closingOf(L, P.pos)), d = L.pos.distanceTo(P.pos); zone = d > z.rmax ? 'far' : d < z.rne ? 'sure' : 'in'; st += ' · ' + (zone === 'far' ? tr('ДАЛЕКО (≤ {0})', [KM(z.rmax)]) : zone === 'sure' ? tr('НАВЕРНЯКА') : tr('В ЗОНЕ')); } // зона: дальше rmax не долетит, ближе rne - не уйти и манёвром
     const db = P.dz ? dmgBrief(P) : '';
     // СПО: облучение, захват, пуск (ракеты, которые «слышит» станция: активная ГСН, подсвет, пуск при захвате)
-    let w = '', wLock = false; const mt = B.missiles.find((m) => !m.dead && m.target === P && (m.M.kind === 'arh' ? m.active : m.M.kind === 'sarh')); let hh = 0;
+    let w = '', wLock = false; const ML = NET ? NM : B.missiles, mt = ML.find((m) => !m.dead && m.target === P && m.M && (m.M.kind === 'arh' ? m.active : m.M.kind === 'sarh')); let hh = 0; /* онлайн: ракеты из снимков (NM) */
     if (mt) { V.copy(mt.pos).sub(P.pos); const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), ang = Math.atan2(fx * V.z - fz * V.x, fx * V.x + fz * V.z); // от носа, + - вправо
       const h = ((Math.round(ang / (Math.PI / 6)) % 12) + 12) % 12; hh = h || 12; w = tr('СПО: ПУСК! на {0} ч · {1}', [hh, KM(V.length())]); }
     else if (enemies.some((e) => !e.dead && e.stt && e.tgt === P)) { w = tr('СПО: ЗАХВАТ'); wLock = true; }
     else if (enemies.some((e) => !e.dead && B.aiSees(e, P))) w = tr('СПО: облучение');
-    const rl = enemies.filter((e) => !e.dead && (e.stt && e.tgt === P || B.aiSees(e, P))).map((e) => ({ u: { id: e.sid }, e, state: B.missiles.some((m) => !m.dead && m.owner === e && m.target === P) ? 'launch' : e.stt && e.tgt === P ? 'track' : 'search' }));
-    const mw = B.missiles.filter((m) => !m.dead && m.target === P && m.pos.distanceTo(P.pos) < 7000);
+    const rl = enemies.filter((e) => !e.dead && (e.stt && e.tgt === P || B.aiSees(e, P))).map((e) => ({ u: { id: e.sid }, e, state: ML.some((m) => !m.dead && m.owner === e && m.target === P) ? 'launch' : e.stt && e.tgt === P ? 'track' : 'search' }));
+    const mw = ML.filter((m) => !m.dead && m.target === P && m.pos.distanceTo(P.pos) < 7000);
     S_.rwrTick(0.1, rl, mw); // СПО: облучение, захват, пуск; датчик пуска - ракета ближе 7 км
     if (ui) { // игра: «Табло», СПО, сообщения и предупреждения - интерфейс в дизайне «Вылета» (avia-ui.js)
       const bearing = (p) => Math.atan2(-(p.x - P.pos.x), -(p.z - P.pos.z)) - P.yaw; // от носа, + - влево (как СПО основной игры)
-      ui.rwr(rl.map((r) => ({ b: bearing(r.e.pos), state: r.state, code: foe.code })), mw.map((m) => ({ b: bearing(m.pos) })));
+      ui.rwr(rl.map((r) => ({ b: bearing(r.e.pos), state: r.state, code: NET ? r.e.S.code : foe.code })), mw.map((m) => ({ b: bearing(m.pos) })));
       const grp = (kk) => { const ks = me.load.filter((x) => (kk === 'ir') === (kindOf(x) === 'ir')); if (!ks.length) return null; const cur = load.filter((x) => x && ks.includes(x)); const k0 = cur[0] || ks[0]; return { kind: kk, key: k0.replace(/^av_/, ''), name: MISSILES[k0].short, count: cur.length }; }; /* key - миниатюра thumbs/aam_<key>.webp */
       wlist = ['radar', 'ir'].map(grp).filter(Boolean); const sk = k ? (kindOf(k) === 'ir' ? 'ir' : 'radar') : sel; for (const g of wlist) g.sel = g.kind === sk;
       const mm = timeLeft;
-      ui.hud({ v: info.v, h: Math.max(0, info.agl), ab: info.ab, thrPct: info.thr * 100, time: mm, score, sorties, sortiesMax: RULES.sorties, kills, deaths, weapons: wlist, st, hit: hitT > 0, cm: P.flares, rearm, rearmT, ghost: ghostT, hull: P.hp, fuel: P.fuel, dmg: db, repair: repairT,
-        msg: msgT > 0 ? msg : '', warn: outT >= 0 ? tr('ВЕРНИТЕСЬ В ЗОНУ: {0} с', [Math.ceil(outT)]) : mt || wLock ? w : '', warnRed: true });
+      ui.hud({ v: info.v, h: Math.max(0, info.agl), ab: info.ab, thrPct: info.thr * 100, time: mm, score, sorties, sortiesMax: RULES.sorties, kills, deaths, weapons: wlist, st, hit: hitT > 0, cm: P.flares, rearm, rearmT, ghost: ghostT, hull: P.hp, fuel: P.fuel, dmg: db, repair: repairT, repairMax: RULES.repairT,
+        msg: cdT > 0 ? tr('Бой начнётся через {0} с', [Math.ceil(cdT)]) : msgT > 0 ? msg : '', warn: outT >= 0 ? tr('ВЕРНИТЕСЬ В ЗОНУ: {0} с', [Math.ceil(outT)]) : mt || wLock ? w : '', warnRed: true });
       return;
     }
     bar.textContent = `${M_ ? M_.short + ' ×' + n : '-'} · ${st}\n${db ? db + '\n' : ''}корпус ${Math.max(0, Math.round(P.hp))} % · ловушки ${P.flares} · сбито ${kills} · потеряно ${deaths}${rearm ? ` · перезарядка ×${rearm}` : ''}${ghostT > 0 ? ` · «призрак» ${Math.ceil(ghostT)} с` : ''}${msgT > 0 ? '\n' + msg : ''}`;
@@ -375,6 +392,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     for (const e of enemies) {
       if (e.dead || i >= marks.length) continue; V.copy(e.pos).project(camera); const d = marks[i++];
       if (V.z > 1 || Math.abs(V.x) > 1.1 || Math.abs(V.y) > 1.1) { d.style.display = 'none'; continue; }
+      if (d.ally) { d.ally = false; Object.assign(d.firstChild.style, { transform: '', left: '30px', color: '', textAlign: '' }); }
       const seen = P.radar.contacts.has(e), locked = L === e, ir = seeker.target === e;
       if (MODE.marks === 'seen' && !seen && !locked && !ir && e.pos.distanceTo(P.pos) > 4000) { d.style.display = 'none'; continue; } /* «Про»: метки только того, что видно */
       const sx = (V.x * 0.5 + 0.5) * innerWidth, sy = (-V.y * 0.5 + 0.5) * innerHeight;
@@ -383,10 +401,90 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
       if (txt) { d.style.borderColor = locked ? '#ff5040' : seen ? '#8cf0a8' : 'rgba(220,235,225,.55)'; d.style.borderRadius = ir && seeker.locked ? '50%' : '0';
         d.firstChild.style.transform = locked ? 'rotate(-45deg)' : ''; d.firstChild.textContent = `${e.S.name} · ${e.S.rank}${e.leader ? ' (' + tr('ведомый') + ')' : ''}\n${KM(e.pos.distanceTo(P.pos))} · ${tr('{0} км', [String(Math.round(e.pos.y / 100) / 10).replace('.', DEC)])}`; }
     }
+    if (NET) for (const a of R_.allies) { /* онлайн: союзники - синие метки с именем над самолётом */
+      if (a.dead || i >= marks.length) continue; V.copy(a.pos).project(camera); const d = marks[i++];
+      if (V.z > 1 || Math.abs(V.x) > 1.1 || Math.abs(V.y) > 1.1) { d.style.display = 'none'; continue; }
+      const sx = (V.x * 0.5 + 0.5) * innerWidth, sy = (-V.y * 0.5 + 0.5) * innerHeight; d.style.display = ''; d.style.transform = `translate(${sx}px, ${sy - 22}px)`;
+      if (txt) { d.style.borderColor = 'transparent'; d.style.borderRadius = '0'; d.firstChild.style.top = '-2px'; d.firstChild.style.transform = 'translateX(-50%)'; d.firstChild.style.left = '13px'; d.firstChild.style.color = '#93c5fd'; d.firstChild.style.textAlign = 'center';
+        d.firstChild.textContent = `${a.label}\n${a.S.name} · ${KM(a.pos.distanceTo(P.pos))}`; }
+      d.ally = true;
+    }
     for (; i < marks.length; i++) marks[i].style.display = 'none';
   }
+
+  // ═════════════ Онлайн (net): ракеты по снимкам, события сервера ═════════════
+  // NM - ракеты на картинке: { id (0 - свой пуск ещё без ответа сервера), key, M, pos, dir, speed, motorOn, active, owner, target, mesh, own, slot, t }
+  const NM = [], NS = { pos: new THREE.Vector3(), dir: new THREE.Vector3() }, Q0 = new THREE.Quaternion(), E0 = new THREE.Euler();
+  const pOf = (id) => (id === myId() ? P : R_ ? R_.get(id) : null);
+  const netSt = (info) => ({ pos: P.pos, yaw: Math.atan2(Math.sin(P.yaw), Math.cos(P.yaw)), pitch: P.pitch, roll: Math.atan2(Math.sin(P.roll), Math.cos(P.roll)), speed: P.speed, thr: P.thr, ab: P.ab, gear: info.gear, ground: info.ground, brake: info.brake, fuel: Math.max(0, Math.min(1, P.fuel)), hp: Math.max(0, Math.min(100, P.hp)) });
+  function netMsl(o) { const m = Object.assign({ id: 0, key: '', M: null, pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, -1), speed: 0, motorOn: true, active: false, owner: null, target: null, mesh: null, own: false, slot: -1, t: 0, seenT: 0 }, o);
+    if (m.key && MISSILES[m.key]) { m.M = MISSILES[m.key]; aamModel(m.M.model).then((t) => { if (!t || m.dead) return; m.mesh = t.clone(); scene.add(m.mesh); }); } NM.push(m); return m; }
+  // свой пуск: ракета сразу с пилона по носу (как в одиночном бою), сервер ответит ml (дальше - по снимкам) или deny (убрать, ракету - обратно на подвеску)
+  function netLaunch(k, i, t) {
+    const m = netMsl({ key: k, own: true, slot: i, owner: P, target: t, speed: P.speed + 40 }); S_.airLaunch(30);
+    fwdOf(P, m.dir); const mt = mounts && mounts[i]; if (mt && mt.mesh) { mt.mesh.updateMatrixWorld(true); mt.mesh.getWorldPosition(m.pos); } else m.pos.copy(P.pos).addScaledVector(m.dir, 2).add(V2.set(0, -1.2, 0));
+  }
+  function netMissiles(dt) {
+    for (const [id, r] of net.missiles()) if (!NM.some((m) => m.id === id)) netMsl({ id, target: pOf(r[9]) }); // вошли в бой посреди - ракеты без события пуска (модели нет, только след)
+    for (const m of NM) {
+      if (m.dead) continue; m.t += dt;
+      if (m.id && net.missile(m.id, NS)) { // по снимкам: свою только что пущенную - плавно (без скачка от своего пилона к точке сервера)
+        if (m.own && m.t < 1.5) m.pos.lerp(NS.pos, 1 - Math.exp(-dt * 5)); else m.pos.copy(NS.pos);
+        m.dir.copy(NS.dir); m.speed = NS.speed; m.motorOn = !!(NS.fl & 1); m.active = !!(NS.fl & 2); m.target = pOf(NS.target); m.seenT = m.t;
+      } else { m.speed += (m.motorOn ? 160 : -10) * dt; m.pos.addScaledVector(m.dir, m.speed * dt); if (m.t - m.seenT > (m.id ? 0.8 : 2.5)) m.dead = true; } /* ответа нет - досчёт по прямой; нет долго - убрать */
+    }
+  }
+  if (NET) {
+    const PV = new THREE.Vector3();
+    net.on('room', (m) => { R_.setRoom(m); const p = myP(); if (p) { kills = p.k; deaths = p.d; sorties = p.sorties; } }); /* сбития, потери и вылеты - сервера */
+    net.on('gone', (m) => R_.drop(m.id));
+    net.on('score', (m) => { score = m.score; if (m.why === 'hit') say(tr('попадание +{0}', [m.pts]), 1.5); });
+    net.on('hurt', (m) => { // попадание по мне: зоны повреждений - здесь (sim/damage.js), корпус - сервера
+      if (netDown || P.dead) return; const ev = hitZones(P, m.amount, m.p ? PV.fromArray(m.p) : null); if (dmgVis) dmgVis.sync(P); P.hp = Math.min(P.hp - m.amount, m.hp); hitT = 0.6; S_.hit(); if (ev.includes('fire')) S_.alarm();
+      emit('hurt', null); if (m.hp <= 0) { netDown = true; plane.crash(tr('сбит')); boom(P.pos, 2.2); } else say(tr('попадание: −{0}{1}', [Math.round(m.amount), ev.length ? ' · ' + ev.map((k) => EVN[k] || k).join(', ') : '']));
+    });
+    net.on('kill', (m) => {
+      const c = pOf(m.victim), who = (R_.get(m.victim) || {}).label || '';
+      if (m.victim === myId()) { if (!netDown) { netDown = true; plane.crash(tr('сбит')); boom(P.pos, 2.2); } sorties = m.sorties; say(m.out ? tr('вылеты кончились') : tr('{0} · новый вылет через {1} с', [m.killer ? tr('сбит') : tr('потерян'), m.respawn]), 5); return; }
+      if (c) { boom(c.pos, 2.5); S_.planeKill(dist(c.pos)); }
+      if (m.killer === myId()) { emit('kill', c, null); say(tr('{0} сбит', [who || tr('противник')]), 3); }
+    });
+    net.on('spawn', (m) => { // новый вылет со своего места на полосе
+      if (m.id !== myId()) return; netDown = false; sorties = m.sorties; if (m.load) me.load = m.load.slice();
+      plane.setStart({ x: m.s[0], z: m.s[2], hdg: -m.s[3] * 180 / Math.PI }); plane.reset(); repairT = -1; say(tr('Новый вылет'), 2.5);
+    });
+    net.on('repaired', (m) => { if (dmgVis) { initDamage(P); dmgVis.sync(P); } P.hp = m.hp; P.fuel = m.fuel; fuelWarn = 0; load = m.load.slice(); rearm = m.rearm; rearmT = -1; P.flares = m.flares; P.chaff = m.chaff; showMounts();
+      say(m.saved ? tr('борт сохранён +{0}', [RULES.saved]) : tr('ремонт и перезарядка готовы'), 3); emit('repaired'); });
+    net.on('rearm', (m) => { load = m.load.slice(); rearm = m.left; rearmT = -1; showMounts(); say(tr('перезарядка: подвески полные')); });
+    net.on('deny', (m) => {
+      if (m.what === 'launch') { const k = NM.findIndex((x) => x.own && !x.id && x.slot === m.slot); if (k >= 0) { const x = NM[k]; x.dead = true; if (!load[m.slot]) load[m.slot] = x.key; showMounts(); } } /* отказ - ракета обратно на подвеску */
+      if (m.msg) { S_.deny(); say(trIf(m.msg), 2.5); }
+    });
+    net.on('lockx', (m) => { P.radar.lock = null; say(m.why === 'ghost' ? tr('«призрак» - захват нельзя') : tr('срыв захвата')); });
+    net.on('ml', (m) => {
+      if (m.owner === myId()) { const x = NM.find((q) => q.own && !q.id && q.slot === m.slot); if (x) { x.id = m.id; return; } }
+      if (NM.some((q) => q.id === m.id)) return;
+      const o = pOf(m.owner), x = netMsl({ id: m.id, key: m.key, owner: o, target: pOf(m.target), speed: o ? o.speed + 40 : 300 }); x.pos.fromArray(m.p); if (o) fwdOf(o, x.dir);
+      S_.airLaunch(dist(x.pos));
+    });
+    net.on('mx', (m) => { const x = NM.find((q) => q.id === m.id); if (x) x.dead = true; PV.fromArray(m.p); boom(PV, m.hit ? 1 : 0.6); S_.explosion(dist(PV), m.hit ? 0.8 : 0.5, 'air'); });
+    net.on('cm', (m) => { const o = R_.get(m.id); if (o && !o.dead) B.dropCM(o, m.type); }); // чужие ловушки - картинка
+    net.on('you', (m) => { // самолётом правил ИИ сервера (связь пропадала) - поставить его, где он сейчас, и вести снова
+      if (m.dead) { netDown = true; sorties = m.sorties; return; }
+      plane.place(m.s); P.hp = m.hp; P.fuel = m.fuel; if (m.load) load = m.load.slice(); P.flares = m.flares; P.chaff = m.chaff; showMounts(); netDown = false; net.back(m.n);
+    });
+    net.on('end', (m) => { // итог боя - сервера: победа стороны, счёт, таблица игроков
+      const mine = m.players.find((q) => q.id === myId()) || {}, tm = mine.team ?? myTeam, res = m.win < 0 ? tr('Ничья') : m.win === tm ? tr('Победа') : tr('Поражение');
+      if (mine.k !== undefined) { kills = mine.k; deaths = mine.d; score = mine.score; }
+      const sc = (m.score || [0, 0]), why = m.why === 'wipe' ? tr('у стороны кончились вылеты') : tr('время вышло');
+      end(`${res} · ${tr('Восток')} ${sc[0]} : ${sc[1]} ${tr('Запад')} · ${why}`);
+      const nt = document.getElementById('endNote'); if (nt) { const row = (q) => `<span>${q.id === myId() ? '<b>' : ''}${q.name.replace(/[<>&]/g, '')}${q.id === myId() ? '</b>' : ''} <span class="dim">${(AVIA_AC[q.plane] || {}).name || ''}</span></span><b>${q.k} / ${q.d} · ${q.score}</b>`;
+        nt.innerHTML = [0, 1].map((t) => `<div class="pgSum">${t ? tr('Запад') : tr('Восток')}</div><div class="pgLines">${m.players.filter((q) => q.team === t).sort((a, b) => b.score - a.score).map(row).join('')}</div>`).join(''); }
+    });
+    net.on('close', () => { if (!over) end(tr('Связь с сервером потеряна')); });
+  }
   // голоса для объёмного звука (sound.js spatial): самолёты ботов и ракеты с работающим двигателем
-  function voices(out) { for (const e of enemies) if (!e.dead) { e.sfwd = fwdOf(e, e.sfwd || new THREE.Vector3()); out.push({ o: e, kind: 'jet', pos: e.pos, vel: e.vel, fwd: e.sfwd, ab: e.ab, gain: 1.1 }); }
-    for (const m of B.missiles) if (!m.dead && m.motorOn) { m.svel = (m.svel || new THREE.Vector3()).copy(m.dir).multiplyScalar(m.speed); out.push({ o: m, kind: 'msl', pos: m.pos, vel: m.svel, fwd: null, ab: false, gain: 1 }); } return out; }
-  return { restart, on(n, f) { (EV[n] = EV[n] || []).push(f); }, trainBot, trainShoot, trainLock, trainFlares, trainFoes, trainHurt, get zone() { return zone; }, clearTrain, ammo, refill, weaponName, selected, say, seeker, get repairT() { return repairT; }, finish: (why) => end(why), get score() { return score; }, get over() { return over; }, voices, update, setActive(v) { active = v; }, get enemies() { return enemies; }, battle: B, fire: fire1, lock, selectWeapon, cmHold, smoke, fx: fire };
+  function voices(out) { for (const e of NET ? [...enemies, ...R_.allies] : enemies) if (!e.dead) { e.sfwd = fwdOf(e, e.sfwd || new THREE.Vector3()); out.push({ o: e, kind: 'jet', pos: e.pos, vel: e.vel, fwd: e.sfwd, ab: e.ab, gain: 1.1 }); }
+    for (const m of NET ? NM : B.missiles) if (!m.dead && m.motorOn && m.dir) { m.svel = (m.svel || new THREE.Vector3()).copy(m.dir).multiplyScalar(m.speed); out.push({ o: m, kind: 'msl', pos: m.pos, vel: m.svel, fwd: null, ab: false, gain: 1 }); } return out; }
+  return { get allies() { return NET ? R_.allies : []; }, get hold() { return NET && cdT > 0; }, get net() { return net; }, get remotes() { return R_; }, get missiles() { return NET ? NM : B.missiles; }, restart, on(n, f) { (EV[n] = EV[n] || []).push(f); }, trainBot, trainShoot, trainLock, trainFlares, trainFoes, trainHurt, get zone() { return zone; }, clearTrain, ammo, refill, weaponName, selected, say, seeker, get repairT() { return repairT; }, finish: (why) => { if (NET) net.leave(); end(why); }, get score() { return score; }, get over() { return over; }, voices, update, setActive(v) { active = v; }, get enemies() { return enemies; }, battle: B, fire: fire1, lock, selectWeapon, cmHold, smoke, fx: fire };
 }

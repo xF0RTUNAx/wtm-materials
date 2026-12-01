@@ -5,6 +5,6 @@
 import data from './en-data.js?v=20261130a';
 import guide from './en-guide.js?v=20261130a';
 import training from './en-training.js?v=20261130a';
-import ui from './en-ui.js?v=20261201k1';
+import ui from './en-ui.js?v=20261201r1';
 import battle from './en-battle.js?v=20261130a';
 export default { ...training, ...data, ...guide, ...ui, ...battle }; // одинаковый ключ - побеждает интерфейс и бой (этап 1)

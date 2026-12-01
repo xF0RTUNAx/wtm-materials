@@ -58,7 +58,7 @@ export function createPlane(name, scene, AU, start0, ground) {
     // свет модели - как у земли: солнце (цвет на высоте самолёта приближённо - у земли) и небо
     sun.position.copy(craft.pos).addScaledVector(AU.uSun.value, 1000); sun.target.position.copy(craft.pos);
     const sl = AU.uSunL.value, am = AU.uAmb.value; const ds = deckSun(AU, craft.pos.y) * (1 - cloudShadowJS(AU, craft.pos.x, craft.pos.y, craft.pos.z)); /* под слоем грозы и в тени облака - темнее */ sun.color.setRGB(sl.x * ds, sl.y * ds, sl.z * ds); sun.intensity = 1; hemi.color.setRGB(am.x, am.y, am.z); hemi.groundColor.setRGB(am.x * 0.35, am.y * 0.33, am.z * 0.28); hemi.intensity = 1.2;
-    if (crashT > 0) { crashT -= dt; if (crashT <= 0) reset(); return; }
+    if (crashT > 0) { if (!api.hold) { crashT -= dt; if (crashT <= 0) reset(); } return; } /* hold - онлайн: обломки лежат до нового вылета от сервера (spawn → reset) */
     if (typeof ctl.thr === 'number') craft.thr = clamp(ctl.thr, 0, 1); /* абсолютный РУД (интерфейс игры, avia-ui.js: ступени и ползунок) */ else craft.thr = clamp(craft.thr + ((ctl.thrUp ? 1 : 0) - (ctl.thrDn ? 1 : 0)) * 0.6 * dt, 0, 1);
     if (ctl.ab !== undefined) ab = ctl.ab; craft.ab = ab && craft.thr > 0.95 && !meta.dry; /* A-10A, Су-25, Super Étendard - без форсажа */ brake = !!ctl.brake;
     if (craft.fuel !== undefined && craft.fuel <= 0) { craft.thr = 0; craft.ab = false; } /* топливо кончилось (combat.js) - двигатели не тянут */
@@ -117,6 +117,9 @@ export function createPlane(name, scene, AU, start0, ground) {
     vs: vStall() * KMH, n: craft.n, msg, crash: crashT > 0, ready: !!model });
   // проверка посадки: в воздухе над полосой на высоте agl, скорость (км/ч), тангаж (рад), шасси выпущено
   function testAir(agl, kmh, pitch) { reset(); onGround = false; craft.pos.y += agl; craft.speed = kmh / KMH; craft.pitch = pitch; craft.q = null; craft.thr = 0.3; }
-  api = { craft, ship, step, camera, info, reset, testAir, crash, setStart(s) { start = s; }, get ready() { return !!model; } };
+  // онлайн: самолётом правил ИИ сервера (обрыв связи, свёрнутая вкладка) - поставить его, где он сейчас (сообщение you: s - [x, y, z, yaw, pitch, roll, скорость, газ, флаги]; флаги: 2 шасси, 4 на земле)
+  function place(s) { craft.pos.set(s[0], s[1], s[2]); craft.yaw = s[3]; craft.pitch = s[4]; craft.roll = s[5]; craft.speed = s[6]; craft.thr = s[7]; craft.q = null; craft.wp = craft.wr = craft.wz = 0; crashT = 0; msg = '';
+    onGround = !!(s[8] & 4); gearDown = !!(s[8] & 2) || onGround; gr.set(gearDown, true); fwdOf(craft, craft.vel).multiplyScalar(craft.speed); if (onGround) craft.pos.y = ground(s[0], s[2]) + gearY; }
+  api = { craft, ship, step, camera, info, reset, testAir, crash, place, hold: false, setStart(s) { start = s; }, get ready() { return !!model; } };
   return api;
 }
