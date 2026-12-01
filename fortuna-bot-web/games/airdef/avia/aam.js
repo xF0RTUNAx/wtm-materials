@@ -19,6 +19,8 @@ export const AAM = {
   // F-4 (АР 3): AIM-7F и AIM-9L снаружи те же, что AIM-7M / AIM-9M (свои модели), отличаются начинкой: у 7F хуже помехозащищённость, у 9L - ГСН слабее против ловушек
   av_aim7f: from('aim7m', { name: 'AIM-7F Sparrow', short: 'AIM-7F', burn: 5, kd: 1.0, eccm: 0.45, model: 'aim7m' }),
   av_aim9l: from('aim9l', { name: 'AIM-9L Sidewinder', short: 'AIM-9L', acc: 165, burn: 2.8, ir: { range: 8000, fov: 12, slaved: 27, aspect: 180, irccm: 0.45, loal: false, sun: false }, model: 'aim9m' }),
+  // AIM-9P (свой сборщик, 2026-12-01; F-5E, F-111F - АР 1-2): между 9B и 9L - дальше и манёвреннее 9B, ГСН с захватом сбоку-сзади (не всеракурсная, как 9L), солнце мешает
+  av_aim9p: from('aim9l', { name: 'AIM-9P Sidewinder', short: 'AIM-9P', acc: 160, burn: 2.6, kd: 2.0, g: 22, life: 22, ir: { range: 6000, fov: 8, slaved: 12, aspect: 90, irccm: 0.25, loal: false, sun: true }, model: 'aim9p' }),
   av_aim7m: from('aim7m', { name: 'AIM-7M Sparrow', short: 'AIM-7M', burn: 5.5, kd: 0.98, model: 'aim7m' }),
   av_r77: from('r77', { name: trIf('Р-77-1'), short: trIf('Р-77-1'), burn: 7, kd: 0.95, model: 'r77' }),
   av_aim120b: from('aim120c', { name: 'AIM-120B AMRAAM', short: 'AIM-120B', burn: 7, kd: 0.9, g: 34, model: 'aim120b' }),
