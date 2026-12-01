@@ -1387,4 +1387,6 @@ export default {
   "Ясно": "Klar",
   "Взлёт с аэродрома, бой ракетами против пар ботов, 15 минут, 3 вылета. Посадка на свой аэродром - ремонт и перезарядка. Карта - реальный Прованс 190 × 190 км.": "Start vom Flugplatz, Raketengefecht gegen Bot-Paare, 15 Minuten, 3 Einsätze. Landung auf dem eigenen Flugplatz: Reparatur und Nachladen. Karte: die echte Provence, 190 × 190 km.",
   "Графика - по пресету из Настроек.": "Grafik: gemäß der in den Einstellungen gewählten Voreinstellung.",
+  "Базовая": "Standard",
+  "Современная": "Modern",
 };

@@ -10,7 +10,7 @@ import { createForest } from './forest.js?v=20261201x1';
 import { createAirbase } from './airbase.js?v=20261201w1';
 import { createPlane } from './plane.js?v=20261201h1';
 import { createWeather } from './weather.js?v=20261201x1';
-import { createCombat } from './combat.js?v=20261201h1';
+import { createCombat } from './combat.js?v=20261201m1';
 import { createAviaUI } from './avia-ui.js?v=20261201f1';
 import { tr, trDom } from '../i18n.js?v=20261130a';
 import { assetsBase } from '../offline.js?v=20261130a';
@@ -176,7 +176,7 @@ function startPlane() {
     const ground = (x, z) => (inPad(x, z) ? Math.max(H(x, z), padH(x, z) + 0.15) : Math.max(H(x, z), 0));
     plane = createPlane(planeName, scene, terr.uniforms, { x: site.x - 1460 * ca - 600 * sa, z: site.z + 1460 * sa - 600 * ca, hdg: 90 - (site.a || 0) * 180 / Math.PI }, ground);
     // бой против ботов (combat.js): ?bots=0 - без боя, ?bots=N - сколько ботов
-    if (num('bots', 2) > 0) combat = createCombat({ scene, camera, AU: terr.uniforms, plane, name: planeName, ground, world: { R: W.play || 64000, CEIL: 18000 }, phone: TOUCH, bots: num('bots', 2), snd, home: site, onExit: GAME ? leaveToMenu : null, ui });
+    if (num('bots', 2) > 0) combat = createCombat({ scene, camera, AU: terr.uniforms, plane, name: planeName, ground, world: { R: W.play || 64000, CEIL: 18000 }, phone: TOUCH, bots: num('bots', 2), snd, home: site, onExit: GAME ? leaveToMenu : null, ui, loadKind: Q.get('load') === 'modern' ? 'modern' : 'base' });
     if (ui) { const pr = plane.onReset; plane.onReset = () => { if (pr) pr(); ui.reset(); }; } /* новый вылет - газ на ноль, шасси и взлётный набор кнопок */
   }
   if (combat) combat.setActive(true);

@@ -995,4 +995,8 @@ export default {
   "Закрылки выпущены": "Klappen ausgefahren",
   "Закрылки убраны": "Klappen eingefahren",
   "<b>Z</b> - закрылки": "<b>Z</b> - Landeklappen",
+  "Р-74М": "R-74M",
+  "К-74М2": "K-74M2",
+  "Р-37М": "R-37M",
+  "Р-33С": "R-33S",
 };

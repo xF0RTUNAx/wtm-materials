@@ -21,14 +21,24 @@ export const AAM = {
   av_aim120c: from('aim120c', { name: 'AIM-120C AMRAAM', short: 'AIM-120C', burn: 7.5, kd: 0.88, model: 'aim120c' }),
   av_mica_em: from('mica_em', { name: trIf('MICA ЭМ'), short: trIf('MICA ЭМ'), model: 'mica_em' }),
   av_mica_ir: from('mica_ir', { name: trIf('MICA ИК'), short: trIf('MICA ИК'), model: 'mica_ir' }),
+  // новые (2026-12-01, свои модели сборщиков): Р-74М - Р-73 с новой ГСН (угол целеуказания 60°, дальность ~40 км против 30, лучше
+  // помехозащищённость); К-74М2 - она же для отсеков Су-57 (подрезанные рули, захват после пуска); AIM-9X - матричная ГСН, вектор тяги;
+  // AIM-120D - двухимпульсный двигатель длиннее работает (дальность ~+50 % к C), модель - та же, что у C (снаружи не отличается)
+  av_r74m: from('r73', { name: trIf('Р-74М'), short: trIf('Р-74М'), burn: 4.2, kd: 1.4, ir: { range: 11500, fov: 60, slaved: 60, aspect: 180, irccm: 0.75, loal: false, sun: false }, model: 'r74m' }),
+  av_k74m2: from('r73', { name: trIf('К-74М2'), short: trIf('К-74М2'), burn: 4.4, kd: 1.3, g: 45, ir: { range: 12000, fov: 75, slaved: 75, aspect: 180, irccm: 0.8, loal: true, sun: false }, model: 'k74m2' }),
+  av_aim9x: from('aim9x', { name: 'AIM-9X Sidewinder', short: 'AIM-9X', model: 'aim9x' }),
+  av_aim120d: from('aim120c', { name: 'AIM-120D AMRAAM', short: 'AIM-120D', burn: 9.5, kd: 0.84, eccm: 0.82, model: 'aim120c' }),
+  // большой дальности - носитель МиГ-31 (в «Авиа бое» его пока нет): в каталоге, для будущих самолётов
+  av_r37m: from('r33', { name: trIf('Р-37М'), short: trIf('Р-37М'), kind: 'arh', burn: 12, kd: 0.7, g: 25, life: 90, pitbull: 12000, eccm: 0.75, model: 'r37m' }),
+  av_r33: from('r33', { name: trIf('Р-33С'), short: trIf('Р-33С'), model: 'r33' }),
 };
 Object.assign(MISSILES, AAM);
 
-// самолёты боя: подвеска (AVIA_DESIGN.md, раздел 4), РЛС (дальность обнаружения цели с ЭПР 5 м², обзор по азимуту и углу места, м и рад) - в том же
+// самолёты боя: подвеска (AVIA_DESIGN.md, раздел 4; load - базовая, loadM - современная: Р-74М / AIM-9X / AIM-120D, выбор в меню), РЛС (дальность обнаружения цели с ЭПР 5 м², обзор по азимуту и углу места, м и рад) - в том же
 // масштабе, что и ракеты; ЭПР (м²) и ИК-заметность (1 - средний истребитель); ловушки (пар: ИК + диполи)
 export const AVIA_AC = {
-  mig29: { name: trIf('МиГ-29'), code: '29', side: 'east', load: ['av_r27r', 'av_r27r', 'av_r73', 'av_r73', 'av_r73', 'av_r73'], radar: { range: 42000, az: 67 * D2R, el: 60 * D2R, burn: 18000 }, rcs: 5, ir: 1.1, cm: 30 },
-  f16: { name: 'F-16D', code: '16', side: 'west', load: ['av_aim7m', 'av_aim7m', 'av_aim9m', 'av_aim9m', 'av_aim9m', 'av_aim9m'], radar: { range: 46000, az: 60 * D2R, el: 60 * D2R, burn: 18000 }, rcs: 1.2, ir: 0.9, cm: 30 },
-  e_su27: { name: trIf('Су-27СМ'), code: '27', side: 'east', load: ['av_r27er', 'av_r27er', 'av_r77', 'av_r77', 'av_r73', 'av_r73', 'av_r73', 'av_r73'], radar: { range: 54000, az: 60 * D2R, el: 55 * D2R, burn: 20000 }, rcs: 12, ir: 1.3, cm: 48 },
-  e_f15e: { name: 'F-15E', code: '15', side: 'west', load: ['av_aim120c', 'av_aim120c', 'av_aim120c', 'av_aim120c', 'av_aim9m', 'av_aim9m', 'av_aim9m', 'av_aim9m'], radar: { range: 56000, az: 60 * D2R, el: 60 * D2R, burn: 20000 }, rcs: 10, ir: 1.3, cm: 48 },
+  mig29: { name: trIf('МиГ-29'), code: '29', side: 'east', load: ['av_r27r', 'av_r27r', 'av_r73', 'av_r73', 'av_r73', 'av_r73'], loadM: ['av_r77', 'av_r77', 'av_r74m', 'av_r74m', 'av_r74m', 'av_r74m'], radar: { range: 42000, az: 67 * D2R, el: 60 * D2R, burn: 18000 }, rcs: 5, ir: 1.1, cm: 30 },
+  f16: { name: 'F-16D', code: '16', side: 'west', load: ['av_aim7m', 'av_aim7m', 'av_aim9m', 'av_aim9m', 'av_aim9m', 'av_aim9m'], loadM: ['av_aim120c', 'av_aim120c', 'av_aim9x', 'av_aim9x', 'av_aim9x', 'av_aim9x'], radar: { range: 46000, az: 60 * D2R, el: 60 * D2R, burn: 18000 }, rcs: 1.2, ir: 0.9, cm: 30 },
+  e_su27: { name: trIf('Су-27СМ'), code: '27', side: 'east', load: ['av_r27er', 'av_r27er', 'av_r77', 'av_r77', 'av_r73', 'av_r73', 'av_r73', 'av_r73'], loadM: ['av_r27er', 'av_r27er', 'av_r77', 'av_r77', 'av_r74m', 'av_r74m', 'av_r74m', 'av_r74m'], radar: { range: 54000, az: 60 * D2R, el: 55 * D2R, burn: 20000 }, rcs: 12, ir: 1.3, cm: 48 },
+  e_f15e: { name: 'F-15E', code: '15', side: 'west', load: ['av_aim120c', 'av_aim120c', 'av_aim120c', 'av_aim120c', 'av_aim9m', 'av_aim9m', 'av_aim9m', 'av_aim9m'], loadM: ['av_aim120d', 'av_aim120d', 'av_aim120d', 'av_aim120d', 'av_aim9x', 'av_aim9x', 'av_aim9x', 'av_aim9x'], radar: { range: 56000, az: 60 * D2R, el: 60 * D2R, burn: 20000 }, rcs: 10, ir: 1.3, cm: 48 },
 };

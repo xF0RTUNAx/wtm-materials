@@ -4,7 +4,7 @@
 // игрока), правила AVIA_DESIGN.md: без пушек, «призрак» 15 с после отрыва (нельзя захватывать и пускать, по нему - тоже), одна перезарядка в воздухе
 // через 10 с после последней ракеты. Картинка: дымные следы, факел двигателя, вспышки ловушек, взрывы; прицельные метки, СПО, строка оружия.
 /* global THREE */
-import { AVIA_AC } from './aam.js?v=20261201t1';
+import { AVIA_AC } from './aam.js?v=20261201m1';
 import { tr, LANG } from '../i18n.js?v=20261130a';
 import { MISSILES } from '../../drone/missiles.js?v=20260930m';
 import { createBattle, AC } from '../../drone/sim/battle.js?v=20261201b1';
@@ -73,10 +73,11 @@ void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1
 
 // plane - createPlane (plane.js), name - модель самолёта игрока; ground(x, z) - высота земли; world - арена { R, CEIL, cx, cz }
 // ui - createAviaUI (avia-ui.js): интерфейс игры в дизайне «Вылета» основной игры («Табло», СПО, сообщения, кнопки, итоги); без него (стенд) - прежние плашки и кнопки
-export function createCombat({ scene, camera, AU, plane, name, ground, world, home = null, phone = false, bots = 2, snd = null, onExit = null, ui = null }) {
+export function createCombat({ scene, camera, AU, plane, name, ground, world, home = null, phone = false, bots = 2, snd = null, onExit = null, ui = null, loadKind = 'base' }) {
   const S_ = snd || new Proxy({}, { get: () => () => false }); // звук (airdef/sound.js) - необязателен
   let sid = 0; const dist = (p) => p.distanceTo(camera.position);
-  const me = AVIA_AC[name] || AVIA_AC.mig29, foeName = me.side === 'east' ? 'f16' : 'mig29', foe = AVIA_AC[foeName];
+  const LM = (ac) => (loadKind === 'modern' && ac.loadM ? { ...ac, load: ac.loadM } : ac); // подвеска из меню: базовая / современная - у игрока и у ботов одинаковая эпоха
+  const me = LM(AVIA_AC[name] || AVIA_AC.mig29), foeName = me.side === 'east' ? 'f16' : 'mig29', foe = LM(AVIA_AC[foeName]);
   wantModel(foeName); for (const k of new Set([...me.load, ...foe.load])) aamModel(MISSILES[k].model);
   setGround(ground);
   const MODE = { aiSkill: 0.85, dmgTaken: 0.8, gunHome: 0 }, enemies = [], meshes = new Map();

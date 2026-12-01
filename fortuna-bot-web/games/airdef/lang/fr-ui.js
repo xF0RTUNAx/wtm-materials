@@ -1387,4 +1387,6 @@ export default {
   "Ясно": "Dégagé",
   "Взлёт с аэродрома, бой ракетами против пар ботов, 15 минут, 3 вылета. Посадка на свой аэродром - ремонт и перезарядка. Карта - реальный Прованс 190 × 190 км.": "Décollage d'un aérodrome, combat au missile contre des paires de bots : 15 minutes, 3 sorties. Se poser sur votre aérodrome = réparation et rechargement. Carte : la vraie Provence, 190 × 190 km.",
   "Графика - по пресету из Настроек.": "Les graphismes suivent le préréglage choisi dans les Paramètres.",
+  "Базовая": "Standard",
+  "Современная": "Moderne",
 };
