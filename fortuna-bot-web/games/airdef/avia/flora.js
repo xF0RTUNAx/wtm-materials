@@ -12,7 +12,7 @@ import { ATMO_GLSL } from './atmo.js?v=20261201r3';
 import { CLOUD_GLSL } from './clouds.js?v=20261201o3';
 import { ktxLoadUrl } from '../ktx.js?v=20261130a';
 import { assetsBase } from '../offline.js?v=20261130a';
-import { okey } from './houses.js?v=20261201k2';
+import { okey } from './houses.js?v=20261201u1';
 
 const h2 = (x, z, s) => { let h = (Math.round(x * 1.7) * 374761393 + Math.round(z * 1.7) * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const vnoise = (x, z, s) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = h2(i, j, s), b = h2(i + 1, j, s), c = h2(i, j + 1, s), d = h2(i + 1, j + 1, s), su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v); return (a * (1 - su) + b * su) * (1 - sv) + (c * (1 - su) + d * su) * sv; };
@@ -76,7 +76,7 @@ export async function createFlora({ AU, W, cU8, H, sites, phone = false, k = 1, 
     m = new THREE.ShaderMaterial({ uniforms: U, side: THREE.FrontSide, vertexShader: `
 uniform sampler2D tSat; uniform float uHalf, uSat, uLeaf; uniform vec4 uWind; uniform vec3 uCam;
 attribute vec4 aNrm, aCol; attribute vec4 aI;
-varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vK, vW; varying float vAO, vDist;
+varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vK, vW; varying float vAO, vDist, vDirt;
 ${ATMO_GLSL}
 ${CLOUD_GLSL}
 void main() {
@@ -88,8 +88,8 @@ void main() {
   float bend = uWind.z * (0.025 + 0.06 * gst) * Hm * flex;
   wp.xz += wd * bend + vec2(cos(g), sin(g)) * (0.006 + 0.01 * uWind.z) * Hm * flex * sin(uWind.w * 1.9 + g + ph);
   wp.y -= bend * 0.2 * flex;
-  wp += aCol.b * (0.015 + 0.06 * uWind.z) * sin(uWind.w * vec3(6.1, 7.3, 5.2) + g * 3.0 + position.yzx * 2.1);
-  vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * aNrm.xyz); vUv = uv; vAO = aCol.a; vW = wp;
+  wp += uLeaf * aCol.b * (0.015 + 0.06 * uWind.z) * sin(uWind.w * vec3(6.1, 7.3, 5.2) + g * 3.0 + position.yzx * 2.1); // дрожь - только у листвы (у коры B - маска грязи у основания)
+  vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * aNrm.xyz); vUv = uv; vAO = aCol.a; vW = wp; vDirt = (1.0 - uLeaf) * aCol.b;
   vec2 sq = (base.xz + uHalf) / (2.0 * uHalf); sq = 1.0 - abs(mod(sq, 2.0) - 1.0); vec3 sc = pow(textureLod(tSat, sq, 1.0).rgb, vec3(2.2));
   vK = mix(vec3(1.0), clamp(pow(sc / vec3(0.08, 0.105, 0.05), vec3(0.6)), vec3(0.55), vec3(1.35)), uSat * uLeaf * 0.45) * (0.9 + 0.2 * aI.x); // листва - в тон местности на снимке, ±10 % по экземпляру
   vDist = distance(wp, uCam);
@@ -97,11 +97,12 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`, fragmentShader: `
 uniform sampler2D map; uniform vec3 uSun, uAmb, uCam; uniform float uLeaf;
-varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vK, vW; varying float vAO, vDist;
+varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vK, vW; varying float vAO, vDist, vDirt;
 void main() {
   vec4 a = texture2D(map, vUv);
   if (uLeaf > 0.5) { vec2 ts = vUv * 1024.0; float ml = 0.5 * log2(max(max(dot(dFdx(ts), dFdx(ts)), dot(dFdy(ts), dFdy(ts))), 1.0)); if (a.a < mix(0.5, 0.28, clamp((ml - 1.5) / 4.0, 0.0, 1.0))) discard; } // вдали порог ниже - крона не «облезает» (мипы альфы)
   vec3 alb = pow(a.rgb, vec3(2.2)) * vK;
+  alb *= mix(vec3(1.0), vec3(0.62, 0.55, 0.45), vDirt); /* грязь и пыль у основания ствола (маска сборщика) */
   if (uLeaf > 0.5) { float ll = dot(alb, vec3(0.3, 0.59, 0.11)); alb = mix(vec3(ll) * vec3(1.0, 1.0, 0.82), alb, 0.8) / (1.0 + 4.0 * ll); } /* тон листвы - как у леса и деревьев города (яркие сжаты, тёмные почти не тронуты): виноградник не «неоновый» */
   vec3 N = normalize(vN); if (uLeaf > 0.5 && !gl_FrontFacing) N = -N;
   float nl = max(dot(N, uSun), 0.0), sky = 0.55 + 0.45 * N.y;

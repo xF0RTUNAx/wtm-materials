@@ -117,23 +117,25 @@ export async function createHouses({ AU, W, cU8, H, sites, phone = false, k = 1,
   const mkMat = (kit) => new THREE.ShaderMaterial({ defines: { KIT: kit ? 1 : 0 }, side: kit ? THREE.DoubleSide : THREE.FrontSide, uniforms: { ...AU, map: kit ? texK : tex, uWall: { value: (kit ? [...CARS, ...WALL.slice(0, 1)] : WALL).map((c) => new THREE.Vector3(...c)) }, uShut: { value: SHUT.map((c) => new THREE.Vector3(...c)) } }, vertexShader: `
 uniform vec3 uCam; uniform vec3 uWall[${kit ? CARS.length + 1 : WALL.length}], uShut[${SHUT.length}];
 attribute vec4 aNrm, aCol; attribute float aPart; attribute vec3 aI;
-varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vTint;
+varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vTint; varying float vDirt;
 ${ATMO_GLSL}
 ${CLOUD_GLSL}
 void main() {
   vec3 wp = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz; vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * aNrm.xyz); vUv = uv;
+  vDirt = aCol.a < 0.999 ? aCol.a : 0.0; /* COLOR_0.A - грязь у основания (1 у земли → 0 на 0,7 м); старые файлы - A = 1 везде */
   vTint = aCol.rgb * (aPart < 0.5 ? vec3(1.0) : aPart < 1.5 ? (aI.x < -0.5 ? vec3(1.0) : uWall[int(aI.x + 0.5)]) : aPart < 2.5 ? uShut[int(aI.y + 0.5)] : vec3(0.9 + 0.2 * aI.z)); // штукатурка и ставни - по палитре экземпляра
   atmoVert(wp, uCam, vAT, vAL); vSunC = sunAt(wp.y) * (1.0 - cloudShadow(instanceMatrix[3].xyz + vec3(0.0, 6.0, 0.0), uSun));
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`, fragmentShader: `
 uniform sampler2D map; uniform vec3 uSun, uAmb;
-varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vTint;
+varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vTint; varying float vDirt;
 void main() {
   vec4 tx = texture2D(map, vUv);
   #if KIT
   if (tx.a < 0.5) discard; /* сетка-рабица, решётки - альфой */
   #endif
   vec3 alb = pow(tx.rgb, vec3(2.2)) * vTint, N = normalize(vN); if (!gl_FrontFacing) N = -N;
+  alb *= mix(vec3(1.0), vec3(0.6, 0.54, 0.44), vDirt * 0.8); /* брызги и пыль у цоколя - переход в землю */
   vec3 c = alb * (vSunC * max(dot(N, uSun), 0.0) + uAmb * (0.45 + 0.4 * N.y) + vSunC * max(uSun.y, 0.0) * vec3(0.3, 0.26, 0.2) * 0.5 * (1.0 - N.y)); /* + отражённый свет от сухой земли на стены (тень не синеет) */
   gl_FragColor = vec4(c * vAT + vAL, 1.0);
   #include <tonemapping_fragment>

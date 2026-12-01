@@ -8,7 +8,7 @@
 import { readGlb, accessor } from '../airdef-models/glb.js';
 const SRC = Deno.args[0] || `${Deno.env.get('HOME')}/Downloads/Воздушное превосходство/Модели/Свои/Прованс - дома и растительность/растения/чистовые`;
 const OUT = new URL('../../games/airdef/avia/flora/', import.meta.url).pathname; Deno.mkdirSync(OUT, { recursive: true });
-const P = JSON.parse(Deno.readTextFileSync(`${SRC}/ПАСПОРТ.json`)), FILES = Object.keys(P.файлы);
+const P = JSON.parse(Deno.readTextFileSync(`${SRC}/ПАСПОРТ.json`)), FILES = Object.keys(P.файлы).filter((f) => !/сломанные\//.test(f)); // сломанные и обгоревшие - «Авиа бою» не нужны (по земле не стреляют)
 const run = (cmd, args) => { const r = new Deno.Command(cmd, { args, stdout: 'piped', stderr: 'piped' }).outputSync(); if (!r.success) throw new Error(cmd + ': ' + new TextDecoder().decode(r.stderr).slice(-400)); };
 const hashOf = (u8) => { let h = 0x811c9dc5; for (let i = 0; i < u8.length; i += 7) h = Math.imul(h ^ u8[i], 0x01000193); return (h >>> 0).toString(36) + '_' + u8.length.toString(36); };
 const chunks = []; let off = 0; const put = (ta) => { const b = new Uint8Array(ta.buffer, ta.byteOffset, ta.byteLength); const o = off; chunks.push(b); off += b.byteLength; const pad = (4 - (off % 4)) % 4; if (pad) { chunks.push(new Uint8Array(pad)); off += pad; } return o; };
