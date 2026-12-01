@@ -7,8 +7,8 @@ import { ktxInit, ktxLoad, ktxLoadUrl } from '../ktx.js?v=20261130a';
 import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261201r3';
 import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201o3';
 import { createForest } from './forest.js?v=20261201x1';
-import { createFlora } from './flora.js?v=20261201d1';
-import { createHouses } from './houses.js?v=20261201d1';
+import { createFlora } from './flora.js?v=20261201d2';
+import { createHouses } from './houses.js?v=20261201d2';
 import { createAirbase } from './airbase.js?v=20261201w1';
 import { createPlane } from './plane.js?v=20261201h1';
 import { createWeather } from './weather.js?v=20261201x1';
@@ -22,10 +22,10 @@ import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261130a';
 import { GTILES_AV } from '../ground-tiles-avia.js?v=20261201t2';
 
 const Q = new URLSearchParams(location.search), num = (k, d) => (Q.has(k) ? +Q.get(k) : d);
-const TOUCH = matchMedia('(pointer: coarse)').matches;
+const TOUCH = matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).get('touch') === '1'; /* ?touch=1 - телефонные лимиты на ПК (замеры) */
 // пресеты графики - как в основной игре (main.js PRESETS: Низкий / Средний / Высокий / Ультра); ?gfx=low|medium|high|ultra; по умолчанию телефон - «Высокий», ПК - «Ультра»
 // pr - плотность пикселей, aa - сглаживание, dk - детали земли (uDK: 1 вблизи, 2 с высоты, 4 антиповтор, 8/16 нормали), fr - дальнее кольцо леса (×19 м), cr - поле облаков (×2,5 км), abN - подробный аэродром до, м
-const GFX = { low: { pr: 1.25, aa: 0, dk: 2, fr: 44, cr: 6, abN: 600, fl: 0 }, medium: { pr: 1.5, aa: 0, dk: 3, fr: 64, cr: 8, abN: 900, fl: 0.5 }, high: { pr: 2, aa: 0, dk: 11, fr: 80, cr: 10, abN: 1200, fl: 1 }, ultra: { pr: 2, aa: 1, dk: 31, fr: 80, cr: 10, abN: 2600, fl: 2.2 } }; /* fl - растительность Прованса у аэродромов (flora.js): доля лимита экземпляров, 0 - выкл */
+const GFX = { low: { pr: 1.25, aa: 0, dk: 2, fr: 44, cr: 6, abN: 600, fl: 0 }, medium: { pr: 1.5, aa: 0, dk: 3, fr: 64, cr: 8, abN: 900, fl: 0.5 }, high: { pr: 2, aa: 0, dk: 11, fr: 80, cr: 10, abN: 1200, fl: 1 }, ultra: { pr: 2, aa: 1, dk: 31, fr: 80, cr: 10, abN: 2600, fl: 1.6 } }; /* fl - растительность Прованса у аэродромов (flora.js): доля лимита экземпляров, 0 - выкл */
 let gfxLS = null; try { gfxLS = window.AVIA_GAME ? localStorage.getItem('fortuna_airdef_gfx') : null; } catch (_) { /* нет хранилища */ }
 const GQ = GFX[new URLSearchParams(location.search).get('gfx')] || GFX[gfxLS] || (TOUCH ? GFX.high : GFX.ultra); /* игра: пресет из Настроек основной игры (Кастомный - как по умолчанию) */
 const hud = document.getElementById('hud');

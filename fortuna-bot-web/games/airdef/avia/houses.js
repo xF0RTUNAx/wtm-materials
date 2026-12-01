@@ -15,7 +15,7 @@ import { assetsBase } from '../offline.js?v=20261130a';
 
 const vnz = (x, z) => { const i = Math.floor(x / 90), j = Math.floor(z / 90), u = x / 90 - i, v = z / 90 - j, f = (a, b) => h2(a * 90, b * 90, 7); return (f(i, j) * (1 - u) + f(i + 1, j) * u) * (1 - v) + (f(i, j + 1) * (1 - u) + f(i + 1, j + 1) * u) * v; };
 const h2 = (x, z, s) => { let h = (Math.round(x * 1.3) * 374761393 + Math.round(z * 1.3) * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-const LIMH = (k, phone) => ({ n: [Math.round((phone ? 30 : 120) * k), Math.round((phone ? 150 : 600) * k), Math.round((phone ? 500 : 2200) * k)], d: phone ? [150, 700, 2000] : [350, 1500, 4000] });
+const LIMH = (k, phone) => ({ n: [Math.round((phone ? 8 : 120) * k), Math.round((phone ? 50 : 600) * k), Math.round((phone ? 200 : 2200) * k)], d: phone ? [150, 700, 2000] : [350, 1500, 4000] });
 export const OC = 10, okey = (x, z) => Math.floor(x / OC) * 100003 + Math.floor(z / OC);
 
 export async function createHouses({ AU, W, cU8, H, sites, phone = false, k = 1, base = assetsBase() + 'avia/flora/' }) {

@@ -12,7 +12,7 @@ import { ATMO_GLSL } from './atmo.js?v=20261201r3';
 import { CLOUD_GLSL } from './clouds.js?v=20261201o3';
 import { ktxLoadUrl } from '../ktx.js?v=20261130a';
 import { assetsBase } from '../offline.js?v=20261130a';
-import { okey } from './houses.js?v=20261201d1';
+import { okey } from './houses.js?v=20261201d2';
 
 const h2 = (x, z, s) => { let h = (Math.round(x * 1.7) * 374761393 + Math.round(z * 1.7) * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const vnoise = (x, z, s) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = h2(i, j, s), b = h2(i + 1, j, s), c = h2(i, j + 1, s), d = h2(i + 1, j + 1, s), su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v); return (a * (1 - su) + b * su) * (1 - sv) + (c * (1 - su) + d * su) * sv; };
@@ -28,9 +28,9 @@ const RULES = {
 };
 // лимиты экземпляров на уровень (ближайшие к камере) и дальности уровней, м - по пресету графики (k: 0 - выкл)
 // ряды на полях (по 10 м отрезку): свои лимиты и дальности - их много, они низкие
-const LIMR = (k, phone) => ({ n: [Math.round((phone ? 25 : 90) * k), Math.round((phone ? 140 : 420) * k), Math.round((phone ? 380 : 1100) * k)], d: phone ? [60, 180, 420] : [120, 350, 800] });
+const LIMR = (k, phone) => ({ n: [Math.round((phone ? 0 : 60) * k), Math.round((phone ? 40 : 300) * k), Math.round((phone ? 140 : 700) * k)], d: phone ? [60, 180, 420] : [120, 350, 800] });
 const ROWS = { pv_vine_row: 2.4, pv_lavender_row: 1.8, pv_lavender_row_cut: 1.8, pv_orchard: 6 }; // междурядье, м
-const LIM = (k, phone) => ({ n: [Math.round((phone ? 8 : 25) * k), Math.round((phone ? 60 : 160) * k), Math.round((phone ? 220 : 700) * k)], d: phone ? [90, 320, 750] : [180, 600, 1300] });
+const LIM = (k, phone) => ({ n: [Math.round((phone ? 0 : 20) * k), Math.round((phone ? 24 : 120) * k), Math.round((phone ? 100 : 450) * k)], d: phone ? [90, 320, 750] : [180, 600, 1300] });
 
 export async function createFlora({ AU, W, cU8, H, sites, phone = false, k = 1, base = assetsBase() + 'avia/flora/', extra = null, occ = null }) { // extra - деревья у домов (houses.js: кипарисы у масов, платаны улиц, пинии вилл), occ - занятые домами клетки
   const group = new THREE.Group(); group.name = 'flora';
