@@ -15,6 +15,7 @@ import { initDamage, hitZones, burnRate, dmgBrief } from '../sim/damage.js?v=202
 import { planeDamageVis, updateDebris } from '../plane-damage.js?v=20261130a';
 import { createFlames, sceneLight } from './flame.js?v=20261201p5';
 import { surfRig } from './rig.js?v=20261201f1';
+import { aviaFM, hlStep } from './hilift.js?v=20261201h1';
 import { assetsBase } from '../offline.js?v=20261130a';
 
 const EVN = { consL: tr('оторвало левую консоль'), consR: tr('оторвало правую консоль'), tailL: tr('повреждён хвост'), tailR: tr('повреждён хвост'), tailAll: tr('оторвало хвост'), fire: tr('ПОЖАР') };
@@ -148,7 +149,18 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     pos.y = Math.max(ground(pos.x, pos.z) + 1500, 4000 + Math.random() * 3000);
     if (lead && !lead.dead) { pos.copy(lead.pos).addScaledVector(side, 700).addScaledVector(V, 500); pos.y = lead.pos.y - 150; }
     const e = B.spawnCraft('fighter', S, foe.load.slice(), pos, Math.atan2(V.x, V.z), lead, lead ? new THREE.Vector3(700, -150, 500) : null, 1, foeName);
-    e.fm = flightModel(SPECS[foeName] ? foeName : 'mig29'); e.fuel = 0.8; e.payload = 900; e.sid = ++sid; enemies.push(e); if (!lead) lead = e;
+    e.fm = aviaFM(SPECS[foeName] ? foeName : 'mig29'); /* с механизацией и щитками (hilift.js) - бот пользуется ими сам (botHL) */ e.fuel = 0.8; e.payload = 900; e.sid = ++sid; enemies.push(e); if (!lead) lead = e;
+  }
+  // механизация бота: закрылки - в медленном ближнем бою на вираже (выше предела своих закрылков - убраны, с запасом), щитки - когда
+  // догоняет игрока сзади слишком быстро и проскочил бы вперёд; скорости - игровые, как у игрока (hilift.js)
+  function botHL(e, dt) {
+    const h = e.fm && e.fm.hl; if (!h) return;
+    const d = e.pos.distanceTo(P.pos), kmh = e.speed * 3.6, vs = e.fm.vStall(e);
+    if (!e.hlF && d < 4000 && kmh < h.v * 0.85 && (e.n || 1) > 2) e.hlF = true;
+    else if (e.hlF && (kmh > h.v * 0.93 || d > 5500)) e.hlF = false;
+    fwdOf(e, V); V2.copy(P.pos).sub(e.pos); const behind = V2.lengthSq() > 1 && angleBetween(V, V2) < 0.6, clos = d > 1 ? -(P.vel ? V2.dot(P.vel) : 0) / d + e.speed * Math.cos(angleBetween(V, V2)) : 0;
+    const br = behind && d < 1500 && clos > 70 && e.speed > 1.5 * vs;
+    hlStep(e, dt, e.hlF, br, 1, kmh);
   }
   function botMesh(e) {
     let sh = meshes.get(e); if (sh) return sh; if (!modelLoaded(e.model)) return null;
@@ -212,6 +224,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     if (wasGround && !info.ground) { ghostT = 15; if (spawnT < 0 && !enemies.length) spawnT = 3; }
     wasGround = info.ground; if (ghostT > 0) ghostT -= dt;
     if (spawnT > 0 && (spawnT -= dt) <= 0) { for (let i = 0; i < bots; i++) spawnBot(i); spawnT = -1; }
+    for (const e of enemies) if (!e.dead) botHL(e, dt);
     for (let i = enemies.length - 1; i >= 0; i--) { const e = enemies[i]; if (!e.dead) B.updateAI(e, dt); if (e.dead) enemies.splice(i, 1); }
     if (!enemies.length && spawnT < 0 && !info.ground && kills + deaths > 0) spawnT = 12; // новая пара через 12 с
     if (dmgVis && !P.dead) { const br = burnRate(P); if (br > 0) { P.hp -= br * dt; if (P.hp <= 0) { lost(tr('сгорел')); boom(P.pos, 1.6); } } dmgVis.update(dt, P, WIND); }

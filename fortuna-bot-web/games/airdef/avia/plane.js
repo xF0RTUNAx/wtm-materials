@@ -5,7 +5,8 @@
 /* global THREE */
 import { tr } from '../i18n.js?v=20261130a';
 import { setModelBase, wantModel, modelLoaded, anyModel, planeModel, planeMeta } from '../models.js?v=20261130a';
-import { flightModel, SPECS, accel, nMax, vStall as vStallOf } from '../sim/flight.js?v=20261130a';
+import { SPECS, accel } from '../sim/flight.js?v=20261130a';
+import { aviaFM, hlStep } from './hilift.js?v=20261201h1';
 import { deckSun } from './atmo.js?v=20261201r3';
 import { cloudShadowJS } from './clouds.js?v=20261201o3';
 import { createFlames, sceneLight } from './flame.js?v=20261201p5';
@@ -14,26 +15,7 @@ import { gearRig, surfRig } from './rig.js?v=20261201f1';
 
 const G = 9.81, KMH = 3.6;
 
-// ── закрылки, тормозные щитки, шасси - механика, а не только вид (Mark 2026-12-01: «закрылки будут улучшать вираж, но самолёт будет быстрее
-// тратить энергию») ──
-// Закрылки (взлётно-манёвренное положение) +22 % к наибольшему коэффициенту подъёмной силы: ниже «угловой» скорости (где вираж ограничен
-// крылом, а не прочностью) перегрузка и угловая скорость виража выше на ~22 %, сваливание и отрыв ~на 9 % раньше. Цена: вредное сопротивление
-// +55 % (профиль закрылка) и, раз перегрузка больше, - индуктивное (растёт как квадрат подъёмной силы): энергия на вираже тратится заметно
-// быстрее. Выше угловой скорости выигрыша нет - только сопротивление. Выпуск / уборка ~3 с; на скорости больше FLAP_V закрылки убираются сами
-// (как у настоящих: предельная скорость выпущенных). Цифры - по типичным данным фронтовых истребителей (прирост Cy max 0,25-0,4 от
-// закрылков + носков; ΔCx0 0,010-0,015), к масштабу игры.
-// Тормозные щитки: вредное сопротивление +260 % (ΔCx0 ≈ 0,055, как у щитка Су-27 / F-15 на 50-60°: ~3 м/с² торможения на 600 км/ч), раскрытие ~1 с.
-// Шасси выпущено: +60 % (ΔCx0 ≈ 0,013): лишний повод убрать его после отрыва.
-const FLAP_CL = 0.22, FLAP_CD = 0.55, BRAKE_CD = 2.6, GEAR_CD = 0.6, FLAP_V = 650, FLAP_T = 3, BRAKE_T = 1;
-// лётная модель «Авиа боя»: та же игровая (sim/flight.js), но с закрылками (craft.flapCl - доля к Cy max) и добавочным сопротивлением
-// (craft.addCd - доля к Cx0); общая лётная модель игры (и сервера) не меняется
-function aviaFM(key) {
-  const b = flightModel(key), { s, f, mass } = b, cl = (a) => (a.clK ?? 1) * (1 + (a.flapCl || 0));
-  return { ...b,
-    nMax: (a, v) => nMax(s, v, a.pos.y, mass(a), cl(a)) * (a.ctrlK ?? 1),
-    vStall: (a) => vStallOf(s, a.pos.y, mass(a), cl(a)),
-    dv: (a, v) => accel(s, f, v, a.pos.y, mass(a), a.n || 1, a.thr ?? 0.85, !!a.ab && !a.noAB, a.pitch, 1, (a.dragK || 1) * (a.dmgDrag || 1) + (a.addCd || 0), a.thrK ?? 1) };
-}
+// закрылки, щитки, шасси - механика лётной модели, цифры у каждого самолёта свои (hilift.js)
 
 // name - модель (mig29, f16, e_su27…); start: { x, z, y, hdg } - начало полосы (мир, курс в градусах по часовой от севера); ground(x, z) - высота земли
 export function createPlane(name, scene, AU, start, ground) {
@@ -48,13 +30,13 @@ export function createPlane(name, scene, AU, start, ground) {
   let gT = 0, flames = null; const gP = [0, 1, 2, 3, 4, 5].map(() => Math.random() * 6.28);
   let model = null, gear = null, gearY = 2, gearDown = true, onGround = true, ab = false, brake = false, crashT = 0, msg = '';
   const vStall = () => craft.fm.vStall(craft), vRot = () => vStall() * 1.12;
-  let flaps = false, flapT = 0, brakeT = 0; // закрылки: команда и доля выпуска; щитки: доля раскрытия
+  let flaps = false; // закрылки: команда (доля выпуска - craft.flapT, щитки - craft.brakeT; hilift.js)
   let api = null, gr = gearRig(null), sr = null; // шасси по клипу уборки и рули с механизацией (rig.js)
   function crash(m) { if (crashT > 0) return; crashT = 3; msg = m; craft.speed = 0; } // сбит в бою (combat.js) - через 3 с заново на полосе
   function reset() {
     craft.pos.set(start.x, 0, start.z); craft.pos.y = ground(start.x, start.z) + gearY;
     craft.yaw = -start.hdg * Math.PI / 180; craft.pitch = 0; craft.roll = 0; craft.speed = 0; craft.thr = 0; craft.wp = craft.wr = craft.wz = 0; craft.q = null;
-    onGround = true; gearDown = true; ab = false; crashT = 0; msg = ''; gr.set(true, true); flaps = false; flapT = brakeT = 0; craft.flapCl = craft.addCd = 0;
+    onGround = true; gearDown = true; ab = false; crashT = 0; msg = ''; gr.set(true, true); flaps = false; craft.flapT = craft.brakeT = craft.flapCl = craft.addCd = 0;
     if (api && api.onReset) api.onReset();
   }
   function build() {
@@ -78,9 +60,7 @@ export function createPlane(name, scene, AU, start, ground) {
     if (ctl.ab !== undefined) ab = ctl.ab; craft.ab = ab && craft.thr > 0.95; brake = !!ctl.brake;
     if (ctl.gear) { gearDown = !gearDown || onGround; gr.set(gearDown); }
     if (ctl.flap) { flaps = !flaps; msg = flaps ? 'закрылки выпущены' : 'закрылки убраны'; }
-    if (flaps && craft.speed * KMH > FLAP_V) { flaps = false; msg = 'закрылки убраны: скорость'; } // предельная скорость выпущенных закрылков
-    flapT += Math.max(-dt / FLAP_T, Math.min(dt / FLAP_T, (flaps ? 1 : 0) - flapT)); brakeT += Math.max(-dt / BRAKE_T, Math.min(dt / BRAKE_T, (brake && !onGround ? 1 : 0) - brakeT));
-    craft.flapCl = FLAP_CL * flapT; craft.addCd = FLAP_CD * flapT + BRAKE_CD * brakeT + GEAR_CD * (1 - gr.k);
+    if (hlStep(craft, dt, flaps, brake && !onGround, gr.k, craft.speed * KMH)) { flaps = false; msg = 'закрылки убраны: скорость'; } // предельная скорость выпущенных закрылков - своя у каждого
     const gH = ground(craft.pos.x, craft.pos.z);
     if (onGround) {
       // разбег / пробег: тяга и сопротивление - лётной модели при нулевом тангаже, плюс качение и тормоза; нос - носовой стойкой
@@ -111,7 +91,7 @@ export function createPlane(name, scene, AU, start, ground) {
       }
     }
     gr.step(dt);
-    if (sr) { const v = Math.max(craft.speed, 1), vs = vStall(); sr.step(dt, { roll: clamp(ctl.rx, -1, 1), pitch: clamp(ctl.ry, -1, 1), yaw: -clamp(ctl.rz || 0, -1, 1), kmh: craft.speed * KMH, aoaK: onGround ? 0 : clamp((craft.n || 1) * (vs / v) * (vs / v), 0, 1), gear: gearDown, brake, flap: flapT }); } /* закрылки на виду - по кнопке (flapT), носки - ещё и по углу атаки */ // угол атаки - доля предельного: перегрузка × (сваливание / скорость)²
+    if (sr) { const v = Math.max(craft.speed, 1), vs = vStall(); sr.step(dt, { roll: clamp(ctl.rx, -1, 1), pitch: clamp(ctl.ry, -1, 1), yaw: -clamp(ctl.rz || 0, -1, 1), kmh: craft.speed * KMH, aoaK: onGround ? 0 : clamp((craft.n || 1) * (vs / v) * (vs / v), 0, 1), gear: gearDown, brake, flap: craft.flapT }); } /* закрылки на виду - по кнопке (flapT), носки - ещё и по углу атаки */ // угол атаки - доля предельного: перегрузка × (сваливание / скорость)²
     ship.position.copy(craft.pos); ship.rotation.set(craft.pitch, craft.yaw, craft.roll);
     if (flames) flames.update(dt, crashT > 0 ? 0 : craft.thr, crashT <= 0 && craft.ab, sceneLight(AU));
   }
@@ -124,7 +104,7 @@ export function createPlane(name, scene, AU, start, ground) {
     camPos.y = Math.max(camPos.y, ground(camPos.x, camPos.z) + 1.5);
     camAt.copy(craft.pos).addScaledVector(Fw, 12); cam.position.copy(camPos); cam.lookAt(camAt); cam.updateMatrixWorld();
   }
-  const info = () => ({ v: craft.speed * KMH, h: craft.pos.y - gearY, agl: craft.pos.y - gearY - ground(craft.pos.x, craft.pos.z), thr: craft.thr, ab: craft.ab, gear: gearDown, gearK: gr.k, flaps, flapK: flapT, brakeK: brakeT, ground: onGround,
+  const info = () => ({ v: craft.speed * KMH, h: craft.pos.y - gearY, agl: craft.pos.y - gearY - ground(craft.pos.x, craft.pos.z), thr: craft.thr, ab: craft.ab, gear: gearDown, gearK: gr.k, flaps, flapK: craft.flapT || 0, brakeK: craft.brakeT || 0, ground: onGround,
     vs: vStall() * KMH, n: craft.n, msg, crash: crashT > 0, ready: !!model });
   // проверка посадки: в воздухе над полосой на высоте agl, скорость (км/ч), тангаж (рад), шасси выпущено
   function testAir(agl, kmh, pitch) { reset(); onGround = false; craft.pos.y += agl; craft.speed = kmh / KMH; craft.pitch = pitch; craft.q = null; craft.thr = 0.3; }
