@@ -55,7 +55,7 @@ export function surfRig(model, meta) {
     const o = model.getObjectByName(n), h = PV[n]; if (!o || !h || !RATE[d[0]]) continue;
     L.push({ o, kind: d[0], plus: d[1] * D2R, minus: (d[2] ?? d[1]) * D2R, side: Math.sign(h[0][0]) || 1, ax: new THREE.Vector3(...h[1]).normalize(), a: 0, rate: RATE[d[0]] * D2R });
   }
-  let flapK = 0, slatK = 0, brakeK = 0;
+  let flapK = 0, slatK = 0, brakeK = 0; const noBrake = !L.some((q) => q.kind === 'brake') && L.filter((q) => q.kind === 'rud').length >= 2; // без щитка (Су-35С) тормозят рули направления - расходятся наружу
   // c: { roll, pitch, yaw - -1…1 (крен вправо, нос вверх, нос вправо), kmh, aoaK - доля предельного угла атаки 0…1, gear - шасси выпущено, brake }
   function step(dt, c) {
     if (!L.length) return;
@@ -71,7 +71,7 @@ export function surfRig(model, meta) {
         case 'flap': d = flapK; break;
         case 'slat': d = slatK; break;
         case 'stab': d = c11(-c.pitch - s.side * c.roll * 0.35); break;
-        case 'rud': d = -c.yaw; break;
+        case 'rud': d = c11(-c.yaw - (noBrake ? s.side * brakeK * 0.8 : 0)); break;
         case 'brake': d = brakeK; break;
         default: d = 0;
       }

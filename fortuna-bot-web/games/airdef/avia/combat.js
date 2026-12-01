@@ -4,7 +4,7 @@
 // игрока), правила AVIA_DESIGN.md: без пушек, «призрак» 15 с после отрыва (нельзя захватывать и пускать, по нему - тоже), одна перезарядка в воздухе
 // через 10 с после последней ракеты. Картинка: дымные следы, факел двигателя, вспышки ловушек, взрывы; прицельные метки, СПО, строка оружия.
 /* global THREE */
-import { AVIA_AC } from './aam.js?v=20261201a3';
+import { AVIA_AC } from './aam.js?v=20261201s5';
 import { tr, LANG } from '../i18n.js?v=20261130a';
 import { MISSILES } from '../../drone/missiles.js?v=20260930m';
 import { createBattle, AC } from '../../drone/sim/battle.js?v=20261201b1';
@@ -14,8 +14,8 @@ import { planeModel, wantModel, modelLoaded, planeMeta } from '../models.js?v=20
 import { initDamage, hitZones, burnRate, dmgBrief } from '../sim/damage.js?v=20261130a';
 import { planeDamageVis, updateDebris } from '../plane-damage.js?v=20261130a';
 import { createFlames, sceneLight } from './flame.js?v=20261201p5';
-import { surfRig } from './rig.js?v=20261201f1';
-import { aviaFM, hlStep } from './hilift.js?v=20261201h1';
+import { surfRig } from './rig.js?v=20261201s5';
+import { aviaFM, hlStep } from './hilift.js?v=20261201s5';
 import { assetsBase } from '../offline.js?v=20261130a';
 
 const EVN = { consL: tr('оторвало левую консоль'), consR: tr('оторвало правую консоль'), tailL: tr('повреждён хвост'), tailR: tr('повреждён хвост'), tailAll: tr('оторвало хвост'), fire: tr('ПОЖАР') };
