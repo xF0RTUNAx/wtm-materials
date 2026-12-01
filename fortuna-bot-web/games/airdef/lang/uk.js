@@ -2,6 +2,6 @@
 import training from './uk-training.js?v=20261130a';
 import data from './uk-data.js?v=20261130a';
 import guide from './uk-guide.js?v=20261130a';
-import ui from './uk-ui.js?v=20261130a';
+import ui from './uk-ui.js?v=20261201y1';
 import battle from './uk-battle.js?v=20261130a';
 export default { ...training, ...data, ...guide, ...ui, ...battle };

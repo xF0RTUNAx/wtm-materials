@@ -63,7 +63,7 @@ import { createCrashRep } from './crashrep.js?v=20261130a';
 import { diagEarly, diagStart } from './diag.js?v=20261130a'; // ?diag=<ip:порт> - отчёт о работе на Мак (tools/airdef-headless/diag-server.js)
 import { createTraining, LESSONS } from './training.js?v=20261130a';
 import { createPhoto } from './photo.js?v=20261130a';
-import { createMenu } from './menu.js?v=20261130a';
+import { createMenu } from './menu.js?v=20261201y1';
 import { registerSW, assetsBase } from './offline.js?v=20261130a';
 import { detectGpu, sharpFor, sharpCeil } from './gpu.js?v=20261130a';
 import { orientGate } from '../orient-warn.js?v=20261011a';
@@ -1266,7 +1266,7 @@ C.start = function (game) {
   if (C.doors && C.doors.busy && game !== 'online' && game !== 'photo') waitMusic.start(); // «В бой»: створки закрыты - тихая музыка до их расхода (music.js)
   if (game === 'online') { C.online.again(); return; } // «Ещё раз» после онлайн-боя - снова в поиск
   if (game === 'avia') { /* «Авиа бой» - своя страница (avia.html): тяжёлые модули режима грузятся только там; створки закрыты - она начнётся с них */
-    ls.set('fortuna_airdef_setup', JSON.stringify(C.setup)); C.doors.carry('go'); const u = new URL('avia.html', location.href); u.searchParams.set('plane', C.setup.avPlane || 'mig29'); u.searchParams.set('atmo', C.setup.avWx || 'clear'); u.searchParams.set('load', C.setup.avLoad || 'base'); u.searchParams.set('mode', C.setup.diff === 'real' ? 'real' : 'arcade'); location.replace(u.href); return; }
+    ls.set('fortuna_airdef_setup', JSON.stringify(C.setup)); C.doors.carry('go'); const u = new URL('avia.html', location.href); u.searchParams.set('plane', C.setup.avPlane || 'mig29'); u.searchParams.set('atmo', C.setup.avWx || 'clear'); u.searchParams.set('load', C.setup.avLoad || 'base'); u.searchParams.set('mode', C.setup.diff === 'real' ? 'real' : 'arcade'); if (C.avTrain) { C.avTrain = false; u.search = '?train=1&plane=mig29&load=base&atmo=clear&mode=arcade'; } /* «Обучение» режима (menu.js): МиГ-29, базовая подвеска, ясно, «Аркада» */ location.replace(u.href); return; }
   // самолёт ↔ вертолёт: у них разные карты (город / «Туманная топь») - карта строится при загрузке: перезагрузка сразу в вылет
   // «Ещё раз» после потери контекста WebGL (текстуры моделей не вернуть): новый бой - с перезагрузкой, адрес страницы тот же (карта, вертолёт - как были)
   if (C.reloadAfterBattle && (game === 'air' || game === 'defense' || game === 'training' || game === 'multi')) { ls.set('fortuna_airdef_setup', JSON.stringify(C.setup)); C.doors.carry('go'); const u = new URL(location.href); u.searchParams.set('go', game); u.searchParams.set('weather', W_KEY); if (game === 'air' && MAP === 'autumn') u.searchParams.set('hlo', C.setup.lo); /* hlo и weather при загрузке из адреса убраны - вернуть: вертолёт «Топи» и её погода */ C.leave(u.href); return; }

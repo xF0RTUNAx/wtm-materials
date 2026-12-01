@@ -781,6 +781,9 @@
   body.hgOn #mtFold, body.hgOn.menuing #mute, body.hgOn #mbFold { background: url(airdef/ui/hangar/b_sq_n.webp) center / 100% 100% no-repeat; border-color: transparent; color: #f0d27a; } body.hgOn #mtFold:active, body.hgOn.menuing #mute:active, body.hgOn #mbFold:active { background-image: url(airdef/ui/hangar/b_sq_down.webp); }
   body.hgOn #menu .mtabs button:not(#mtFold), body.hgOn #menu .mtabs button:not(#mtFold):hover { background: none; border-color: transparent; border-image: url(airdef/ui/hangar/b_sec_n.webp) 36 fill / 12px stretch; color: #f0d27a; } body.hgOn #menu .mtabs button:not(#mtFold):active { border-image-source: url(airdef/ui/hangar/b_sec_down.webp); }
   #loading .ldlamps i { background-image: url(airdef/ui/hangar/b_lamp_off.webp); } #loading .ldlamps i.on { background-image: url(airdef/ui/hangar/b_lamp_on.webp); } #loading.done .ldlamps i.on { background-image: url(airdef/ui/hangar/b_lamp_ready.webp); }
+  /* «Авиа бой»: кнопка «Обучение» под настройками режима - та же плашка, что у настроек, без стрелки; пройдено - галочка справа */
+  .hgSum.hgTrn { display: flex; width: 100%; margin: 0 0 7px; padding: 0 11px; text-align: left; cursor: pointer; font-family: 'Golos Text', sans-serif; box-sizing: border-box; } .hgTrn::after { display: none; } .hgTrn .hgTx { flex: 1; } .hgTrn .hgOk { flex: none; width: 16px; height: 16px; color: #86efac; } .hgTrn .hgOk .ic { width: 100%; height: 100%; display: block; } .hgTrn:hover { filter: brightness(1.12); }
+  @media (max-height: 500px) { .hgSum.hgTrn { padding: 0 9px; margin-bottom: 5px; } .hgTrn .hgOk { width: 13px; height: 13px; } }
   @media (max-height: 500px) { .hgRank { border-image-width: 9px; } #menu .opt.hgl { border-image-width: 9px; } .hgc { border-image-width: 7px; } .hgSum { border-image-width: 9px; } .hgSum::after { width: 12px; height: 12px; right: 6px; } body.hgOn #menu .modeSel button.on { border-image-width: 9px; } .hgt .im { border-image-width: 6px; } }
   /* панель задания (Mark 2026-10-25): по умолчанию убрана, выезжает при выборе режима слева, «›» - убрать (смотреть фон); онлайн - открыта */
   .mpanel { transition: transform .42s cubic-bezier(.22, .9, .25, 1), opacity .3s ease, visibility 0s; }
@@ -1333,6 +1336,6 @@ body.lsnOpen.playing.training #lsnBtn { background-image: var(--tr-q-on); color:
 <script> // сервис-воркер: файлы игры - в кэше устройства (games/airdef-sw.js, airdef/offline.js); только на сайте или с ?sw=1. Версия - как у модулей: поднимается при деплое
   if ('serviceWorker' in navigator && (/fortunawtm\.com$/.test(location.hostname) || /[?&]sw=1/.test(location.search))) navigator.serviceWorker.register('airdef-sw.js?v=20261130a', { scope: './airdef' }).catch(() => {});
 </script>
-<script type="module" src="airdef/main.js?v=20261130a"></script>
+<script type="module" src="airdef/main.js?v=20261201y1"></script>
 </body>
 </html>

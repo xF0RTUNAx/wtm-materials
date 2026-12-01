@@ -6,15 +6,16 @@ import { worldTextures, createTerrain, heightFn, setDetail, setWaves, setSat } f
 import { ktxInit, ktxLoad, ktxLoadUrl } from '../ktx.js?v=20261130a';
 import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261201r3';
 import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201o3';
-import { createForest } from './forest.js?v=20261201x2';
+import { createForest } from './forest.js?v=20261201x3';
 import { createFlora } from './flora.js?v=20261201vc';
 import { createHouses } from './houses.js?v=20261201v3';
-import { createAirbase } from './airbase.js?v=20261201v5';
+import { createAirbase } from './airbase.js?v=20261201v6';
 import { createPlane } from './plane.js?v=20261201u8';
 import { loadFlameAtlas } from './flame.js?v=20261201q3';
 import { createAviaRun } from './avia-progress.js?v=20261201a';
 import { createWeather } from './weather.js?v=20261201x1';
-import { createCombat } from './combat.js?v=20261201u9';
+import { createCombat } from './combat.js?v=20261201z7';
+import { createTraining } from './training.js?v=20261201y1';
 import { createAviaUI } from './avia-ui.js?v=20261201u5';
 import { tr, trDom } from '../i18n.js?v=20261130a';
 import { assetsBase } from '../offline.js?v=20261130a';
@@ -159,12 +160,12 @@ let gndSite = null; const GM = num('gm', 1) > 0;
 function gndOf(p) { if (!GM) return null; for (const s of W.airs || []) { const ca = Math.cos(s.a || 0), sa = Math.sin(s.a || 0), dx = p.x - s.x, dz = p.z - s.z; if (Math.abs(dx * ca - dz * sa) < s.w / 2 && Math.abs(dx * sa + dz * ca) < s.d / 2 && p.y - H(p.x, p.z) < (gndSite ? 18 : 12)) return s; } return null; }
 const GT = num('gt', 0) > 0, GTPX = new Uint8Array(4), gts = []; let tR = 0;
 window.__gt = () => { const a = gts.slice().sort((x, y) => x - y); return a.length ? { med: +a[a.length >> 1].toFixed(2), p90: +a[Math.floor(a.length * 0.9)].toFixed(2), n: a.length } : null; };
-window.__stand = { look: (y, p) => { lookYaw = y; lookPitch = p; }, get snd() { return snd; }, get combat() { return combat; }, weather, scene, tick: (ms) => frame(ms), get plane() { return plane; }, startPlane, airbases, W, renderer, camera, terr, H, AU, get forest() { return forest; }, atmo: (k) => { atmoKey = k; applyAtmo(); }, get pos() { return pos; }, setAuto: (v) => { auto = v; }, view: (x, y, z, yw, pt) => { auto = false; pos.set(x, y, z); yaw = yw; pitch = pt; }, info: () => ({ load: Math.round(tLoad), build: Math.round(tBuild), ...renderer.info.render, mem: renderer.info.memory }) };
+window.__stand = { look: (y, p) => { lookYaw = y; lookPitch = p; }, get snd() { return snd; }, get combat() { return combat; }, get training() { return training; }, weather, scene, tick: (ms) => frame(ms), get plane() { return plane; }, startPlane, airbases, W, renderer, camera, terr, H, AU, get forest() { return forest; }, atmo: (k) => { atmoKey = k; applyAtmo(); }, get pos() { return pos; }, setAuto: (v) => { auto = v; }, view: (x, y, z, yw, pt) => { auto = false; pos.set(x, y, z); yaw = yw; pitch = pt; }, info: () => ({ load: Math.round(tLoad), build: Math.round(tBuild), ...renderer.info.render, mem: renderer.info.memory }) };
 
 // самолёт (plane.js): ?plane=mig29 (по умолчанию) / f16 / e_su27 …; кнопка «самолёт». Старт - начало северной полосы своего аэродрома, курс 90°.
 // ПК: W/S - нос вверх / вниз, A/D - крен, Q/E - педали, Shift/Ctrl - РУД, Tab - форсаж, B - тормоз, G - шасси, Backspace - заново; мышь - обзор.
 // Телефон: ручка слева (вверх - нос вверх), РУД справа, кнопки форсаж / тормоз / шасси; протяжка по экрану - обзор.
-let plane = null, flying = false, combat = null;
+let plane = null, flying = false, combat = null, training = null; const TRAIN = GAME && Q.get('train') === '1'; /* ?train=1 - «Обучение» (training.js): без ботов боя, времени и опыта */
 // звук игры (sound.js: двигатель, объёмные голоса самолётов и ракет - HRTF, взрывы с задержкой по скорости звука, СПО); включается первым касанием
 const snd = createSound(); const sndOn = () => snd.unlock(); addEventListener('pointerdown', sndOn); addEventListener('keydown', sndOn);
 // игра (GAME): интерфейс боя и управление в дизайне «Вылета» основной игры (avia-ui.js; разметка и CSS - games/avia.html). Настройки управления - те же, что в основной игре (localStorage fortuna_airdef_sens)
@@ -187,8 +188,9 @@ function startPlane() {
     const ground = (x, z) => (inPad(x, z) ? Math.max(H(x, z), padH(x, z) + 0.15) : Math.max(H(x, z), 0));
     plane = createPlane(planeName, scene, terr.uniforms, { x: site.x - 1460 * ca - 600 * sa, z: site.z + 1460 * sa - 600 * ca, hdg: 90 - (site.a || 0) * 180 / Math.PI }, ground);
     // бой против ботов (combat.js): ?bots=0 - без боя, ?bots=N - сколько ботов
-    if (num('bots', 2) > 0) combat = createCombat({ scene, camera, AU: terr.uniforms, plane, name: planeName, ground, world: { R: W.play || 64000, CEIL: 18000 }, phone: TOUCH, bots: num('bots', 2), snd, home: site, onExit: GAME ? leaveToMenu : null, ui, loadKind: Q.get('load') === 'modern' ? 'modern' : 'base', diff: Q.get('mode') === 'real' ? 'real' : 'arcade' }); /* «Аркада» / «Про» из меню */
-    if (combat && GAME) { avRun = createAviaRun({ plane: planeName, modern: Q.get('load') === 'modern', mode: Q.get('mode') === 'real' ? 'real' : 'arcade' }); avRun.start(); avClaimed = false; } /* опыт и серебро за бой (как «Вылет») */
+    if (num('bots', 2) > 0) combat = createCombat({ scene, camera, AU: terr.uniforms, plane, name: planeName, ground, world: { R: W.play || 64000, CEIL: 18000 }, phone: TOUCH, bots: num('bots', 2), snd, home: site, onExit: GAME ? leaveToMenu : null, ui, loadKind: Q.get('load') === 'modern' ? 'modern' : 'base', diff: Q.get('mode') === 'real' ? 'real' : 'arcade', train: TRAIN }); /* «Аркада» / «Про» из меню */
+    if (combat && TRAIN) { training = createTraining({ combat, plane, ground, home: site, touch: TOUCH, onExit: leaveToMenu }); const pt = plane.onReset; plane.onReset = () => { if (pt) pt(); training.reset(); }; }
+    if (combat && GAME && !TRAIN) { avRun = createAviaRun({ plane: planeName, modern: Q.get('load') === 'modern', mode: Q.get('mode') === 'real' ? 'real' : 'arcade' }); avRun.start(); avClaimed = false; } /* опыт и серебро за бой (как «Вылет») */
     if (ui) { const pr = plane.onReset; plane.onReset = () => { if (pr) pr(); ui.reset(); }; } /* новый вылет - газ на ноль, шасси и взлётный набор кнопок */
   }
   if (combat) combat.setActive(true);
@@ -269,7 +271,7 @@ function frame(now) {
     ctl.rx = (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0) + stickV[0]; ctl.ry = (k('KeyW') ? 1 : 0) - (k('KeyS') ? 1 : 0) - stickV[1]; /* Mark: вверх - нос вверх, вниз - вниз (без «авиационной» обратной ручки) */ ctl.rz = (k('KeyE') ? 1 : 0) - (k('KeyQ') ? 1 : 0);
     ctl.thrUp = k('ShiftLeft') || k('ShiftRight'); ctl.thrDn = k('ControlLeft') || k('ControlRight'); ctl.brake = k('KeyB') || brkHold; ctl.ab = abOn; ctl.gear = gearReq; gearReq = false; ctl.turb = weather.turbAt(plane.craft.pos.y);
     if (thrTouch !== null) { plane.craft.thr = thrTouch; } thrBar.style.height = `${Math.round(plane.craft.thr * 100)}%`; }
-    if (!paused) plane.step(dt, ctl); plane.camera(camera, paused ? 0 : dt, lookYaw, lookPitch, CAM_D[camMode]); pos.copy(camera.position); if (combat && !paused) combat.update(dt); if (avRun && !avClaimed && combat && combat.over) { avClaimed = true; avRun.claim(combat.over, document.getElementById('endNote')); }
+    if (!paused) plane.step(dt, ctl); plane.camera(camera, paused ? 0 : dt, lookYaw, lookPitch, CAM_D[camMode]); pos.copy(camera.position); if (combat && !paused) { combat.update(dt); if (training) training.update(dt); } if (avRun && !avClaimed && combat && combat.over) { avClaimed = true; avRun.claim(combat.over, document.getElementById('endNote')); }
     { const c = plane.craft, pi = plane.info(); camera.getWorldDirection(SV); SF.set(-Math.sin(c.yaw) * Math.cos(c.pitch), Math.sin(c.pitch), -Math.cos(c.yaw) * Math.cos(c.pitch));
       snd.frame(dt, { on: pi.ready && !pi.crash && !paused, rpmTarget: c.ab ? 1 : 0.45 + 0.55 * c.thr, ab: c.ab, speed: c.speed, mach: c.speed / 330, sup: c.speed > 340, n: c.n || 1, rear: Math.min(1, Math.max(0, (SF.dot(SV) + 1) / 2)), tprop: false, agl: pi.agl, rain: AU.uOvc.value > 0 ? 1 : 0 });
       sndCands.length = 0; if (combat && !paused) combat.voices(sndCands); snd.spatial(dt, camera, c.vel, sndCands, true); }

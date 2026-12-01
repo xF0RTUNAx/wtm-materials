@@ -352,6 +352,7 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
   $('tab-play').onclick = (e) => {
     if (setup.game === 'online') { C.online.onClick(e); return; }
     const sum = e.target.closest('[data-hgset]'); if (sum) { snd.click(); hgSet = !hgSet; render(); return; }
+    if (e.target.closest('[data-avtrain]')) { snd.click(); orientGate(() => { C.avTrain = true; C.lastGame = 'avia'; setup.evd = false; C.doors.run(() => C.start('avia')); }); return; } // «Авиа бой» → «Обучение» (main.js C.start: адрес avia.html?train=1&…)
     const fw = e.target.closest('.hgl.on .hgr:not(.inb) [data-fw]'); if (fw) { snd.click(); C.hangar.focusWeapon(fw.dataset.fw); render(); return; }
     const ops = e.target.closest('[data-ops]'); if (ops) { const n = +ops.dataset.ops; if (n !== opSlot) { snd.click(); opSlot = n; render(); } return; } // «Операция»: какой вылет выбирать в ленте // оружие выбранной подвески - камера подлетает
     const ts = e.target.closest('[data-trsec]'); if (ts) { const secs = [...new Set(LESSONS[setup.tside].map((l) => l.sec))]; snd.click(); trSec = secs[+ts.dataset.trsec]; render(); return; }
@@ -611,6 +612,10 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
   const avOwnP = (k) => !realLock() || avPlaneFree(k) || owned(C.progress.P, 'air:' + k);
   const avMiss = (load) => (realLock() ? [...new Set(load)].filter((m) => !owned(C.progress.P, 'avia:' + m)) : []);
   const aamTiles = (load) => avCount(load).map(([k, n]) => `<span class="hgt"><span class="im"><img src="airdef/thumbs/aam_${k}.webp?v=20261201a" alt="" onerror="this.style.visibility='hidden'"></span><em>${trIf(AV_AAM[k].short)}<u>×${n}</u></em></span>`).join('');
+  // «Обучение» режима (avia.html?train=1, avia/training.js): плашка под настройками режима; пройдено - галочка (localStorage fortuna_avia_train)
+  const avTrDone = () => { try { return localStorage.getItem('fortuna_avia_train') === '1'; } catch (_) { return false; } };
+  const avTrBtn = (hg) => (hg ? `<button class="hgSum hgSf hgTrn${avTrDone() ? ' done' : ''}" data-avtrain="1"><span class="hgTx">${tr('Обучение')}</span>${avTrDone() ? `<i class="hgOk">${ico('ok')}</i>` : ''}</button>`
+    : `<div class="prow"><span>${tr('Обучение')}</span><div class="seg"><button data-avtrain="1">${avTrDone() ? ico('ok', 'ii') + ' ' : ''}${tr('Пройти')}</button></div></div>`);
   function renderAvia() {
     const hg = C.hangar && C.hangar.has(); C.realBlock = false; C.realNeed = null;
     if (!setup.avSide) setup.avSide = (AV_PLANE[setup.avPlane] || {}).side || 'east';
@@ -629,7 +634,7 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
     if (hg) {
       let h = `<button class="hgTop${hgSet ? ' open' : ''}" data-hgset="1"><b class="hgRank">${tr('АР')} ${AV_RANK_NAME[avPlaneAr(k)]}</b><span class="hgSum hgSf"><i class="hgSt">${star}</i><span class="hgTx">${trIf(MODES[setup.diff].name)} · ${wxName}</span></span></button>`;
       if (hgSet) h += `<div class="dset hgd"><div class="drow">${seg('diff', setup.diff, Object.entries(MODES).map(([m, M]) => [m, trIf(M.name)]))}${seg('avSide', setup.avSide, [['east', STAR_SEG.east], ['west', STAR_SEG.west]])}</div><div class="drow">${seg('avWx', setup.avWx || 'clear', wx)}</div></div>`;
-      h += kinds.map(loadCard).join('');
+      h += avTrBtn(true) + kinds.map(loadCard).join('');
       $('hgStrip').innerHTML = planes.map((p) => { const rd = avReady(p), lk = rd && !avOwnP(p);
         return `<button class="hgc${p === k ? ' on' : ''}${lk ? ' lock' : ''}${rd ? '' : ' soon'}" ${lk ? `data-need="air:${p}"` : rd ? `data-avp="${p}"` : ''}><b>${lk ? ico('lock') + ' ' : ''}${trIf(AV_PLANE[p].name)}</b><img src="airdef/thumbs/air_${p}.webp?v=20261130a" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span class="hgar">${AV_RANK_NAME[avPlaneAr(p)]}</span>${rd ? '' : `<span class="hgsoon">${tr('скоро')}</span>`}</button>`; }).join('');
       const sel = $('hgStrip').querySelector && $('hgStrip').querySelector('.hgc.on'); if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -639,7 +644,7 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
     return `<div class="prow"><span>${tr('Режим')}</span>${seg('diff', setup.diff, Object.entries(MODES).map(([m, M]) => [m, trIf(M.name)]))}</div>
       <div class="prow"><span>${tr('Сторона')}</span>${seg('avSide', setup.avSide, [['east', tr('Восток')], ['west', tr('Запад')]])}</div>
       <div class="prow"><span>${tr('Самолёт')}</span>${seg('avPlane', k, planes.filter(avReady).map((p) => [p, `${trIf(AV_PLANE[p].name)} · ${AV_RANK_NAME[avPlaneAr(p)]}`]))}</div>
-      <div class="prow"><span>${tr('Погода')}</span>${seg('avWx', setup.avWx || 'clear', wx)}</div>${kinds.map(loadCard).join('')}`;
+      <div class="prow"><span>${tr('Погода')}</span>${seg('avWx', setup.avWx || 'clear', wx)}</div>${avTrBtn(false)}${kinds.map(loadCard).join('')}`;
   }
   let tipI = Math.floor(Math.random() * TIPS.length), tipT = 0;
   function showTip(next) { if (next) tipI = (tipI + 1) % TIPS.length; const el = $('lobbyTip'); el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); el.innerHTML = `<b>${tr('Совет.')}</b> ${TIPS[tipI]}`; }
