@@ -62,6 +62,31 @@ export async function createFlora({ AU, W, cU8, H, sites, phone = false, k = 1, 
   await Promise.all(sites.map((s) => fetch(assetsBase() + `avia/airbase/av_air_place_${s.side === 'east' ? 'e' : 'w'}.json`).then((r) => r.json()).then((pl) => {
     const ca = Math.cos(s.a || 0), sa = Math.sin(s.a || 0), G = ['pv_garrigue_rosemary', 'pv_garrigue_cistus', 'pv_garrigue_kermes', 'pv_garrigue_juniper'];
     for (const [lx, lz] of pl.shrubs || []) { const x = s.x + lx * ca + lz * sa, z = s.z - lx * sa + lz * ca, y = H(x, z); const key = G[Math.floor(h2(x, z, 301) * G.length)]; if (inst.has(key)) inst.get(key).push(x, y, z, h2(x, z, 302) * 6.2832, 0.85 + 0.35 * h2(x, z, 303), h2(x, z, 304)); }
+    // жизнь на аэродроме (Mark 2026-12-01: «у аэродрома нет деревьев и кустов - безжизненно»): как на аэродромах Прованса - ветрозащитные ряды
+    // кипарисов и пиний вдоль ограды (изнутри и снаружи, с разрывами), купы платанов, пиний и олив у построек, гарига на травяных полях;
+    // пусто - полосы с обочинами и подходами, стоянки и сами постройки
+    const W2 = (lx, lz) => [s.x + lx * ca + lz * sa, s.z - lx * sa + lz * ca], put = (key, lx, lz, sc0, salt) => { if (!inst.has(key)) return; const [x, z] = W2(lx, lz), y = H(x, z); if (y < 0.3) return; inst.get(key).push(x, y, z, h2(x, z, salt) * 6.2832, sc0 * (0.85 + 0.3 * h2(x, z, salt + 1)), h2(x, z, salt + 2)); };
+    const RW = pl.runways || [], SG = (pl.place || []).filter((q) => q.key === 'sign'), blocked = (lx, lz, m) => RW.some((r) => Math.abs(lz - r.z) < r.width / 2 + 55 + m && lx > Math.min(r.x0, r.x1) - 400 - m && lx < Math.max(r.x0, r.x1) + 400 + m) // полоса, обочина 55 м, подходы
+      || (pl.stands || []).some((q) => Math.abs(lx - q.x) < 45 + m && Math.abs(lz - q.z) < 45 + m) || SG.some((q) => Math.abs(lx - q.x) < 35 && Math.abs(lz - q.z) < 35); // знаки - у рулёжек
+    const P = pl.place || [], nearP = (lx, lz, r) => P.some((q) => Math.abs(lx - q.x) < r && Math.abs(lz - q.z) < r);
+    const FX = Math.max(...(pl.fence || [[3480, 0]]).map((f) => Math.abs(f[0]))) - 14, FZ = Math.max(...(pl.fence || [[0, 1580]]).map((f) => Math.abs(f[1]))) - 14;
+    const ROW = ['pv_cypress', 'pv_cypress', 'pv_cypress_b', 'pv_umbrella', 'pv_aleppo'];
+    for (const [L0, horiz] of [[FX, false], [FZ, true]]) for (const sgn of [-1, 1]) for (const out of [0, 1]) { // ряды вдоль ограды: изнутри (0) и снаружи (1, в 30 м)
+      const len = horiz ? FX : FZ, off = sgn * (L0 + (out ? 44 : 0));
+      for (let t = -len; t <= len; t += 13) { const lx = horiz ? t : off, lz = horiz ? off : t; if (vnoise(lx / 220, lz / 220, 311 + out) < 0.42 || h2(lx, lz, 312) < 0.12) continue; if (!out && (blocked(lx, lz, 0) || nearP(lx, lz, 18))) continue;
+        put(out ? 'pv_cypress' : ROW[Math.floor(h2(lx, lz, 313) * ROW.length)], lx + (h2(lx, lz, 314) - 0.5) * 3, lz + (h2(lx, lz, 315) - 0.5) * 3, 1, 316); } }
+    // вдоль полос (Mark: «по бокам полосы деревья и кусты»): снаружи - два ряда деревьев в 150-195 м от оси и гарига ближе, с 85 м; внутри (между полосами - рулёжки и стоянки) - редкие кусты
+    for (const r of RW) { const so = Math.sign(r.z) || 1, hw = r.width / 2, xa = Math.min(r.x0, r.x1) - 250, xb = Math.max(r.x0, r.x1) + 250;
+      for (const [dz, step, T] of [[hw + 65, 22, ['pv_olive', 'pv_olive_y', 'pv_holmoak']], [hw + 120, 12, ROW], [hw + 165, 15, ROW]]) for (let lx = xa; lx <= xb; lx += step) { const lz = r.z + so * dz + (h2(lx, dz, 340) - 0.5) * 6; if (vnoise(lx / 180, dz, 341) < 0.25 || h2(lx, dz, 342) < 0.08 || nearP(lx, lz, 16)) continue; put(T[Math.floor(h2(lx, lz, 343) * T.length)], lx, lz, 1, 344); }
+      for (let lx = xa; lx <= xb; lx += 16) for (let k = 0; k < 3; k++) { const lz = r.z + so * (hw + 55 + h2(lx, k, 345) * 60), x0 = lx + (h2(lx, k, 346) - 0.5) * 14; if (h2(x0, lz, 347) > 0.85 * vnoise(x0 / 120, lz / 120, 348) || nearP(x0, lz, 14)) continue; put(G[Math.floor(h2(x0, lz, 349) * G.length)], x0, lz, 0.9, 350); }
+      for (let lx = xa; lx <= xb; lx += 12) { const lz = r.z - so * (hw + 55 + h2(lx, 0, 351) * 22); if (h2(lx, lz, 352) > 0.55 * vnoise(lx / 140, 1, 355) + 0.1 || blocked(lx, lz, 0) || nearP(lx, lz, 30)) continue; put(G[Math.floor(h2(lx, lz, 353) * G.length)], lx, lz, 0.85, 354); }
+      for (let lx = xa; lx <= xb; lx += 26) { const lz = r.z - so * (hw + 60) + (h2(lx, 2, 356) - 0.5) * 6; if (vnoise(lx / 200, 3, 357) < 0.4 || blocked(lx, lz, 0) || nearP(lx, lz, 40)) continue; put(h2(lx, lz, 358) < 0.6 ? 'pv_olive' : 'pv_holmoak', lx, lz, 0.9, 359); } } // внутри - редкий ряд олив
+    const CL = ['pv_plane', 'pv_umbrella', 'pv_olive', 'pv_holmoak', 'pv_aleppo'];
+    for (const q of P) { if (h2(q.x, q.z, 320) > 0.3) continue; const n = 2 + Math.floor(h2(q.x, q.z, 321) * 4); // купы у построек
+      for (let i = 0; i < n; i++) { const a = h2(q.x + i, q.z, 322) * 6.2832, d = 22 + h2(q.x, q.z + i, 323) * 30, lx = q.x + Math.cos(a) * d, lz = q.z + Math.sin(a) * d; if (Math.abs(lx) > FX || Math.abs(lz) > FZ || blocked(lx, lz, 0) || nearP(lx, lz, 14)) continue; put(CL[Math.floor(h2(lx, lz, 324) * CL.length)], lx, lz, 1, 325); } }
+    for (let lx = -FX; lx < FX; lx += 34) for (let lz = -FZ; lz < FZ; lz += 34) { // гарига на траве - куртинами
+      const x0 = lx + (h2(lx, lz, 330) - 0.5) * 30, z0 = lz + (h2(lx, lz, 331) - 0.5) * 30; if (h2(lx, lz, 332) > 0.55 * vnoise(lx / 160, lz / 160, 333)) continue; if (blocked(x0, z0, 10) || nearP(x0, z0, 16)) continue;
+      put(G[Math.floor(h2(x0, z0, 334) * G.length)], x0, z0, 0.9, 335); }
   }).catch(() => {})));
   {
     // поля (класс 11) - ряды виноградника, лаванды и оливковых садов: генерируются вокруг камеры по ходу полёта (rowGen)

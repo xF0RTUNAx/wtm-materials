@@ -14,7 +14,7 @@ import { modelAnim } from '../models.js?v=20261130a';
 
 const D2R = Math.PI / 180, c01 = (x) => Math.max(0, Math.min(1, x)), c11 = (x) => Math.max(-1, Math.min(1, x));
 // скорость хода: рули - гидроприводы ~60°/с, механизация ~15°/с, щиток ~30°/с
-const RATE = { ail: 60, flaperon: 60, stab: 50, rud: 60, flap: 15, slat: 20, brake: 30, canard: 50, elevon: 60, elev: 60, spoiler: 70, levcon: 25 }; // canard - ПГО, elev - руль высоты (Су-25), spoiler - интерцептор (плюс - поднят), levcon - отклоняемый наплыв (Су-57)
+const RATE = { ail: 60, flaperon: 60, stab: 50, rud: 60, flap: 15, slat: 20, brake: 30, canard: 50, elevon: 60, sweep: 9, elev: 60, spoiler: 70, levcon: 25 }; // canard - ПГО, elev - руль высоты (Су-25), spoiler - интерцептор (плюс - поднят), levcon - отклоняемый наплыв (Су-57)
 
 // gear - объект стоек (уже добавлен к модели в 0,0,0, позу ещё не меняли), key - ключ его модели
 export function gearRig(gear, key) {
@@ -81,6 +81,9 @@ export function surfRig(model, meta) {
         case 'elevon': d = c11(-s.side * c.roll - c.pitch * 0.8); break; // нос вверх - задняя кромка вверх (минус), крен - как элерон
         case 'spoiler': d = Math.max(Math.max(0, s.side * c.roll), brakeK); break; // поднят на опускающемся крыле, оба - как тормоз
         case 'levcon': d = slatK; break;
+        // крыло изменяемой стреловидности (МиГ-23 / 27, Су-17М4, Су-24М, F-111F): на малой скорости и с выпущенным шасси - вперёд, к ~950 км/ч - назад;
+        // в файле сборщика консоли могут стоять разложенными (ход «плюс» - назад) или сложенными (ход «минус» - вперёд) - одна формула для обоих
+        case 'sweep': { const k = c.gear ? 0 : c01(((c.kmh || 0) - 500) / 450); d = (s.plus > 0 ? k : 0) - (s.minus > 0 ? 1 - k : 0); break; }
         default: d = 0;
       }
       const want = d >= 0 ? d * s.plus : d * s.minus, m = s.rate * dt;
