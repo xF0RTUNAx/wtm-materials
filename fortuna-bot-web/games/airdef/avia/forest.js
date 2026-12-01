@@ -18,8 +18,11 @@ export function createForest(terrU, tA, tN, { rings = [[13.5, 90, 1.0, 0], [38, 
   // карточка - восьмиугольник по контуру кроны (углы квадрата в кадрах атласа пустые): пустых пикселей с отбросом ~20 % меньше
   const quad = new THREE.BufferGeometry(); quad.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, -0.15, -0.5, 0, 0.15, -0.5, 0, 0.5, -0.12, 0, 0.5, 0.22, 0, 0.22, 0.5, 0, -0.22, 0.5, 0, -0.5, 0.22, 0, -0.5, -0.12, 0], 3));
   quad.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 6, 0, 6, 7, 0, 7, 8, 0, 8, 1]);
+  // дальнее кольцо (600 м - 1,5 км): карточки мелкие, дорого не закрашивание, а вершины (шейдер идёт на каждую вершину каждой клетки, в том числе пустой) -
+  // там простой квад: 4 вершины вместо 9 (замер iPhone 2026-12-01: лес в полёте ~2 мс)
+  const quad4 = new THREE.BufferGeometry(); quad4.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3)); quad4.setIndex([0, 1, 2, 0, 2, 3]);
   for (const [S, N, hk, rIn] of (FDBG === 3 ? rings.slice(0, 1) : rings)) {
-    const g = new THREE.InstancedBufferGeometry(); g.index = quad.index; g.setAttribute('position', quad.getAttribute('position'));
+    const qg = rIn > 0 ? quad4 : quad, g = new THREE.InstancedBufferGeometry(); g.index = qg.index; g.setAttribute('position', qg.getAttribute('position'));
     // клетки - от камеры наружу (сетка всегда вокруг камеры): ближние деревья рисуются первыми, закрытые ими дальние отсекаются по глубине
     // до расчёта цвета (у карточек с отбросом прозрачного видеокарта iPhone не отбрасывает скрытое сама)
     const cells = []; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) cells.push([i - N / 2, j - N / 2]);

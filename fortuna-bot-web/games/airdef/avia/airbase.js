@@ -11,6 +11,7 @@ import { ktxLoadUrl } from '../ktx.js?v=20261130a';
 import { assetsBase } from '../offline.js?v=20261130a';
 
 const ABX = +(new URLSearchParams(location.search).get('abx') || 0);
+const KTX_V = '20261201c'; // версия сжатых текстур (tools/avia/airbase-ktx.js): поднять после пересборки - иначе телефон берёт старые из кэша
 const NEAR = 2600, NEAR_PH = 1200, MID = 9000, LIGHTS = 900, DECALS = 1100, FAR = 60000; // арматура огней и декали (прозрачные слои) - только вблизи
 const LIGHT_KEY = { edge: 'l_edge', thr: 'l_thr', end: 'l_end', twy: 'l_twy', app5: 'l_app5', appH: 'l_app', papi: 'papi' };
 
@@ -197,13 +198,13 @@ void main() { vec4 c = texture2D(tT, vUv); if (c.a < 0.5) discard; vec3 N = norm
 export async function createAirbase(side, site, U, { base = assetsBase() + 'avia/airbase/', kbase = assetsBase() + 'avia/airbase-ktx/', /* на сайте - из хранилища R2 (в git файлов нет), локально - из папки */ phone = false, aniso = 8, nearD = phone ? NEAR_PH : NEAR } = {}) {
   const t0 = performance.now(); const sz = phone ? 1024 : 2048, f = (n) => base + n, bin = (n) => fetch(f(n)).then((r) => { if (!r.ok) throw new Error(n + ' ' + r.status); return r.arrayBuffer(); });
   // текстуры: сначала KTX2 (tools/avia/airbase-ktx.js → avia/airbase-ktx/), нет - PNG/JPEG сборщика
-  const kx = (name, file, opts = {}) => ktxLoadUrl(`${kbase}${name}.ktx2`).then((t) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = opts.aniso ?? aniso; return t; })
+  const kx = (name, file, opts = {}) => ktxLoadUrl(`${kbase}${name}.ktx2?v=${KTX_V}`).then((t) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = opts.aniso ?? aniso; return t; })
     .catch(() => tex(f(file), opts));
   const [mb, gb, fb, place, atlas, tc, tn, mask, dc, AVG0, wear, dn] = await Promise.all([
     bin(`av_air_mods_${side}.glb`), bin(`av_air_ground_${side}.glb`), bin(`av_air_far_${side}.glb`), fetch(f(`av_air_place_${side}.json`)).then((r) => r.json()),
     Promise.all(['color', 'normal', 'orm'].map((k) => kx(`av_air_${side}_${k}_${sz}`, `av_air_${side}_${k}_${sz}.${k === 'color' ? 'jpg' : 'png'}`))).then(([c, n, o]) => ({ c, n, o })),
     kx(`av_air_tiles_color_${sz}`, `av_air_tiles_color_${sz}.png`), kx(`av_air_tiles_nrm_${sz}`, `av_air_tiles_nrm_${sz}.png`), kx(`av_air_mask_${side}`, `av_air_mask_${side}.png`, { aniso: 2 }),
-    kx(`av_air_decals_${sz}`, `av_air_decals_${sz}.png`), fetch(f('av_air_cover.glsl')).then((r) => r.text()), kx(`av_air_wear_${side}`, `av_air_wear_${side}.png`, { aniso: 2 }), kx(`av_air_decals_nrm_${sz}`, `av_air_decals_nrm_${sz}.png`)]);
+    kx(`av_air_decals_${sz}`, `av_air_decals_${sz}.png`), fetch(f('av_air_cover.glsl?v=' + KTX_V)).then((r) => r.text()), kx(`av_air_wear_${side}`, `av_air_wear_${side}.png`, { aniso: 2 }), kx(`av_air_decals_nrm_${sz}`, `av_air_decals_nrm_${sz}.png`)]);
   // шейдер сборщика: цвет тайлов и декалей в атласах - sRGB (three r128 в своих шейдерах не переводит) - переводим в линейный здесь
   const AVG = AVG0.replace('color = C.rgb * k;', 'color = sRGB(C.rgb) * k;').replace('vec3 c = colorA.rgb;', 'vec3 c = sRGB(colorA.rgb);');
   if (AVG === AVG0) console.warn('аэродром: av_air_cover.glsl изменился - проверить перевод sRGB');
