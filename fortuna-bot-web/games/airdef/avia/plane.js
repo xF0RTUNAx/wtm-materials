@@ -6,7 +6,7 @@
 import { tr } from '../i18n.js?v=20261130a';
 import { setModelBase, wantModel, modelLoaded, anyModel, planeModel, planeMeta } from '../models.js?v=20261130a';
 import { SPECS, accel } from '../sim/flight.js?v=20261130a';
-import { aviaFM, hlStep } from './hilift.js?v=20261201t4';
+import { aviaFM, hlStep } from './hilift.js?v=20261201t6';
 import { deckSun } from './atmo.js?v=20261201r3';
 import { cloudShadowJS } from './clouds.js?v=20261201o3';
 import { createFlames, sceneLight } from './flame.js?v=20261201q2';

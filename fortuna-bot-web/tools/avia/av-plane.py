@@ -14,19 +14,20 @@ WEB = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 SRC = os.path.join(os.path.expanduser('~/Downloads/Воздушное превосходство/Модели/Свои'), DIR, '_уборка')
 OWN = os.path.join(WEB, 'tools/airdef-models/own')
 VER = sys.argv[4] if len(sys.argv) > 4 else '20261201a'
+GB = os.environ.get('GB', BASE)  # имя файлов игры (own/<GB>.glb), если у сборщика другое: GB=e_mig31 … av-plane.py e_mig31 mig31 "МиГ-31БМ"
 run = lambda *a: subprocess.run(a, cwd=WEB, check=True)
 # 1. файлы
-shutil.copy(os.path.join(SRC, BASE + '.glb'), os.path.join(OWN, BASE + '_av.glb'))
-shutil.copy(os.path.join(SRC, BASE + '_gear.glb'), os.path.join(OWN, BASE + '_gear_av.glb'))
-os.makedirs(os.path.join(OWN, BASE + '-build'), exist_ok=True)
+shutil.copy(os.path.join(SRC, BASE + '.glb'), os.path.join(OWN, GB + '_av.glb'))
+shutil.copy(os.path.join(SRC, BASE + '_gear.glb'), os.path.join(OWN, GB + '_gear_av.glb'))
+os.makedirs(os.path.join(OWN, GB + '-build'), exist_ok=True)
 for f in ('ПАСПОРТ_рули.json', 'ПАСПОРТ_уборка.json'):
-    if os.path.exists(os.path.join(SRC, f)): shutil.copy(os.path.join(SRC, f), os.path.join(OWN, BASE + '-build', f))
+    if os.path.exists(os.path.join(SRC, f)): shutil.copy(os.path.join(SRC, f), os.path.join(OWN, GB + '-build', f))
 # 2. клип
-run('deno', 'run', '-A', 'tools/airdef-models/gear-anim.js', f'tools/airdef-models/own/{BASE}_gear_av.glb', f'{KEY}_gear_av')
+run('deno', 'run', '-A', 'tools/airdef-models/gear-anim.js', f'tools/airdef-models/own/{GB}_gear_av.glb', f'{KEY}_gear_av')
 # 3. prepare.js
 p = os.path.join(WEB, 'tools/airdef-models/prepare.js'); s = open(p).read()
-for src_key, dst_key, src_file, dst_file, extra in [(KEY, KEY + '_av', f'./own/{BASE}.glb', f'./own/{BASE}_av.glb', f", groups: surfGroups('{BASE}')"),
-                                                    (KEY + '_gear', KEY + '_gear_av', f'./own/{BASE}_gear.glb', f'./own/{BASE}_gear_av.glb', f", groups: gearGroups('{KEY}_gear_av')")]:
+for src_key, dst_key, src_file, dst_file, extra in [(KEY, KEY + '_av', f'./own/{GB}.glb', f'./own/{GB}_av.glb', f", groups: surfGroups('{GB}')"),
+                                                    (KEY + '_gear', KEY + '_gear_av', f'./own/{GB}_gear.glb', f'./own/{GB}_gear_av.glb', f", groups: gearGroups('{KEY}_gear_av')")]:
     if re.search(r'^  ' + re.escape(dst_key) + r': \{', s, re.M): continue
     m = re.search(r'^  ' + re.escape(src_key) + r': \{.*$', s, re.M); assert m, src_key
     body = m.group(0).split(' // ')[0].rstrip(); assert body.endswith('},'), src_key

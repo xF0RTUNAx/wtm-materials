@@ -32,7 +32,7 @@ export const AAM = {
   av_k74m2: from('r73', { name: trIf('К-74М2'), short: trIf('К-74М2'), burn: 4.4, kd: 1.3, g: 45, ir: { range: 12000, fov: 75, slaved: 75, aspect: 180, irccm: 0.8, loal: true, sun: false }, model: 'k74m2' }),
   av_aim9x: from('aim9x', { name: 'AIM-9X Sidewinder', short: 'AIM-9X', model: 'aim9x' }),
   av_aim120d: from('aim120c', { name: 'AIM-120D AMRAAM', short: 'AIM-120D', burn: 9.5, kd: 0.84, eccm: 0.82, model: 'aim120c' }),
-  // большой дальности - носитель МиГ-31 (в «Авиа бое» его пока нет): в каталоге, для будущих самолётов
+  // большой дальности - МиГ-31БМ (Р-33С - АР 5, Р-37М - АР 6)
   av_r37m: from('r33', { name: trIf('Р-37М'), short: trIf('Р-37М'), kind: 'arh', burn: 12, kd: 0.7, g: 25, life: 90, pitbull: 12000, eccm: 0.75, model: 'r37m' }),
   av_r33: from('r33', { name: trIf('Р-33С'), short: trIf('Р-33С'), model: 'r33' }),
   // IRIS-T (свой сборщик, 2026-12-01): тепловизионная ГСН, вектор тяги; носители - Typhoon, Gripen, Tornado, F-16 ряда стран (в бою режима пока не у кого): в каталоге
@@ -70,4 +70,8 @@ export const AVIA_AC = {
   e_a10: { name: 'A-10A', code: 'A10', side: 'west', load: ['av_aim9m', 'av_aim9m'], loadM: ['av_aim9m', 'av_aim9m'], radar: { range: 10000, az: 45 * D2R, el: 40 * D2R, burn: 6000 }, rcs: 9, ir: 0.6, cm: 40 },
   // F-4E (АР 3, AVIA_DESIGN.md): AIM-7F ×4 + AIM-9L ×4; «Современная» - поздние AIM-7M / AIM-9M; дымные J79 - заметный ИК-след
   e_f4: { name: 'F-4E', code: 'F4', side: 'west', load: ['av_aim7f', 'av_aim7f', 'av_aim7f', 'av_aim7f', 'av_aim9l', 'av_aim9l', 'av_aim9l', 'av_aim9l'], loadM: ['av_aim7m', 'av_aim7m', 'av_aim7m', 'av_aim7m', 'av_aim9m', 'av_aim9m', 'av_aim9m', 'av_aim9m'], radar: { range: 40000, az: 60 * D2R, el: 60 * D2R, burn: 14000 }, rcs: 6, ir: 1.3, cm: 24 },
+  // Су-34 (АР 4): Р-27ЭР ×2 + Р-73 ×2 - ударный, бой на самооборону; «Современная» - Р-74М. МиГ-31БМ: АР 5 - Р-33С ×4 + Р-73 ×2, АР 6 («Современная») - Р-37М ×4 + Р-73 ×2;
+  // РЛС «Заслон-М» - самая дальняя в режиме, но перехватчик тяжёлый и большой (ЭПР, ИК-след)
+  e_su34: { name: trIf('Су-34'), code: '34', side: 'east', load: ['av_r27er', 'av_r27er', 'av_r73', 'av_r73'], loadM: ['av_r27er', 'av_r27er', 'av_r74m', 'av_r74m'], radar: { range: 48000, az: 60 * D2R, el: 55 * D2R, burn: 18000 }, rcs: 15, ir: 1.4, cm: 34 },
+  e_mig31: { name: trIf('МиГ-31БМ'), code: '31', side: 'east', load: ['av_r33', 'av_r33', 'av_r33', 'av_r33', 'av_r73', 'av_r73'], loadM: ['av_r37m', 'av_r37m', 'av_r37m', 'av_r37m', 'av_r73', 'av_r73'], radar: { range: 80000, az: 70 * D2R, el: 60 * D2R, burn: 30000 }, rcs: 15, ir: 1.6, cm: 24 },
 };
