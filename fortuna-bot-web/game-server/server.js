@@ -1,5 +1,6 @@
 // Онлайн-сервер «Симулятора Летки» (Deno). Комнаты и бой — rooms.js, правила — ONLINE_PLAN.md.
 // «Воздушное превосходство» — airdef-rooms.js на адресе /ad (правила — AIRDEF_PLAN.md).
+// «Авиа бой» - avia-rooms.js на адресе /av (правила и протокол - AVIA_DESIGN.md §9).
 //
 //   deno run --allow-net --allow-read --allow-env game-server/server.js
 //
@@ -12,6 +13,7 @@
 //   MATCH_T    — длина боя, с (для проверки; по умолчанию — из sim/online.js)
 //   LOG_DIR    — папка журнала боёв (по умолчанию game-server/logs), LOG_DAYS — сколько дней хранить (14)
 //   LOG_KEY    — ключ для чтения журнала по сети: /logs?key=…&date=ГГГГ-ММ-ДД[&room=КОД] (без ключа чтение по сети выключено)
+//   AV_MATCH_T - длина боя «Авиа боя», с (для проверки; по умолчанию - 20 мин из avia/online.js); AV_FAST=1 - короткие таймеры (автотест)
 import * as THREE from 'npm:three@0.128.0';
 globalThis.THREE = THREE; // модули боя (games/drone/sim) считают векторами three.js, как в браузере
 
@@ -75,17 +77,22 @@ const rooms = createRooms({ log, auth, sign, matchT: +(Deno.env.get('MATCH_T') |
 let adRooms = null;
 try { const { createAdRooms } = await import('./airdef-rooms.js'); adRooms = createAdRooms({ log, auth, sign, seal, journal: journal.write }); }
 catch (e) { log('«Воздушное превосходство» не загрузилось — онлайн только «Летки»: ' + (e && e.message || e)); }
+// «Авиа бой» - свои комнаты на /av, так же мягко: ошибка в нём не роняет остальные режимы, /av отвечает 503
+let avRooms = null;
+try { const { createAviaRooms } = await import('./avia-rooms.js'); avRooms = createAviaRooms({ log, auth, sign, journal: journal.write, opts: { matchT: +(Deno.env.get('AV_MATCH_T') || 0) || undefined, fast: Deno.env.get('AV_FAST') === '1' } }); }
+catch (e) { log('«Авиа бой» не загрузился - его онлайна нет: ' + (e && e.message || e)); }
 journal.write('server_start', { port: PORT, dev: SECRET ? 0 : 1 });
 const cors = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json; charset=utf-8' };
 
 Deno.serve({ port: PORT, hostname: HOST, onListen: () => log(`онлайн-сервер на ${HOST}:${PORT}${SECRET ? ' (вход по билетам сайта)' : ' (режим разработки: вход по нику без билета)'}`) }, (req) => {
   const url = new URL(req.url);
-  if (url.pathname === '/ws' || url.pathname === '/ad') {
+  if (url.pathname === '/ws' || url.pathname === '/ad' || url.pathname === '/av') {
     if ((req.headers.get('upgrade') || '').toLowerCase() !== 'websocket') return new Response('нужен WebSocket', { status: 426 });
     if (url.pathname === '/ad' && !adRooms) return new Response('«Воздушное превосходство» на сервере не установлено', { status: 503 });
-    if (rooms.stats().online + (adRooms ? adRooms.stats().online : 0) >= MAX_CLIENTS) return new Response('сервер заполнен', { status: 503 });
+    if (url.pathname === '/av' && !avRooms) return new Response('«Авиа бой» на сервере не установлен', { status: 503 });
+    if (rooms.stats().online + (adRooms ? adRooms.stats().online : 0) + (avRooms ? avRooms.stats().online : 0) >= MAX_CLIENTS) return new Response('сервер заполнен', { status: 503 });
     const { socket, response } = Deno.upgradeWebSocket(req);
-    (url.pathname === '/ad' ? adRooms : rooms).connect(socket);
+    (url.pathname === '/ad' ? adRooms : url.pathname === '/av' ? avRooms : rooms).connect(socket);
     return response;
   }
   if (url.pathname === '/logs') { // журнал боёв по ключу LOG_KEY: без date — список файлов
@@ -95,6 +102,6 @@ Deno.serve({ port: PORT, hostname: HOST, onListen: () => log(`онлайн-се�
     const txt = journal.read(date, (url.searchParams.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) || null);
     return txt === null ? new Response('нет журнала за эту дату', { status: 404 }) : new Response(txt, { headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8' } });
   }
-  if (url.pathname === '/health') return new Response(JSON.stringify({ ok: true, ...rooms.stats(), airdef: adRooms ? adRooms.stats() : null, memMb: Math.round(Deno.memoryUsage().rss / 1048576) }), { headers: cors }); // memMb — память процесса
+  if (url.pathname === '/health') return new Response(JSON.stringify({ ok: true, ...rooms.stats(), airdef: adRooms ? adRooms.stats() : null, avia: avRooms ? avRooms.stats() : null, memMb: Math.round(Deno.memoryUsage().rss / 1048576) }), { headers: cors }); // memMb — память процесса
   return new Response('Симулятор Летки — онлайн-сервер', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 });

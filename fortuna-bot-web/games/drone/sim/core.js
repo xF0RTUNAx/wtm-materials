@@ -27,6 +27,7 @@ export function angleBetween(a, b) { return Math.acos(clamp(a.dot(b) / ((a.lengt
 // высота земли под аппаратом: по умолчанию рельеф «Летки»; другая игра на этом же ядре («Воздушное превосходство») подставляет свою
 let groundH = terrainH;
 export function setGround(fn) { groundH = fn; }
+export const getGround = () => groundH; // онлайн-сервер («Авиа бой») на время шага своего боя ставит свою землю и возвращает прежнюю
 export function agl(a) { return a.pos.y - groundH(a.pos.x, a.pos.z); }
 export function localAz(a, rel) { const cy = Math.cos(a.yaw), sy = Math.sin(a.yaw), cp = Math.cos(a.pitch), sp = Math.sin(a.pitch); const x1 = rel.x * cy - rel.z * sy, z1 = rel.x * sy + rel.z * cy; return Math.atan2(x1, -(-rel.y * sp + z1 * cp)); }
 
