@@ -1,0 +1,55 @@
+// «Авиа бой»: карта (Mark 2026-12-01: «возможность просматривать карту»). Кнопка «Карта» сверху справа (рядом со звуком и паузой) или клавиша M.
+// Основа - снимок рельефа Прованса (avia/map_provence.webp: квадрат зоны боя ±64 км, север сверху - из world-provence/preview.png).
+// На карте: оба аэродрома (свой - зелёный), свой самолёт с курсом, союзники (онлайн), противники - в «Аркаде» все, в «Про» - только замеченные
+// (в контактах РЛС или ближе 8 км, как метки боя), граница зоны, масштаб, расстояние и курс до своего аэродрома. Рисуется 10 раз в секунду, пока открыта.
+import { tr, trIf } from '../i18n.js?v=20261130a';
+
+const SIDE_C = { east: '#f87171', west: '#60a5fa' };
+const font = (px) => `600 ${px}px "Golos Text", -apple-system, Segoe UI, sans-serif`;
+
+export function createAviaMap({ airs = [], side = 'east', R = 64000, base, pro = false }) {
+  const c = document.createElement('canvas'); c.id = 'avMap'; document.body.appendChild(c); const x = c.getContext('2d');
+  const img = new Image(); img.src = base + 'map_provence.webp?v=20261201a';
+  let on = false, t = 0;
+  function toggle(v) { on = v === undefined ? !on : !!v; c.style.display = on ? 'block' : 'none'; t = 0; }
+  const label = (s, px, pz, col, dy = -12) => { if (x.textAlign === 'center') { const hw = x.measureText(s).width / 2 + 4; px = Math.min(Math.max(px, hw), c.width - hw); } /* у края - подпись не обрезается */ x.fillStyle = col; x.strokeStyle = 'rgba(0,0,0,.75)'; x.lineWidth = 3; x.strokeText(s, px, pz + dy); x.fillText(s, px, pz + dy); };
+  function arrow(px, pz, yaw, col, r) { x.save(); x.translate(px, pz); x.rotate(-yaw); x.fillStyle = col; x.strokeStyle = 'rgba(0,0,0,.7)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(0, -r); x.lineTo(r * 0.65, r * 0.75); x.lineTo(0, r * 0.35); x.lineTo(-r * 0.65, r * 0.75); x.closePath(); x.fill(); x.stroke(); x.restore(); }
+
+  // me - свой самолёт { pos, yaw, radar }, foes / allies - { pos, yaw, dead, S: { short, name, code } }
+  function draw(dt, { me, foes = [], allies = [] }) {
+    if (!on || !me) return; t -= dt; if (t > 0) return; t = 0.1;
+    const dpr = Math.min(2, window.devicePixelRatio || 1), css = Math.max(200, Math.min(innerWidth, innerHeight) - 40), S = Math.round(css * dpr);
+    if (c.width !== S) { c.width = c.height = S; c.style.width = c.style.height = css + 'px'; }
+    const k = S / (2 * R), P2 = (px, pz) => [(px + R) * k, (pz + R) * k], fs = Math.round(11 * dpr);
+    x.clearRect(0, 0, S, S); if (img.complete && img.naturalWidth) x.drawImage(img, 0, 0, S, S); else { x.fillStyle = '#1d2a1d'; x.fillRect(0, 0, S, S); }
+    x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(0, 0, S, S);
+    x.font = font(fs); x.textAlign = 'center';
+    // граница зоны боя - край карты
+    x.strokeStyle = 'rgba(248,113,113,.85)'; x.lineWidth = 2 * dpr; x.setLineDash([8 * dpr, 6 * dpr]); x.strokeRect(dpr, dpr, S - 2 * dpr, S - 2 * dpr); x.setLineDash([]);
+    // аэродромы: полосы - две черты вдоль оси площадки, свой - зелёный
+    let home = null;
+    for (const a of airs) {
+      const [px, pz] = P2(a.x, a.z), own = a.side === side, col = own ? '#4ade80' : SIDE_C[a.side] || '#ddd', ca = Math.cos(a.a || 0), sa = Math.sin(a.a || 0);
+      if (own) home = a;
+      x.strokeStyle = col; x.lineWidth = 3 * dpr; x.beginPath();
+      for (const zz of [-600, 600]) { const p0 = P2(a.x - 1500 * ca + zz * sa, a.z + 1500 * sa + zz * ca), p1 = P2(a.x + 1500 * ca + zz * sa, a.z - 1500 * sa + zz * ca); x.moveTo(p0[0], p0[1]); x.lineTo(p1[0], p1[1]); }
+      x.stroke(); x.beginPath(); x.arc(px, pz, 9 * dpr, 0, 7); x.lineWidth = 1.5 * dpr; x.stroke();
+      label(`${trIf(a.name)}${own ? ' · ' + tr('свой') : ''}`, px, pz, col, -14 * dpr);
+    }
+    // противники: «Аркада» - все, «Про» - замеченные
+    const seen = (e) => !pro || (me.radar && me.radar.contacts && me.radar.contacts.has && me.radar.contacts.has(e)) || e.pos.distanceTo(me.pos) < 8000;
+    for (const e of foes) { if (e.dead || !seen(e)) continue; const [px, pz] = P2(e.pos.x, e.pos.z); arrow(px, pz, e.yaw, '#f87171', 7 * dpr); label((e.S && (e.S.short || e.S.name)) || '', px, pz, '#fecaca', -11 * dpr); }
+    for (const a of allies) { if (a.dead) continue; const [px, pz] = P2(a.pos.x, a.pos.z); arrow(px, pz, a.yaw, '#4ade80', 7 * dpr); if (a.label) label(a.label, px, pz, '#bbf7d0', -11 * dpr); }
+    // свой самолёт и курс (3 км вперёд)
+    const [mx, mz] = P2(me.pos.x, me.pos.z); x.strokeStyle = 'rgba(125,211,252,.8)'; x.lineWidth = 1.5 * dpr; x.beginPath(); x.moveTo(mx, mz); x.lineTo(mx - Math.sin(me.yaw) * 3000 * k * 3, mz - Math.cos(me.yaw) * 3000 * k * 3); x.stroke();
+    arrow(mx, mz, me.yaw, '#7dd3fc', 9 * dpr);
+    // масштаб 20 км и до своего аэродрома
+    x.textAlign = 'left'; const L = 20000 * k, y0 = S - 14 * dpr; x.strokeStyle = '#fff'; x.lineWidth = 2 * dpr; x.beginPath(); x.moveTo(12 * dpr, y0); x.lineTo(12 * dpr + L, y0); x.stroke();
+    label(tr('{0} км', [20]), 12 * dpr, y0, '#fff', -6 * dpr);
+    if (home) {
+      const dx = home.x - me.pos.x, dz = home.z - me.pos.z, d = Math.hypot(dx, dz), hdg = Math.round(((Math.atan2(dx, -dz) * 180 / Math.PI) + 360) % 360);
+      x.textAlign = 'center'; label(tr('Свой аэродром: {0} км, курс {1}°', [Math.round(d / 1000), hdg]), S / 2, 22 * dpr, '#bbf7d0', 0);
+    }
+  }
+  return { toggle, draw, get on() { return on; } };
+}

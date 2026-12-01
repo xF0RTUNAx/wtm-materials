@@ -1703,4 +1703,6 @@ export default {
   "вылеты, время, очки, граница зоны, «призрак»; бой с одним ботом": "Einsätze, Zeit, Punkte, Gebietsgrenze, „Geist“; Kampf gegen einen Bot",
   "взлёт и бой против пары ботов - всё вместе": "Start und Kampf gegen zwei Bots - alles zusammen",
   "Уроки «Авиа боя» - на МиГ-29 над Провансом: карточка с объяснением, затем шаги с подсказками в панели сверху («?» - снова карточка). Проиграть нельзя: самолёт неуязвим, ракеты пополняются.": "Die Lektionen im „Luftkampf“ fliegst du in einer MiG-29 über der Provence: eine Karte mit Erklärung, dann Schritte mit Hinweisen im Panel oben („?“ zeigt die Karte erneut). Verlieren kannst du nicht: Dein Flugzeug ist unverwundbar, Raketen werden aufgefüllt.",
+  "свой": "eigener",
+  "Свой аэродром: {0} км, курс {1}°": "Eigener Flugplatz: {0} km, Kurs {1}°",
 };
