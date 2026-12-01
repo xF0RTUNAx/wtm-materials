@@ -1,10 +1,9 @@
 // «Авиа бой»: карта (Mark 2026-12-01: «возможность просматривать карту»). Кнопка «Карта» сверху справа (рядом со звуком и паузой) или клавиша M.
 // Основа - снимок рельефа Прованса (avia/map_provence.webp: квадрат зоны боя ±64 км, север сверху - из world-provence/preview.png).
-// На карте: оба аэродрома (свой - зелёный), свой самолёт с курсом, союзники (онлайн), противники - в «Аркаде» все, в «Про» - только замеченные
+// На карте: оба аэродрома без названий (Mark 2026-12-01: свой - синий, вражеский - красный), свой самолёт с курсом, союзники (онлайн), противники - в «Аркаде» все, в «Про» - только замеченные
 // (в контактах РЛС или ближе 8 км, как метки боя), граница зоны, масштаб, расстояние и курс до своего аэродрома. Рисуется 10 раз в секунду, пока открыта.
-import { tr, trIf } from '../i18n.js?v=20261130a';
+import { tr } from '../i18n.js?v=20261130a';
 
-const SIDE_C = { east: '#f87171', west: '#60a5fa' };
 const font = (px) => `600 ${px}px "Golos Text", -apple-system, Segoe UI, sans-serif`;
 
 export function createAviaMap({ airs = [], side = 'east', R = 64000, base, pro = false }) {
@@ -29,17 +28,16 @@ export function createAviaMap({ airs = [], side = 'east', R = 64000, base, pro =
     // аэродромы: полосы - две черты вдоль оси площадки, свой - зелёный
     let home = null;
     for (const a of airs) {
-      const [px, pz] = P2(a.x, a.z), own = a.side === side, col = own ? '#4ade80' : SIDE_C[a.side] || '#ddd', ca = Math.cos(a.a || 0), sa = Math.sin(a.a || 0);
+      const [px, pz] = P2(a.x, a.z), own = a.side === side, col = own ? '#60a5fa' : '#f87171', ca = Math.cos(a.a || 0), sa = Math.sin(a.a || 0);
       if (own) home = a;
       x.strokeStyle = col; x.lineWidth = 3 * dpr; x.beginPath();
       for (const zz of [-600, 600]) { const p0 = P2(a.x - 1500 * ca + zz * sa, a.z + 1500 * sa + zz * ca), p1 = P2(a.x + 1500 * ca + zz * sa, a.z - 1500 * sa + zz * ca); x.moveTo(p0[0], p0[1]); x.lineTo(p1[0], p1[1]); }
       x.stroke(); x.beginPath(); x.arc(px, pz, 9 * dpr, 0, 7); x.lineWidth = 1.5 * dpr; x.stroke();
-      label(`${trIf(a.name)}${own ? ' · ' + tr('свой') : ''}`, px, pz, col, -14 * dpr);
     }
     // противники: «Аркада» - все, «Про» - замеченные
     const seen = (e) => !pro || (me.radar && me.radar.contacts && me.radar.contacts.has && me.radar.contacts.has(e)) || e.pos.distanceTo(me.pos) < 8000;
     for (const e of foes) { if (e.dead || !seen(e)) continue; const [px, pz] = P2(e.pos.x, e.pos.z); arrow(px, pz, e.yaw, '#f87171', 7 * dpr); label((e.S && (e.S.short || e.S.name)) || '', px, pz, '#fecaca', -11 * dpr); }
-    for (const a of allies) { if (a.dead) continue; const [px, pz] = P2(a.pos.x, a.pos.z); arrow(px, pz, a.yaw, '#4ade80', 7 * dpr); if (a.label) label(a.label, px, pz, '#bbf7d0', -11 * dpr); }
+    for (const a of allies) { if (a.dead) continue; const [px, pz] = P2(a.pos.x, a.pos.z); arrow(px, pz, a.yaw, '#60a5fa', 7 * dpr); if (a.label) label(a.label, px, pz, '#bfdbfe', -11 * dpr); }
     // свой самолёт и курс (3 км вперёд)
     const [mx, mz] = P2(me.pos.x, me.pos.z); x.strokeStyle = 'rgba(125,211,252,.8)'; x.lineWidth = 1.5 * dpr; x.beginPath(); x.moveTo(mx, mz); x.lineTo(mx - Math.sin(me.yaw) * 3000 * k * 3, mz - Math.cos(me.yaw) * 3000 * k * 3); x.stroke();
     arrow(mx, mz, me.yaw, '#7dd3fc', 9 * dpr);
@@ -48,7 +46,7 @@ export function createAviaMap({ airs = [], side = 'east', R = 64000, base, pro =
     label(tr('{0} км', [20]), 12 * dpr, y0, '#fff', -6 * dpr);
     if (home) {
       const dx = home.x - me.pos.x, dz = home.z - me.pos.z, d = Math.hypot(dx, dz), hdg = Math.round(((Math.atan2(dx, -dz) * 180 / Math.PI) + 360) % 360);
-      x.textAlign = 'center'; label(tr('Свой аэродром: {0} км, курс {1}°', [Math.round(d / 1000), hdg]), S / 2, 22 * dpr, '#bbf7d0', 0);
+      x.textAlign = 'center'; label(tr('Свой аэродром: {0} км, курс {1}°', [Math.round(d / 1000), hdg]), S / 2, 22 * dpr, '#bfdbfe', 0);
     }
   }
   return { toggle, draw, get on() { return on; } };

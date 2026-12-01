@@ -23,7 +23,7 @@ import { createSound } from '../sound.js?v=20261130a';
 import { GTILES_S } from '../ground-tiles-scan.js?v=20261130a';
 import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261130a';
 import { GTILES_AV } from '../ground-tiles-avia.js?v=20261201t2';
-import { createAviaMap } from './avmap.js?v=20261201b';
+import { createAviaMap } from './avmap.js?v=20261201c';
 import { AV_PLANE } from './avia-data.js?v=20261201a';
 import { ico } from '../icons.js?v=20261130a';
 
