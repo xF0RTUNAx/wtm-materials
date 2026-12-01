@@ -13,7 +13,7 @@ import { flightModel, SPECS } from '../sim/flight.js?v=20261130a';
 import { planeModel, wantModel, modelLoaded, planeMeta } from '../models.js?v=20261130a';
 import { initDamage, hitZones, burnRate, dmgBrief } from '../sim/damage.js?v=20261130a';
 import { planeDamageVis, updateDebris } from '../plane-damage.js?v=20261130a';
-import { createFlames, sceneLight } from './flame.js?v=20261201p5';
+import { createFlames, sceneLight } from './flame.js?v=20261201q2';
 import { surfRig } from './rig.js?v=20261201s6';
 import { aviaFM, hlStep } from './hilift.js?v=20261201s8';
 import { assetsBase } from '../offline.js?v=20261130a';
@@ -253,7 +253,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     }
     B.updateCMs(dt); for (const c of B.cms) if (c.type === 'flare' && c.life > 0 && Math.random() < 0.5) fire.add(c.pos, 0.12, 4, 1.2);
     // модели ботов
-    const lt = sceneLight(AU); for (const e of enemies) { const sh = botMesh(e); if (sh) { sh.position.copy(e.pos); sh.rotation.set(e.pitch, e.yaw, e.roll); if (e.flames) e.flames.update(dt, e.thr ?? 1, e.ab, lt); if (e.rig && e.rig.count && dt > 0) { const dr = (e.roll - e.r0) / dt; e.r0 = e.roll; const v = Math.max(e.speed || 1, 1), vs = e.fm ? e.fm.vStall(e) : 60; e.rig.step(dt, { roll: Math.max(-1, Math.min(1, -dr / 2)), pitch: Math.max(-1, Math.min(1, (e.wp || 0) / 0.35)), yaw: 0, kmh: v * 3.6, aoaK: Math.max(0, Math.min(1, (e.n || 1) * (vs / v) * (vs / v))), gear: false, brake: false }); } } }
+    const lt = sceneLight(AU); for (const e of enemies) { const sh = botMesh(e); if (sh) { sh.position.copy(e.pos); sh.rotation.set(e.pitch, e.yaw, e.roll); if (e.flames) e.flames.update(dt, e.thr ?? 1, e.ab, lt, { alt: e.pos.y }); if (e.rig && e.rig.count && dt > 0) { const dr = (e.roll - e.r0) / dt; e.r0 = e.roll; const v = Math.max(e.speed || 1, 1), vs = e.fm ? e.fm.vStall(e) : 60; e.rig.step(dt, { roll: Math.max(-1, Math.min(1, -dr / 2)), pitch: Math.max(-1, Math.min(1, (e.wp || 0) / 0.35)), yaw: 0, kmh: v * 3.6, aoaK: Math.max(0, Math.min(1, (e.n || 1) * (vs / v) * (vs / v))), gear: false, brake: false }); } } }
     smoke.flush(); fire.flush();
     const txt = (hudT -= dt) <= 0; if (txt) { hudT = 0.1; hud(info); } drawMarks(txt); // строка и подписи - 10 раз в секунду (DOM на телефоне дорог), метки - каждый кадр
   }

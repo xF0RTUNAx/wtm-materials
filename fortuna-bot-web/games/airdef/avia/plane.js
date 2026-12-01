@@ -9,7 +9,7 @@ import { SPECS, accel } from '../sim/flight.js?v=20261130a';
 import { aviaFM, hlStep } from './hilift.js?v=20261201s8';
 import { deckSun } from './atmo.js?v=20261201r3';
 import { cloudShadowJS } from './clouds.js?v=20261201o3';
-import { createFlames, sceneLight } from './flame.js?v=20261201p5';
+import { createFlames, sceneLight } from './flame.js?v=20261201q2';
 import { makeCraft, pilotStep, fwdOf, clamp } from '../../drone/sim/core.js?v=20261130a';
 import { gearRig, surfRig } from './rig.js?v=20261201s6';
 
@@ -93,7 +93,7 @@ export function createPlane(name, scene, AU, start, ground) {
     gr.step(dt);
     if (sr) { const v = Math.max(craft.speed, 1), vs = vStall(); sr.step(dt, { roll: clamp(ctl.rx, -1, 1), pitch: clamp(ctl.ry, -1, 1), yaw: -clamp(ctl.rz || 0, -1, 1), kmh: craft.speed * KMH, aoaK: onGround ? 0 : clamp((craft.n || 1) * (vs / v) * (vs / v), 0, 1), gear: gearDown, brake, flap: craft.flapT }); } /* закрылки на виду - по кнопке (flapT), носки - ещё и по углу атаки */ // угол атаки - доля предельного: перегрузка × (сваливание / скорость)²
     ship.position.copy(craft.pos); ship.rotation.set(craft.pitch, craft.yaw, craft.roll);
-    if (flames) flames.update(dt, crashT > 0 ? 0 : craft.thr, crashT <= 0 && craft.ab, sceneLight(AU));
+    if (flames) flames.update(dt, crashT > 0 ? 0 : craft.thr, crashT <= 0 && craft.ab, sceneLight(AU), { alt: craft.pos.y });
   }
   // камера сзади-сверху, плавно; look - доп. поворот обзора (протяжка пальцем / мышью)
   const camPos = new THREE.Vector3(), camAt = new THREE.Vector3(), V = new THREE.Vector3();

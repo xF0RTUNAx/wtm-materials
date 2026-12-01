@@ -10,9 +10,10 @@ import { createForest } from './forest.js?v=20261201x1';
 import { createFlora } from './flora.js?v=20261201u1';
 import { createHouses } from './houses.js?v=20261201u1';
 import { createAirbase } from './airbase.js?v=20261201r3';
-import { createPlane } from './plane.js?v=20261201s8';
+import { createPlane } from './plane.js?v=20261201s9';
+import { loadFlameAtlas } from './flame.js?v=20261201q2';
 import { createWeather } from './weather.js?v=20261201x1';
-import { createCombat } from './combat.js?v=20261201s8';
+import { createCombat } from './combat.js?v=20261201s9';
 import { createAviaUI } from './avia-ui.js?v=20261201f1';
 import { tr, trDom } from '../i18n.js?v=20261130a';
 import { assetsBase } from '../offline.js?v=20261130a';
@@ -106,6 +107,8 @@ if (clouds) {
 const inPadAny = (x, z) => W.airs.some((a) => Math.abs(x - a.x) < a.w / 2 && Math.abs(z - a.z) < a.d / 2);
 const weather = createWeather(terr.uniforms, T.tNoise, (x, z) => Math.max(H(x, z), 0), { phone: TOUCH }); scene.add(weather.group); weather.onStrike = (d) => snd.explosion(d, 1.6, 'thunder'); // гром: раскат с задержкой по расстоянию
 // аэродромы (airbase.js, Свои/Аэродром Авиа боя): восток и запад на выровненных площадках; ?air=0 - без них
+/* пламя сопел - запечённый атлас (avia/flame/, на сайте - R2); не загрузится - прежнее процедурное */
+const flameReady = (ktxInit(renderer), loadFlameAtlas(assetsBase() + 'avia/flame/', TOUCH)).catch((e) => console.warn('пламя сопел (атлас) не загрузилось:', e.message));
 const airbases = []; ktxInit(renderer);
 if (num('air', 1) > 0) for (const a of W.airs) createAirbase(a.side === 'east' ? 'e' : 'w', a, terr.uniforms, { phone: TOUCH, nearD: GQ.abN, aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()) })
   .then((ab) => { scene.add(ab.group); airbases.push(ab); console.log('аэродром', a.side, 'LOD0 тр.', Math.round(ab.tris.lod0)); }).catch((e) => console.warn('аэродром не загрузился:', e.message));
@@ -204,7 +207,7 @@ if (!GAME) { /* стенд: временные ручка, РУД и кнопк�
   document.getElementById('bGear').onclick = () => { gearReq = true; }; document.getElementById('bReset').onclick = () => { if (plane) plane.reset(); };
   addEventListener('keydown', (e) => { if (!flying) return; if (e.code === 'Tab') { e.preventDefault(); abOn = !abOn; } if (e.code === 'KeyG') gearReq = true; if (e.code === 'Backspace' && plane) plane.reset(); });
 }
-if (Q.has('plane')) startPlane();
+if (Q.has('plane')) { await flameReady; startPlane(); }
 // игра: страница начинается с закрытых створок (меню закрыло их и перешло сюда) - расходятся, когда самолёт загружен
 if (GAME) import('../doors.js?v=20261130a').then(({ createDoors }) => { doors = createDoors(); doors.gate = () => !!(plane && plane.ready); doors.release(true); }).catch((e) => console.warn('створки:', e.message));
 

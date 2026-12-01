@@ -1,9 +1,17 @@
+// «Авиа бой»: пламя сопел. С 2026-12-01 - запечённое в Blender (Cycles) сборщиком пламени (Свои/Пламя сопел, СОСТОЯНИЕ.md):
+// таблица срезов струи по углу к оси (20 углов × 16 кадров мерцания × 3 режима: ab - полный форсаж, part - частичный, dry - максимал),
+// столбец кадров среза сопла (кипение, карта розжига, искры). Атлас - ДАННЫЕ (яркость, температура, кольца, непрозрачность), цвет -
+// палитра прежнего flame.js (Mark: «пламя по цвету на основе текущего, а взаимодействовать с миром каждый по своему»). Шейдер - avia/flame/flame.glsl.
+// Струя - цилиндр-оболочка на каждое сопло, шейдер строит луч из камеры (верная перспектива и вид сзади). Связь с миром у каждого сопла своя:
+// свет сцены (uLight, uDay), тяга и форсаж (uI, режимы), nr → масштаб, высота → длина (kLen), своя фаза мерцания.
+// Атлас: ПК 4096² (4 выборки на пиксель), телефон 2048² (#define LO, 2 выборки). Не загрузился - прежнее процедурное пламя (ниже).
 // «Авиа бой»: пламя сопел (Mark 2026-12-01: прежнее «смотрится нереалистично»). Струя - лента вдоль оси сопла, повёрнутая к камере (объём
 // подделывается профилем поперёк), рисунок - в шейдере: на форсаже сине-белое ядро и оранжевая оболочка, скачки уплотнения («бриллианты»:
 // 4-6 ярких узлов с шагом ~0,9 диаметра, гаснут к хвосту), длина и яркость - от режима, мерцание по времени. Без форсажа - лишь короткое
 // тусклое свечение у среза (днём почти не видно). Днём на солнце пламя полупрозрачно, в сумерках и грозу - ярче (делится на свет сцены).
 // Сзади - светящееся нутро сопла (диск на срезе, видно, когда смотришь в сопло).
 /* global THREE */
+import { ktxLoadUrl } from '../ktx.js?v=20261130a';
 
 const VS = `
 uniform vec3 uCam; uniform float uLen, uR; attribute float aSide; varying vec2 vQ; varying float vView;
@@ -65,15 +73,15 @@ const QG = (() => { const g = new THREE.BufferGeometry(), P = [], I = [], N = 24
 // яркость сцены для пламени: ≈ 1 ясным днём, меньше в сумерках и под грозой (U - uniforms атмосферы)
 export function sceneLight(U) { const s = U.uSunL.value, a = U.uAmb.value, sun = Math.max(0, U.uSun.value.y) * s.y * (1 - U.uOvc.value * 0.97); return Math.max(0.3, Math.min(1.3, (sun + a.y * 2.2) / 2.8)); }
 
-// root - модель самолёта; nozzles - точки сопел (оси модели, срез), nr - радиус среза, м
-export function createFlames(root, nozzles, nr, U0) {
+// запасное (атлас не загрузился): прежнее процедурное пламя - лента к камере
+function procFlames(root, nozzles, nr, U0) {
   const U = { uCam: U0.uCam, uDR: { value: nr * 0.84 }, uT: { value: 0 }, uAB: { value: 0 }, uGrow: { value: 0 }, uFill: { value: 0 }, uThr: { value: 0 }, uLight: { value: 1 }, uSeed: { value: Math.random() * 100 }, uLen: { value: nr * 14 }, uR: { value: nr } };
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const dmat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: DVS, fragmentShader: DFS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const items = [];
   for (const n of nozzles || []) {
-    const m = new THREE.Mesh(QG, mat); m.position.copy(n); m.frustumCulled = false; m.renderOrder = 270; root.add(m);
-    const d = new THREE.Mesh(new THREE.CircleGeometry(nr * 0.84, 24), dmat); d.position.copy(n).add(new THREE.Vector3(0, 0, -0.06 * nr)); /* огонь чуть в глубине сопла, меньше среза - кромка остаётся тёмной (ролик) */ d.frustumCulled = false; d.renderOrder = 269; root.add(d);
+    const m = new THREE.Mesh(QG, mat); m.position.copy(n); m.frustumCulled = false; m.renderOrder = 270; m.userData.fx = true; root.add(m);
+    const d = new THREE.Mesh(new THREE.CircleGeometry(nr * 0.84, 24), dmat); d.position.copy(n).add(new THREE.Vector3(0, 0, -0.06 * nr)); /* огонь чуть в глубине сопла, меньше среза - кромка остаётся тёмной (ролик) */ d.frustumCulled = false; d.renderOrder = 269; d.userData.fx = true; root.add(d);
     items.push(m, d);
   }
   let ab = 0, grow = 0, fill = 0, tI = 0;
@@ -90,5 +98,80 @@ export function createFlames(root, nozzles, nr, U0) {
       U.uLen.value = nr * 18; for (const it of items) it.visible = thr > 0.05 || ab > 0.02;
     },
     dispose() { for (const it of items) it.parent && it.parent.remove(it); },
+  };
+}
+
+// ---------- запечённое пламя ----------
+let TEX = null, LO = false, A = null, HG = null, JV, JF, FV, FF;
+const smf = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// один раз до createFlames: base - папка avia/flame/ (на сайте - из R2: assetsBase()), phone - телефонный атлас и шейдер (#define LO)
+export async function loadFlameAtlas(base, phone) {
+  LO = !!phone; const n = phone ? 'flame_lo' : 'flame';
+  const [src, pass] = await Promise.all([fetch(base + 'flame.glsl').then((r) => r.text()), fetch(base + 'flame.json').then((r) => r.json())]);
+  const part = (a, b) => (b ? src.split(a)[1].split(b)[0] : src.split(a)[1]);
+  const M = '// ================= ';
+  JV = part(M + 'вершинный (струя)', M + 'фрагментный (струя)'); JF = part(M + 'фрагментный (струя)', M + 'вершинный (срез)');
+  FV = part(M + 'вершинный (срез)', M + 'фрагментный (срез)'); FF = part(M + 'фрагментный (срез)');
+  A = pass.atlas; const H = pass.hull;
+  let t;
+  try { t = await ktxLoadUrl(base + n + '.ktx2'); }
+  catch (_) { /* KTX2 выключен или не загрузился - запасной WebP (без умножения на альфу и цветовых преобразований: это данные) */
+    const bmp = await createImageBitmap(await (await fetch(base + n + '.webp')).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    t = new THREE.Texture(bmp); t.flipY = false; t.generateMipmaps = true; t.needsUpdate = true;
+  }
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  HG = new THREE.CylinderGeometry(H.radius, H.radius, H.length, 32, 1, false); HG.rotateX(Math.PI / 2); HG.translate(0, 0, H.length / 2); HG.clearGroups(); /* одна часть вместо трёх (бок и крышки) - одним вызовом */
+  TEX = t; return t;
+}
+const blk = (r) => { const b = A.jet[r]; return new THREE.Vector4(b.u0, b.v0, b.du, b.dv); };
+const lrv = (r) => new THREE.Vector4(A.jet[r].L, A.jet[r].Rm, A.frames, 0);
+let BLK = null;
+
+// root - модель самолёта; nozzles - точки сопел (оси модели, срез; струя по +z модели), nr - радиус среза, м; U0 - униформы атмосферы
+export function createFlames(root, nozzles, nr, U0) {
+  if (!TEX) return procFlames(root, nozzles, nr, U0);
+  if (!BLK) BLK = { dry: [blk('dry'), lrv('dry')], part: [blk('part'), lrv('part')], ab: [blk('ab'), lrv('ab')] };
+  const S = LO ? A.size_phone : A.size_pc, texel = new THREE.Vector2(1 / S, 1 / S), def = LO ? '#define LO\n' : '';
+  const blend = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
+  const items = [], jets = [], faces = [], s = nr / 0.5;
+  (nozzles || []).forEach((n, i) => {
+    const U = { tFlame: { value: TEX }, uBlkA: { value: BLK.dry[0] }, uBlkB: { value: BLK.ab[0] }, uLRA: { value: BLK.dry[1] }, uLRB: { value: BLK.ab[1] }, uMix: { value: 0 },
+      uFrame: { value: 0 }, uI: { value: 0 }, uGain: { value: 3.0 }, uShock: { value: 0 }, uLight: { value: 1 }, uDay: { value: 0.8 }, uTexel: { value: texel }, uPal: { value: new THREE.Vector2(1, 0) } };
+    const m = new THREE.ShaderMaterial({ uniforms: U, vertexShader: JV, fragmentShader: def + JF, extensions: { derivatives: true, shaderTextureLOD: true }, ...blend });
+    const h = new THREE.Mesh(HG, m); h.position.copy(n); h.scale.setScalar(s); h.frustumCulled = false; h.renderOrder = 270; h.userData.fx = true; root.add(h); /* fx - зоны повреждений (plane-zones.js) пламя не режут */
+    const FU = { tFlame: { value: TEX }, uFace: { value: new THREE.Vector4(A.face.u0, A.face.v0, A.face.du, A.face.dv) }, uFrame: { value: 0 }, uAB: { value: 0 },
+      uFill: { value: 0 }, uThr: { value: 0 }, uLight: { value: 1 }, uI: { value: 1 }, uSpark: { value: 0 }, uTexel: { value: texel } };
+    const fm = new THREE.ShaderMaterial({ uniforms: FU, vertexShader: FV, fragmentShader: def + FF, ...blend });
+    const d = new THREE.Mesh(new THREE.CircleGeometry(0.5, 32), fm); d.position.copy(n).add(new THREE.Vector3(0, 0, -0.06 * nr)); d.scale.setScalar(s); d.frustumCulled = false; d.renderOrder = 269; d.userData.fx = true; root.add(d);
+    const ph = Math.random() * 16; /* своя фаза мерцания у каждого сопла (и у ботов - не в такт) */
+    items.push(h, d); jets.push({ h, U, ph }); faces.push({ d, FU, ph: ph + 7.1 });
+  });
+  let tI = 0, fr = 0;
+  return {
+    // thr 0…1; abOn - форсаж; light - яркость сцены (sceneLight); o.alt - высота, м (длина струи: на высоте длиннее, разрежение);
+    // o.abLevel 0…1 - частичный форсаж (по умолчанию полный)
+    update(dt, thr, abOn, light, o = {}) {
+      const lvl = Math.max(0, Math.min(1, o.abLevel ?? 1)), kLen = 1 + 0.35 * Math.min(1, Math.max(0, (o.alt || 0) / 12000));
+      /* розжиг по роликам Mark: 0-0,3 с темно; кольцо по стенке заливает срез к ~1,5 с; потом струя выдвигается (~1,2 с); гаснет быстрее */
+      tI = abOn ? tI + dt : Math.max(0, Math.min(tI, 2.8) - dt * 3.2);
+      const ab = smf(0.25, 1.0, tI), fill = smf(0.3, 1.5, tI), grow = smf(1.45, 2.7, tI);
+      fr = (fr + dt * 15) % A.frames; /* 15 кадров/с, круг ~1 с */
+      const L = Math.max(0.35, light), day = 0.8 * smf(0.45, 0.95, light); /* днём струя плотнее (читается на светлом), в сумерки и ночью - только свечение */
+      for (const { h, U, ph } of jets) {
+        if (grow < 0.02) { /* без форсажа - максимал: короткий конус, видно от ~55 % тяги */
+          U.uBlkA.value = BLK.dry[0]; U.uLRA.value = BLK.dry[1]; U.uPal.value.set(1, 0); U.uMix.value = 0; U.uI.value = smf(0.55, 1.0, thr) * (1 - ab); h.scale.z = h.scale.x * kLen;
+        } else { /* выдвижение: частичный → полный (смесь двух блоков) */
+          U.uBlkA.value = BLK.part[0]; U.uLRA.value = BLK.part[1]; U.uBlkB.value = BLK.ab[0]; U.uLRB.value = BLK.ab[1]; U.uMix.value = smf(0.35, 1.0, grow) * lvl;
+          U.uPal.value.set(0, 0); U.uI.value = Math.pow(grow, 0.6); h.scale.z = h.scale.x * Math.max(0.05, grow) * kLen;
+        }
+        U.uFrame.value = (fr + ph) % A.frames; U.uLight.value = L; U.uDay.value = day;
+        h.visible = U.uI.value > 0.01;
+      }
+      for (const { d, FU, ph } of faces) {
+        FU.uFrame.value = (fr + ph) % 16; FU.uAB.value = ab; FU.uFill.value = fill; FU.uThr.value = thr; FU.uLight.value = L;
+        FU.uSpark.value = smf(0.45, 0.8, tI) * (1 - smf(1.5, 2.3, tI)); d.visible = thr > 0.05 || ab > 0.02;
+      }
+    },
+    dispose() { for (const it of items) { it.parent && it.parent.remove(it); it.material.dispose(); if (it.geometry !== HG) it.geometry.dispose(); } },
   };
 }
