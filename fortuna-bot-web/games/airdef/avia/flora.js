@@ -76,7 +76,7 @@ export async function createFlora({ AU, W, cU8, H, sites, phone = false, k = 1, 
     m = new THREE.ShaderMaterial({ uniforms: U, side: THREE.FrontSide, vertexShader: `
 uniform sampler2D tSat; uniform float uHalf, uSat, uLeaf; uniform vec4 uWind; uniform vec3 uCam;
 attribute vec4 aNrm, aCol; attribute vec4 aI;
-varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vK, vW; varying float vAO, vDist, vDirt;
+varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vK, vW, vCN; varying float vAO, vDist, vDirt, vCH;
 ${ATMO_GLSL}
 ${CLOUD_GLSL}
 void main() {
@@ -89,7 +89,7 @@ void main() {
   wp.xz += wd * bend + vec2(cos(g), sin(g)) * (0.006 + 0.01 * uWind.z) * Hm * flex * sin(uWind.w * 1.9 + g + ph);
   wp.y -= bend * 0.2 * flex;
   wp += uLeaf * aCol.b * (0.015 + 0.06 * uWind.z) * sin(uWind.w * vec3(6.1, 7.3, 5.2) + g * 3.0 + position.yzx * 2.1); // дрожь - только у листвы (у коры B - маска грязи у основания)
-  vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * aNrm.xyz); vUv = uv; vAO = aCol.a; vW = wp; vDirt = (1.0 - uLeaf) * aCol.b;
+  vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * aNrm.xyz); vUv = uv; vAO = aCol.a; vW = wp; vCN = normalize(wp - (base + vec3(0.0, Hm * 0.62, 0.0)) * vec3(1.0, 1.0, 1.0)); vCH = clamp((wp.y - base.y) / max(Hm, 0.5), 0.0, 1.0); /* нормаль и высота в кроне - объём кроны (цветокор 2026-12-01) */ vDirt = (1.0 - uLeaf) * aCol.b;
   vec2 sq = (base.xz + uHalf) / (2.0 * uHalf); sq = 1.0 - abs(mod(sq, 2.0) - 1.0); vec3 sc = pow(textureLod(tSat, sq, 1.0).rgb, vec3(2.2));
   vK = mix(vec3(1.0), clamp(pow(sc / vec3(0.08, 0.105, 0.05), vec3(0.6)), vec3(0.55), vec3(1.35)), uSat * uLeaf * 0.45) * (0.9 + 0.2 * aI.x); // листва - в тон местности на снимке, ±10 % по экземпляру
   vDist = distance(wp, uCam);
@@ -97,7 +97,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`, fragmentShader: `
 uniform sampler2D map; uniform vec3 uSun, uAmb, uCam; uniform float uLeaf;
-varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vK, vW; varying float vAO, vDist, vDirt;
+varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vK, vW, vCN; varying float vAO, vDist, vDirt, vCH;
 void main() {
   vec4 a = texture2D(map, vUv);
   if (uLeaf > 0.5) { vec2 ts = vUv * 1024.0; float ml = 0.5 * log2(max(max(dot(dFdx(ts), dFdx(ts)), dot(dFdy(ts), dFdy(ts))), 1.0)); if (a.a < mix(0.5, 0.28, clamp((ml - 1.5) / 4.0, 0.0, 1.0))) discard; } // вдали порог ниже - крона не «облезает» (мипы альфы)
@@ -105,10 +105,14 @@ void main() {
   alb *= mix(vec3(1.0), vec3(0.62, 0.55, 0.45), vDirt); /* грязь и пыль у основания ствола (маска сборщика) */
   if (uLeaf > 0.5) { float ll = dot(alb, vec3(0.3, 0.59, 0.11)); alb = mix(vec3(ll) * vec3(1.0, 1.0, 0.82), alb, 0.8) / (1.0 + 4.0 * ll); } /* тон листвы - как у леса и деревьев города (яркие сжаты, тёмные почти не тронуты): виноградник не «неоновый» */
   vec3 N = normalize(vN); if (uLeaf > 0.5 && !gl_FrontFacing) N = -N;
+  /* объём кроны (Mark 2026-12-01: днём растительность «плоская и выжженная»): свет листвы - по нормали кроны как шара от её центра (листовые
+     карточки смотрят куда попало - крона светилась одинаково), теневая сторона и низ кроны темнее, сверху - чуть больше неба */
+  if (uLeaf > 0.5) N = normalize(mix(N, normalize(vCN), 0.7));
   float nl = max(dot(N, uSun), 0.0), sky = 0.55 + 0.45 * N.y;
   vec3 V = normalize(uCam - vW); float back = uLeaf * pow(max(dot(-V, uSun), 0.0), 4.0) * 0.6; // против солнца листва просвечивает
-  vec3 lit = vSunC * (uLeaf > 0.5 ? 0.35 + 0.65 * nl + back : nl) + uAmb * sky;
-  vec3 c = alb * lit * (0.35 + 0.65 * vAO);
+  float wrap = uLeaf > 0.5 ? 0.22 + 0.78 * smoothstep(-0.2, 1.0, dot(N, uSun)) : nl;
+  vec3 lit = vSunC * (uLeaf > 0.5 ? wrap + back : nl) + uAmb * sky * (uLeaf > 0.5 ? 0.85 : 1.0);
+  vec3 c = alb * lit * (0.35 + 0.65 * vAO) * (uLeaf > 0.5 ? 0.84 + 0.16 * vCH : 1.0);
   gl_FragColor = vec4(c * vAT + vAL, 1.0);
   #include <tonemapping_fragment>
   #include <encodings_fragment>
@@ -164,6 +168,25 @@ void main() {
     for (const K of KS) if (K.g === 1) K.list = out[K.key];
   }
 
+  // тени деревьев на земле (цветокор 2026-12-01: «плоско и выжженно» - деревья висели над землёй без тени): мягкое пятно под кроной, сдвинутое
+  // от солнца на высоту кроны и вытянутое при низком солнце; трафарет - пятна рощи и тени домов не темнеют дважды. До 450 м на телефоне и 800 м на ПК (пятно дешёвое)
+  const BCAP = phone ? 400 : 1500, bg = new THREE.PlaneGeometry(1, 1); bg.rotateX(-Math.PI / 2);
+  const blob = new THREE.InstancedMesh(bg, new THREE.ShaderMaterial({ uniforms: { uSun: AU.uSun, uOvc: AU.uOvc, uCam: AU.uCam }, side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -60,
+    stencilWrite: true, stencilRef: 8, stencilFuncMask: 8, stencilWriteMask: 8, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp, /* бит 8: земля пишет 1, вода 2 (terrain.js) */ vertexShader: `
+uniform vec3 uSun, uCam; varying vec2 vQ; varying float vA;
+void main() {
+  vec3 b = instanceMatrix[3].xyz; float R = length(instanceMatrix[0].xyz), Hm = length(instanceMatrix[1].xyz);
+  vec3 L = normalize(uSun); float ly = max(L.y, 0.2); vec2 d = length(L.xz) > 1e-3 ? -normalize(L.xz) : vec2(1.0, 0.0), n = vec2(-d.y, d.x);
+  float st = min(1.0 + 0.7 * (1.0 / ly - 1.0), 2.6); vQ = position.xz * 2.0;
+  vec2 c = b.xz + d * (length(L.xz) / ly) * Hm * 0.55, w = c + (d * position.x * st + n * position.z) * R * 2.0;
+  vec3 wp = vec3(w.x, b.y + 0.3, w.y);
+  vA = smoothstep(0.03, 0.2, L.y) * (1.0 - smoothstep(450.0, 800.0, distance(uCam, wp)));
+  float dc = distance(uCam, wp); wp += (uCam - wp) / max(dc, 1.0) * min(0.6 + 0.012 * dc, 6.0); /* к камере: сетка земли вдали упрощена и бывает выше точной высоты - тень не тонет */
+  gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+}`, fragmentShader: `
+uniform float uOvc; varying vec2 vQ; varying float vA;
+void main() { float r = length(vQ); if (r > 1.0) discard; gl_FragColor = vec4(0.04, 0.05, 0.04, 0.5 * vA * (1.0 - 0.8 * uOvc) * (1.0 - smoothstep(0.5, 1.0, r))); }` }), BCAP);
+  blob.count = 0; blob.frustumCulled = false; blob.renderOrder = 5; group.add(blob); let bn = 0; const BM = new THREE.Matrix4(), BS = new THREE.Vector3(), BQ = new THREE.Quaternion();
   let t0 = -1, cnt = 0; const near = [], ord = [];
   function update(cam, t) {
     if (t0 >= 0 && t - t0 < 0.4) return; t0 = t; cnt = 0;
@@ -171,14 +194,16 @@ void main() {
     if (Math.hypot(cx - gx0, cz - gz0) > 120) rowGen(cx, cz); const LG = [L, LR], DG = [L.d[2] * L.d[2], LR.d[2] * LR.d[2]];
     KS.forEach((K, ki) => { const l = K.list, N = l.length / 6; for (let i = 0; i < N; i++) { const dx = l[i * 6] - cx, dz = l[i * 6 + 2] - cz, dy = l[i * 6 + 1] - cy, d2 = dx * dx + dz * dz + dy * dy; if (d2 < DG[K.g]) { ord.push(near.length); near.push(d2, ki, i); } } });
     ord.sort((a, b) => near[a] - near[b]);
-    const used = [[0, 0, 0], [0, 0, 0]]; for (const K of KS) K.fill = [0, 0, 0];
+    const used = [[0, 0, 0], [0, 0, 0]]; for (const K of KS) K.fill = [0, 0, 0]; bn = 0;
     for (const j of ord) {
       const d = Math.sqrt(near[j]), K = KS[near[j + 1]], i = near[j + 2], ls = K.ls, l = K.list, LL = LG[K.g], U = used[K.g]; let lod = d < LL.d[0] ? 0 : d < LL.d[1] ? 1 : 2;
       while (lod < 3 && (!ls[lod] || U[lod] + K.w > LL.n[lod] || K.fill[lod] >= ls[lod].cap)) lod++; if (lod > 2) continue;
       U[lod] += K.w; const s = ls[lod], k = K.fill[lod]++, sc = l[i * 6 + 4];
       M4.compose(P.set(l[i * 6], l[i * 6 + 1], l[i * 6 + 2]), Q.setFromAxisAngle(Y, l[i * 6 + 3]), S3.setScalar(sc));
       for (const m of s.meshes) { m.setMatrixAt(k, M4); const a = m.geometry.attributes.aI.array; a[k * 4] = l[i * 6 + 5]; a[k * 4 + 1] = l[i * 6 + 5]; a[k * 4 + 2] = s.Hm * sc; }
+      if (d < (phone ? 450 : 800) && K.g === 0 && bn < BCAP) { const Hh = s.Hm * sc, R = Hh * (/garrigue/.test(K.key) ? 0.5 : /cypress/.test(K.key) ? 0.2 : 0.38); BM.compose(P, BQ, BS.set(R, Hh, R)); blob.setMatrixAt(bn++, BM); } /* тень под кроной */
     }
+    blob.count = bn; blob.instanceMatrix.needsUpdate = true;
     for (const K of KS) K.ls.forEach((s, lod) => { if (!s) return; for (const m of s.meshes) { m.count = K.fill[lod]; m.instanceMatrix.needsUpdate = true; m.geometry.attributes.aI.needsUpdate = true; } cnt += K.fill[lod]; });
   }
   const total = [...inst.values()].reduce((s, l) => s + l.length / 6, 0);

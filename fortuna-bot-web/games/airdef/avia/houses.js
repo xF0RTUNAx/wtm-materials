@@ -117,18 +117,18 @@ export async function createHouses({ AU, W, cU8, H, sites, phone = false, k = 1,
   const mkMat = (kit) => new THREE.ShaderMaterial({ defines: { KIT: kit ? 1 : 0 }, side: kit ? THREE.DoubleSide : THREE.FrontSide, uniforms: { ...AU, map: kit ? texK : tex, uWall: { value: (kit ? [...CARS, ...WALL.slice(0, 1)] : WALL).map((c) => new THREE.Vector3(...c)) }, uShut: { value: SHUT.map((c) => new THREE.Vector3(...c)) } }, vertexShader: `
 uniform vec3 uCam; uniform vec3 uWall[${kit ? CARS.length + 1 : WALL.length}], uShut[${SHUT.length}];
 attribute vec4 aNrm, aCol; attribute float aPart; attribute vec3 aI;
-varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vTint; varying float vDirt;
+varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vTint; varying float vDirt, vRoof;
 ${ATMO_GLSL}
 ${CLOUD_GLSL}
 void main() {
   vec3 wp = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz; vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * aNrm.xyz); vUv = uv;
-  vDirt = aCol.a < 0.999 ? aCol.a : 0.0; /* COLOR_0.A - грязь у основания (1 у земли → 0 на 0,7 м); старые файлы - A = 1 везде */
+  vRoof = aPart > 2.5 ? 1.0 : 0.0; vDirt = aCol.a < 0.999 ? aCol.a : 0.0; /* COLOR_0.A - грязь у основания (1 у земли → 0 на 0,7 м); старые файлы - A = 1 везде */
   vTint = aCol.rgb * (aPart < 0.5 ? vec3(1.0) : aPart < 1.5 ? (aI.x < -0.5 ? vec3(1.0) : uWall[int(aI.x + 0.5)]) : aPart < 2.5 ? uShut[int(aI.y + 0.5)] : vec3(0.9 + 0.2 * aI.z)); // штукатурка и ставни - по палитре экземпляра
   atmoVert(wp, uCam, vAT, vAL); vSunC = sunAt(wp.y) * (1.0 - cloudShadow(instanceMatrix[3].xyz + vec3(0.0, 6.0, 0.0), uSun));
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`, fragmentShader: `
 uniform sampler2D map; uniform vec3 uSun, uAmb;
-varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vTint; varying float vDirt;
+varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vTint; varying float vDirt, vRoof;
 void main() {
   vec4 tx = texture2D(map, vUv);
   #if KIT
@@ -136,12 +136,30 @@ void main() {
   #endif
   vec3 alb = pow(tx.rgb, vec3(2.2)) * vTint, N = normalize(vN); if (!gl_FrontFacing) N = -N;
   alb *= mix(vec3(1.0), vec3(0.6, 0.54, 0.44), vDirt * 0.8); /* брызги и пыль у цоколя - переход в землю */
-  vec3 c = alb * (vSunC * max(dot(N, uSun), 0.0) + uAmb * (0.45 + 0.4 * N.y) + vSunC * max(uSun.y, 0.0) * vec3(0.3, 0.26, 0.2) * 0.5 * (1.0 - N.y)); /* + отражённый свет от сухой земли на стены (тень не синеет) */
+  /* цветокор (Mark 2026-12-01: днём дома «плоские и выжженные»): штукатурка и черепица на солнце не в белое - альбедо ниже, черепица -
+     чуть приглушённее и темнее (терракота на фото Прованса - не кислотно-оранжевая); тень - заметно темнее света (было почти поровну) */
+  float lum = dot(alb, vec3(0.299, 0.587, 0.114)); alb = mix(vec3(lum), alb, mix(1.0, 0.8, vRoof)) * mix(0.86, 0.8, vRoof);
+  vec3 c = alb * (vSunC * max(dot(N, uSun), 0.0) * 1.08 + uAmb * (0.3 + 0.3 * N.y) + vSunC * max(uSun.y, 0.0) * vec3(0.3, 0.26, 0.2) * 0.26 * (1.0 - N.y)); /* + отражённый свет от сухой земли на стены (тень не синеет) */
   gl_FragColor = vec4(c * vAT + vAL, 1.0);
   #include <tonemapping_fragment>
   #include <encodings_fragment>
 }` });
   const mat = mkMat(false), matK = mkMat(true);
+  // тени домов и мелочей на землю (как в больших играх без карт теней на дальних объектах): та же геометрия, сплющенная на уровень основания
+  // по направлению солнца; трафарет - каждый пиксель земли темнеет один раз; сила - от солнца (под облачностью и низким солнцем - слабее)
+  const shMat = new THREE.ShaderMaterial({ uniforms: { uSun: AU.uSun, uOvc: AU.uOvc, uCam: AU.uCam }, side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -60,
+    stencilWrite: true, stencilRef: 8, stencilFuncMask: 8, stencilWriteMask: 8, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp, /* бит 8: земля пишет 1, вода 2 (terrain.js) */ vertexShader: `
+uniform vec3 uSun, uCam; varying float vA;
+void main() {
+  vec4 o = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); vec3 wp = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;
+  vec3 L = normalize(uSun); float ly = max(L.y, 0.18), h = max(wp.y - o.y, 0.0);
+  wp.xz -= L.xz / ly * h; wp.y = o.y + 0.3; /* основание дома бывает чуть ниже сетки земли - тень приподнята */
+  vA = smoothstep(0.02, 0.2, L.y) * (1.0 - smoothstep(600.0, 1100.0, distance(uCam, wp)));
+  float dc = distance(uCam, wp); wp += (uCam - wp) / max(dc, 1.0) * min(0.6 + 0.012 * dc, 6.0); /* к камере: сетка земли вдали упрощена и бывает выше точной высоты - тень не тонет */
+  gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+}`, fragmentShader: `
+uniform float uOvc; varying float vA;
+void main() { gl_FragColor = vec4(0.05, 0.05, 0.06, 0.5 * vA * (1.0 - 0.8 * uOvc)); }` });
   const KS = [];
   for (const [key, K] of Object.entries(J.keys)) {
     const list = inst.get(key); if (!list.length) continue; const N = list.length / 6, ls = [];
@@ -155,6 +173,7 @@ void main() {
       g.setIndex(new THREE.BufferAttribute(pt.i32 ? new Uint32Array(bin, pt.idx, pt.ni) : new Uint16Array(bin, pt.idx, pt.ni), 1));
       g.setAttribute('aI', new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3));
       const m = new THREE.InstancedMesh(g, K.mat === 'kit' ? matK : mat, cap); m.name = key + ':' + lod; m.count = 0; m.frustumCulled = false; group.add(m); ls[lod] = { m, cap };
+      if (lod < (phone ? 1 : 2) && K.mat !== 'kit' || lod === 0 && K.mat === 'kit' && !phone) { const sm = new THREE.InstancedMesh(g, shMat, cap); sm.instanceMatrix = m.instanceMatrix; sm.count = 0; sm.frustumCulled = false; sm.renderOrder = 5; group.add(sm); ls[lod].sh = sm; } /* тень - те же экземпляры */
     });
     KS.push({ key, list, ls, w: /car|bales/.test(key) ? 0.12 : /kit/.test(key) ? 0.3 : 1 }); // мелочи в бюджете дешевле дома
   }
@@ -172,7 +191,7 @@ void main() {
       M4.compose(P.set(l[i * 6], l[i * 6 + 1], l[i * 6 + 2]), Q.setFromAxisAngle(Y, l[i * 6 + 3]), ONE); s.m.setMatrixAt(k, M4);
       const a = s.m.geometry.attributes.aI.array; a[k * 3] = l[i * 6 + 4]; a[k * 3 + 1] = l[i * 6 + 5]; a[k * 3 + 2] = h2(l[i * 6], l[i * 6 + 2], 99);
     }
-    for (const K of KS) K.ls.forEach((s, lod) => { if (!s) return; s.m.count = K.fill[lod]; s.m.instanceMatrix.needsUpdate = true; s.m.geometry.attributes.aI.needsUpdate = true; cnt += K.fill[lod]; });
+    for (const K of KS) K.ls.forEach((s, lod) => { if (!s) return; s.m.count = K.fill[lod]; if (s.sh) s.sh.count = K.fill[lod]; s.m.instanceMatrix.needsUpdate = true; s.m.geometry.attributes.aI.needsUpdate = true; cnt += K.fill[lod]; });
   }
   const total = KS.reduce((s, K) => s + K.list.length / 6, 0);
   return { group, update, occ, trees, get count() { return cnt; }, total };
