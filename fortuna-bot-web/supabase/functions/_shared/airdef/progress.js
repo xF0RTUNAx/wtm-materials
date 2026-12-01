@@ -8,6 +8,7 @@
 import { AG, SAM, LOADOUTS, MULTI, MULTI_LINES, SAM_COST, CARRIERS, PLANES, AG_KIND, SAM_TYPE, THREAT, loadoutRole, eqOf, RETIRED_PLANES } from './arsenal.js';
 import { SPECS, SPEED_K } from './flight.js';
 import { HSPECS } from './heli.js';
+import { AV_AAM, AV_PLANE, AV_RANKS, AV_PAIR } from './avia-data.js';
 
 export const BRANCHES = [
   { id: 'air', name: 'Авиация', hint: 'самолёты для вылета' },
@@ -16,11 +17,14 @@ export const BRANCHES = [
   { id: 'strike', name: 'Волна', hint: 'дроны, крылатые и баллистика «Мульти-волны»' },
   // вертолёты (Mark 2026-10-20): своя ветка (паритет, цели, цены - свои), в «Исследованиях» - внутри «Авиации» рядом с Востоком и Западом (sub)
   { id: 'heli', name: 'Вертолёты', hint: 'вертолёты для вылета', sub: 'air' },
+  // «Авиа бой» (Mark 2026-12-01): ракеты «воздух-воздух» по АР I-VI; самолёты режима - общие с «Авиацией» (avia/avia-data.js)
+  { id: 'avia', name: 'Авиа бой', hint: 'ракеты «воздух-воздух» для «Авиа боя»' },
 ];
 export const SIDES = ['east', 'west'];
 export const SIDE_NAME = { east: 'Восток', west: 'Запад' };
 export const RANKS = [1, 2, 3, 4];
-export const RANK_NAME = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV' };
+export const RANK_NAME = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV', 5: 'V', 6: 'VI' };
+export const ranksOf = (branch) => (branch === 'avia' ? AV_RANKS : RANKS); // у «Авиа боя» - АР I-VI, у остальных веток - эпохи I-IV
 
 // старт (Mark 2026-10-19): всё для «Операции» эпохи I (охота за ПВО + удар) у обеих сторон и минимальная оборона
 export const START = {
@@ -28,7 +32,8 @@ export const START = {
   wpn: ['kh28', 'fab500', 'agm45', 'mk82', 'shturm', 's8', 'hydra'],
   pvo: ['s75', 'zsu234', 'strela2', 'hawk', 'm163', 'redeye'],
   strike: ['r17', 'kh55_s', 'kh55d', 'lance', 'agm86', 'jsow', 'uav_w'], // первый в каждой ветке MULTI_LINES (2026-10-25: «в волне нет рангов»; stand проверяет совпадение)
-  heli: ['h_mi24', 'h_uh1'], // вертолёты: Ми-24В и UH-1H с их оружием («Штурм», С-8, Hydra - в «Вооружении», стартовые)
+  heli: ['h_mi24', 'h_uh1'],
+  avia: Object.keys(AV_AAM).filter((k) => AV_AAM[k].ar === 1), // «Авиа бой»: ракеты АР I обеих сторон - сразу (Mark 2026-12-01: стартовый набор - АР I) // вертолёты: Ми-24В и UH-1H с их оружием («Штурм», С-8, Hydra - в «Вооружении», стартовые)
 };
 // аналог у другой стороны (по роли): подсказка «что купить за другую сторону» и подбор в онлайне
 export const PAIR = {
@@ -97,10 +102,10 @@ const isRetired = (n) => n.branch === 'air' && RETIRED.has(n.key);
 export const retiredHidden = (P, key) => RETIRED.has(key); // раньше купившим оставались - теперь не видны никому (чужие модели, Mark 2026-11-18)
 // цена (опыт на исследование = серебро на покупку): «крупное» - самолёт, дальний/средний комплекс; остальное - «малое».
 // У «Ударов» вместо ранга - ступень 1-4 (сила импакта), цена по ней же
-export const COST = { big: [600, 2500, 6000, 12000], small: [300, 1000, 2500, 5000] };
+export const COST = { big: [600, 2500, 6000, 12000], small: [300, 1000, 2500, 5000], aam: [300, 900, 2000, 4000, 7000, 10000] }; // aam - ракеты «Авиа боя» по АР I-VI
 // множитель цены ветки (Mark 2026-10-20: каждая ветка до ранга IV - около недели): ПВО и «Волна» почти целиком из «малых» единиц;
 // вооружение - ×1 (его качают вместе с самолётами: самолёт с оружием - ≈ 9-10 дней)
-export const BRANCH_K = { air: 1, wpn: 1, pvo: 2.6, strike: 5.5, heli: 1 }; // heli: Mark 2026-10-21 - «время прокачки для вертолётов такое же, как у других юнитов»: вертолёт стоит как самолёт того же ранга (было 0,57)
+export const BRANCH_K = { air: 1, wpn: 1, pvo: 2.6, strike: 5.5, heli: 1, avia: 1 }; // heli: Mark 2026-10-21 - «время прокачки для вертолётов такое же, как у других юнитов»: вертолёт стоит как самолёт того же ранга (было 0,57)
 
 // ── дерево ──
 const node = (branch, key, side, rank, name, short, tier) => ({ id: branch + ':' + key, branch, key, side, rank, name, short, tier, start: START[branch].includes(key) });
@@ -118,13 +123,15 @@ function buildTree() {
   const sid = (k) => (DUAL.has(k) ? k + '_s' : k);
   for (const s of SIDES) { const names = Object.fromEntries(MULTI_LINES[s].map(([id, name]) => [id, name]));
     MULTI.items[s].forEach(([k, car, e, line, i], x, list) => { const w = AG[k] || {}; const n = node('strike', sid(k), s, e, w.name || k, w.short || k, 'small'); n.item = k; n.carrier = car; n.line = line; n.lineName = names[line]; n.slot = i; n.parent = i ? 'strike:' + sid(list[x - 1][0]) : null; add(n); }); }
-  for (const n of T) { n.cost = n.start ? 0 : Math.round(COST[n.tier][n.rank - 1] * (BRANCH_K[n.branch] || 1) / 100) * 100; if (n.branch !== 'strike') { const pk = PARENT[n.key]; n.parent = pk && T.find((q) => q.branch === n.branch && q.key === pk) ? n.branch + ':' + pk : null; } }
+  // «Авиа бой»: ракеты по АР; родитель - предыдущая ракета линейки (avia-data.js parent)
+  for (const k in AV_AAM) { const a = AV_AAM[k], n = node('avia', k, a.side, a.ar, a.name, a.short, 'aam'); n.aparent = a.parent ? 'avia:' + a.parent : null; add(n); }
+  for (const n of T) { n.cost = n.start ? 0 : Math.round(COST[n.tier][n.rank - 1] * (BRANCH_K[n.branch] || 1) / 100) * 100; if (n.branch === 'avia') n.parent = n.aparent; else if (n.branch !== 'strike') { const pk = PARENT[n.key]; n.parent = pk && T.find((q) => q.branch === n.branch && q.key === pk) ? n.branch + ':' + pk : null; } }
   return T;
 }
 export const TREE = buildTree();
 export const NODE = Object.fromEntries(TREE.map((n) => [n.id, n]));
 export const nodesOf = (branch, side, rank) => TREE.filter((n) => n.branch === branch && (!side || n.side === side) && (!rank || n.rank === rank));
-export const pairOf = (n) => NODE[n.branch + ':' + PAIR[n.key]] || null;
+export const pairOf = (n) => NODE[n.branch + ':' + (n.branch === 'avia' ? AV_PAIR[n.key] : PAIR[n.key])] || null;
 
 // ── состояние игрока: { xp, silver, res: [id…] исследовано, own: [id…] куплено, goal: {branch: id} } ──
 export const newProgress = () => ({ xp: 0, silver: 0, res: [], own: [], goal: {} });
@@ -186,7 +193,7 @@ export const samOk = (P, key) => owned(P, 'pvo:' + key);
 export const strikeId = (item) => 'strike:' + (DUAL.has(item) ? item + '_s' : item); // узел удара «Мульти-волны» по ключу оружия
 export const strikeOk = (P, item) => owned(P, strikeId(item));
 // наибольший открытый ранг ветки (для эпохи комнаты и быстрого поиска)
-export const branchRank = (P, branch) => RANKS.filter((r) => rankOpen(P, branch, r)).pop() || 1;
+export const branchRank = (P, branch) => ranksOf(branch).filter((r) => rankOpen(P, branch, r)).pop() || 1;
 
 // ── раскладка дерева стороны (как в WTM): колонки - ранги, ряды - линии; первая следующая продолжает ряд, остальные
 // (развилка) - новыми рядами ниже. → { cells: [{ n, row, col }], links: [[из, в]], rows } ──
@@ -209,6 +216,7 @@ const kmh = (v) => `${Math.round(v)} км/ч`;
 const loadoutsOfPlane = (key) => RANKS.flatMap((e) => (LOADOUTS[e] || []).filter((L) => L.plane === key));
 // одной строкой под названием: роль самолёта по его подвескам, у остального - тип наведения / вид оружия
 export function unitType(n) {
+  if (n.branch === 'avia') return { ir: 'ракета с тепловой ГСН', sarh: 'ракета с полуактивной ГСН', arh: 'ракета с активной ГСН' }[(AV_AAM[n.key] || {}).kind] || 'ракета «воздух-воздух»';
   if (n.branch === 'heli') return /^h_(uh1|uh60|mi8)$/.test(n.key) ? 'многоцелевой вертолёт' : 'ударный вертолёт';
   if (n.branch === 'air') { const r = new Set(loadoutsOfPlane(n.key).map(loadoutRole)); return r.has('sead') && r.size > 1 ? 'ударный и охотник за ПВО' : r.has('sead') ? 'охотник за ПВО' : 'ударный'; }
   const src = n.branch === 'pvo' ? SAM[n.key] : AG[n.item || n.key]; return (src && (n.branch === 'pvo' ? SAM_TYPE[src.type] : AG_KIND[src.kind])) || '';
@@ -217,6 +225,8 @@ const km = (m) => { const v = m / 1000; return (v >= 10 ? Math.round(v) : Math.r
 const rng = (a, b) => `${km(a).replace(' км', '')}-${km(b)}`;
 // только игровые числа (не справочные): то, с чем единица воюет в игре
 export function cardStats(n) {
+  if (n.branch === 'avia') { const a = AV_AAM[n.key]; if (!a) return []; const car = Object.keys(AV_PLANE).filter((p) => [...AV_PLANE[p].load, ...(AV_PLANE[p].loadM || [])].includes(n.key));
+    return [['Наведение', { ir: 'тепловое', sarh: 'полуактивное', arh: 'активное' }[a.kind]], ['АР', RANK_NAME[a.ar]], ['Носители', car.map((p) => AV_PLANE[p].name).join(', ') || '-']]; }
   if (n.branch === 'air') {
     const s = SPECS[n.key]; if (!s) return [];
     return [['Скорость', kmh(SPEED_K * s.vAlt)], ['У земли', kmh(SPEED_K * s.vSL)], ['Перегрузка', `${s.g} g`], ['Крен', `${s.roll}°/с`],
@@ -269,6 +279,7 @@ export function battleReward(ev, o = {}) {
   add('Комплексы ПВО', 80 * (ev.sams || 0) + 120 * (ev.samsLong || 0));
   add('Сбитые самолёты', 25 * (ev.downs || 0)); // оборона давала вдвое больше вылета за то же время - выровнено (было 40 и 60 × волна)
   add('Перехваты', 15 * (ev.kills || 0));
+  add('Воздушные победы', 50 * (ev.akills || 0)); // «Авиа бой»: сбитые ракетами самолёты ботов (15 минут, ~6 побед в «Про» ≈ темп «Вылета»)
   add('Волны', (ev.waves || []).reduce((s, w) => s + 35 * w, 0));
   add('Удар: разрушено', 10 * (ev.mwObj || 0)); add('Удар: комплексы', 80 * (ev.mwSam || 0)); add('Перехват ударов', 3 * (ev.mwInt || 0));
   if (o.online && ev.win) add('Победа команды', 200);

@@ -145,6 +145,8 @@
   .btn.alt { background: #1c2318; color: var(--th-tx); border: 1px solid var(--th-line); font: 600 14px 'Golos Text', sans-serif; letter-spacing: 0; } .btn:hover { filter: brightness(1.08); }
   .pauseBtns { display: flex; gap: 8px; } .pauseBtns .btn { margin: 0; flex: 1; }
   #pauseHelp { text-align: left; font-size: 12px; line-height: 1.6; opacity: .8; margin-top: 12px; } #pauseHelp b { color: #f3c96f; font-weight: 600; } body.coarse #pauseHelp { display: none; }
+  #endNote { margin-top: 10px; font-size: 13px; } #endNote .pgSum { font-size: 15px; margin-bottom: 4px; } #endNote .pgSum b { color: #f3c96f; } #endNote .pgLines { display: grid; grid-template-columns: auto auto; gap: 2px 14px; justify-content: center; opacity: .85; } #endNote .pgLines b { text-align: right; font-weight: 600; } #endNote .dim { opacity: .7; }
+  #pauseEnd { margin-top: 10px; } #pauseIcons { display: none; } body.coarse #pauseIcons { display: grid; grid-template-columns: repeat(2, auto); gap: 6px 18px; justify-content: center; margin-top: 12px; font-size: 12px; opacity: .85; text-align: left; } #pauseIcons span { display: flex; align-items: center; gap: 7px; } #pauseIcons .ic { width: 20px; height: 20px; flex: none; }
 </style>
 </head>
 <body>
@@ -172,6 +174,8 @@
   <div class="card">
     <h1>Пауза</h1>
     <div class="pauseBtns"><button class="btn" id="resumeBtn">Продолжить</button><button class="btn alt" id="pauseExit">В ангар</button></div>
+    <button class="btn alt sm" id="pauseEnd">Завершить бой</button>
+    <div id="pauseIcons"></div> <!-- телефон: что значат кнопки (avia-ui.js) -->
     <div id="pauseHelp"></div> <!-- клавиши - avia-ui.js (tr: словарь языка) -->
   </div>
 </div>
@@ -179,12 +183,14 @@
   <div class="card">
     <h1>Бой окончен</h1><div class="sub" id="endWhy"></div>
     <div class="stats"><div class="stt"><b id="endScore">0</b><span>очки</span></div><div class="stt"><b id="endKills">0</b><span>сбито</span></div><div class="stt"><b id="endDeaths">0</b><span>потеряно</span></div></div>
+    <div id="endNote"></div> <!-- опыт и серебро за бой (avia-progress.js) -->
     <div class="pauseBtns"><button class="btn" id="againBtn">Новый бой</button><button class="btn alt" id="endExit">В ангар</button></div>
   </div>
 </div>
 
 <script>window.AVIA_GAME = 1;</script>
+<script src="../config.js?v=20261130a"></script> <!-- адрес функций Supabase: опыт и серебро за бой (airdef-solo) -->
 <script src="airdef/vendor/three.r128.min.js?v=20261130a"></script>
-<script type="module" src="airdef/avia/stand.js?v=20261201t9"></script>
+<script type="module" src="airdef/avia/stand.js?v=20261201u1"></script>
 </body>
 </html>

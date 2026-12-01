@@ -12,7 +12,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const $ = (id) => document.getElementById(id);
 const TAKE_HOLD = 4; // сколько секунд после отрыва ещё взлётный набор
 
-export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPause, onExit, onAgain, onFire, onLock, onWeapon, onCm, onCam } = {}) {
+export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPause, onExit, onAgain, onEnd, onFire, onLock, onWeapon, onCm, onCam } = {}) {
   const S = Object.assign({ invert: false, pad: true, padRoll: 'hold', padPitch: 'hold', thrSteps: [40, 60, 80, 100], thrMode: 'btn' }, sens);
   const Q = new URLSearchParams(location.search), IS_TOUCH = Q.get('touch') === '1' || matchMedia('(pointer: coarse)').matches, B = document.body;
   B.classList.toggle('coarse', IS_TOUCH); B.classList.toggle('nopad', S.pad === false); B.classList.toggle('thrSlider', IS_TOUCH && S.thrMode === 'slider');
@@ -31,6 +31,9 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
   for (const [id, n] of [['.pu', 'triU'], ['.pl', 'rollL'], ['.pr', 'rollR'], ['.pd', 'triD']]) $('tPad').querySelector(id).innerHTML = ico(n);
   setIco('tLock', 'target', tr('Захват')); /* без подписи (Mark 2026-12-01) */ $('tWpn').innerHTML = `${ico('rotCw')}<small>${tr('Оружие')}</small>`; $('tCam').innerHTML = ico('camera'); $('tCam').title = tr('Камера');
   $('tFlare').innerHTML = ico('flares'); $('tFlare').title = tr('Ловушки'); setIco('tGear', 'wheel', L10N.gear); setIco('tAB', 'afterburn', tr('Форсаж')); setIco('tBrake', 'stop', tr('Тормоз')); setIco('tFlap', 'flaps', tr('Закрылки')); /* иконки вместо текста, как у кнопок «Вылета»; подпись - во всплывающей подсказке (L10N.gear: «Шасси» по словарю вышло бы «Chassis») */
+  $('resumeBtn').textContent = tr('Продолжить'); $('pauseExit').textContent = tr('В ангар'); $('pauseEnd').textContent = tr('Завершить бой');
+  $('pauseIcons').innerHTML = [['afterburn', tr('Форсаж')], ['stop', tr('Тормоз')], ['flaps', tr('Закрылки')], ['wheel', L10N.gear], ['target', tr('Захват')], ['flares', tr('Ловушки')], ['camera', tr('Камера')], ['fire', tr('Пуск')]]
+    .map(([i, t]) => `<span>${ico(i)}${t}</span>`).join('') + `<span style="grid-column:1/-1">${tr('Тап по «Табло» слева вверху - смена ракет')}</span>`;
   $('pauseHelp').innerHTML = tr('<b>Стрелки</b> - тангаж и крен · <b>A / D</b> - крен · <b>W / S</b> - газ по ступеням · <b>Shift</b> - форсаж · <b>B</b> - тормоз · <b>G</b> - шасси') + ' · ' + tr('<b>Z</b> - закрылки') + '<br>'
     + tr('<b>Пробел / F</b> - пуск · <b>Q / Tab</b> - оружие · <b>R</b> - захват, следующая цель · <b>X / C</b> (держать) - ловушки · <b>V</b> - камера · <b>Esc / P</b> - пауза'); $('tFire').innerHTML = `<span>${ico('fire')}<small></small><em></em></span>`;
 
@@ -123,7 +126,7 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
   { const b = $('tFlare'); b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (live()) cmSet('btn', true); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => cmSet('btn', false)); }
   { const b = $('tBrake'); b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (live()) { brakeBtn = true; b.classList.add('on'); } }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { brakeBtn = false; b.classList.remove('on'); }); }
   $('wpn').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (!live()) return; const r = e.target.closest('[data-w]'); if (onWeapon) onWeapon(r ? +r.dataset.w : -1); click(); }); // тап по строке оружия - выбрать его, мимо - следующее
-  $('resumeBtn').onclick = () => { if (onPause) onPause(); }; $('pauseExit').onclick = () => { if (onExit) onExit(); };
+  $('resumeBtn').onclick = () => { if (onPause) onPause(); }; $('pauseExit').onclick = () => { if (onExit) onExit(); }; $('pauseEnd').onclick = () => { if (onEnd) onEnd(); }; /* «Завершить бой» - итоги сразу (как в «Вылете») */
   $('againBtn').onclick = () => { if (onAgain) onAgain(); }; $('endExit').onclick = () => { if (onExit) onExit(); };
 
   // ── клавиши ПК: стрелки - тангаж и крен, A / D - крен, W / S - газ ступенями, Shift - форсаж, B - тормоз (держать), G - шасси, Пробел / F - пуск, Q / Tab - оружие,
@@ -167,7 +170,7 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
     hudPart('ws', d.weapons.map((w, i) => `<span class="w${w.sel ? ' sel' : ''}${w.count > 0 ? '' : ' out'}" data-w="${i}">${w.key ? `<img src="airdef/thumbs/aam_${w.key}.webp?v=20261201a" alt="" onerror="this.remove()">` : ''}<b>${w.name}</b>${!(w.count > 0) && d.rearmT > 0 ? `<span class="rs">${ico('rotCw', 'ii')}${Math.ceil(d.rearmT)}</span>` : ''}<u>${w.count}</u></span>`).join(''), 'ws');
     hudPart('st', d.st || '&nbsp;', 'st' + (d.hit ? ' hit' : ''));
     const cnt = [`<span>${ico('flares', 'ii')}${d.cm}</span>`, `<span>${tr('сбито {0}', [d.kills])}</span>`, `<span>${tr('потеряно {0}', [d.deaths])}</span>`];
-    if (d.rearm) cnt.push(`<span class="dim">${tr('перезарядка ×1')}</span>`);
+    if (d.rearm) cnt.push(`<span class="dim">${d.rearm === 1 ? tr('перезарядка ×1') : `${tr('перезарядка')} ×${d.rearm}`}</span>`); /* «Аркада» - две перезарядки в воздухе */
     if (d.ghost > 0) cnt.push(`<span class="gh">${tr('«призрак» {0} с', [Math.ceil(d.ghost)])}</span>`);
     if (d.hull < 100) cnt.push(`<span class="full"><b style="color:${d.hull < 35 ? '#ff8f7a' : '#fde68a'}">${tr('корпус')} ${Math.max(0, Math.round(d.hull))} %</b>${d.dmg ? ` <span class="dim">· ${d.dmg}</span>` : ''}</span>`);
     { /* кольцо ремонта / перезарядки по центру внизу (#svc): ремонт на площадке 30 с, перезарядка в воздухе 10 с */

@@ -51,13 +51,13 @@ export function act(P: Progress, action: string, id: unknown, branch: unknown): 
 }
 
 // итог боя от браузера - только в разумных пределах (сколько чего за бой вообще бывает)
-export type BattleEvents = { targets?: number[]; sams?: number; samsLong?: number; downs?: number; kills?: number; waves?: number[]; mwObj?: number; mwSam?: number; mwInt?: number; back?: boolean; win?: boolean; min?: number };
+export type BattleEvents = { targets?: number[]; sams?: number; samsLong?: number; downs?: number; kills?: number; waves?: number[]; akills?: number; mwObj?: number; mwSam?: number; mwInt?: number; back?: boolean; win?: boolean; min?: number };
 export function cleanEvents(ev: unknown, minutes: number): BattleEvents {
   const e = (ev && typeof ev === "object" ? ev : {}) as Record<string, unknown>;
   const arr = (v: unknown, n: number, lo: number, hi: number) => (Array.isArray(v) ? v.slice(0, n).map((x) => Math.max(lo, Math.min(hi, Number(x) || 0))) : []);
   return {
     targets: arr(e.targets, 30, 0, 2), sams: clampInt(e.sams, 0, 30), samsLong: clampInt(e.samsLong, 0, 10), downs: clampInt(e.downs, 0, 80),
-    kills: clampInt(e.kills, 0, 400), waves: arr(e.waves, 12, 0, 12).map(Math.floor), mwObj: clampInt(e.mwObj, 0, 300), mwSam: clampInt(e.mwSam, 0, 40),
+    kills: clampInt(e.kills, 0, 400), akills: clampInt(e.akills, 0, 60), waves: arr(e.waves, 12, 0, 12).map(Math.floor), mwObj: clampInt(e.mwObj, 0, 300), mwSam: clampInt(e.mwSam, 0, 40),
     mwInt: clampInt(e.mwInt, 0, 400), back: e.back === true, win: e.win === true, min: Math.max(0, Math.min(minutes, 180)),
   };
 }

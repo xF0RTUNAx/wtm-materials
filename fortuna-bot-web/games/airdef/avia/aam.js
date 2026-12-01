@@ -6,6 +6,7 @@
 import { MISSILES } from '../../drone/missiles.js?v=20260930m';
 import { D2R } from '../../drone/sim/core.js?v=20260930m';
 import { trIf } from '../i18n.js?v=20261130a';
+import { AV_PLANE, AV_AAM, avLoadOf } from './avia-data.js?v=20261201a';
 
 const from = (k, o) => ({ ...MISSILES[k], ...o });
 export const AAM = {
@@ -74,4 +75,31 @@ export const AVIA_AC = {
   // РЛС «Заслон-М» - самая дальняя в режиме, но перехватчик тяжёлый и большой (ЭПР, ИК-след)
   e_su34: { name: trIf('Су-34'), code: '34', side: 'east', load: ['av_r27er', 'av_r27er', 'av_r73', 'av_r73'], loadM: ['av_r27er', 'av_r27er', 'av_r74m', 'av_r74m'], radar: { range: 48000, az: 60 * D2R, el: 55 * D2R, burn: 18000 }, rcs: 15, ir: 1.4, cm: 34 },
   e_mig31: { name: trIf('МиГ-31БМ'), code: '31', side: 'east', load: ['av_r33', 'av_r33', 'av_r33', 'av_r33', 'av_r73', 'av_r73'], loadM: ['av_r37m', 'av_r37m', 'av_r37m', 'av_r37m', 'av_r73', 'av_r73'], radar: { range: 80000, az: 70 * D2R, el: 60 * D2R, burn: 30000 }, rcs: 15, ir: 1.6, cm: 24 },
+  // ждут своих ракет или шасси (AVIA_DESIGN.md, АР 1-3 и Су-57): РЛС, ЭПР, ИК-след, ловушки - заранее, подвески - из avia-data.js
+  e_su25: { code: '25', radar: { range: 10000, az: 45 * D2R, el: 40 * D2R, burn: 6000 }, rcs: 10, ir: 0.9, cm: 64 }, // РЛС нет - цель глазами и ГСН
+  e_yak38: { code: '38', radar: { range: 9000, az: 45 * D2R, el: 40 * D2R, burn: 6000 }, rcs: 9, ir: 1.2, cm: 16 },
+  e_mig27: { code: '27K', radar: { range: 12000, az: 45 * D2R, el: 40 * D2R, burn: 6000 }, rcs: 9, ir: 1.2, cm: 32 },
+  e_su17: { code: '17', radar: { range: 12000, az: 45 * D2R, el: 40 * D2R, burn: 6000 }, rcs: 9, ir: 1.3, cm: 24 },
+  e_su24: { code: '24', radar: { range: 16000, az: 45 * D2R, el: 40 * D2R, burn: 8000 }, rcs: 12, ir: 1.3, cm: 24 },
+  e_mig21n: { code: '21', radar: { range: 22000, az: 50 * D2R, el: 45 * D2R, burn: 9000 }, rcs: 4, ir: 1.1, cm: 16 }, // «Сапфир-21»
+  e_mig23: { code: '23', radar: { range: 12000, az: 45 * D2R, el: 40 * D2R, burn: 6000 }, rcs: 8, ir: 1.2, cm: 24 },
+  e_su57: { code: '57', radar: { range: 64000, az: 60 * D2R, el: 60 * D2R, burn: 24000 }, rcs: 0.1, ir: 0.8, cm: 30 }, // Н036 «Белка», малозаметный - ракеты в отсеках
+  e_f100: { code: '100', radar: { range: 10000, az: 45 * D2R, el: 40 * D2R, burn: 6000 }, rcs: 8, ir: 1.2, cm: 0 },
+  e_etendard: { code: 'SE', radar: { range: 24000, az: 50 * D2R, el: 45 * D2R, burn: 9000 }, rcs: 6, ir: 1.0, cm: 18 }, // «Агав»
+  e_f111: { code: '111', radar: { range: 26000, az: 50 * D2R, el: 45 * D2R, burn: 10000 }, rcs: 14, ir: 1.4, cm: 40 },
+  e_f5: { code: 'F5', radar: { range: 16000, az: 45 * D2R, el: 40 * D2R, burn: 7000 }, rcs: 3, ir: 0.9, cm: 30 }, // APQ-159
+  e_draken: { code: 'J35', radar: { range: 24000, az: 50 * D2R, el: 45 * D2R, burn: 9000 }, rcs: 5, ir: 1.1, cm: 18 },
+  e_mirage_f1: { code: 'F1', radar: { range: 28000, az: 55 * D2R, el: 45 * D2R, burn: 11000 }, rcs: 5, ir: 1.1, cm: 18 }, // «Сирано IV»
+  e_viggen: { code: 'JA37', radar: { range: 36000, az: 55 * D2R, el: 50 * D2R, burn: 14000 }, rcs: 7, ir: 1.2, cm: 24 },
+  e_mirage: { code: '2000', radar: { range: 36000, az: 60 * D2R, el: 55 * D2R, burn: 14000 }, rcs: 3, ir: 1.0, cm: 30 }, // RDY
 };
+
+// подвески и имена - из справочника режима (avia-data.js): одна раскладка для меню, боя, «Исследований» и сервера
+for (const [k, P] of Object.entries(AV_PLANE)) {
+  const a = AVIA_AC[k] || (AVIA_AC[k] = { code: k, radar: { range: 20000, az: 50 * D2R, el: 45 * D2R, burn: 8000 }, rcs: 6, ir: 1, cm: 24 });
+  a.side = P.side; a.name = trIf(P.name); a.load = avLoadOf(k).map((x) => 'av_' + x); a.loadM = avLoadOf(k, true).map((x) => 'av_' + x);
+}
+// ракета готова к бою - есть своя модель и запись в каталоге AAM; подвеска - если готовы все её ракеты
+export const aamReady = (k) => !!AAM['av_' + k];
+export const loadReady = (plane, modern = false) => { const l = avLoadOf(plane, modern); return l.length > 0 && l.every(aamReady); };
+export { AV_PLANE, AV_AAM };

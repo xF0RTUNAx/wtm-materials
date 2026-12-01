@@ -12,9 +12,10 @@ import { createHouses } from './houses.js?v=20261201u1';
 import { createAirbase } from './airbase.js?v=20261201r3';
 import { createPlane } from './plane.js?v=20261201t8';
 import { loadFlameAtlas } from './flame.js?v=20261201q3';
+import { createAviaRun } from './avia-progress.js?v=20261201a';
 import { createWeather } from './weather.js?v=20261201x1';
-import { createCombat } from './combat.js?v=20261201t9';
-import { createAviaUI } from './avia-ui.js?v=20261201u3';
+import { createCombat } from './combat.js?v=20261201u1';
+import { createAviaUI } from './avia-ui.js?v=20261201u4';
 import { tr, trDom } from '../i18n.js?v=20261130a';
 import { assetsBase } from '../offline.js?v=20261130a';
 import { createSound } from '../sound.js?v=20261130a';
@@ -164,12 +165,12 @@ let plane = null, flying = false, combat = null;
 // звук игры (sound.js: двигатель, объёмные голоса самолётов и ракет - HRTF, взрывы с задержкой по скорости звука, СПО); включается первым касанием
 const snd = createSound(); const sndOn = () => snd.unlock(); addEventListener('pointerdown', sndOn); addEventListener('keydown', sndOn);
 // игра (GAME): интерфейс боя и управление в дизайне «Вылета» основной игры (avia-ui.js; разметка и CSS - games/avia.html). Настройки управления - те же, что в основной игре (localStorage fortuna_airdef_sens)
-let paused = false, camMode = 0; const CAM_D = [1.35, 2.4, 0.75]; /* камера (V): обычная, дальняя, ближняя - в длинах самолёта (plane.js camera) */
+let paused = false, camMode = 0, avRun = null, avClaimed = false; const CAM_D = [1.35, 2.4, 0.75]; /* камера (V): обычная, дальняя, ближняя - в длинах самолёта (plane.js camera) */
 let ui = null;
 if (GAME) {
   let sens = {}; try { sens = JSON.parse(localStorage.getItem('fortuna_airdef_sens') || '{}'); } catch (_) { /* нет хранилища */ }
   const togglePause = () => { if (!flying || (combat && combat.over)) return; paused = !paused; ui.setPaused(paused); };
-  ui = createAviaUI({ sens, snd, hasAb: () => !(plane && plane.craft.fm && !(plane.craft.fm.s.ab > 0)), onPause: togglePause, onExit: leaveToMenu, onAgain: () => { if (combat) combat.restart(); },
+  ui = createAviaUI({ sens, snd, hasAb: () => !(plane && plane.craft.fm && !(plane.craft.fm.s.ab > 0)), onPause: togglePause, onExit: leaveToMenu, onAgain: () => { if (combat) combat.restart(); if (avRun) { avRun.start(); avClaimed = false; } }, onEnd: () => { if (paused) togglePause(); if (combat) combat.finish(tr('Бой завершён досрочно')); },
     onFire: () => { if (combat) combat.fire(); }, onLock: () => { if (combat) combat.lock(); }, onWeapon: (i) => { if (combat) combat.selectWeapon(i); }, onCm: (d) => { if (combat) combat.cmHold(d); }, onCam: () => { camMode = (camMode + 1) % CAM_D.length; } });
 }
 const sndCands = [], SV = new THREE.Vector3(), SF = new THREE.Vector3();
@@ -183,7 +184,8 @@ function startPlane() {
     const ground = (x, z) => (inPad(x, z) ? Math.max(H(x, z), padH(x, z) + 0.15) : Math.max(H(x, z), 0));
     plane = createPlane(planeName, scene, terr.uniforms, { x: site.x - 1460 * ca - 600 * sa, z: site.z + 1460 * sa - 600 * ca, hdg: 90 - (site.a || 0) * 180 / Math.PI }, ground);
     // бой против ботов (combat.js): ?bots=0 - без боя, ?bots=N - сколько ботов
-    if (num('bots', 2) > 0) combat = createCombat({ scene, camera, AU: terr.uniforms, plane, name: planeName, ground, world: { R: W.play || 64000, CEIL: 18000 }, phone: TOUCH, bots: num('bots', 2), snd, home: site, onExit: GAME ? leaveToMenu : null, ui, loadKind: Q.get('load') === 'modern' ? 'modern' : 'base' });
+    if (num('bots', 2) > 0) combat = createCombat({ scene, camera, AU: terr.uniforms, plane, name: planeName, ground, world: { R: W.play || 64000, CEIL: 18000 }, phone: TOUCH, bots: num('bots', 2), snd, home: site, onExit: GAME ? leaveToMenu : null, ui, loadKind: Q.get('load') === 'modern' ? 'modern' : 'base', diff: Q.get('mode') === 'real' ? 'real' : 'arcade' }); /* «Аркада» / «Про» из меню */
+    if (combat && GAME) { avRun = createAviaRun({ plane: planeName, modern: Q.get('load') === 'modern', mode: Q.get('mode') === 'real' ? 'real' : 'arcade' }); avRun.start(); avClaimed = false; } /* опыт и серебро за бой (как «Вылет») */
     if (ui) { const pr = plane.onReset; plane.onReset = () => { if (pr) pr(); ui.reset(); }; } /* новый вылет - газ на ноль, шасси и взлётный набор кнопок */
   }
   if (combat) combat.setActive(true);
@@ -264,7 +266,7 @@ function frame(now) {
     ctl.rx = (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0) + stickV[0]; ctl.ry = (k('KeyW') ? 1 : 0) - (k('KeyS') ? 1 : 0) - stickV[1]; /* Mark: вверх - нос вверх, вниз - вниз (без «авиационной» обратной ручки) */ ctl.rz = (k('KeyE') ? 1 : 0) - (k('KeyQ') ? 1 : 0);
     ctl.thrUp = k('ShiftLeft') || k('ShiftRight'); ctl.thrDn = k('ControlLeft') || k('ControlRight'); ctl.brake = k('KeyB') || brkHold; ctl.ab = abOn; ctl.gear = gearReq; gearReq = false; ctl.turb = weather.turbAt(plane.craft.pos.y);
     if (thrTouch !== null) { plane.craft.thr = thrTouch; } thrBar.style.height = `${Math.round(plane.craft.thr * 100)}%`; }
-    if (!paused) plane.step(dt, ctl); plane.camera(camera, paused ? 0 : dt, lookYaw, lookPitch, CAM_D[camMode]); pos.copy(camera.position); if (combat && !paused) combat.update(dt);
+    if (!paused) plane.step(dt, ctl); plane.camera(camera, paused ? 0 : dt, lookYaw, lookPitch, CAM_D[camMode]); pos.copy(camera.position); if (combat && !paused) combat.update(dt); if (avRun && !avClaimed && combat && combat.over) { avClaimed = true; avRun.claim(combat.over, document.getElementById('endNote')); }
     { const c = plane.craft, pi = plane.info(); camera.getWorldDirection(SV); SF.set(-Math.sin(c.yaw) * Math.cos(c.pitch), Math.sin(c.pitch), -Math.cos(c.yaw) * Math.cos(c.pitch));
       snd.frame(dt, { on: pi.ready && !pi.crash && !paused, rpmTarget: c.ab ? 1 : 0.45 + 0.55 * c.thr, ab: c.ab, speed: c.speed, mach: c.speed / 330, sup: c.speed > 340, n: c.n || 1, rear: Math.min(1, Math.max(0, (SF.dot(SV) + 1) / 2)), tprop: false, agl: pi.agl, rain: AU.uOvc.value > 0 ? 1 : 0 });
       sndCands.length = 0; if (combat && !paused) combat.voices(sndCands); snd.spatial(dt, camera, c.vel, sndCands, true); }

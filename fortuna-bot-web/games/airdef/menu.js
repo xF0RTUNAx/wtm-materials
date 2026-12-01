@@ -17,6 +17,8 @@ import { photoItems } from './photo.js?v=20261130a';
 import { guideChapters } from './guide.js?v=20261130a';
 import { iconize, ico, capsHtml } from './icons.js?v=20261130a';
 import { NODE, owned, researched, canBuy, canResearch, retiredHidden } from './progress.js?v=20261130a';
+import { AV_PLANE, AV_AAM, AV_RANK_NAME, avLoadOf, avCount, avPlaneAr, avPlaneFree } from './avia/avia-data.js?v=20261201a';
+import { loadReady } from './avia/aam.js?v=20261201t8';
 const loadInBayUi = (L) => { const s = stationsFor(L.plane, L.items.map(([q]) => q)); return s.internal && !s.mixed; }; // весь груз в отсеках (Су-57 - по загрузке)
 
 const LOC = LOCALE; // разделитель тысяч в числах
@@ -83,6 +85,7 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
     if (sm) { panel(true); if (hgSam !== sm.dataset.sam) { snd.click(); hgSam = sm.dataset.sam; } render(); return; } // «Оборона»: комплекс крупно в панели
     if (nd) { snd.click(); C.research.open(nd.dataset.need); return; }
     if (ol) { panel(true); const k = opSlot === 1 ? 'lo1' : 'lo2', v = +ol.dataset.ol; if (setup[k] !== v) { snd.click(); setup[k] = v; save(); } render(); return; } // «Операция»: подвеска выбранного вылета
+    const ap = e.target.closest('[data-avp]'); if (ap) { panel(true); if (setup.avPlane !== ap.dataset.avp) { snd.click(); setup.avPlane = ap.dataset.avp; save(); } render(); return; } // «Авиа бой»: самолёт из ленты
     const b = e.target.closest('[data-hgp]'); if (!b) return; panel(true); if (b.dataset.hgp === hgPlane) return; snd.click(); hgPlane = b.dataset.hgp; render(); save(); };
   $('modeSel').onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
@@ -362,8 +365,9 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
         if (id === 'pmap') setup.pmap = v; else setup.pwx = { ...(setup.pwx || {}), [C.MAP]: v };
         save(); const u = new URL(location.href); u.searchParams.delete('weather'); u.searchParams.delete('map'); C.leave(u.href); return;
       }
-      if (id === 'pside') { const ms = photoMs(); setup.pside = v; setup.side = v === 'def' ? ms : ms === 'east' ? 'west' : 'east'; } else if (id === 'pms') setup.side = (setup.pside || 'air') === 'def' ? v : v === 'east' ? 'west' : 'east'; else if (id === 'palt') setup.palt = v; else if (id === 'pvs') setup.pvs = v; else if (id === 'op') setup.op = v === 'op'; else if (id === 'mrole') setup.mrole = v; else if (id === 'cs') setup.cs = v === 'on'; else if (id === 'diff') setup.diff = v; else if (id === 'avPlane' || id === 'avWx' || id === 'avLoad') setup[id] = v; else if (id === 'era') { setup.era = +v; setup.lo = 0; } else if (id === 'side') setup.side = v; else if (id === 'aside') setup.side = v === 'east' ? 'west' : 'east'; else if (id === 'tnat') setup.side = setup.tside !== 'def' ? (v === 'east' ? 'west' : 'east') : v; /* обучение: своя техника; setup.side - сторона ПВО */ else if (id === 'tside') { setup.tside = v; setup.tl = 0; trSec = null; } else if (id === 'tbook') { setup.tside = v === 'multi' ? 'matk' : 'air'; setup.tl = 0; trSec = null; }
+      if (id === 'pside') { const ms = photoMs(); setup.pside = v; setup.side = v === 'def' ? ms : ms === 'east' ? 'west' : 'east'; } else if (id === 'pms') setup.side = (setup.pside || 'air') === 'def' ? v : v === 'east' ? 'west' : 'east'; else if (id === 'palt') setup.palt = v; else if (id === 'pvs') setup.pvs = v; else if (id === 'op') setup.op = v === 'op'; else if (id === 'mrole') setup.mrole = v; else if (id === 'cs') setup.cs = v === 'on'; else if (id === 'diff') setup.diff = v; else if (id === 'avPlane' || id === 'avWx' || id === 'avLoad') setup[id] = v; else if (id === 'avSide') { setup.avSide = v; setup.avPlane = null; } else if (id === 'era') { setup.era = +v; setup.lo = 0; } else if (id === 'side') setup.side = v; else if (id === 'aside') setup.side = v === 'east' ? 'west' : 'east'; else if (id === 'tnat') setup.side = setup.tside !== 'def' ? (v === 'east' ? 'west' : 'east') : v; /* обучение: своя техника; setup.side - сторона ПВО */ else if (id === 'tside') { setup.tside = v; setup.tl = 0; trSec = null; } else if (id === 'tbook') { setup.tside = v === 'multi' ? 'matk' : 'air'; setup.tl = 0; trSec = null; }
     } else if (e.target.closest('[data-psam]')) setup.psam = e.target.closest('[data-psam]').dataset.psam; else if (e.target.closest('[data-pmun]')) setup.pmun = e.target.closest('[data-pmun]').dataset.pmun;
+    else if (e.target.closest('[data-avl]')) setup.avLoad = e.target.closest('[data-avl]').dataset.avl; // «Авиа бой»: карточка подвески
     else if (lo) setup.lo = +lo.dataset.lo; else if (lo1) setup.lo1 = +lo1.dataset.lo1; else if (lo2) setup.lo2 = +lo2.dataset.lo2; else if (tl) setup.tl = +tl.dataset.tl; else return;
     save(); render();
   };
@@ -598,21 +602,51 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
       : g === 'air' ? (s.air ? tr('Рекорд вылета: <b>{0}</b> очков · вылетов {1}', [s.air.best.toLocaleString(LOC), s.air.runs]) : tr('Вылетов пока не было.'))
         : (s.defense ? tr('Рекорд обороны: <b>{0}</b> очков · лучший итог - {1} волн', [s.defense.best.toLocaleString(LOC), s.defense.waves]) : tr('Обороны пока не было.'));
   }
-  // «Авиа бой» (avia.html, AVIA_DESIGN.md): самолёт и погода; графика - общий пресет из Настроек
-  const AV_PLANES = [['mig29', trIf('МиГ-29')], ['e_su27', trIf('Су-27СМ')], ['su30', trIf('Су-30СМ')], ['e_su33', trIf('Су-33')], ['e_mig29k', trIf('МиГ-29К')], ['e_su34', trIf('Су-34')], ['e_mig31', trIf('МиГ-31БМ')], ['e_su35', trIf('Су-35С')], ['e_a10', 'A-10A'], ['e_f4', 'F-4E'], ['f16', 'F-16D'], ['e_f18c', 'F/A-18C'], ['e_f15e', 'F-15E'], ['f18', 'F/A-18E'], ['e_gripen', 'Gripen'], ['e_rafale', 'Rafale'], ['e_typhoon', 'Typhoon'], ['e_f35', 'F-35A'], ['e_f22', 'F-22A']]; /* самолёты режима - по мере готовности шасси, рулей и ракет (AVIA_DESIGN.md) */
+  // «Авиа бой» (avia.html, AVIA_DESIGN.md) - в ангаре, как «Вылет» (Mark 2026-12-01: «по принципу и сути остальных режимов»): плашка «АР · режим · погода»
+  // (раскрыть - «Аркада / Про», погода, сторона звёздами), в панели - подвески выбранного самолёта табличками ракет, внизу - лента самолётов стороны по АР.
+  // «Про» (прокачка): самолёт - куплен в «Авиации» или АР I (стартовый набор режима), подвеска - все её ракеты куплены в «Исследования» → «Авиа бой».
+  // «Скоро» - у самолёта ещё нет своих шасси / ракет (сборщики): виден в ленте, взлететь нельзя.
+  const AV_ORDER = Object.keys(AV_PLANE);
+  const avReady = (k) => !!(planeMeta(k) && planeMeta(k).avModel) && (loadReady(k) || loadReady(k, true));
+  const avOwnP = (k) => !realLock() || avPlaneFree(k) || owned(C.progress.P, 'air:' + k);
+  const avMiss = (load) => (realLock() ? [...new Set(load)].filter((m) => !owned(C.progress.P, 'avia:' + m)) : []);
+  const aamTiles = (load) => avCount(load).map(([k, n]) => `<span class="hgt"><span class="im"><img src="airdef/thumbs/aam_${k}.webp?v=20261201a" alt="" onerror="this.style.visibility='hidden'"></span><em>${trIf(AV_AAM[k].short)}<u>×${n}</u></em></span>`).join('');
   function renderAvia() {
-    return `<div class="prow"><span>${tr('Самолёт')}</span>${seg('avPlane', setup.avPlane || 'mig29', AV_PLANES)}</div>
-      <div class="prow"><span>${tr('Погода')}</span>${seg('avWx', setup.avWx || 'clear', [['clear', tr('Ясно')], ['sunset', L10N.sunset], ['storm', L10N.storm]])}</div>
-      <div class="prow"><span>${tr('Подвеска')}</span>${seg('avLoad', setup.avLoad || 'base', [['base', tr('Базовая')], ['modern', tr('Современная')]])}</div>
-      <p class="hint">${tr('Взлёт с аэродрома, бой ракетами против пар ботов, 15 минут, 3 вылета. Посадка на свой аэродром - ремонт и перезарядка. Карта - реальный Прованс 190 × 190 км.')}</p>
-      <p class="hint">${tr('Графика - по пресету из Настроек.')}</p>`;
+    const hg = C.hangar && C.hangar.has(); C.realBlock = false; C.realNeed = null;
+    if (!setup.avSide) setup.avSide = (AV_PLANE[setup.avPlane] || {}).side || 'east';
+    const planes = AV_ORDER.filter((k) => AV_PLANE[k].side === setup.avSide).sort((a, b) => avPlaneAr(a) - avPlaneAr(b));
+    if (!planes.includes(setup.avPlane) || !avReady(setup.avPlane)) setup.avPlane = planes.find(avReady) || planes[0];
+    const k = setup.avPlane, P = AV_PLANE[k], kinds = P.loadM ? ['base', 'modern'] : ['base'];
+    const okL = (kd) => loadReady(k, kd === 'modern') && !avMiss(avLoadOf(k, kd === 'modern')).length;
+    if (!kinds.includes(setup.avLoad) || !okL(setup.avLoad)) { const f = kinds.find(okL); if (f) setup.avLoad = f; else if (!kinds.includes(setup.avLoad)) setup.avLoad = 'base'; }
+    // «Про»: что мешает взлёту - в «Исследования» (кнопка «В бой» становится «Исследования»)
+    if (!avOwnP(k)) { C.realBlock = true; C.realNeed = 'air:' + k; } else if (!okL(setup.avLoad)) { const m = avMiss(avLoadOf(k, setup.avLoad === 'modern')); if (m.length) { C.realBlock = true; C.realNeed = 'avia:' + m[0]; } }
+    const wx = [['clear', tr('Ясно')], ['sunset', L10N.sunset], ['storm', L10N.storm]], wxName = (wx.find(([v]) => v === (setup.avWx || 'clear')) || wx[0])[1];
+    const loadCard = (kd) => { const l = avLoadOf(k, kd === 'modern'), miss = avMiss(l), soon = !loadReady(k, kd === 'modern'), on = setup.avLoad === kd && !miss.length && !soon;
+      const why = soon ? `<i class="need">${tr('ракеты ещё собираются')}</i>` : miss.length ? `<i class="need">${ico('lock')} ${tr('нужно: {0}', [miss.map((m) => trIf(AV_AAM[m].short)).join(', ')])}</i>` : `<i>${tr('АР {0}', [AV_RANK_NAME[Math.max(...l.map((m) => AV_AAM[m].ar))]])}</i>`;
+      return `<div class="opt hgl ${on ? 'on' : ''} ${miss.length || soon ? 'lock' : ''}" role="button" tabindex="0" ${miss.length ? `data-need="avia:${miss[0]}"` : soon ? '' : `data-avl="${kd}"`}>${on ? '<i class="pin"></i>' : ''}<span class="hgh2"><b>${tr('АР {0}', [AV_RANK_NAME[Math.max(...l.map((m) => AV_AAM[m].ar))]])}</b>${soon || miss.length ? why : ''}</span><span class="hgr">${aamTiles(l)}</span></div>`; };
+    const star = STAR_SEG[setup.avSide] || '';
+    if (hg) {
+      let h = `<button class="hgTop${hgSet ? ' open' : ''}" data-hgset="1"><b class="hgRank">${tr('АР')} ${AV_RANK_NAME[avPlaneAr(k)]}</b><span class="hgSum hgSf"><i class="hgSt">${star}</i><span class="hgTx">${trIf(MODES[setup.diff].name)} · ${wxName}</span></span></button>`;
+      if (hgSet) h += `<div class="dset hgd"><div class="drow">${seg('diff', setup.diff, Object.entries(MODES).map(([m, M]) => [m, trIf(M.name)]))}${seg('avSide', setup.avSide, [['east', STAR_SEG.east], ['west', STAR_SEG.west]])}</div><div class="drow">${seg('avWx', setup.avWx || 'clear', wx)}</div></div>`;
+      h += kinds.map(loadCard).join('');
+      $('hgStrip').innerHTML = planes.map((p) => { const rd = avReady(p), lk = rd && !avOwnP(p);
+        return `<button class="hgc${p === k ? ' on' : ''}${lk ? ' lock' : ''}${rd ? '' : ' soon'}" ${lk ? `data-need="air:${p}"` : rd ? `data-avp="${p}"` : ''}><b>${lk ? ico('lock') + ' ' : ''}${trIf(AV_PLANE[p].name)}</b><img src="airdef/thumbs/air_${p}.webp?v=20261130a" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span class="hgar">${AV_RANK_NAME[avPlaneAr(p)]}</span>${rd ? '' : `<span class="hgsoon">${tr('скоро')}</span>`}</button>`; }).join('');
+      const sel = $('hgStrip').querySelector && $('hgStrip').querySelector('.hgc.on'); if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      return h;
+    }
+    // без 3D-ангара (слабое устройство): тот же выбор строками
+    return `<div class="prow"><span>${tr('Режим')}</span>${seg('diff', setup.diff, Object.entries(MODES).map(([m, M]) => [m, trIf(M.name)]))}</div>
+      <div class="prow"><span>${tr('Сторона')}</span>${seg('avSide', setup.avSide, [['east', tr('Восток')], ['west', tr('Запад')]])}</div>
+      <div class="prow"><span>${tr('Самолёт')}</span>${seg('avPlane', k, planes.filter(avReady).map((p) => [p, `${trIf(AV_PLANE[p].name)} · ${AV_RANK_NAME[avPlaneAr(p)]}`]))}</div>
+      <div class="prow"><span>${tr('Погода')}</span>${seg('avWx', setup.avWx || 'clear', wx)}</div>${kinds.map(loadCard).join('')}`;
   }
   let tipI = Math.floor(Math.random() * TIPS.length), tipT = 0;
   function showTip(next) { if (next) tipI = (tipI + 1) % TIPS.length; const el = $('lobbyTip'); el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); el.innerHTML = `<b>${tr('Совет.')}</b> ${TIPS[tipI]}`; }
   $('lobbyTip').onclick = () => { tipT = 0; showTip(true); };
   setInterval(() => { if (C.state === 'menu' && (tipT += 1) > 12) { tipT = 0; showTip(true); } }, 1000);
   $('startBtn').onclick = () => orientGate(() => { if (setup.game === 'online') { C.online.primary(); return; }
-    if (C.realBlock && setup.game === 'air') { snd.deny && snd.deny(); C.research.open(C.realNeed || undefined); return; } // «Про»: нет купленной подвески - в «Исследования»
+    if (C.realBlock && (setup.game === 'air' || setup.game === 'avia')) { snd.deny && snd.deny(); C.research.open(C.realNeed || undefined); return; } // «Про»: нет купленной подвески - в «Исследования»
     setup.evd = false; C.lastGame = setup.game; C.doors.run(() => C.start(setup.game)); }); // на телефоне вертикально - сначала совет повернуть; вход в бой - за створками
   // опыт и серебро над режимами (тап - «Исследования»); гость - пусто (вход - в строке аккаунта выше)
   function renderPg() {
@@ -642,14 +676,15 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
   // самолёт в ангаре и подпись кнопки - по тому, что выбрано (в обороне и других режимах - последний выбранный)
   function syncHangar() {
     if (!C.hangar || !C.hangar.has()) return;
-    const air = setup.game === 'air' || setup.game === 'defense' || setup.game === 'photo'; // «Съёмка»: в ленте - самолёты, комплексы или оружие волны // лента внизу: самолёты (и в «Операции» - выбранного вылета), в «Обороне» - комплексы
+    const air = setup.game === 'air' || setup.game === 'defense' || setup.game === 'photo' || setup.game === 'avia'; // «Съёмка»: в ленте - самолёты, комплексы или оружие волны // лента внизу: самолёты (и в «Операции» - выбранного вылета), в «Обороне» - комплексы
     document.body.classList.toggle('hgAir', air);
     document.body.classList.toggle('hgFlat', setup.game === 'online' || setup.game === 'multi'); // онлайн (Mark 2026-11-17): панель без тёмной подложки, как в макете - плитки и таблички прямо на фоне ангара
-    document.body.classList.toggle('hgPlain', ['air', 'defense', 'multi'].includes(setup.game)); // Mark: без описаний режимов в правой панели
+    document.body.classList.toggle('hgPlain', ['air', 'defense', 'multi', 'avia'].includes(setup.game)); // Mark: без описаний режимов в правой панели
     const list = LOADOUTS[setup.era] || [], cur = list[setup.op ? (opSlot === 1 ? setup.lo1 : setup.lo2) : setup.lo], ok = (L) => L && L.plane && !L.heli && PLANES[L.plane];
     const L = setup.game === 'air' && !setup.op && hgPlane && (!cur || cur.plane !== hgPlane) ? list.find((q) => q.plane === hgPlane && ok(q)) : ok(cur) ? cur : list.find(ok);
-    if (L) C.hangar.show(L);
-    const b = $('startBtn'); if (setup.game === 'air' && C.realBlock) b.textContent = tr('Исследования');
+    if (setup.game === 'avia' && setup.avPlane && planeMeta(setup.avPlane)) C.hangar.show({ plane: setup.avPlane, items: [] }); /* «Авиа бой»: в ангаре - выбранный самолёт (ракеты режима в ангаре не вешаются) */
+    else if (L) C.hangar.show(L);
+    const b = $('startBtn'); if ((setup.game === 'air' || setup.game === 'avia') && C.realBlock) b.textContent = tr('Исследования');
     if (b.classList) b.classList.toggle('long', b.textContent.length > 8);
   }
   function render() { renderModeSel(); renderPlay(); syncHangar(); renderStats(); renderPg(); if (C.account) C.account.render(); if (C.rating) C.rating.touch(); if (C.shop) C.shop.touch(); if (C.quests) C.quests.touch(); if (C.support) C.support.touch(); renderNotice(); } // аккаунт игры и рейтинг - в углу меню

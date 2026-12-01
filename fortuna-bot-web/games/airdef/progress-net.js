@@ -149,7 +149,7 @@ export function createProgress(C) {
     samOk: (key) => !G.P || !NODE['pvo:' + key] || samOk(G.P, key),
     strikeOk: (item) => !G.P || !NODE[strikeId(item)] || strikeOk(G.P, item),
     // подпись «нужно: КАБ-500Л (Вооружение, II)»
-    needText: (nodes) => tr('нужно: ') + nodes.map((n) => `${trIf(n.short)} (${{ air: tr('Авиация'), wpn: tr('Вооружение'), pvo: tr('ПВО'), strike: tr('Волна') }[n.branch]}${n.branch === 'strike' ? '' : ', ' + RANK_NAME[n.rank]})`).join(', '),
+    needText: (nodes) => tr('нужно: ') + nodes.map((n) => `${trIf(n.short)} (${{ air: tr('Авиация'), wpn: tr('Вооружение'), pvo: tr('ПВО'), strike: tr('Волна'), avia: tr('Авиа бой') }[n.branch]}${n.branch === 'strike' ? '' : ', ' + (n.branch === 'avia' ? tr('АР') + ' ' : '') + RANK_NAME[n.rank]})`).join(', '),
 
     // ── одиночный бой: номер перед боем, итог после ──
     async runStart(game, mode, era) {

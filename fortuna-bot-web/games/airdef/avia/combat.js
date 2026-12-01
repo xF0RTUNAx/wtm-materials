@@ -4,7 +4,8 @@
 // игрока), правила AVIA_DESIGN.md: без пушек, «призрак» 15 с после отрыва (нельзя захватывать и пускать, по нему - тоже), одна перезарядка в воздухе
 // через 10 с после последней ракеты. Картинка: дымные следы, факел двигателя, вспышки ловушек, взрывы; прицельные метки, СПО, строка оружия.
 /* global THREE */
-import { AVIA_AC } from './aam.js?v=20261201t6';
+import { AVIA_AC, loadReady } from './aam.js?v=20261201t8';
+import { avPlaneAr } from './avia-data.js?v=20261201a';
 import { tr, LANG } from '../i18n.js?v=20261130a';
 import { MISSILES } from '../../drone/missiles.js?v=20260930m';
 import { createBattle, AC } from '../../drone/sim/battle.js?v=20261201b1';
@@ -73,25 +74,30 @@ void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1
 
 // plane - createPlane (plane.js), name - модель самолёта игрока; ground(x, z) - высота земли; world - арена { R, CEIL, cx, cz }
 // ui - createAviaUI (avia-ui.js): интерфейс игры в дизайне «Вылета» основной игры («Табло», СПО, сообщения, кнопки, итоги); без него (стенд) - прежние плашки и кнопки
-export function createCombat({ scene, camera, AU, plane, name, ground, world, home = null, phone = false, bots = 2, snd = null, onExit = null, ui = null, loadKind = 'base' }) {
+export function createCombat({ scene, camera, AU, plane, name, ground, world, home = null, phone = false, bots = 2, snd = null, onExit = null, ui = null, loadKind = 'base', diff = 'arcade' }) {
   const S_ = snd || new Proxy({}, { get: () => () => false }); // звук (airdef/sound.js) - необязателен
   let sid = 0; const dist = (p) => p.distanceTo(camera.position);
-  const LM = (ac) => (loadKind === 'modern' && ac.loadM ? { ...ac, load: ac.loadM } : ac); // подвеска из меню: базовая / современная - у игрока и у ботов одинаковая эпоха
-  const me = LM(AVIA_AC[name] || AVIA_AC.mig29), foeName = me.side === 'east' ? 'f16' : 'mig29', foe = LM(AVIA_AC[foeName]);
+  // подвеска из меню: базовая / современная - у игрока и у ботов одинаковая эпоха; если у выбранной нет моделей ракет - другая (ракеты ещё собираются)
+  const LM = (k) => { const ac = AVIA_AC[k], m = loadKind === 'modern' ? loadReady(k, true) || !loadReady(k) : !loadReady(k) && loadReady(k, true); return m ? { ...ac, load: ac.loadM } : ac; };
+  const name0 = AVIA_AC[name] ? name : 'mig29', me = LM(name0), myAr = avPlaneAr(name0);
+  // соперник - самолёт другой стороны с готовой подвеской и моделью, АР не дальше ±1 от игрока (ближе - чаще); нет таких - МиГ-29 / F-16
+  const foeName = (() => { const c = Object.keys(AVIA_AC).filter((k) => AVIA_AC[k].side !== me.side && (loadReady(k) || loadReady(k, true)) && planeMeta(k) && Math.abs(avPlaneAr(k) - myAr) <= 1);
+    if (!c.length) return me.side === 'east' ? 'f16' : 'mig29'; const w = c.map((k) => (avPlaneAr(k) === myAr ? 3 : 1)); let r = Math.random() * w.reduce((a, b) => a + b); for (let i = 0; i < c.length; i++) if ((r -= w[i]) < 0) return c[i]; return c[0]; })(), foe = LM(foeName);
   wantModel(foeName); for (const k of new Set([...me.load, ...foe.load])) aamModel(MISSILES[k].model);
   setGround(ground);
-  const MODE = { aiSkill: 0.85, dmgTaken: 0.8, gunHome: 0 }, enemies = [], meshes = new Map();
+  // «Аркада» / «Про» (как MODES основной игры, sim/strike.js): урон по игроку, мастерство ботов, ловушки, перезарядки в воздухе, метки целей
+  const PRO = diff === 'real', MODE = PRO ? { aiSkill: 1, dmgTaken: 1, gunHome: 0, cmK: 1, rearms: 1, marks: 'seen' } : { aiSkill: 0.8, dmgTaken: 0.75, gunHome: 0, cmK: 1.4, rearms: 2, marks: 'all' }, enemies = [], meshes = new Map();
   const smoke = particles(phone ? 1600 : 4000, false), fire = particles(phone ? 500 : 1200, true); scene.add(smoke.pts, fire.pts);
   // игрок: аппарат лётной модели plane.js + поля боя «Летки»
   const P = plane.craft;
-  Object.assign(P, { human: true, team: 0, hp: 100, r: 8, ir: me.ir, rcs: () => me.rcs, radarSpec: me.radar, radar: { contacts: new Map(), lock: null, lostT: 0, scanT: 0, t: 0 }, flares: me.cm * 2, chaff: me.cm * 2 });
+  Object.assign(P, { human: true, team: 0, hp: 100, r: 8, ir: me.ir, rcs: () => me.rcs, radarSpec: me.radar, radar: { contacts: new Map(), lock: null, lostT: 0, scanT: 0, t: 0 }, flares: Math.round(me.cm * 2 * MODE.cmK), chaff: Math.round(me.cm * 2 * MODE.cmK) });
   // правила боя (AVIA_DESIGN.md, раздел 3): 15 мин, 3 вылета, очки (сбитие 100, попадание 20, посадка с повреждением +20), граница карты
   const RULES = { time: 900, sorties: 3, kill: 100, hit: 20, saved: 20, outT: 10, repairT: 30 };
   let score = 0, timeLeft = RULES.time, sorties = RULES.sorties, started = false, over = null, outT = -1, repairT = -1;
-  let load = me.load.slice(), rearm = 1, rearmT = -1, sel = 'radar', ghostT = 0, wasGround = true, kills = 0, deaths = 0, msgT = 0, msg = '', spawnT = -1, hitT = 0;
+  let load = me.load.slice(), rearm = MODE.rearms, rearmT = -1, sel = 'radar', ghostT = 0, wasGround = true, kills = 0, deaths = 0, msgT = 0, msg = '', spawnT = -1, hitT = 0;
   const seeker = { target: null, t: 0, locked: false, why: null };
   const say = (t, s = 2.5) => { msg = t; msgT = s; };
-  plane.onReset = () => { if (dmgVis) { initDamage(P); dmgVis.sync(P); } P.hp = 100; load = me.load.slice(); rearm = 1; rearmT = -1; P.radar.lock = null; P.flares = P.chaff = me.cm * 2; ghostT = 0; wasGround = true; showMounts(); };
+  plane.onReset = () => { if (dmgVis) { initDamage(P); dmgVis.sync(P); } P.hp = 100; load = me.load.slice(); rearm = MODE.rearms; rearmT = -1; P.radar.lock = null; P.flares = P.chaff = Math.round(me.cm * 2 * MODE.cmK); ghostT = 0; wasGround = true; showMounts(); };
 
   const V = new THREE.Vector3(), V2 = new THREE.Vector3();
   // ракеты на пилонах: точки подвески модели парами от фюзеляжа к законцовкам (без точек на оси), подвеска по порядку: пара 1 - load[0..1] …
@@ -241,9 +247,9 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     const hx = home ? P.pos.x - home.x : 0, hz = home ? P.pos.z - home.z : 0, hs = Math.sin(home && home.a || 0), hc = Math.cos(home && home.a || 0); const onPad = home && info.ground && Math.abs(hx * hc - hz * hs) < home.w / 2 && Math.abs(hx * hs + hz * hc) < home.d / 2; /* площадка повёрнута (a) */
     if (onPad && P.speed < 1 && !P.dead && started) { if (repairT < 0) repairT = RULES.repairT; repairT -= dt;
       if (repairT <= 0) { const dmged = P.hp < 99 || (P.dz && (P.dz.wingL < 1 || P.dz.wingR < 1 || P.dz.tail < 1)); if (dmged) { score += RULES.saved; say(tr('борт сохранён +{0}', [RULES.saved]), 3); } else say(tr('ремонт и перезарядка готовы'), 3);
-        if (dmgVis) { initDamage(P); dmgVis.sync(P); } P.hp = 100; load = me.load.slice(); rearm = 1; rearmT = -1; P.flares = P.chaff = me.cm * 2; showMounts(); repairT = -1; } } else repairT = -1;
+        if (dmgVis) { initDamage(P); dmgVis.sync(P); } P.hp = 100; load = me.load.slice(); rearm = MODE.rearms; rearmT = -1; P.flares = P.chaff = Math.round(me.cm * 2 * MODE.cmK); showMounts(); repairT = -1; } } else repairT = -1;
     if (!P.dead) { B.updateRadar(P, dt); updateSeeker(dt); }
-    if (rearmT > 0 && (rearmT -= dt) <= 0) { load = me.load.slice(); rearm = 0; rearmT = -1; showMounts(); say(tr('перезарядка: подвески полные')); }
+    if (rearmT > 0 && (rearmT -= dt) <= 0) { load = me.load.slice(); rearm -= 1; rearmT = -1; showMounts(); say(tr('перезарядка: подвески полные')); }
     // ракеты: движок, модель, след, факел
     puffT += dt; const puff = puffT > (phone ? 0.05 : 0.03); if (puff) puffT = 0;
     for (let i = B.missiles.length - 1; i >= 0; i--) {
@@ -282,7 +288,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
         msg: msgT > 0 ? msg : '', warn: outT >= 0 ? tr('ВЕРНИТЕСЬ В ЗОНУ: {0} с', [Math.ceil(outT)]) : mt || wLock ? w : '', warnRed: true });
       return;
     }
-    bar.textContent = `${M_ ? M_.short + ' ×' + n : '-'} · ${st}\n${db ? db + '\n' : ''}корпус ${Math.max(0, Math.round(P.hp))} % · ловушки ${P.flares} · сбито ${kills} · потеряно ${deaths}${rearm ? ' · перезарядка ×1' : ''}${ghostT > 0 ? ` · «призрак» ${Math.ceil(ghostT)} с` : ''}${msgT > 0 ? '\n' + msg : ''}`;
+    bar.textContent = `${M_ ? M_.short + ' ×' + n : '-'} · ${st}\n${db ? db + '\n' : ''}корпус ${Math.max(0, Math.round(P.hp))} % · ловушки ${P.flares} · сбито ${kills} · потеряно ${deaths}${rearm ? ` · перезарядка ×${rearm}` : ''}${ghostT > 0 ? ` · «призрак» ${Math.ceil(ghostT)} с` : ''}${msgT > 0 ? '\n' + msg : ''}`;
     const mm = Math.max(0, Math.floor(timeLeft / 60)), ss = Math.max(0, Math.floor(timeLeft % 60));
     top.textContent = `${mm}:${String(ss).padStart(2, '0')} · очки ${score}\nвылеты ${'●'.repeat(Math.max(0, sorties))}${'○'.repeat(Math.max(0, RULES.sorties - sorties))}${outT >= 0 ? `\nВЕРНИТЕСЬ В ЗОНУ: ${Math.ceil(outT)} с` : ''}${repairT >= 0 ? `\nремонт: ${Math.ceil(repairT)} с` : ''}`;
     top.style.background = outT >= 0 ? 'rgba(200,40,30,.8)' : 'rgba(10,16,24,.62)';
@@ -297,6 +303,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
       if (e.dead || i >= marks.length) continue; V.copy(e.pos).project(camera); const d = marks[i++];
       if (V.z > 1 || Math.abs(V.x) > 1.1 || Math.abs(V.y) > 1.1) { d.style.display = 'none'; continue; }
       const seen = P.radar.contacts.has(e), locked = L === e, ir = seeker.target === e;
+      if (MODE.marks === 'seen' && !seen && !locked && !ir && e.pos.distanceTo(P.pos) > 4000) { d.style.display = 'none'; continue; } /* «Про»: метки только того, что видно */
       const sx = (V.x * 0.5 + 0.5) * innerWidth, sy = (-V.y * 0.5 + 0.5) * innerHeight;
       d.style.display = ''; d.style.transform = `translate(${sx}px, ${sy}px)${locked ? ' rotate(45deg)' : ''}`;
       const under = R && !locked && sx > R.left - 150 && sx < R.right + 6 && sy > R.top - 24 && sy < R.bottom + 4; d.firstChild.style.top = under ? `${Math.round(R.bottom - sy + 16)}px` : '-2px';
@@ -308,5 +315,5 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
   // голоса для объёмного звука (sound.js spatial): самолёты ботов и ракеты с работающим двигателем
   function voices(out) { for (const e of enemies) if (!e.dead) { e.sfwd = fwdOf(e, e.sfwd || new THREE.Vector3()); out.push({ o: e, kind: 'jet', pos: e.pos, vel: e.vel, fwd: e.sfwd, ab: e.ab, gain: 1.1 }); }
     for (const m of B.missiles) if (!m.dead && m.motorOn) { m.svel = (m.svel || new THREE.Vector3()).copy(m.dir).multiplyScalar(m.speed); out.push({ o: m, kind: 'msl', pos: m.pos, vel: m.svel, fwd: null, ab: false, gain: 1 }); } return out; }
-  return { restart, get score() { return score; }, get over() { return over; }, voices, update, setActive(v) { active = v; }, get enemies() { return enemies; }, battle: B, fire: fire1, lock, selectWeapon, cmHold, smoke, fx: fire };
+  return { restart, finish: (why) => end(why), get score() { return score; }, get over() { return over; }, voices, update, setActive(v) { active = v; }, get enemies() { return enemies; }, battle: B, fire: fire1, lock, selectWeapon, cmHold, smoke, fx: fire };
 }
