@@ -14,6 +14,7 @@ import { flightModel, SPECS } from '../sim/flight.js?v=20261130a';
 import { planeModel, wantModel, modelLoaded, planeMeta } from '../models.js?v=20261130a';
 import { initDamage, hitZones, burnRate, dmgBrief } from '../sim/damage.js?v=20261130a';
 import { planeDamageVis, updateDebris } from '../plane-damage.js?v=20261130a';
+import { createFx } from '../units-render.js?v=20261201f1';
 import { createFlames, sceneLight } from './flame.js?v=20261201q3';
 import { surfRig } from './rig.js?v=20261201u5';
 import { aviaFM, hlStep } from './hilift.js?v=20261201u7';
@@ -121,8 +122,10 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
   }
   // повреждения своего самолёта: зоны, отрыв частей, дым и огонь из зон (plane-damage.js основной игры)
   let dmgVis = null; const WIND = new THREE.Vector3(4, 0, 1.5);
-  const fxShim = { trailStep: phone ? 6 : 4, zoneTrail(p, vel, wind, kind, v) { /* 0 - лёгкий серый, 1 - густой тёмный, 2 - пожар (огонь + чёрный), 3 - течь топлива (белёсая) */ if (kind === 2) { fire.add(p, 0.25, 3 + 3 * v, 1.4); smoke.add(p, 6, 5 + 4 * v, 0.1); } else smoke.add(p, kind === 3 ? 2.5 : 4 + 2 * v, kind === 1 ? 4 + 4 * v : 2.5 + 3 * v, kind === 3 ? 0.9 : kind === 1 ? 0.22 : 0.45); } };
-  function setupDamage() { if (dmgVis || !plane.ready || !plane.model) return; initDamage(P); dmgVis = planeDamageVis(scene, plane.model, name, planeMeta(name), fxShim); dmgVis.sync(P); }
+  // взрывы, следы ракет и дым подбитых - модуль эффектов основных режимов (units-render.js createFx; Mark 2026-12-01: «взрывы ракет из основных режимов»):
+  // разрыв в воздухе и сбитый самолёт - листы симуляции со светом сцены (ex6 air), след ракеты - лента и клубы как у ракет основной игры, подбитый бот - клубы дыма
+  const FX = createFx(scene, { particles: phone ? 1500 : 3000, fxLo: phone, airOnly: true }); FX.cam = () => camera; FX.wind = () => WIND;
+  function setupDamage() { if (dmgVis || !plane.ready || !plane.model) return; initDamage(P); dmgVis = planeDamageVis(scene, plane.model, name, planeMeta(name), FX); /* дым и огонь из зон - клубами основной игры (FX.zoneTrail) */ dmgVis.sync(P); }
   function showMounts() { if (mounts) mounts.forEach((mt, i) => { if (mt.mesh) mt.mesh.visible = !!load[i]; }); }
   const B = createBattle({
     mode: () => MODE, noGuns: true, ground, world,
@@ -152,8 +155,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     overEl.style.display = ''; }
   function restart() { over = null; if (ui) ui.over(null); overEl.style.display = 'none'; score = 0; kills = 0; deaths = 0; timeLeft = RULES.time; sorties = RULES.sorties; started = false;
     for (const e of enemies) { e.dead = true; const sh = meshes.get(e); if (sh) { scene.remove(sh); meshes.delete(e); } } enemies.length = 0; spawnT = -1; for (const m of B.missiles) { m.dead = true; if (m.mesh) scene.remove(m.mesh); } B.missiles.length = 0; plane.reset(); }
-  function boom(p, k) { for (let i = 0; i < 10 * k; i++) fire.add(V.copy(p).add(V2.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(8 * k)), 0.5 + Math.random() * 0.4, 18 * k, 1.5);
-    for (let i = 0; i < 14 * k; i++) smoke.add(V.copy(p).add(V2.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(14 * k)), 5 + Math.random() * 5, 26 * k, 0.18 + Math.random() * 0.15); }
+  function boom(p, k) { FX.explosion(p, k >= 1.5 ? 30 : 6 + 4 * k, k >= 1.5 ? 'plane' : 'air'); } /* разрыв ракеты / сбитый самолёт - взрывы основных режимов */
 
   // боты: модель противника, лётная модель игры, подвеска и РЛС «Авиа боя»
   // пара: ведущий и ведомый (держится справа-сзади, пока далеко; в бою - сам), мастерство пары - случайное (новичок / опытный / ас)
@@ -270,7 +272,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     if (!train && !enemies.length && spawnT < 0 && !info.ground && kills + deaths > 0) spawnT = 12; // новая пара через 12 с
     if (dmgVis && !P.dead) { const br = burnRate(P); if (br > 0) { P.hp -= br * dt; if (P.hp <= 0) { lost(tr('сгорел')); boom(P.pos, 1.6); } } dmgVis.update(dt, P, WIND); }
     updateDebris(scene, dt, ground, WIND);
-    for (const e of enemies) if (!e.dead && e.hp < 65 && Math.random() < dt * (e.hp < 35 ? 30 : 12)) smoke.add(e.pos, 6, e.hp < 35 ? 9 : 6, e.hp < 35 ? 0.15 : 0.35); // подбитый бот дымит: серым, сильно подбитый - чёрным
+    for (const e of enemies) if (!e.dead && e.hp < 65) FX.damageSmoke(e, dt, e.hp / 130, WIND); /* подбитый бот: клубы следа основной игры (сильнее подбит - темнее и гуще) */ // подбитый бот дымит: серым, сильно подбитый - чёрным
     if (!info.ground) started = true;
     if (started && !P.dead && !over) { P.fuel = Math.max(0, P.fuel - fuelBurn(P.thr, P.ab) * dt);
       const fw = P.fuel <= 0 ? 3 : P.fuel < 0.1 ? 2 : P.fuel < 0.25 ? 1 : 0; if (fw > fuelWarn) say(fw === 3 ? tr('Топливо кончилось - двигатели остановлены') : fw === 2 ? tr('Топливо на исходе!') : tr('Топливо: пора на аэродром'), 4); fuelWarn = fw; }
@@ -290,13 +292,13 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     for (let i = B.missiles.length - 1; i >= 0; i--) {
       const m = B.missiles[i]; if (!m.dead) B.updateMissile(m, dt);
       if (m.mesh) { m.mesh.position.copy(m.pos); m.mesh.quaternion.setFromUnitVectors(NEG_Z, m.dir); }
-      if (!m.dead && m.motorOn) { V.copy(m.pos).addScaledVector(m.dir, -2.2); fire.add(V, 0.06, 2.2, 1.6); if (puff) smoke.add(V, 4.5, 3.5, 1); }
+      if (!m.dead && m.motorOn) { V.copy(m.pos).addScaledVector(m.dir, -2.2); fire.add(V, 0.06, 2.2, 1.6); FX.wpnTrail(m.tw || (m.tw = { pos: m.pos, dir: m.dir, key: m.key || '', W: { kind: 'aam', vis: { r: 0.1 } } }), V); } /* след - лента и клубы, как у ракет основной игры */
       if (m.dead) { if (m.mesh) { scene.remove(m.mesh); m.mesh = null; } B.missiles.splice(i, 1); }
     }
     B.updateCMs(dt); for (const c of B.cms) if (c.type === 'flare' && c.life > 0 && Math.random() < 0.5) fire.add(c.pos, 0.12, 4, 1.2);
     // модели ботов
     const lt = sceneLight(AU); for (const e of enemies) { const sh = botMesh(e); if (sh) { sh.position.copy(e.pos); sh.rotation.set(e.pitch, e.yaw, e.roll); if (e.flames) e.flames.update(dt, e.thr ?? 1, e.ab, lt, { alt: e.pos.y }); if (e.rig && e.rig.count && dt > 0) { const dr = (e.roll - e.r0) / dt; e.r0 = e.roll; const v = Math.max(e.speed || 1, 1), vs = e.fm ? e.fm.vStall(e) : 60; e.rig.step(dt, { roll: Math.max(-1, Math.min(1, -dr / 2)), pitch: Math.max(-1, Math.min(1, (e.wp || 0) / 0.35)), yaw: 0, kmh: v * 3.6, aoaK: Math.max(0, Math.min(1, (e.n || 1) * (vs / v) * (vs / v))), gear: false, brake: false }); } } }
-    smoke.flush(); fire.flush();
+    smoke.flush(); fire.flush(); FX.update(dt);
     const txt = (hudT -= dt) <= 0; if (txt) { hudT = 0.1; hud(info); } drawMarks(txt); // строка и подписи - 10 раз в секунду (DOM на телефоне дорог), метки - каждый кадр
   }
   function hud(info) {

@@ -609,6 +609,7 @@ export function createFx(scene, P) {
           PT.mat.uniforms.scale.value = smoke.mat.uniforms.scale.value; api.mats.push(PT.mat); PT.points.renderOrder = lo ? 1 : 0.46; if (LY) PT.points.layers.set(LY[0]); setTrailPuffs(PT);
           continue;
         }
+        if (P.airOnly && t !== 'puff' && t !== 'trail') continue; /* «Авиа бой»: пожары, старты ЗРК и прежние листы взрывов не нужны */
         if (t === 'burn') { // столб дыма пожара - петля, стоит вертикально (поворот только вокруг вертикали)
           CB = createBook(scene, { ktx: u('ktx2'), url: u('webp'), cols: j.cols, rows: j.rows, frames: j.frames, times: j.times, cell: [0.5, 1], anchor: j.anchor, up: true, loop: true, gain: 2.4, lit: 1.7, soft: 0.05, onTex }, 32);
           XJ.burn = j; books.push(CB); if (LY) { CB.mesh.layers.set(LY[0]); CB.pre.layers.set(LY[0]); }
@@ -634,6 +635,7 @@ export function createFx(scene, P) {
     // пришли или ?ex6=0 - прежние листы
     if (ktxOn() && !/[?&]ex6=0/.test(location.search)) fetch(new URL('./fx/explode6.json?v=20261130a', import.meta.url)).then((r) => r.json()).then((J) => {
       for (const [t, j] of Object.entries(J)) {
+        if (P.airOnly && t !== 'air') continue; /* «Авиа бой» (avia/combat.js): только разрывы в воздухе - листы наземных взрывов не грузить (память телефона) */
         if (t.endsWith('_top')) continue; // съёмка сверху - к своему листу (sixTop)
         if (t === 'try' || (SWARM && !t.startsWith('clump') && t !== 'air' && !t.startsWith('jets')) || (!SWARM && t.startsWith('clump')) || (t.startsWith('jets') && (!JETS || t === 'jets_c' || t === 'jets_g'))) continue; // струи - только пробой ?jets=1 // рой - только клубы, ?swarm=0 - только прежние листы
         const u = (n, tt = t) => new URL(`./fx/ex6_${tt}_${n}${P.fxLo || P.halfFx ? '_lo' : ''}.ktx2?v=20261130a`, import.meta.url).href;
