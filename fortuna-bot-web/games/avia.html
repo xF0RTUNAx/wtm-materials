@@ -43,7 +43,7 @@
   #wpn .c s { display: block; text-decoration: none; font: 500 10px 'Oswald', sans-serif; letter-spacing: .13em; text-transform: uppercase; color: #dedac8; } #wpn .c b { font: 500 21px/1.05 'Oswald', sans-serif; color: #fff; } #wpn .c b small { font: 500 10.5px 'Oswald', sans-serif; color: #b9c0ad; margin-left: 2px; }
   #wpn .c.low b { color: #ff8f7a; } #wpn .ab { margin-left: 5px; font: 600 11px 'Oswald', sans-serif; color: #ffa24d; vertical-align: 5px; }
   #wpn .ws { display: grid; grid-template-columns: 1fr 1fr; } #wpn .w { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 8px; opacity: .6; white-space: nowrap; } #wpn .w:only-child { grid-column: 1 / -1; }
-  #wpn .w:nth-child(even) { border-left: 1px solid rgba(96,108,82,.5); } #wpn .w.out { opacity: .35; }
+  #wpn .w:nth-child(even) { border-left: 1px solid rgba(96,108,82,.5); } #wpn .w.out { opacity: .35; } #wpn .w img { width: 44px; height: 22px; object-fit: contain; flex: none; margin: -3px -4px -3px -6px; } body.coarse #wpn .w img { width: 34px; height: 18px; }
   #wpn .w.sel { opacity: 1; background: rgba(232,176,74,.1); box-shadow: inset 0 2px 0 #e8b04a; } #wpn .w b { font: 500 14px 'Oswald', sans-serif; overflow: hidden; text-overflow: ellipsis; }
   #wpn .w u { margin-left: auto; text-decoration: none; font: 600 16.5px 'Oswald', sans-serif; color: #f3c96f; } #wpn .rs { font: 500 11px 'Oswald', sans-serif; color: #b9c0ad; } #wpn .rs .ii { margin-right: 1px; }
   #wpn .st { padding: 3px 9px; font-weight: 600; min-height: 1.35em; box-sizing: content-box; } #wpn .st.hit { background: rgba(160,30,20,.55); }
@@ -65,7 +65,7 @@
   #svc .pg { fill: none; stroke: var(--th-acc, #e6b450); stroke-linecap: round; stroke-dasharray: 169.6; stroke-dashoffset: 169.6; transition: stroke-dashoffset .12s linear; }
   #svc.air .pg { stroke: #8cf0a8; }
   #svc b { position: absolute; left: 0; right: 0; top: 18px; font: 700 22px/28px Oswald, sans-serif; text-shadow: 0 0 4px #000; }
-  #svc em { display: block; margin-top: 3px; font-style: normal; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; text-shadow: 0 0 3px #000; white-space: nowrap; }
+  #svc em { display: none; margin-top: 3px; font-style: normal; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; text-shadow: 0 0 3px #000; white-space: nowrap; }
   body.coarse #svc { bottom: max(4px, var(--sa-b, 0px)); } body.coarse #svc svg { width: 54px; height: 54px; } body.coarse #svc b { top: 13px; } /* на телефоне - у самого низа, не на самолёте */
   #msg { position: fixed; top: 31%; left: 50%; transform: translateX(-50%); font-size: 14px; font-weight: 600; color: #fff; display: none; text-align: center; max-width: 80vw; z-index: 13; pointer-events: none;
     padding: 5px 46px 7px; background: linear-gradient(90deg, rgba(8,10,8,0), rgba(8,10,8,.6) 14%, rgba(8,10,8,.6) 86%, rgba(8,10,8,0)); text-shadow: 0 1px 2px rgba(0,0,0,.8); }
@@ -90,11 +90,11 @@
   #tBrake.on { background: rgba(200,60,40,.5); border-color: #ff8a70; }
   /* места по умолчанию - как layoutTouch() основной игры: правый столбец 12 px от края, второй 102 px, третий 172 px */
   #tFire, #tBrake { right: calc(12px + var(--sa-r)); bottom: 16px; } #tFlare, #tAB { right: calc(12px + var(--sa-r)); bottom: 96px; } #tGear { right: calc(12px + var(--sa-r)); bottom: 156px; }
-  #tThr { right: calc(102px + var(--sa-r)); bottom: 16px; } #tLock { right: calc(102px + var(--sa-r)); bottom: 76px; } #tWpn { right: calc(102px + var(--sa-r)); bottom: 136px; }
+  #tThr { right: calc(102px + var(--sa-r)); bottom: 16px; } #tLock { right: calc(102px + var(--sa-r)); bottom: 76px; } #tWpn { display: none !important; } /* смена оружия - тапом по строке ракет в «Табло» слева вверху (Mark 2026-12-01) */
   #tCam { right: calc(172px + var(--sa-r)); bottom: 16px; }
   /* закрылки и тормоз - в обоих наборах (Mark 2026-12-01: отдельные кнопки, меняют ЛТХ): тормоз на взлёте - большой на месте «Пуска», в бою - малый над камерой */
   #tFlap { right: calc(172px + var(--sa-r)); bottom: 76px; }
-  body:not(.sTake) #tBrake { right: calc(172px + var(--sa-r)); bottom: 136px; width: 62px; height: 52px; border-color: rgba(233,230,220,.26); }
+  body:not(.sTake) #tBrake { right: calc(102px + var(--sa-r)); bottom: 136px; width: 62px; height: 52px; border-color: rgba(233,230,220,.26); }
   body:not(.sTake) #tBrake .ic { width: 32px; height: 32px; } #tFlap .ic { width: 36px; height: 36px; } #tThrS { right: calc(252px + var(--sa-r)); bottom: 16px; }
   #tThr.ab { background: rgba(160,70,10,.65); border-color: #fb923c; }
   /* размер иконки - под кнопку и под саму картинку (Mark 2026-12-01: «оптимальный масштаб для каждой кнопки»): плотные (колесо, «стоп») - меньше, ажурные (ловушки, форсаж) - крупнее; с подписью - меньше */
@@ -185,6 +185,6 @@
 
 <script>window.AVIA_GAME = 1;</script>
 <script src="airdef/vendor/three.r128.min.js?v=20261130a"></script>
-<script type="module" src="airdef/avia/stand.js?v=20261201t8"></script>
+<script type="module" src="airdef/avia/stand.js?v=20261201t9"></script>
 </body>
 </html>
