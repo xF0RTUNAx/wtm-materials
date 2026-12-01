@@ -12,7 +12,7 @@ import { ATMO_GLSL } from './atmo.js?v=20261201r3';
 import { CLOUD_GLSL } from './clouds.js?v=20261201o3';
 import { ktxLoadUrl } from '../ktx.js?v=20261130a';
 import { assetsBase } from '../offline.js?v=20261130a';
-import { okey } from './houses.js?v=20261201d2';
+import { okey } from './houses.js?v=20261201k2';
 
 const h2 = (x, z, s) => { let h = (Math.round(x * 1.7) * 374761393 + Math.round(z * 1.7) * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const vnoise = (x, z, s) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = h2(i, j, s), b = h2(i + 1, j, s), c = h2(i, j + 1, s), d = h2(i + 1, j + 1, s), su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v); return (a * (1 - su) + b * su) * (1 - sv) + (c * (1 - su) + d * su) * sv; };

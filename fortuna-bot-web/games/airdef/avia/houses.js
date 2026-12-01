@@ -31,8 +31,10 @@ export async function createHouses({ AU, W, cU8, H, sites, phone = false, k = 1,
   const WALL = Object.values(J.palette.штукатурка), SHUT = Object.values(J.palette.ставни);
   const free = (x, z) => !occ.has(okey(x, z)); const mark = (x, z, r) => { for (let a = -r; a <= r; a += OC) for (let b = -r; b <= r; b += OC) occ.add(okey(x + a, z + b)); };
   const tree = (key, x, z, rot, sc) => { const y = H(x, z); if (y < 0.3) return; (trees[key] || (trees[key] = [])).push(x, y, z, rot, sc, h2(x, z, 91)); };
-  const put = (key, x, z, rot, s0) => { const y = Math.min(H(x, z), H(x + Math.sin(rot) * 6, z + Math.cos(rot) * 6)); if (y < 0.3) return false;
-    inst.get(key).push(x, y, z, rot, Math.floor(h2(x, z, s0) * WALL.length), Math.floor(h2(x, z, s0 + 1) * SHUT.length)); return true; };
+  const CARS = [[0.92, 0.92, 0.9], [0.5, 0.52, 0.54], [0.12, 0.16, 0.3], [0.55, 0.08, 0.07], [0.68, 0.7, 0.72]]; // кузова: белый, серый, тёмно-синий, красный, серебристый (паспорт)
+  const put = (key, x, z, rot, s0, recolor = true) => { const y = Math.min(H(x, z), H(x + Math.sin(rot) * 6, z + Math.cos(rot) * 6)); if (y < 0.3) return false;
+    const car = /car/.test(key); inst.get(key).push(x, y, z, rot, car ? Math.floor(h2(x, z, s0) * CARS.length) : recolor ? Math.floor(h2(x, z, s0) * WALL.length) : -1, Math.floor(h2(x, z, s0 + 1) * SHUT.length)); return true; };
+  const wires = []; // провода ЛЭП: отрезки [x1, y1, z1, x2, y2, z2]
   const VK = [['pv_village_2n', 5.2, 22], ['pv_village_2w', 7.6, 22], ['pv_village_3n', 5.2, 22], ['pv_village_3w', 7.6, 18], ['pv_village_4n', 5.2, 8], ['pv_village_4w', 7.6, 8]];
   const pickV = (r) => { let x = r * 100; for (const v of VK) { if ((x -= v[2]) <= 0) return v; } return VK[0]; };
   sites.forEach((s, si) => {
@@ -50,6 +52,7 @@ export async function createHouses({ AU, W, cU8, H, sites, phone = false, k = 1,
       // церковь в середине части кварталов, винный кооператив - на краю
       const [cx, cz] = P2(0, 12.5); if (built >= 4 && h2(bu, bv, 33) < 0.45 && cls(cx, cz) === 9 && !nearPad(uc, vc, 250)) { if (put('pv_church', cx, cz, rotA + Math.PI, 34)) mark(cx, cz + 0, 22); }
       { const [kx, kz] = P2(130, 12.5); if (built >= 3 && h2(bu, bv, 35) < 0.3 && cls(kx, kz) === 9 && free(kx, kz)) { if (put('pv_cave', kx, kz, rotA + Math.PI, 36)) mark(kx, kz, 25); } }
+      { const [wx, wz] = P2(-135, -137.5); if (built >= 5 && h2(bu, bv, 85) < 0.3 && cls(wx, wz) === 9 && free(wx, wz)) { if (put('pv_kit_watertower', wx, wz, h2(wx, wz, 86) * 6.28, 87, false)) mark(wx, wz, 12); } } // водонапорная башня на краю квартала
       for (let vs = -150 + 12.5; vs < 150; vs += 25) {
         const main = h2(bu * 13 + vs, bv, 37) < 0.3; // главная улица - платаны аллеей
         for (const side of [1, -1]) {
@@ -63,6 +66,7 @@ export async function createHouses({ AU, W, cU8, H, sites, phone = false, k = 1,
             }
             a += w; if (h2(a, vs + side, 43) < 0.16) a += 4 + 9 * h2(a, vs, 44); // проулок / двор
           }
+          { const euW = D2(eu[0], eu[1]), rc = Math.atan2(-euW[1], euW[0]); for (let a = -140; a < 145; a += 13) { if (h2(a * 3 + bu, vs + side * 5 + bv, 81) > 0.28) continue; const [qx, qz] = P2(a, vs + side * (main ? 1.2 : 2.3)); if (cls(qx, qz) === 9 && free(qx, qz)) put(['pv_kit_car_a', 'pv_kit_car_b', 'pv_kit_car_c'][Math.floor(h2(qx, qz, 82) * 3)], qx, qz, rc + (h2(qx, qz, 83) < 0.5 ? 0 : Math.PI), 84); } } // машины у тротуара
           if (main) for (let a = -145; a < 150; a += 9) { const [tx, tz] = P2(a, vs + side * 2.4); if (cls(tx, tz) === 9 && free(tx, tz)) tree(h2(tx, tz, 45) < 0.7 ? 'pv_plane' : 'pv_plane_b', tx, tz, h2(tx, tz, 46) * 6.28, 0.85 + 0.3 * h2(tx, tz, 47)); }
         }
       }
@@ -94,30 +98,48 @@ export async function createHouses({ AU, W, cU8, H, sites, phone = false, k = 1,
         for (let b = -12; b > -90; b -= 9) for (const a of [-5, 5]) { const [tx, tz] = L2(a, b); tree('pv_plane', tx, tz, h2(tx, tz, 75) * 6.28, 0.9 + 0.2 * h2(tx, tz, 76)); } // аллея платанов к воротам
       }
     }
+    // рулоны сена на полях (сетка 250 м), машина у маса не нужна - у масов свой двор
+    for (let lu = -HW; lu < HW; lu += 250) for (let lv = -HD; lv < HD; lv += 250) {
+      if (h2(lu + si, lv, 88) > 0.22 || nearPad(lu, lv, 250)) continue; const [x, z] = W2(lu + (h2(lu, lv, 89) - 0.5) * 150, lv + (h2(lu, lv, 90) - 0.5) * 150);
+      if (cls(x, z) === 11 && free(x, z)) { put('pv_kit_bales', x, z, h2(x, z, 91) * 6.28, 92, false); mark(x, z, 8); }
+    }
+    // ЛЭП 63 кВ: прямая вдоль полосы в ~1 км сбоку, опоры через 320 м, провода с провисом (4 провода: ±4,2 м на 16 м, ±3,4 м на 19 м)
+    { const side = h2(si, 0, 93) < 0.5 ? 1 : -1, vL = side * (s.d / 2 + 950), perp = [sa, ca], rp = Math.atan2(-ca, sa); let prev = null;
+      for (let u = -HW + 100; u < HW; u += 320) { const [x, z] = W2(u, vL); const c = cls(x, z), y = H(x, z); if (c <= 1 || y < 0.3 || !free(x, z)) { prev = null; continue; }
+        put('pv_kit_pylon', x, z, rp, 94, false); mark(x, z, 6); const pts = [[4.2, 16], [-4.2, 16], [3.4, 19], [-3.4, 19]].map(([o, h]) => [x + perp[0] * o, y + h, z + perp[1] * o]);
+        if (prev) for (let w = 0; w < 4; w++) { const A = prev[w], B = pts[w], L2 = Math.hypot(B[0] - A[0], B[2] - A[2]); let q = A; for (let k = 1; k <= 10; k++) { const t = k / 10, sg = 4 * t * (1 - t) * L2 * 0.02, r = [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t - sg, A[2] + (B[2] - A[2]) * t]; wires.push(...q, ...r); q = r; } }
+        prev = pts; } }
   });
+  if (wires.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); const ln = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x2b2c2e, transparent: true, opacity: 0.85 })); ln.frustumCulled = true; group.add(ln); }
   // ── геометрия, материал ──
-  const tex = { value: null }; ktxLoadUrl(`${base}house_c${phone ? '_lo' : ''}.ktx2`).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; tex.value = t; mat.needsUpdate = true; }).catch(() => {});
-  const mat = new THREE.ShaderMaterial({ uniforms: { ...AU, map: tex, uWall: { value: WALL.map((c) => new THREE.Vector3(...c)) }, uShut: { value: SHUT.map((c) => new THREE.Vector3(...c)) } }, vertexShader: `
-uniform vec3 uCam; uniform vec3 uWall[${WALL.length}], uShut[${SHUT.length}];
+  const texK = { value: null }; ktxLoadUrl(`${base}kit_c${phone ? '_lo' : ''}.ktx2`).then((t) => { t.anisotropy = 4; texK.value = t; }).catch(() => {});
+  const tex = { value: null }; ktxLoadUrl(`${base}house_c${phone ? '_lo' : ''}.ktx2`).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; tex.value = t; }).catch(() => {});
+  const mkMat = (kit) => new THREE.ShaderMaterial({ defines: { KIT: kit ? 1 : 0 }, side: kit ? THREE.DoubleSide : THREE.FrontSide, uniforms: { ...AU, map: kit ? texK : tex, uWall: { value: (kit ? [...CARS, ...WALL.slice(0, 1)] : WALL).map((c) => new THREE.Vector3(...c)) }, uShut: { value: SHUT.map((c) => new THREE.Vector3(...c)) } }, vertexShader: `
+uniform vec3 uCam; uniform vec3 uWall[${kit ? CARS.length + 1 : WALL.length}], uShut[${SHUT.length}];
 attribute vec4 aNrm, aCol; attribute float aPart; attribute vec3 aI;
 varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vTint;
 ${ATMO_GLSL}
 ${CLOUD_GLSL}
 void main() {
   vec3 wp = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz; vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * aNrm.xyz); vUv = uv;
-  vTint = aCol.rgb * (aPart < 0.5 ? vec3(1.0) : aPart < 1.5 ? uWall[int(aI.x + 0.5)] : aPart < 2.5 ? uShut[int(aI.y + 0.5)] : vec3(0.9 + 0.2 * aI.z)); // штукатурка и ставни - по палитре экземпляра
+  vTint = aCol.rgb * (aPart < 0.5 ? vec3(1.0) : aPart < 1.5 ? (aI.x < -0.5 ? vec3(1.0) : uWall[int(aI.x + 0.5)]) : aPart < 2.5 ? uShut[int(aI.y + 0.5)] : vec3(0.9 + 0.2 * aI.z)); // штукатурка и ставни - по палитре экземпляра
   atmoVert(wp, uCam, vAT, vAL); vSunC = sunAt(wp.y) * (1.0 - cloudShadow(instanceMatrix[3].xyz + vec3(0.0, 6.0, 0.0), uSun));
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`, fragmentShader: `
 uniform sampler2D map; uniform vec3 uSun, uAmb;
 varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vTint;
 void main() {
-  vec3 alb = pow(texture2D(map, vUv).rgb, vec3(2.2)) * vTint, N = normalize(vN);
+  vec4 tx = texture2D(map, vUv);
+  #if KIT
+  if (tx.a < 0.5) discard; /* сетка-рабица, решётки - альфой */
+  #endif
+  vec3 alb = pow(tx.rgb, vec3(2.2)) * vTint, N = normalize(vN); if (!gl_FrontFacing) N = -N;
   vec3 c = alb * (vSunC * max(dot(N, uSun), 0.0) + uAmb * (0.45 + 0.4 * N.y) + vSunC * max(uSun.y, 0.0) * vec3(0.3, 0.26, 0.2) * 0.5 * (1.0 - N.y)); /* + отражённый свет от сухой земли на стены (тень не синеет) */
   gl_FragColor = vec4(c * vAT + vAL, 1.0);
   #include <tonemapping_fragment>
   #include <encodings_fragment>
 }` });
+  const mat = mkMat(false), matK = mkMat(true);
   const KS = [];
   for (const [key, K] of Object.entries(J.keys)) {
     const list = inst.get(key); if (!list.length) continue; const N = list.length / 6, ls = [];
@@ -130,9 +152,9 @@ void main() {
       g.setAttribute('aPart', new THREE.BufferAttribute(new Uint8Array(bin, pt.part, pt.nv), 1));
       g.setIndex(new THREE.BufferAttribute(pt.i32 ? new Uint32Array(bin, pt.idx, pt.ni) : new Uint16Array(bin, pt.idx, pt.ni), 1));
       g.setAttribute('aI', new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3));
-      const m = new THREE.InstancedMesh(g, mat, cap); m.name = key + ':' + lod; m.count = 0; m.frustumCulled = false; group.add(m); ls[lod] = { m, cap };
+      const m = new THREE.InstancedMesh(g, K.mat === 'kit' ? matK : mat, cap); m.name = key + ':' + lod; m.count = 0; m.frustumCulled = false; group.add(m); ls[lod] = { m, cap };
     });
-    KS.push({ key, list, ls });
+    KS.push({ key, list, ls, w: /car|bales/.test(key) ? 0.12 : /kit/.test(key) ? 0.3 : 1 }); // мелочи в бюджете дешевле дома
   }
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
   let t0 = -1, cnt = 0; const near = [], ord = [];
@@ -143,8 +165,8 @@ void main() {
     ord.sort((a, b) => near[a] - near[b]); const used = [0, 0, 0];
     for (const j of ord) {
       const d = Math.sqrt(near[j]), K = KS[near[j + 1]], i = near[j + 2], l = K.list; let lod = d < L.d[0] ? 0 : d < L.d[1] ? 1 : 2;
-      while (lod < 3 && (!K.ls[lod] || used[lod] >= L.n[lod] || K.fill[lod] >= K.ls[lod].cap)) lod++; if (lod > 2) continue;
-      used[lod]++; const s = K.ls[lod], k = K.fill[lod]++;
+      while (lod < 3 && (!K.ls[lod] || used[lod] + K.w > L.n[lod] || K.fill[lod] >= K.ls[lod].cap)) lod++; if (lod > 2) continue;
+      used[lod] += K.w; const s = K.ls[lod], k = K.fill[lod]++;
       M4.compose(P.set(l[i * 6], l[i * 6 + 1], l[i * 6 + 2]), Q.setFromAxisAngle(Y, l[i * 6 + 3]), ONE); s.m.setMatrixAt(k, M4);
       const a = s.m.geometry.attributes.aI.array; a[k * 3] = l[i * 6 + 4]; a[k * 3 + 1] = l[i * 6 + 5]; a[k * 3 + 2] = h2(l[i * 6], l[i * 6 + 2], 99);
     }

@@ -12,9 +12,9 @@ const run = (cmd, args) => { const r = new Deno.Command(cmd, { args, stdout: 'pi
 const PART = { wall: 1, shutter: 2, roof: 3 };
 const chunks = []; let off = 0; const put = (ta) => { const b = new Uint8Array(ta.buffer, ta.byteOffset, ta.byteLength); const o = off; chunks.push(b); off += b.byteLength; const pad = (4 - (off % 4)) % 4; if (pad) { chunks.push(new Uint8Array(pad)); off += pad; } return o; };
 const index = { keys: {}, palette: P.палитра_экземпляров };
-for (const f of [...Deno.readDirSync(`${SRC}/модели`)].map((e) => e.name).filter((n) => n.endsWith('.glb')).sort()) {
+for (const [dir, f] of ['модели', 'модели_кит'].flatMap((d) => { try { return [...Deno.readDirSync(`${SRC}/${d}`)].map((e) => [d, e.name]).filter(([, n]) => n.endsWith('.glb')).sort(); } catch (_) { return []; } })) { // модели_кит - мелочи (машины, ЛЭП, башни, сено): свой атлас с альфой
   const m = /^(pv_[a-z0-9_]+?)(?:_lod([12]))?\.glb$/.exec(f); if (!m) continue; const key = m[1], lod = +(m[2] || 0);
-  const g = readGlb(Deno.readFileSync(`${SRC}/модели/${f}`)), J = g.json;
+  const g = readGlb(Deno.readFileSync(`${SRC}/${dir}/${f}`)), J = g.json, kit = J.materials.some((m) => m.name === 'pv_kit');
   const pos = [], nrm = [], uv = [], col = [], part = [], idx = []; let base = 0;
   const grab = (ni, pid) => { const n = J.nodes[ni]; if (n.mesh === undefined) return;
     for (const pr of J.meshes[n.mesh].primitives) {
@@ -27,13 +27,13 @@ for (const f of [...Deno.readDirSync(`${SRC}/модели`)].map((e) => e.name).
   if (!base) continue;
   let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (let i = 0; i < pos.length; i += 3) for (let c = 0; c < 3; c++) { mn[c] = Math.min(mn[c], pos[i + c]); mx[c] = Math.max(mx[c], pos[i + c]); }
   const ix = base > 65535 ? Uint32Array.from(idx) : Uint16Array.from(idx);
-  const K = index.keys[key] || (index.keys[key] = { lods: [] });
+  const K = index.keys[key] || (index.keys[key] = { lods: [], mat: kit ? 'kit' : 'house' });
   K.lods[lod] = { nv: base, ni: ix.length, i32: ix instanceof Uint32Array, pos: put(Float32Array.from(pos)), nrm: put(Int8Array.from(nrm)), uv: put(Float32Array.from(uv)), col: put(Uint8Array.from(col)), part: put(Uint8Array.from(part)), idx: put(ix), mn, mx };
 }
-for (const [sfx, size] of [['', 2048], ['_lo', 1024]]) {
+for (const [sfx, size, src, out] of [['', 2048, 'дом_цвет', 'house_c'], ['_lo', 1024, 'дом_цвет', 'house_c'], ['', 1024, 'кит_цвет', 'kit_c'], ['_lo', 512, 'кит_цвет', 'kit_c']]) {
   const png = await Deno.makeTempFile({ suffix: '.png' });
-  run('ffmpeg', ['-v', 'error', '-y', '-i', `${SRC}/атлас/дом_цвет.png`, '-vf', `scale=${size}:${size}:flags=lanczos`, png]);
-  run('basisu', ['-ktx2', '-mipmap', '-q', '210', '-comp_level', '2', png, '-output_file', `${OUT}house_c${sfx}.ktx2`]); Deno.removeSync(png);
+  run('ffmpeg', ['-v', 'error', '-y', '-i', `${SRC}/атлас/${src}.png`, '-vf', `scale=${size}:${size}:flags=lanczos`, png]);
+  run('basisu', ['-ktx2', '-mipmap', '-q', '210', '-comp_level', '2', png, '-output_file', `${OUT}${out}${sfx}.ktx2`]); Deno.removeSync(png);
 }
 const bin = new Uint8Array(off); let o = 0; for (const c of chunks) { bin.set(c, o); o += c.byteLength; }
 Deno.writeFileSync(`${OUT}ph.bin`, bin); Deno.writeTextFileSync(`${OUT}ph.json`, JSON.stringify(index));
