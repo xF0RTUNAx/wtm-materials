@@ -29,7 +29,7 @@ export function createForest(terrU, tA, tN, { rings = [[13.5, 90, 1.0, 0], [38, 
     const U = { ...terrU, tA: { value: tA }, tN: { value: tN }, uSp: { value: SP.map(([R, cy, H]) => new THREE.Vector4(R / H, cy / H, 0, 0)) },
       uGC: { value: new THREE.Vector2() }, uStep: { value: S }, uHk: { value: hk }, uRin: { value: rIn }, uRout: { value: S * N / 2 }, uInv: { value: rIn > 0 ? 1 : 0 } };
     const m = new THREE.ShaderMaterial({ uniforms: U, defines: { FDBG }, vertexShader: `
-uniform sampler2D tH, tC, tNoise, tSat; uniform float uHalf, uN, uStep, uHk, uRin, uRout, uSat; uniform vec2 uGC; uniform vec4 uSp[8]; uniform vec3 uCam;
+uniform sampler2D tH, tC, tNoise, tSat; uniform float uHalf, uN, uStep, uHk, uRin, uRout, uSat; uniform vec2 uGC; uniform vec4 uSp[8]; uniform vec3 uCam; uniform vec4 uWind;
 attribute vec2 aCell; varying vec2 vUv, vG0, vG1, vF; varying float vSp, vFade, vTone, vVy, vBack; varying vec3 vAT, vAL, vSunC, vSatK;
 ${ATMO_GLSL}
 ${CLOUD_GLSL}
@@ -70,6 +70,13 @@ void main() {
     vSatK = mix(vec3(1.0), clamp(pow(sc / vec3(0.08, 0.105, 0.05), vec3(0.85)), vec3(0.35), vec3(1.5)), uSat * 0.9); }
   vUv = position.xy + 0.5; vTone = r.y; vVy = Vl.y; vBack = pow(max(dot(-V, uSun), 0.0), 4.0); // против солнца - просвечивание листвы
   vec3 wp = ctr + (rt * position.x + up * position.y) * 2.0 * R;
+  { // ветер (weather.js uWind): верх кроны клонится по ветру, низ стоит; порывы идут по лесу волнами (фронт ~70 м, ~9 м/с) с медленной
+    // поперечной модуляцией, плюс мелкое дрожание кроны; хвойные жёстче. Гроза - до ~1,5 м у 15-метрового дерева, ясно - едва заметно
+    vec2 wd = uWind.xy; float h01 = clamp(position.y + 0.5, 0.0, 1.0), k2 = h01 * h01;
+    float gst = 0.55 + 0.45 * sin(dot(base, wd) / 70.0 - uWind.w * 1.6 + r.x * 1.5) * (0.6 + 0.4 * sin(dot(base, vec2(-wd.y, wd.x)) / 230.0 + uWind.w * 0.37));
+    float stiff = (abs(vSp - 2.0) < 0.5 || abs(vSp - 6.0) < 0.5) ? 0.55 : 1.0;
+    float bend = uWind.z * stiff * (0.035 + 0.075 * gst) * H, fl = uWind.z * 0.012 * H * sin(uWind.w * (2.6 + r.y) + r.x * 30.0);
+    wp.xz += (wd * bend + vec2(-wd.y, wd.x) * fl * 0.6) * k2; wp.y -= bend * 0.25 * k2 * h01; }
   atmoVert(wp, uCam, vAT, vAL); vSunC = sunAt(wp.y) * (1.0 - cloudShadow(ctr, uSun));
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`,

@@ -10,6 +10,8 @@ const DECK_TH = 700; // толщина слоя, м: внутри - мгла
 // U - общие uniforms (atmo + облака + uCam); tNoise - шум земли (RGBA, плитка); ground(x, z) - высота земли; phone - меньше струй
 export function createWeather(U0, tNoise, ground, { phone = false } = {}) {
   const group = new THREE.Group(); group.visible = false;
+  // ветер для растительности (лес, кусты; forest.js): x, y - направление по земле, z - сила 0…1 (ясно - бриз, гроза - сильный, порывами), w - время
+  if (!U0.uWind) U0.uWind = { value: new THREE.Vector4(0.95, 0.31, 0.12, 0) };
   const U = { ...U0, tNoise: { value: tNoise }, uT: { value: 0 }, uFlashP: { value: new THREE.Vector3(0, -1e6, 0) }, uCamV: { value: new THREE.Vector3() }, uRain: { value: 0 } };
 
   // ── слой: плоскость 120 × 120 км за камерой, вершины - по сетке (даль и солнце по вершинам) ──
@@ -200,6 +202,7 @@ void main() { vec3 P = mix(aA, aB, aT), d = aB - aA; vec3 side = normalize(cross
   // каждый кадр: cam - камера, dt - с
   function update(cam, dt) {
     const want = U.uOvc.value > 0; if (want !== on) { on = want; group.visible = on; U.uRain.value = on ? 1 : 0; if (!on) { U.uFlash.value = 0; } }
+    { const W = U0.uWind.value; W.w += dt; W.z += ((on ? 0.85 : 0.12) - W.z) * Math.min(1, dt * 0.25); const a = 0.32 + 0.25 * Math.sin(W.w * 0.013); W.x = Math.cos(a); W.y = Math.sin(a); } // ветер растительности: сила плавно меняется со сменой погоды, направление медленно гуляет (то же, что у косых струй дождя)
     if (!on) return;
     t += dt; U.uT.value = t; { const gy = ground(cam.position.x, cam.position.z); SPU.uGY.value = gy; SPU.uSpl.value = 1 - Math.min(1, Math.max(0, (cam.position.y - gy - 25) / 50)); splash.visible = SPU.uSpl.value > 0; } /* брызги - только у земли */ SU.uGC.value.set(Math.floor((cam.position.x - U.uCWind.value.x * U.uCT.value) / 2500), Math.floor((cam.position.z - U.uCWind.value.y * U.uCT.value) / 2500));
     U.uCamV.value.copy(cam.position).sub(camPrev).divideScalar(Math.max(dt, 1e-3)); if (U.uCamV.value.length() > 2000) U.uCamV.value.set(0, 0, 0); camPrev.copy(cam.position);

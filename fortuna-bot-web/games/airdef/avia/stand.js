@@ -6,10 +6,10 @@ import { worldTextures, createTerrain, heightFn, setDetail, setWaves, setSat } f
 import { ktxInit, ktxLoad, ktxLoadUrl } from '../ktx.js?v=20261130a';
 import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261201r3';
 import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201o3';
-import { createForest } from './forest.js?v=20261201o1';
+import { createForest } from './forest.js?v=20261201x1';
 import { createAirbase } from './airbase.js?v=20261201w1';
 import { createPlane } from './plane.js?v=20261201f1';
-import { createWeather } from './weather.js?v=20261201w6';
+import { createWeather } from './weather.js?v=20261201x1';
 import { createCombat } from './combat.js?v=20261201f1';
 import { createAviaUI } from './avia-ui.js?v=20261201f1';
 import { tr, trDom } from '../i18n.js?v=20261130a';
