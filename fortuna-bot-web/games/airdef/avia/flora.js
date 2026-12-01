@@ -26,13 +26,16 @@ const RULES = {
   8: [[8, 0.012, [['pv_garrigue_kermes', 1], ['pv_garrigue_rosemary', 1], ['pv_garrigue_juniper', 1]]]],
 };
 // лимиты экземпляров на уровень (ближайшие к камере) и дальности уровней, м - по пресету графики (k: 0 - выкл)
+// ряды на полях (по 10 м отрезку): свои лимиты и дальности - их много, они низкие
+const LIMR = (k, phone) => ({ n: [Math.round((phone ? 25 : 90) * k), Math.round((phone ? 140 : 420) * k), Math.round((phone ? 380 : 1100) * k)], d: phone ? [60, 180, 420] : [120, 350, 800] });
+const ROWS = { pv_vine_row: 2.4, pv_lavender_row: 1.8, pv_lavender_row_cut: 1.8, pv_orchard: 6 }; // междурядье, м
 const LIM = (k, phone) => ({ n: [Math.round((phone ? 8 : 25) * k), Math.round((phone ? 60 : 160) * k), Math.round((phone ? 220 : 700) * k)], d: phone ? [90, 320, 750] : [180, 600, 1300] });
 
 export async function createFlora({ AU, W, cU8, H, sites, phone = false, k = 1, base = assetsBase() + 'avia/flora/' }) {
   const group = new THREE.Group(); group.name = 'flora';
   if (!(k > 0)) return { group, update() {}, count: 0 };
   const [J, binBuf] = await Promise.all([fetch(base + 'pv.json').then((r) => r.json()), fetch(base + 'pv.bin').then((r) => r.arrayBuffer())]);
-  const L = LIM(k, phone), sfx = phone ? '_lo' : '';
+  const L = LIM(k, phone), LR = LIMR(k, phone), sfx = phone ? '_lo' : '';
   // ── расстановка (один раз): клетки вокруг каждой площадки (прямоугольник площадки + 1,6 км), без самой площадки и её обочин ──
   const n = W.n, st = 2 * W.half / (n - 1), cls = (x, z) => { const i = Math.round((x + W.half) / st), j = Math.round((z + W.half) / st); return i < 0 || j < 0 || i >= n || j >= n ? 0 : cU8[j * n + i]; };
   const inst = new Map(); for (const key of Object.keys(J.keys)) inst.set(key, []);
@@ -52,13 +55,7 @@ export async function createFlora({ AU, W, cU8, H, sites, phone = false, k = 1, 
         inst.get(key).push(x, y, z, h2(x, z, salt + 4) * 6.2832, 0.85 + 0.3 * h2(x, z, salt + 5), h2(x, z, salt + 6));
       }
     }
-    // оливковые сады: поле (класс 11) - блоками по шуму, ровной сеткой 6 × 6 м вдоль оси площадки (как поля вокруг)
-    for (let lz = -HD; lz < HD; lz += 6) for (let lx = -HW; lx < HW; lx += 6) {
-      if (Math.abs(lx) < s.w / 2 + 120 && Math.abs(lz) < s.d / 2 + 120) continue;
-      const x = s.x + lx * ca + lz * sa, z = s.z - lx * sa + lz * ca; if (cls(x, z) !== 11) continue;
-      const blk = vnoise(x / 220, z / 220, 77); if (blk < 0.72) continue; const y = H(x, z); if (y < 0.3) continue;
-      inst.get('pv_olive_y').push(x, y, z, h2(x, z, 9) * 6.2832, 0.8 + 0.25 * h2(x, z, 10), h2(x, z, 11));
-    }
+    // поля (класс 11) - ряды виноградника, лаванды и оливковых садов: генерируются вокруг камеры по ходу полёта (rowGen)
   }
   // ── геометрия и материалы ──
   const tex = new Map(); const texP = (name) => tex.get(name) || tex.set(name, ktxLoadUrl(`${base}${name}${sfx}.ktx2`).then((t) => { t.anisotropy = 4; return t; }).catch(() => null)).get(name);
@@ -96,6 +93,7 @@ void main() {
   vec4 a = texture2D(map, vUv);
   if (uLeaf > 0.5) { vec2 ts = vUv * 1024.0; float ml = 0.5 * log2(max(max(dot(dFdx(ts), dFdx(ts)), dot(dFdy(ts), dFdy(ts))), 1.0)); if (a.a < mix(0.5, 0.28, clamp((ml - 1.5) / 4.0, 0.0, 1.0))) discard; } // вдали порог ниже - крона не «облезает» (мипы альфы)
   vec3 alb = pow(a.rgb, vec3(2.2)) * vK;
+  if (uLeaf > 0.5) { float ll = dot(alb, vec3(0.3, 0.59, 0.11)); alb = mix(vec3(ll) * vec3(1.0, 1.0, 0.82), alb, 0.8) / (1.0 + 4.0 * ll); } /* тон листвы - как у леса и деревьев города (яркие сжаты, тёмные почти не тронуты): виноградник не «неоновый» */
   vec3 N = normalize(vN); if (uLeaf > 0.5 && !gl_FrontFacing) N = -N;
   float nl = max(dot(N, uSun), 0.0), sky = 0.55 + 0.45 * N.y;
   vec3 V = normalize(uCam - vW); float back = uLeaf * pow(max(dot(-V, uSun), 0.0), 4.0) * 0.6; // против солнца листва просвечивает
@@ -109,10 +107,10 @@ void main() {
   }
   const bin = binBuf; const sets = [];
   for (const [key, K] of Object.entries(J.keys)) {
-    const list = inst.get(key); if (!list.length) continue;
+    const row = key in ROWS, list = inst.get(key) || []; if (!list.length && !row) continue; if (row) inst.set(key, list);
     const N = list.length / 6, Hm = (K.size ? K.size[1] : 10) - 0.5;
     K.lods.forEach((parts, lod) => {
-      const cap = Math.min(N, L.n[lod]); if (!cap) return;
+      const cap = row ? LR.n[lod] : Math.min(N, L.n[lod]); if (!cap) return;
       const meshes = parts.map((pt) => {
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(bin, pt.pos, pt.nv * 3), 3));
@@ -121,7 +119,7 @@ void main() {
         g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(bin, pt.col, pt.nv * 4), 4, true));
         g.setIndex(new THREE.BufferAttribute(pt.i32 ? new Uint32Array(bin, pt.idx, pt.ni) : new Uint16Array(bin, pt.idx, pt.ni), 1));
         g.setAttribute('aI', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
-        const m = new THREE.InstancedMesh(g, mat(pt.tex, pt.leaf), cap); m.count = 0; m.frustumCulled = false; m.matrixAutoUpdate = false; group.add(m); return m;
+        const m = new THREE.InstancedMesh(g, mat(pt.tex, pt.leaf), cap); m.name = key + ":" + lod; m.count = 0; m.frustumCulled = false; m.matrixAutoUpdate = false; group.add(m); return m;
       });
       sets.push({ key, lod, cap, meshes, list, N, Hm });
     });
@@ -130,18 +128,44 @@ void main() {
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S3 = new THREE.Vector3();
   const byKey = new Map(); for (const s of sets) { (byKey.get(s.key) || byKey.set(s.key, []).get(s.key))[s.lod] = s; }
   // общий бюджет на все породы (кусты гариги - 0,4 дерева): ближние - подробнее; уровень заполнен - экземпляр уходит в следующий
-  const KS = [...byKey.entries()].map(([key, ls]) => ({ key, ls, list: ls.find(Boolean).list, w: /garrigue/.test(key) ? 0.4 : 1 }));
+  const KS = [...byKey.entries()].map(([key, ls]) => ({ key, ls, list: ls.find(Boolean).list, w: /garrigue/.test(key) ? 0.4 : 1, g: key in ROWS ? 1 : 0 }));
+  // ряды на полях: поле - блок 220 × 220 м в осях площадки, тип блока по хешу (виноградник чаще всего - Кот-дю-Рон у Оранжа, Вар у Кюэра),
+  // ряды вдоль или поперёк оси площадки с разбросом ±4°; отрезки 10 м, торцы стыкуются; только на пашне (класс 11), не у полос
+  const FT = [['pv_vine_row', 0.38], ['pv_lavender_row', 0.07], ['pv_lavender_row_cut', 0.05], ['pv_orchard', 0.1]];
+  let gx0 = 1e9, gz0 = 1e9;
+  function rowGen(cx, cz) {
+    gx0 = cx; gz0 = cz; const R = LR.d[2] + 60, out = {}; for (const kk of Object.keys(ROWS)) out[kk] = [];
+    sites.forEach((s, si) => {
+      const ca = Math.cos(s.a || 0), sa = Math.sin(s.a || 0), dx0 = cx - s.x, dz0 = cz - s.z, lu = dx0 * ca - dz0 * sa, lv = dx0 * sa + dz0 * ca;
+      const HW = s.w / 2 + 1600, HD = s.d / 2 + 1600; if (Math.abs(lu) > HW + R || Math.abs(lv) > HD + R) return;
+      for (let bu = Math.floor((lu - R) / 220); bu <= Math.floor((lu + R) / 220); bu++) for (let bv = Math.floor((lv - R) / 220); bv <= Math.floor((lv + R) / 220); bv++) {
+        let r = h2(bu * 7 + si * 131, bv * 11, 21), key = null; for (const [kk, p] of FT) { if (r < p) { key = kk; break; } r -= p; } if (!key) continue;
+        const uc = bu * 220 + 110, vc = bv * 220 + 110; if (Math.abs(uc) > HW || Math.abs(vc) > HD) continue;
+        const ph = (h2(bu, bv, 22) < 0.5 ? 0 : Math.PI / 2) + (h2(bu, bv, 23) - 0.5) * 0.14, du = Math.cos(ph), dv = Math.sin(ph), sp = ROWS[key];
+        const wx = du * ca + dv * sa, wz = -du * sa + dv * ca, rot = Math.atan2(-wz, wx), list = out[key];
+        for (let o = -158; o <= 158; o += sp) for (let a = -155; a <= 155; a += 10) {
+          const u = uc + du * a - dv * o, v = vc + dv * a + du * o; if (Math.abs(u - uc) > 110 || Math.abs(v - vc) > 110) continue;
+          if (Math.abs(u) < s.w / 2 + 120 && Math.abs(v) < s.d / 2 + 120) continue;
+          const x = s.x + u * ca + v * sa, z = s.z - u * sa + v * ca; if ((x - cx) * (x - cx) + (z - cz) * (z - cz) > R * R || cls(x, z) !== 11) continue;
+          const y = H(x, z); if (y < 0.3) continue; list.push(x, y, z, rot, 1, h2(x, z, 24));
+        }
+      }
+    });
+    for (const K of KS) if (K.g === 1) K.list = out[K.key];
+  }
+
   let t0 = -1, cnt = 0; const near = [], ord = [];
   function update(cam, t) {
     if (t0 >= 0 && t - t0 < 0.4) return; t0 = t; cnt = 0;
-    const cx = cam.position.x, cz = cam.position.z, cy = cam.position.y, D2 = L.d[2] * L.d[2]; near.length = 0; ord.length = 0;
-    KS.forEach((K, ki) => { const l = K.list, N = l.length / 6; for (let i = 0; i < N; i++) { const dx = l[i * 6] - cx, dz = l[i * 6 + 2] - cz, dy = l[i * 6 + 1] - cy, d2 = dx * dx + dz * dz + dy * dy; if (d2 < D2) { ord.push(near.length); near.push(d2, ki, i); } } });
+    const cx = cam.position.x, cz = cam.position.z, cy = cam.position.y; near.length = 0; ord.length = 0;
+    if (Math.hypot(cx - gx0, cz - gz0) > 120) rowGen(cx, cz); const LG = [L, LR], DG = [L.d[2] * L.d[2], LR.d[2] * LR.d[2]];
+    KS.forEach((K, ki) => { const l = K.list, N = l.length / 6; for (let i = 0; i < N; i++) { const dx = l[i * 6] - cx, dz = l[i * 6 + 2] - cz, dy = l[i * 6 + 1] - cy, d2 = dx * dx + dz * dz + dy * dy; if (d2 < DG[K.g]) { ord.push(near.length); near.push(d2, ki, i); } } });
     ord.sort((a, b) => near[a] - near[b]);
-    const used = [0, 0, 0]; for (const K of KS) K.fill = [0, 0, 0];
+    const used = [[0, 0, 0], [0, 0, 0]]; for (const K of KS) K.fill = [0, 0, 0];
     for (const j of ord) {
-      const d = Math.sqrt(near[j]), K = KS[near[j + 1]], i = near[j + 2], ls = K.ls, l = K.list; let lod = d < L.d[0] ? 0 : d < L.d[1] ? 1 : 2;
-      while (lod < 3 && (!ls[lod] || used[lod] + K.w > L.n[lod] || K.fill[lod] >= ls[lod].cap)) lod++; if (lod > 2) continue;
-      used[lod] += K.w; const s = ls[lod], k = K.fill[lod]++, sc = l[i * 6 + 4];
+      const d = Math.sqrt(near[j]), K = KS[near[j + 1]], i = near[j + 2], ls = K.ls, l = K.list, LL = LG[K.g], U = used[K.g]; let lod = d < LL.d[0] ? 0 : d < LL.d[1] ? 1 : 2;
+      while (lod < 3 && (!ls[lod] || U[lod] + K.w > LL.n[lod] || K.fill[lod] >= ls[lod].cap)) lod++; if (lod > 2) continue;
+      U[lod] += K.w; const s = ls[lod], k = K.fill[lod]++, sc = l[i * 6 + 4];
       M4.compose(P.set(l[i * 6], l[i * 6 + 1], l[i * 6 + 2]), Q.setFromAxisAngle(Y, l[i * 6 + 3]), S3.setScalar(sc));
       for (const m of s.meshes) { m.setMatrixAt(k, M4); const a = m.geometry.attributes.aI.array; a[k * 4] = l[i * 6 + 5]; a[k * 4 + 1] = l[i * 6 + 5]; a[k * 4 + 2] = s.Hm * sc; }
     }
