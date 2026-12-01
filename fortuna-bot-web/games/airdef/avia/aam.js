@@ -15,6 +15,9 @@ export const AAM = {
   av_r27t: from('r27t', { name: trIf('Р-27Т'), short: trIf('Р-27Т'), model: 'r27t' }),
   av_r27er: from('r27er', { name: trIf('Р-27ЭР'), short: trIf('Р-27ЭР'), burn: 10, kd: 0.92, model: 'r27er' }),
   av_r27et: from('r27t', { name: trIf('Р-27ЭТ'), short: trIf('Р-27ЭТ'), burn: 10, kd: 0.92, mass: 343, ir: { range: 17000, fov: 15, slaved: 25, aspect: 180, irccm: 0.55, loal: false, sun: false }, model: 'r27et' }),
+  // F-4 (АР 3): AIM-7F и AIM-9L снаружи те же, что AIM-7M / AIM-9M (свои модели), отличаются начинкой: у 7F хуже помехозащищённость, у 9L - ГСН слабее против ловушек
+  av_aim7f: from('aim7m', { name: 'AIM-7F Sparrow', short: 'AIM-7F', burn: 5, kd: 1.0, eccm: 0.45, model: 'aim7m' }),
+  av_aim9l: from('aim9l', { name: 'AIM-9L Sidewinder', short: 'AIM-9L', acc: 165, burn: 2.8, ir: { range: 8000, fov: 12, slaved: 27, aspect: 180, irccm: 0.45, loal: false, sun: false }, model: 'aim9m' }),
   av_aim7m: from('aim7m', { name: 'AIM-7M Sparrow', short: 'AIM-7M', burn: 5.5, kd: 0.98, model: 'aim7m' }),
   av_r77: from('r77', { name: trIf('Р-77-1'), short: trIf('Р-77-1'), burn: 7, kd: 0.95, model: 'r77' }),
   av_aim120b: from('aim120c', { name: 'AIM-120B AMRAAM', short: 'AIM-120B', burn: 7, kd: 0.9, g: 34, model: 'aim120b' }),
@@ -63,4 +66,6 @@ export const AVIA_AC = {
   e_typhoon: { name: 'Typhoon', code: 'EF', side: 'west', load: ['av_aim120b', 'av_aim120b', 'av_aim120b', 'av_aim120b', 'av_asraam', 'av_asraam'], loadM: ['av_aim120c', 'av_aim120c', 'av_aim120c', 'av_aim120c', 'av_iris_t', 'av_iris_t'], radar: { range: 52000, az: 60 * D2R, el: 60 * D2R, burn: 18720 }, rcs: 0.8, ir: 0.9, cm: 30 },
   // A-10A (АР 1, «лёгкая» лига): AIM-9M ×2 для самообороны; РЛС нет - цель только глазами и ГСН ракеты (дальность «обнаружения» короткая); двигатели над фюзеляжем, сопла прикрыты оперением - ИК-след слабый
   e_a10: { name: 'A-10A', code: 'A10', side: 'west', load: ['av_aim9m', 'av_aim9m'], loadM: ['av_aim9m', 'av_aim9m'], radar: { range: 10000, az: 45 * D2R, el: 40 * D2R, burn: 6000 }, rcs: 9, ir: 0.6, cm: 40 },
+  // F-4E (АР 3, AVIA_DESIGN.md): AIM-7F ×4 + AIM-9L ×4; «Современная» - поздние AIM-7M / AIM-9M; дымные J79 - заметный ИК-след
+  e_f4: { name: 'F-4E', code: 'F4', side: 'west', load: ['av_aim7f', 'av_aim7f', 'av_aim7f', 'av_aim7f', 'av_aim9l', 'av_aim9l', 'av_aim9l', 'av_aim9l'], loadM: ['av_aim7m', 'av_aim7m', 'av_aim7m', 'av_aim7m', 'av_aim9m', 'av_aim9m', 'av_aim9m', 'av_aim9m'], radar: { range: 40000, az: 60 * D2R, el: 60 * D2R, burn: 14000 }, rcs: 6, ir: 1.3, cm: 24 },
 };

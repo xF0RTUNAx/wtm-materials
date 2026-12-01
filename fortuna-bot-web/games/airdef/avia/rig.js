@@ -57,6 +57,7 @@ export function surfRig(model, meta) {
     L.push({ o, kind, dec: /^ail_u_/.test(n) ? -1 : /^ail_d_/.test(n) ? 1 : 0, plus: d[1] * D2R, minus: (d[2] ?? d[1]) * D2R, side: Math.sign(h[0][0]) || 1, ax: new THREE.Vector3(...h[1]).normalize(), a: 0, rate: RATE[d[0]] * D2R });
   }
   if (!L.some((q) => q.kind === 'stab' || q.kind === 'elev')) for (const q of L) if (q.kind === 'ail') q.kind = 'elevon'; /* бесхвостка (Rafale, Typhoon, Gripen, Mirage 2000): элевоны - и крен, и тангаж */
+  const BG = (meta && meta.brakeGear) || 0;
   let flapK = 0, slatK = 0, brakeK = 0; const noBrake = !L.some((q) => q.kind === 'brake' || q.dec) && L.filter((q) => q.kind === 'rud').length >= 2; // без щитка (Су-35С) тормозят рули направления - расходятся наружу
   // c: { roll, pitch, yaw - -1…1 (крен вправо, нос вверх, нос вправо), kmh, aoaK - доля предельного угла атаки 0…1, gear - шасси выпущено, brake }
   function step(dt, c) {
@@ -74,7 +75,7 @@ export function surfRig(model, meta) {
         case 'slat': d = slatK; break;
         case 'stab': d = c11(-c.pitch - s.side * c.roll * 0.35); break;
         case 'rud': d = c11(-c.yaw - (noBrake ? s.side * brakeK * 0.8 : 0)); break;
-        case 'brake': d = brakeK; break;
+        case 'brake': d = BG && c.gear ? Math.max(brakeK, BG) : brakeK; break; // BG - F-111F: щиток - передняя створка ниши, при выпущенном шасси открыт
         case 'canard': d = c11(c.pitch * 0.8); break; // ПГО перед центром тяжести: нос вверх - задняя кромка вниз
         case 'elev': d = -c.pitch; break;
         case 'elevon': d = c11(-s.side * c.roll - c.pitch * 0.8); break; // нос вверх - задняя кромка вверх (минус), крен - как элерон

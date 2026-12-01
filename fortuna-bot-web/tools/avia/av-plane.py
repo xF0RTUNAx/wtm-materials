@@ -48,7 +48,8 @@ s = s.replace(m.group(0), line + m.group(2), 1)
 m = re.search(r"^const AV_SURF = (\{.*?\}); ", s, re.M); assert m
 av = json.loads(m.group(1))
 R = json.load(open(os.path.join(SRC, 'ПАСПОРТ_рули.json')))
-av[KEY] = {'pivots': R['pivots'], 'surf': R['surf']}
+keep = {k: v for k, v in av.get(KEY, {}).items() if k not in ('pivots', 'surf', 'surfParent')}  # свои поля игры (brakeGear у F-111F) - не терять при пересдаче
+av[KEY] = {'pivots': R['pivots'], 'surf': R['surf'], **keep}
 if R.get('surf_parent'): av[KEY]['surfParent'] = R['surf_parent']
 s = s.replace(m.group(1), json.dumps(av, separators=(',', ':'), ensure_ascii=False), 1)
 open(p, 'w').write(s)

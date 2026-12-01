@@ -599,7 +599,7 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
         : (s.defense ? tr('Рекорд обороны: <b>{0}</b> очков · лучший итог - {1} волн', [s.defense.best.toLocaleString(LOC), s.defense.waves]) : tr('Обороны пока не было.'));
   }
   // «Авиа бой» (avia.html, AVIA_DESIGN.md): самолёт и погода; графика - общий пресет из Настроек
-  const AV_PLANES = [['mig29', trIf('МиГ-29')], ['e_su27', trIf('Су-27СМ')], ['su30', trIf('Су-30СМ')], ['e_su33', trIf('Су-33')], ['e_mig29k', trIf('МиГ-29К')], ['e_su35', trIf('Су-35С')], ['e_a10', 'A-10A'], ['f16', 'F-16D'], ['e_f18c', 'F/A-18C'], ['e_f15e', 'F-15E'], ['f18', 'F/A-18E'], ['e_gripen', 'Gripen'], ['e_rafale', 'Rafale'], ['e_typhoon', 'Typhoon'], ['e_f35', 'F-35A'], ['e_f22', 'F-22A']]; /* самолёты режима - по мере готовности шасси, рулей и ракет (AVIA_DESIGN.md) */
+  const AV_PLANES = [['mig29', trIf('МиГ-29')], ['e_su27', trIf('Су-27СМ')], ['su30', trIf('Су-30СМ')], ['e_su33', trIf('Су-33')], ['e_mig29k', trIf('МиГ-29К')], ['e_su35', trIf('Су-35С')], ['e_a10', 'A-10A'], ['e_f4', 'F-4E'], ['f16', 'F-16D'], ['e_f18c', 'F/A-18C'], ['e_f15e', 'F-15E'], ['f18', 'F/A-18E'], ['e_gripen', 'Gripen'], ['e_rafale', 'Rafale'], ['e_typhoon', 'Typhoon'], ['e_f35', 'F-35A'], ['e_f22', 'F-22A']]; /* самолёты режима - по мере готовности шасси, рулей и ракет (AVIA_DESIGN.md) */
   function renderAvia() {
     return `<div class="prow"><span>${tr('Самолёт')}</span>${seg('avPlane', setup.avPlane || 'mig29', AV_PLANES)}</div>
       <div class="prow"><span>${tr('Погода')}</span>${seg('avWx', setup.avWx || 'clear', [['clear', tr('Ясно')], ['sunset', L10N.sunset], ['storm', L10N.storm]])}</div>
