@@ -74,7 +74,7 @@ const QG = (() => { const g = new THREE.BufferGeometry(), P = [], I = [], N = 24
 export function sceneLight(U) { const s = U.uSunL.value, a = U.uAmb.value, sun = Math.max(0, U.uSun.value.y) * s.y * (1 - U.uOvc.value * 0.97); return Math.max(0.3, Math.min(1.3, (sun + a.y * 2.2) / 2.8)); }
 
 // запасное (атлас не загрузился): прежнее процедурное пламя - лента к камере
-function procFlames(root, nozzles, nr, U0) {
+function procFlames(root, nozzles, nr, U0, PF = P0) {
   const U = { uCam: U0.uCam, uDR: { value: nr * 0.84 }, uT: { value: 0 }, uAB: { value: 0 }, uGrow: { value: 0 }, uFill: { value: 0 }, uThr: { value: 0 }, uLight: { value: 1 }, uSeed: { value: Math.random() * 100 }, uLen: { value: nr * 14 }, uR: { value: nr } };
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const dmat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: DVS, fragmentShader: DFS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
@@ -88,6 +88,7 @@ function procFlames(root, nozzles, nr, U0) {
   return {
     // thr 0…1, ab - форсаж, light - яркость сцены (≈ 1 днём, меньше в сумерках и грозу), dt - с
     update(dt, thr, abOn, light) {
+      if (PF.noAB) abOn = false;
       /* розжиг (ролики Mark): нутро сопла разгорается за ~0,3 с, струя выдвигается назад за ~1 с; гаснет быстрее */
       /* розжиг по ролику Mark: 0-0,3 с темно; 0,3-1,5 с кольцо по стенке утолщается к центру (срез залит к ~1,5 с); только потом струя выдвигается за ~1,2 с.
          выключение - всё гаснет за ~0,5 с */
@@ -100,6 +101,29 @@ function procFlames(root, nozzles, nr, U0) {
     dispose() { for (const it of items) it.parent && it.parent.remove(it); },
   };
 }
+
+
+// пламя по двигателю самолёта (2026-12-01, Mark: «новый огонь сопел для каждого самолёта»): len - длина струи на форсаже (×), gain - яркость,
+// shock - кольца скачков уплотнения (+ ярче, − слабее), noAB - форсажа нет (только свечение на максимале). Палитра - общая (прежний flame.js).
+const P0 = { len: 1, gain: 1, shock: 0 };
+export const FLAME = {
+  mig29: { len: 1, shock: 0.1 }, e_mig29k: { len: 1, shock: 0.1 },                                    // РД-33 / РД-33МК
+  e_su27: { len: 1.1 }, su30: { len: 1.1 }, e_su33: { len: 1.1 }, e_su34: { len: 1.1, gain: 1.05 },   // АЛ-31Ф
+  e_su35: { len: 1.15, gain: 1.05 }, e_su57: { len: 1.15, gain: 1.05 },                               // АЛ-41Ф1С
+  e_mig31: { len: 1.4, gain: 1.15, shock: 0.15 },                                                     // Д-30Ф6 - самый большой факел
+  e_mig21n: { len: 1.2, shock: 0.2 }, e_mig23: { len: 1.2, shock: 0.2 }, e_mig27: { len: 1.2, shock: 0.2 }, // Р-25-300 / Р-29
+  e_su24: { len: 1.2, shock: 0.15 }, e_su17: { len: 1.2, shock: 0.15 },                               // АЛ-21Ф-3
+  e_f15e: { len: 1, shock: 0.15 }, f16: { len: 1, shock: 0.15 }, e_f18c: { len: 0.95 }, f18: { len: 0.95 }, // F100 / F110 / F404 / F414
+  e_f22: { len: 0.7, gain: 0.75, shock: -0.3 },                                                       // F119: плоское сопло гасит струю
+  e_f35: { len: 1, gain: 0.9 },                                                                       // F135
+  e_f4: { len: 1, shock: 0.35 },                                                                      // J79 - заметные «бриллианты»
+  e_f111: { len: 1.3, shock: 0.4, gain: 1.1 },                                                        // TF30 - длинный факел с кольцами
+  e_f5: { len: 0.8, gain: 0.9 }, e_f100: { len: 0.9 },                                                // J85 / J57
+  e_typhoon: { len: 0.95 }, e_rafale: { len: 0.9 }, e_gripen: { len: 0.95 },                          // EJ200 / M88 / RM12
+  e_mirage: { len: 1, shock: 0.1 }, e_mirage_f1: { len: 1 }, e_viggen: { len: 1.15, gain: 1.05 }, e_draken: { len: 1 }, // M53 / Atar 9K50 / RM8 / RM6C
+  e_a10: { noAB: true }, e_su25: { noAB: true }, e_etendard: { noAB: true }, e_yak38: { noAB: true },  // без форсажа
+};
+export const flameOf = (key) => ({ ...P0, ...(FLAME[key] || {}) });
 
 // ---------- запечённое пламя ----------
 let TEX = null, LO = false, A = null, HG = null, JV, JF, FV, FF;
@@ -128,15 +152,17 @@ const lrv = (r) => new THREE.Vector4(A.jet[r].L, A.jet[r].Rm, A.frames, 0);
 let BLK = null;
 
 // root - модель самолёта; nozzles - точки сопел (оси модели, срез; струя по +z модели), nr - радиус среза, м; U0 - униформы атмосферы
-export function createFlames(root, nozzles, nr, U0) {
-  if (!TEX) return procFlames(root, nozzles, nr, U0);
+// key - ключ самолёта (профиль пламени FLAME)
+export function createFlames(root, nozzles, nr, U0, key) {
+  const PF = flameOf(key);
+  if (!TEX) return procFlames(root, nozzles, nr, U0, PF);
   if (!BLK) BLK = { dry: [blk('dry'), lrv('dry')], part: [blk('part'), lrv('part')], ab: [blk('ab'), lrv('ab')] };
   const S = LO ? A.size_phone : A.size_pc, texel = new THREE.Vector2(1 / S, 1 / S), def = LO ? '#define LO\n' : '';
   const blend = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
   const items = [], jets = [], faces = [], s = nr / 0.5;
   (nozzles || []).forEach((n, i) => {
     const U = { tFlame: { value: TEX }, uBlkA: { value: BLK.dry[0] }, uBlkB: { value: BLK.ab[0] }, uLRA: { value: BLK.dry[1] }, uLRB: { value: BLK.ab[1] }, uMix: { value: 0 },
-      uFrame: { value: 0 }, uI: { value: 0 }, uGain: { value: 3.0 }, uShock: { value: 0 }, uLight: { value: 1 }, uDay: { value: 0.8 }, uTexel: { value: texel }, uPal: { value: new THREE.Vector2(1, 0) } };
+      uFrame: { value: 0 }, uI: { value: 0 }, uGain: { value: 3.0 * PF.gain }, uShock: { value: PF.shock }, uLight: { value: 1 }, uDay: { value: 0.8 }, uTexel: { value: texel }, uPal: { value: new THREE.Vector2(1, 0) } };
     const m = new THREE.ShaderMaterial({ uniforms: U, vertexShader: JV, fragmentShader: def + JF, extensions: { derivatives: true, shaderTextureLOD: true }, ...blend });
     const h = new THREE.Mesh(HG, m); h.position.copy(n); h.scale.setScalar(s); h.frustumCulled = false; h.renderOrder = 270; h.userData.fx = true; root.add(h); /* fx - зоны повреждений (plane-zones.js) пламя не режут */
     const FU = { tFlame: { value: TEX }, uFace: { value: new THREE.Vector4(A.face.u0, A.face.v0, A.face.du, A.face.dv) }, uFrame: { value: 0 }, uAB: { value: 0 },
@@ -151,6 +177,7 @@ export function createFlames(root, nozzles, nr, U0) {
     // thr 0…1; abOn - форсаж; light - яркость сцены (sceneLight); o.alt - высота, м (длина струи: на высоте длиннее, разрежение);
     // o.abLevel 0…1 - частичный форсаж (по умолчанию полный)
     update(dt, thr, abOn, light, o = {}) {
+      if (PF.noAB) abOn = false;
       const lvl = Math.max(0, Math.min(1, o.abLevel ?? 1)), kLen = 1 + 0.35 * Math.min(1, Math.max(0, (o.alt || 0) / 12000));
       /* розжиг по роликам Mark: 0-0,3 с темно; кольцо по стенке заливает срез к ~1,5 с; потом струя выдвигается (~1,2 с); гаснет быстрее */
       tI = abOn ? tI + dt : Math.max(0, Math.min(tI, 2.8) - dt * 3.2);
@@ -162,7 +189,7 @@ export function createFlames(root, nozzles, nr, U0) {
           U.uBlkA.value = BLK.dry[0]; U.uLRA.value = BLK.dry[1]; U.uPal.value.set(1, 0); U.uMix.value = 0; U.uI.value = smf(0.55, 1.0, thr) * (1 - ab); h.scale.z = h.scale.x * kLen;
         } else { /* выдвижение: частичный → полный (смесь двух блоков) */
           U.uBlkA.value = BLK.part[0]; U.uLRA.value = BLK.part[1]; U.uBlkB.value = BLK.ab[0]; U.uLRB.value = BLK.ab[1]; U.uMix.value = smf(0.35, 1.0, grow) * lvl;
-          U.uPal.value.set(0, 0); U.uI.value = Math.pow(grow, 0.6); h.scale.z = h.scale.x * Math.max(0.05, grow) * kLen;
+          U.uPal.value.set(0, 0); U.uI.value = Math.pow(grow, 0.6); h.scale.z = h.scale.x * Math.max(0.05, grow) * kLen * PF.len;
         }
         U.uFrame.value = (fr + ph) % A.frames; U.uLight.value = L; U.uDay.value = day;
         h.visible = U.uI.value > 0.01;

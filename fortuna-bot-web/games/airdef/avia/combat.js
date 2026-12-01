@@ -13,7 +13,7 @@ import { flightModel, SPECS } from '../sim/flight.js?v=20261130a';
 import { planeModel, wantModel, modelLoaded, planeMeta } from '../models.js?v=20261130a';
 import { initDamage, hitZones, burnRate, dmgBrief } from '../sim/damage.js?v=20261130a';
 import { planeDamageVis, updateDebris } from '../plane-damage.js?v=20261130a';
-import { createFlames, sceneLight } from './flame.js?v=20261201q2';
+import { createFlames, sceneLight } from './flame.js?v=20261201q3';
 import { surfRig } from './rig.js?v=20261201t4';
 import { aviaFM, hlStep } from './hilift.js?v=20261201t6';
 import { assetsBase } from '../offline.js?v=20261130a';
@@ -166,7 +166,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
   }
   function botMesh(e) {
     let sh = meshes.get(e); if (sh) return sh; if (!modelLoaded(e.model)) return null;
-    const pm = planeModel(foe.side, 'fighter', e.model); if (!pm) return null; sh = new THREE.Group(); sh.rotation.order = 'YXZ'; sh.add(pm.obj); scene.add(sh); meshes.set(e, sh); e.flames = createFlames(pm.obj, pm.nozzles, pm.nr || 0.45, AU); e.rig = surfRig(pm.obj, planeMeta(e.model)); e.r0 = e.roll; return sh; /* рули ботов - по их угловым скоростям: ручки у бота нет, крен - по ходу угла */
+    const pm = planeModel(foe.side, 'fighter', e.model); if (!pm) return null; sh = new THREE.Group(); sh.rotation.order = 'YXZ'; sh.add(pm.obj); scene.add(sh); meshes.set(e, sh); e.flames = createFlames(pm.obj, pm.nozzles, pm.nr || 0.45, AU, e.model); e.rig = surfRig(pm.obj, planeMeta(e.model)); e.r0 = e.roll; return sh; /* рули ботов - по их угловым скоростям: ручки у бота нет, крен - по ходу угла */
   }
 
   // оружие: «радио» (ПАРГС/АРГС) и «ИК»; пуск
@@ -290,13 +290,16 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     rwr.style.display = w ? '' : 'none'; rwr.textContent = w; rwr.style.background = mt ? 'rgba(200,40,30,.8)' : 'rgba(200,140,30,.7)'; rwr.style.color = '#fff';
   }
   // метки целей (каждый кадр, сдвигом transform; подписи - 10 раз в секунду): зелёный квадрат - видит РЛС, красный ромб - захват, круг - ГСН
+  let rwrEl, rwrR = null, rwrT = 0; const rwrBox = () => { const t = performance.now(); if (t - rwrT > 500) { rwrT = t; rwrEl = rwrEl || document.getElementById('rwr'); rwrR = rwrEl && rwrEl.offsetParent !== null ? rwrEl.getBoundingClientRect() : null; } return rwrR; };
   function drawMarks(txt) {
-    const L = P.radar.lock; let i = 0;
+    const L = P.radar.lock; let i = 0; const R = rwrBox(); /* подпись цели под кругом СПО - опускаем её ниже круга (на телефоне СПО вверху по центру) */
     for (const e of enemies) {
       if (e.dead || i >= marks.length) continue; V.copy(e.pos).project(camera); const d = marks[i++];
       if (V.z > 1 || Math.abs(V.x) > 1.1 || Math.abs(V.y) > 1.1) { d.style.display = 'none'; continue; }
       const seen = P.radar.contacts.has(e), locked = L === e, ir = seeker.target === e;
-      d.style.display = ''; d.style.transform = `translate(${(V.x * 0.5 + 0.5) * innerWidth}px, ${(-V.y * 0.5 + 0.5) * innerHeight}px)${locked ? ' rotate(45deg)' : ''}`;
+      const sx = (V.x * 0.5 + 0.5) * innerWidth, sy = (-V.y * 0.5 + 0.5) * innerHeight;
+      d.style.display = ''; d.style.transform = `translate(${sx}px, ${sy}px)${locked ? ' rotate(45deg)' : ''}`;
+      const under = R && !locked && sx > R.left - 150 && sx < R.right + 6 && sy > R.top - 24 && sy < R.bottom + 4; d.firstChild.style.top = under ? `${Math.round(R.bottom - sy + 16)}px` : '-2px';
       if (txt) { d.style.borderColor = locked ? '#ff5040' : seen ? '#8cf0a8' : 'rgba(220,235,225,.55)'; d.style.borderRadius = ir && seeker.locked ? '50%' : '0';
         d.firstChild.style.transform = locked ? 'rotate(-45deg)' : ''; d.firstChild.textContent = `${e.S.name} · ${e.S.rank}${e.leader ? ' (' + tr('ведомый') + ')' : ''}\n${KM(e.pos.distanceTo(P.pos))} · ${tr('{0} км', [String(Math.round(e.pos.y / 100) / 10).replace('.', DEC)])}`; }
     }

@@ -9,7 +9,7 @@ import { SPECS, accel } from '../sim/flight.js?v=20261130a';
 import { aviaFM, hlStep } from './hilift.js?v=20261201t6';
 import { deckSun } from './atmo.js?v=20261201r3';
 import { cloudShadowJS } from './clouds.js?v=20261201o3';
-import { createFlames, sceneLight } from './flame.js?v=20261201q2';
+import { createFlames, sceneLight } from './flame.js?v=20261201q3';
 import { makeCraft, pilotStep, fwdOf, clamp } from '../../drone/sim/core.js?v=20261130a';
 import { gearRig, surfRig } from './rig.js?v=20261201t4';
 
@@ -42,7 +42,7 @@ export function createPlane(name, scene, AU, start, ground) {
   function build() {
     const pm = planeModel(meta.side || 'east', meta.cls || 'fighter', name); if (!pm) return false;
     if (avKey && modelLoaded(avKey)) { const o = anyModel(avKey); o.traverse((q) => { if (q.isMesh) q.castShadow = true; }); pm.obj = o; } /* та же модель, но с нишами: подвеска, сопла и паспорт - от основной */
-    model = pm.obj; ship.add(model); api.model = model; api.stations = pm.stations || []; flames = createFlames(model, pm.nozzles, pm.nr || 0.45, AU); /* пламя сопел (flame.js) */ // точки подвески (оси модели) - ракеты на пилонах (combat.js)
+    model = pm.obj; ship.add(model); api.model = model; api.stations = pm.stations || []; flames = createFlames(model, pm.nozzles, pm.nr || 0.45, AU, name); /* пламя сопел (flame.js) */ // точки подвески (оси модели) - ракеты на пилонах (combat.js)
     if (modelLoaded(gearKey)) { gear = anyModel(gearKey); gear.position.set(0, 0, 0); gr = gearRig(gear, gearKey); model.add(gear); } // таблицу клипа rig считает до того, как стойки встали в мир
     sr = surfRig(model, (avKey && modelLoaded(avKey) && planeMeta(avKey)) || meta); /* рули - у модели с нишами (отдельные части), у прежней их нет */
     const b = new THREE.Box3().setFromObject(gear || model); gearY = -b.min.y; // ось модели над землёй - по низу колёс
@@ -57,7 +57,7 @@ export function createPlane(name, scene, AU, start, ground) {
     const sl = AU.uSunL.value, am = AU.uAmb.value; const ds = deckSun(AU, craft.pos.y) * (1 - cloudShadowJS(AU, craft.pos.x, craft.pos.y, craft.pos.z)); /* под слоем грозы и в тени облака - темнее */ sun.color.setRGB(sl.x * ds, sl.y * ds, sl.z * ds); sun.intensity = 1; hemi.color.setRGB(am.x, am.y, am.z); hemi.groundColor.setRGB(am.x * 0.35, am.y * 0.33, am.z * 0.28); hemi.intensity = 1.2;
     if (crashT > 0) { crashT -= dt; if (crashT <= 0) reset(); return; }
     if (typeof ctl.thr === 'number') craft.thr = clamp(ctl.thr, 0, 1); /* абсолютный РУД (интерфейс игры, avia-ui.js: ступени и ползунок) */ else craft.thr = clamp(craft.thr + ((ctl.thrUp ? 1 : 0) - (ctl.thrDn ? 1 : 0)) * 0.6 * dt, 0, 1);
-    if (ctl.ab !== undefined) ab = ctl.ab; craft.ab = ab && craft.thr > 0.95; brake = !!ctl.brake;
+    if (ctl.ab !== undefined) ab = ctl.ab; craft.ab = ab && craft.thr > 0.95 && !meta.dry; /* A-10A, Су-25, Super Étendard - без форсажа */ brake = !!ctl.brake;
     if (ctl.gear) { gearDown = !gearDown || onGround; gr.set(gearDown); }
     if (ctl.flap) { flaps = !flaps; msg = flaps ? 'закрылки выпущены' : 'закрылки убраны'; }
     if (hlStep(craft, dt, flaps, brake && !onGround, gr.k, craft.speed * KMH)) { flaps = false; msg = 'закрылки убраны: скорость'; } // предельная скорость выпущенных закрылков - своя у каждого
