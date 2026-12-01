@@ -17,7 +17,7 @@ const G = 9.81, KMH = 3.6;
 // name - модель (mig29, f16, e_su27…); start: { x, z, y, hdg } - начало полосы (мир, курс в градусах по часовой от севера); ground(x, z) - высота земли
 export function createPlane(name, scene, AU, start, ground) {
   setModelBase(new URL('../', import.meta.url).href);
-  const meta = planeMeta(name) || {}, gearKey = meta.gearModel || `${name}_gear`;
+  const meta = planeMeta(name) || {}, gearKey = meta.avGear || meta.gearModel || `${name}_gear`;
   const avKey = meta.avModel || null; /* модель с вырезанными нишами шасси (Су-27СМ: e_su27_av) - створки в модели шасси */
   wantModel(name); wantModel(gearKey); if (avKey) wantModel(avKey);
   const ship = new THREE.Group(); ship.rotation.order = 'YXZ'; scene.add(ship);

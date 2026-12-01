@@ -445,7 +445,8 @@ const GLB_V_OWN = {
   e_tu22m2: '20261114b', e_tu22m2_gear: '20261114b', e_t4: '20261114b', e_t4_gear: '20261114b', // свои Ту-22М2 и Т-4 «Сотка»
   su30: '20261118a', su30_gear: '20261118a', // свой Су-30СМ
   e_su33: '20261118a', e_su33_gear: '20261118a', // свой Су-33
-  e_su27: '20261119a', e_su27_gear: '20261201a', e_su27_av: '20261201a', // свой Су-27СМ (12-01: стойки и створки с клипом уборки; e_su27_av - с нишами, только «Авиа бой»)
+  e_su27: '20261119a', e_su27_gear: '20261119a', // свой Су-27СМ
+  e_su27_av: '20261201b', e_su27_gear_av: '20261201b', mig29_av: '20261201b', mig29_gear_av: '20261201b', f16_av: '20261201b', f16_gear_av: '20261201b', e_f15e_av: '20261201b', e_f15e_gear_av: '20261201b', // «Авиа бой»: самолёты игрока с нишами шасси и стойки с клипом уборки
   e_su35: '20261120a', e_su35_gear: '20261120a', // свой Су-35С
   mig29: '20261120a', mig29_gear: '20261120a', // свой МиГ-29СМТ
   e_tu160: '20261120a', e_tu160_gear: '20261120a', // свой Ту-160
@@ -668,8 +669,7 @@ if (paintOn) META.e_tu22m2_gear = { lazy: true, matte: true, paint: true, statio
 if (paintOn) META.e_t4_gear = { lazy: true, matte: true, paint: true, stations: [] }; // стойки своей Т-4 для ангара
 if (paintOn) META.su30_gear = { lazy: true, matte: true, paint: true, stations: [] }; // стойки своего Су-30СМ для ангара
 if (paintOn) META.e_su33_gear = { lazy: true, matte: true, paint: true, stations: [] }; // стойки своего Су-33 для ангара
-if (paintOn) META.e_su27_gear = { lazy: true, matte: true, paint: true, stations: [], anim: true }; // стойки своего Су-27СМ: ангар (выпущено), «Авиа бой» - уборка по клипу (models/e_su27_gear.anim.json)
-if (paintOn) { META.e_su27_av = { lazy: true, paint: true, clearGlass: true, stations: [] }; META.e_su27.avModel = 'e_su27_av'; } // Су-27СМ с вырезанными нишами - только самолёт игрока «Авиа боя» (avia/plane.js): створки - в e_su27_gear; подвеска, сопла, зоны - от e_su27
+if (paintOn) META.e_su27_gear = { lazy: true, matte: true, paint: true, stations: [] }; // стойки своего Су-27СМ для ангара
 if (paintOn) META.e_su35_gear = { lazy: true, matte: true, paint: true, stations: [] }; // стойки своего Су-35С для ангара
 if (paintOn) META.mig29_gear = { lazy: true, matte: true, paint: true, stations: [] }; // стойки своего МиГ-29 для ангара
 if (paintOn) META.e_tu160_gear = { lazy: true, matte: true, paint: true, stations: [] }; // стойки своего Ту-160 для ангара
@@ -683,6 +683,8 @@ if (paintOn) META.e_il28_gear = { lazy: true, matte: true, paint: true, stations
 if (paintOn) META.e_f35_gear = { lazy: true, matte: true, paint: true, stations: [] };
 if (paintOn) META.f18_gear = { lazy: true, matte: true, paint: true, stations: [] };
 if (paintOn) META.f16_gear = { lazy: true, matte: true, paint: true, stations: [] };
+// «Авиа бой» (2026-12-01): самолёт игрока - отдельные модели с нишами шасси (<ключ>_av) и стойки со створками и клипом уборки (<ключ>_gear_av, models/<ключ>_gear_av.anim.json); в «Вылете», ангаре и у ботов - прежние (в полёте их стойки не показываются - ниши были бы дырами)
+for (const k of ['e_su27', 'mig29', 'f16', 'e_f15e']) { if (paintOn && META[k]) { META[k + '_av'] = { lazy: true, paint: true, clearGlass: true, stations: [] }; META[k + '_gear_av'] = { lazy: true, matte: true, paint: true, stations: [], anim: true }; META[k].avModel = k + '_av'; META[k].avGear = k + '_gear_av'; } }
 if (paintOn) META.e_rafale_gear = { lazy: true, matte: true, paint: true, stations: [] }; // стойки своего Rafale для ангара
 if (paintOn) META.e_vulcan_gear = { lazy: true, matte: true, paint: true, stations: [] }; // стойки своего Vulcan для ангара
 if (paintOn) META.e_b1b_gear = { lazy: true, matte: true, paint: true, stations: [] }; // стойки своего B-1B для ангара
