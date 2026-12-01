@@ -991,4 +991,8 @@ export default {
   "Р-77-1": "R-77-1",
   "MICA ЭМ": "MICA EM",
   "MICA ИК": "MICA IR",
+  "Закрылки": "Volets",
+  "Закрылки выпущены": "Volets sortis",
+  "Закрылки убраны": "Volets rentrés",
+  "<b>Z</b> - закрылки": "<b>Z</b> - volets",
 };

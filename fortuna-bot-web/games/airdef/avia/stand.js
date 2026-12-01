@@ -8,10 +8,10 @@ import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=2026
 import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201o3';
 import { createForest } from './forest.js?v=20261201o1';
 import { createAirbase } from './airbase.js?v=20261201w1';
-import { createPlane } from './plane.js?v=20261201k1';
+import { createPlane } from './plane.js?v=20261201f1';
 import { createWeather } from './weather.js?v=20261201w6';
-import { createCombat } from './combat.js?v=20261201t1';
-import { createAviaUI } from './avia-ui.js?v=20261201i1';
+import { createCombat } from './combat.js?v=20261201f1';
+import { createAviaUI } from './avia-ui.js?v=20261201f1';
 import { tr, trDom } from '../i18n.js?v=20261130a';
 import { assetsBase } from '../offline.js?v=20261130a';
 import { createSound } from '../sound.js?v=20261130a';
@@ -252,7 +252,7 @@ function frame(now) {
   if (flying && plane) {
     const k = (c) => keys.has(c), pi0 = plane.info();
     if (ui) { // игра: управление и кнопки - из интерфейса (avia-ui.js); пауза - самолёт и бой стоят, кадр рисуется
-      if (!paused) { const u = ui.state(); ctl.rx = u.rx; ctl.ry = u.ry; ctl.rz = u.rz; ctl.thr = u.thr; ctl.ab = u.ab; ctl.brake = u.brake; ctl.gear = u.gear; ctl.turb = weather.turbAt(plane.craft.pos.y); ui.update(dt, pi0); }
+      if (!paused) { const u = ui.state(); ctl.rx = u.rx; ctl.ry = u.ry; ctl.rz = u.rz; ctl.thr = u.thr; ctl.ab = u.ab; ctl.brake = u.brake; ctl.gear = u.gear; ctl.flap = u.flap; ctl.turb = weather.turbAt(plane.craft.pos.y); ui.update(dt, pi0); }
     } else {
     ctl.rx = (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0) + stickV[0]; ctl.ry = (k('KeyW') ? 1 : 0) - (k('KeyS') ? 1 : 0) - stickV[1]; /* Mark: вверх - нос вверх, вниз - вниз (без «авиационной» обратной ручки) */ ctl.rz = (k('KeyE') ? 1 : 0) - (k('KeyQ') ? 1 : 0);
     ctl.thrUp = k('ShiftLeft') || k('ShiftRight'); ctl.thrDn = k('ControlLeft') || k('ControlRight'); ctl.brake = k('KeyB') || brkHold; ctl.ab = abOn; ctl.gear = gearReq; gearReq = false; ctl.turb = weather.turbAt(plane.craft.pos.y);

@@ -991,4 +991,8 @@ export default {
   "Р-77-1": "R-77-1",
   "MICA ЭМ": "MICA EM",
   "MICA ИК": "MICA IR",
+  "Закрылки": "Flaps",
+  "Закрылки выпущены": "Flaps extendidos",
+  "Закрылки убраны": "Flaps recogidos",
+  "<b>Z</b> - закрылки": "<b>Z</b> - flaps",
 };

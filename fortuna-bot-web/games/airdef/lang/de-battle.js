@@ -991,4 +991,8 @@ export default {
   "Р-77-1": "R-77-1",
   "MICA ЭМ": "MICA EM",
   "MICA ИК": "MICA IR",
+  "Закрылки": "Landeklappen",
+  "Закрылки выпущены": "Klappen ausgefahren",
+  "Закрылки убраны": "Klappen eingefahren",
+  "<b>Z</b> - закрылки": "<b>Z</b> - Landeklappen",
 };
