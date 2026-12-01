@@ -85,7 +85,7 @@ vec3 skyRad(vec3 d, float h) {
   float ov = uOvc * step(h, uDeck) * smoothstep(-0.03, 0.06, d.y);
   vec3 R = mix(L, uOvcC, ov) + uOvcC * uFlash * 2.5 * uOvc;
   if (deckB) { float D = (h - uDeck) / max(-dy0, 1e-4); vec3 T2 = exp(-(uBR * od(h, uDeck, D, 8000.0) + uBM * od(h, uDeck, D, 1200.0)) * uAerK);
-    vec3 top = (sunAt(uDeck + 900.0) * 0.385 + uAmb * 0.75) * 0.86; R = top * T2 + R * (1.0 - T2); } /* как верх слоя вдали (weather.js): цвет туч сквозь дымку того же пути */
+    vec3 top = (sunAt(uDeck + 900.0) * 0.255 + uAmb * 0.55) * 0.65 * vec3(0.92, 0.94, 1.0); R = top * T2 + R * (1.0 - T2); } /* как верх слоя вдали (weather.js): цвет туч сквозь дымку того же пути */
   return R;
 }
 // то же по вершинам (даль и цвет неба меняются плавно - в пикселе остаётся одно смешивание col * T + L): T - пропускание, L - рассеянный свет

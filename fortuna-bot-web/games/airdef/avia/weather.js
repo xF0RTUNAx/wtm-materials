@@ -2,8 +2,8 @@
 // дождь (струи вокруг камеры - с учётом её скорости, полосы ливня под мощными облаками поля clouds.js), молнии (разряд облако-земля с ветвями,
 // вспышка подсвечивает низ слоя, облака и всё освещение). Включается погодой «Гроза» (atmo.js: uOvc > 0). Свет и даль - atmo.js.
 /* global THREE */
-import { ATMO_GLSL } from './atmo.js?v=20261201s5';
-import { CLOUD_GLSL } from './clouds.js?v=20261201s5';
+import { ATMO_GLSL } from './atmo.js?v=20261201s8';
+import { CLOUD_GLSL } from './clouds.js?v=20261201s8';
 
 const DECK_TH = 700; // толщина слоя, м: внутри - мгла
 
@@ -27,9 +27,10 @@ void main() {
   vec2 p = vP.xz + vec2(uT * 6.0, uT * 2.0);
   float a = texture2D(tNoise, p / 9000.0).r, b = texture2D(tNoise, p / 2600.0 + 0.37).g, c = texture2D(tNoise, p / 700.0 + 0.71).b;
   float d = clamp(a * 0.55 + b * 0.3 + c * 0.15, 0.0, 1.0); /* густота: тёмные валы и светлее в разрывах */
+  float dt = clamp(a * 0.72 + b * 0.22 + c * 0.06, 0.0, 1.0); /* верх: крупные купола (км) важнее мелочи - сверху не «вата» */
   bool below = uCam.y < vP.y;
   vec3 col = below ? uOvcC * (0.5 + 0.75 * (1.0 - d)) * (0.85 + 0.3 * c)
-                   : (vSunC * (0.3 + 0.5 * d) * 0.7 + uAmb * (0.5 + 0.5 * d)) * (0.72 + 0.28 * smoothstep(0.25, 0.75, d)) * (0.9 + 0.2 * c); /* верх: валы туч - светлые вершины, тени в ложбинах */
+                   : (vSunC * (0.2 + 0.45 * dt) * 0.6 + uAmb * (0.35 + 0.4 * dt)) * mix(0.62, 1.0, smoothstep(0.15, 0.9, dt)) * (0.92 + 0.16 * c) * 0.8 * vec3(0.92, 0.94, 1.0); /* верх грозовых туч (Mark 2026-12-01: «не должен быть таким белым»): серое поле, светлые только вершины валов, глубокие тени в ложбинах, холодный оттенок */
   col += uOvcC * uFlash * 9.0 * exp(-distance(vP.xz, uFlashP.xz) / 2500.0);
   gl_FragColor = vec4(col * vAT + vAL, uOvc * (0.9 + 0.1 * d));
   #include <tonemapping_fragment>
