@@ -257,6 +257,33 @@ export async function createAirbase(side, site, U, { base = assetsBase() + 'avia
     const g = new THREE.PlaneGeometry(8000, 4000).rotateX(-Math.PI / 2), uv = g.getAttribute('uv'); for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
     const me = new THREE.Mesh(g, topMat(U, top, 0)); me.renderOrder = 1; me.frustumCulled = false; far.add(me);
   }
+  // свечение огней (Mark 2026-12-01: «мигающие огни в закат или грозу»): точки в местах арматуры, цвет по типу (края - белые, торец - зелёный,
+  // конец - красный, рулёжки - синие), «бегущий огонь» подхода (вспышка бежит к торцу дважды в секунду), импульсные огни торца (раз в секунду),
+  // PAPI - белый выше глиссады 3°, красный ниже. Яркость - от света сцены: днём не видно, в сумерки, грозу и под тучами - видно издалека
+  const glow = (() => {
+    const LC = { edge: [1, 0.93, 0.78], thr: [0.35, 1, 0.45], end: [1, 0.22, 0.16], twy: [0.3, 0.55, 1], app5: [1, 0.95, 0.85], appH: [1, 1, 1], papi: [1, 1, 1] };
+    const KIND = { app5: 1, appH: 2, papi: 3 }, pos = [], col = [], kd = [], sq = [], RW = place.runways || [];
+    for (const [kind, list] of Object.entries(place.lights || {})) {
+      const near0 = (x, z) => RW.reduce((b, r) => (Math.abs(z - r.z) < Math.abs(z - b.z) ? r : b), RW[0] || { z: 0, x0: 0, x1: 0 });
+      list.forEach(([x, z], i) => { const r = near0(x, z), thrX = Math.abs(x - r.x0) < Math.abs(x - r.x1) ? r.x0 : r.x1; pos.push(x, 0.5, z); col.push(...(LC[kind] || LC.edge)); kd.push(KIND[kind] || 0);
+        sq.push(kind === 'app5' ? Math.abs(x - thrX) / 30 : kind === 'papi' ? Math.round(Math.abs(z - r.z) / 9) % 4 : 0); }); // подход - номер от торца; PAPI - номер от оси полосы
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aCol', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('aKind', new THREE.Float32BufferAttribute(kd, 1)); g.setAttribute('aSeq', new THREE.Float32BufferAttribute(sq, 1));
+    const GU = { uT: { value: 0 }, uK: { value: 0 }, uCamL: { value: new THREE.Vector3() }, uPx: { value: 1 } };
+    const m = new THREE.ShaderMaterial({ uniforms: GU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `
+uniform float uT, uK, uPx; uniform vec3 uCamL; attribute vec3 aCol; attribute float aKind, aSeq; varying vec3 vC; varying float vI;
+void main() {
+  vec4 mv = modelViewMatrix * vec4(position, 1.0); float d = -mv.z, I = 1.0; vec3 c = aCol;
+  if (aKind > 0.5 && aKind < 1.5) { float ph = fract(uT * 2.0 + aSeq / 34.0); I = 0.25 + 3.0 * step(ph, 0.07); } /* «бегущий огонь»: вспышка бежит от дальнего к торцу */
+  else if (aKind > 1.5 && aKind < 2.5) { I = 3.0 * step(fract(uT), 0.06); } /* импульсные огни торца */
+  else if (aKind > 2.5) { vec3 v = uCamL - position; float ang = degrees(atan(v.y, length(v.xz))); c = ang > 2.5 + aSeq * 0.33 ? vec3(1.0, 0.95, 0.9) : vec3(1.0, 0.15, 0.1); } /* PAPI по углу глиссады */
+  vC = c; vI = I * uK; gl_PointSize = clamp(2600.0 / max(d, 1.0), 2.0, 16.0) * uPx * (aKind > 0.5 && aKind < 2.5 ? 1.25 : 1.0);
+  gl_Position = projectionMatrix * mv;
+}`, fragmentShader: `
+varying vec3 vC; varying float vI;
+void main() { vec2 q = gl_PointCoord - 0.5; float r = dot(q, q) * 4.0; if (r > 1.0) discard; gl_FragColor = vec4(vC * vI * (exp(-r * 3.5) + 0.25 * (1.0 - r)), 1.0); }` });
+    const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = 300; root.add(pts); return { pts, GU };
+  })();
   for (const o of [...near.children, ...mid.children, ...cover.children, ...decals.children, ...lights.children]) o.frustumCulled = false;
 
   const t2 = performance.now(); console.log('аэродром', side, 'загрузка', Math.round(t1 - t0), 'мс, сборка', Math.round(t2 - t1), 'мс');
@@ -273,6 +300,8 @@ export async function createAirbase(side, site, U, { base = assetsBase() + 'avia
     if (l === 0) { lights.visible = d < LIGHTS && !(phone && U.uSun.value.y > 0.25 && U.uOvc.value < 0.5); decals.visible = d < DECALS; /* телефон ясным днём - без арматуры огней (~62 тыс. тр., замер iPhone ~2 мс; днём её почти не видно) */
       const lx = ex * ca - ez * sa, lz = ex * sa + ez * ca, hy = cam.position.y - site.h; /* камера в осях площадки */
       for (const [im, x0, z0] of vegCells) im.visible = Math.hypot(Math.max(0, x0 - lx, lx - x0 - 400), Math.max(0, z0 - lz, lz - z0 - 400), hy) < VEG_D; }
+    { const sy = U.uSun.value.y, k = Math.max(1 - Math.min(1, Math.max(0, (sy - 0.04) / 0.3)), Math.min(1, U.uOvc.value * 1.2)); glow.GU.uK.value = k; glow.pts.visible = k > 0.03; /* свечение огней - в сумерки, грозу, под тучами */
+      if (k > 0.03) { glow.GU.uT.value = now / 1000; glow.GU.uCamL.value.copy(cam.position); root.worldToLocal(glow.GU.uCamL.value); glow.GU.uPx.value = Math.min(2, window.devicePixelRatio || 1); } }
     if (ABX) { if (ABX & 1) cover.visible = false; if (ABX & 2) mid.visible = false; if (ABX & 4) far.visible = false; if (ABX & 8) near.visible = false; if (ABX & 16) { lights.visible = decals.visible = false; } } /* ?abx= - отладка цены частей аэродрома: 1 покров, 2 средний, 4 дальний, 8 ближний, 16 огни и разметка, 32 без пересчёта теней облаков */
     if (!(ABX & 32) && l <= 1 && (shI % Math.max(1, shades.length) !== 0 || shJ !== 0 || now - shT > 2000)) { /* тень облаков на объектах: проход раз в 2 с, по 300 точек за кадр (облака плывут медленно; каждый кадр - лишние ~1,5 мс на телефоне) */
       if (shI % Math.max(1, shades.length) === 0 && shJ === 0) { shT = now; shI = 0; }
