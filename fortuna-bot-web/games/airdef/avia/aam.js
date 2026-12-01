@@ -10,6 +10,8 @@ import { AV_PLANE, AV_AAM, avLoadOf } from './avia-data.js?v=20261201a';
 
 const from = (k, o) => ({ ...MISSILES[k], ...o });
 export const AAM = {
+  // Р-60М (свой сборщик, 2026-12-01; Су-25, Су-24М, Су-17М4, МиГ-27К, Як-38М, МиГ-21бис - АР 1-3): лёгкая и вёрткая, малая дальность, ракурс сбоку-сзади
+  av_r60m: from('r60m', { name: trIf('Р-60М'), short: trIf('Р-60М'), model: 'r60m' }),
   av_r73: from('r73', { name: trIf('Р-73'), short: trIf('Р-73'), model: 'r73' }),
   av_aim9m: from('aim9l', { name: 'AIM-9M Sidewinder', short: 'AIM-9M', acc: 170, burn: 2.8, ir: { range: 8500, fov: 12, slaved: 27, aspect: 180, irccm: 0.6, loal: false, sun: false }, model: 'aim9m' }),
   av_r27r: from('r27r', { name: trIf('Р-27Р'), short: trIf('Р-27Р'), model: 'r27r' }),
