@@ -43,6 +43,12 @@ export const AAM = {
   // Р-77М (К-77М, свой сборщик, 2026-12-02; Су-57 - АР 6, в отсеках): Р-77 с двухрежимным двигателем и ГСН с АФАР - дальше и упорнее Р-77-1, класс AIM-120D
   av_k77m: from('r77', { name: trIf('Р-77М'), short: trIf('Р-77М'), mass: 190, burn: 9.5, kd: 0.85, g: 40, life: 70, pitbull: 12000, eccm: 0.85,
     specs: [['Страна', 'Россия'], ['Длина / диаметр', '3,5 м / 200 мм'], ['Масса', '≈ 190 кг'], ['ГСН', 'активная радиолокационная (АФАР)']], model: 'k77m' }),
+  // Rb 27 и Rb 28 (шведские Falcon HM-55S / HM-58, свой сборщик, 2026-12-02; Draken J 35F - АР 2): Rb 27 - полуактивная радиолокационная, короче и слабее AIM-7E;
+  // Rb 28 - тепловая, неохлаждаемая, только сзади (класс AIM-9B)
+  av_rb27: from('aim7e', { name: 'Rb 27 Falcon', short: 'Rb 27', mass: 119, acc: 115, burn: 2.6, kd: 1.5, g: 14, life: 26, rmin: 1200, eccm: 0.25,
+    specs: [['Страна', 'Швеция (США)'], ['Длина / диаметр', '2,07 м / 250 мм'], ['Масса', '≈ 119 кг'], ['ГСН', 'полуактивная радиолокационная']], model: 'rb27' }),
+  av_rb28: from('firestreak', { name: 'Rb 28 Falcon', short: 'Rb 28', mass: 61, acc: 140, burn: 1.9, kd: 2.2, g: 12, life: 18, rmin: 500, ir: { range: 4500, fov: 4, slaved: 6, aspect: 35, irccm: 0.1, loal: false, sun: true },
+    specs: [['Страна', 'Швеция (США)'], ['Длина / диаметр', '2,02 м / 163 мм'], ['Масса', '≈ 61 кг'], ['ГСН', 'ИК, только задняя полусфера']], model: 'rb28' }),
   av_aim7m: from('aim7m', { name: 'AIM-7M Sparrow', short: 'AIM-7M', burn: 5.5, kd: 0.98, model: 'aim7m' }),
   av_r77: from('r77', { name: trIf('Р-77-1'), short: trIf('Р-77-1'), burn: 7, kd: 0.95, model: 'r77' }),
   av_aim120b: from('aim120c', { name: 'AIM-120B AMRAAM', short: 'AIM-120B', burn: 7, kd: 0.9, g: 34, model: 'aim120b' }),
