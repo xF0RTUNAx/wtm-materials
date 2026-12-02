@@ -166,6 +166,9 @@
   #endScr .card { width: min(96vw, 640px); }
   @media (max-height: 500px) { #endScr .card, #avPick .card { padding: 10px 12px; } #endScr h1, #avPick h1 { font-size: 19px; } #endScr .stats { margin: 6px 0; } #endScr .stt { padding: 4px; } #endScr .stt b { font-size: 17px; } .avc img { aspect-ratio: 2 / 1; } .avSide table { font-size: 10.5px; } }
   #pauseEnd { margin-top: 10px; } #pauseIcons { display: none; } body.coarse #pauseIcons { display: grid; grid-template-columns: repeat(2, auto); gap: 6px 18px; justify-content: center; margin-top: 12px; font-size: 12px; opacity: .85; text-align: left; } #pauseIcons span { display: flex; align-items: center; gap: 7px; } #pauseIcons .ic { width: 20px; height: 20px; flex: none; }
+  /* боевые кнопки чуть скруглены (Mark 2026-12-02: «во всех режимах чуть-чуть скруглёнными»), как в основной игре */
+  .tb, #tPad i, #tThrS { border-radius: 6px !important; } #tPad.pad { border-radius: 0 !important; }
+  #mute, #pause, #mapBtn { border-radius: 5px !important; }
 </style>
 </head>
 <body>

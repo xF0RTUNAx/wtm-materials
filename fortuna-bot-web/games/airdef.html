@@ -1076,6 +1076,11 @@
   #mapNav { background: var(--th-bg) !important; border: 1px solid var(--th-line) !important; border-radius: 0 !important; }
   #mnPad { border-radius: 0; border-color: var(--th-line); background: rgba(233,230,220,.03); } #mnKnob { border-radius: 0; background: rgba(232,176,74,.9); }
   #mnZ { accent-color: var(--th-ac); } #podBox .zoom { border-radius: 0; }
+  /* боевые кнопки чуть скруглены (Mark 2026-12-02: «во всех режимах чуть-чуть скруглёнными»); меню и окна остаются прямыми */
+  body.playing .tb, body.playing #tPad i, body.playing #tThrS, #opBtns .tb { border-radius: 6px !important; }
+  body.playing #exit, body.playing #mute, body.playing #pause, body.playing #plBtn, body.playing #lsnBtn, body.playing #evBtn, body.playing #mnFit,
+  body.playing #wBar button, body.playing #wBar .wb, body.playing #rwrAck, body.playing #ask button, body.playing #podBox .zoom,
+  body.playing #dside .btn.mini, body.playing #dside .btn.mini2, body.playing #evPanel .btn.mini2 { border-radius: 5px !important; }
 </style>
 <style>
   /* шрифты (Mark 2026-10-25, набор «Б»): Oswald - заголовки, Golos Text - текст, JetBrains Mono - цифры; свои файлы (OFL, кириллица + латиница,
