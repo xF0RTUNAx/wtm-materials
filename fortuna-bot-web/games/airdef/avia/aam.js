@@ -49,6 +49,12 @@ export const AAM = {
     specs: [['Страна', 'Швеция (США)'], ['Длина / диаметр', '2,07 м / 250 мм'], ['Масса', '≈ 119 кг'], ['ГСН', 'полуактивная радиолокационная']], model: 'rb27' }),
   av_rb28: from('firestreak', { name: 'Rb 28 Falcon', short: 'Rb 28', mass: 61, acc: 140, burn: 1.9, kd: 2.2, g: 12, life: 18, rmin: 500, ir: { range: 4500, fov: 4, slaved: 6, aspect: 35, irccm: 0.1, loal: false, sun: true },
     specs: [['Страна', 'Швеция (США)'], ['Длина / диаметр', '2,02 м / 163 мм'], ['Масса', '≈ 61 кг'], ['ГСН', 'ИК, только задняя полусфера']], model: 'rb28' }),
+  // R.550 Magic 1 и Super 530F (свой сборщик, 2026-12-02; Super Étendard - АР 1, Mirage F1 - АР 2): Magic 1 - тепловая, сзади-сбоку, очень вёрткая (рули-«утка»), класс AIM-9J;
+  // Super 530F - полуактивная радиолокационная, быстрая и манёвренная, класс AIM-7F
+  av_magic1: from('aim9l', { name: 'R.550 Magic 1', short: 'Magic 1', mass: 89, acc: 160, burn: 2.4, kd: 2.0, g: 30, life: 20, ir: { range: 5500, fov: 8, slaved: 14, aspect: 100, irccm: 0.2, loal: false, sun: true },
+    specs: [['Страна', 'Франция'], ['Длина / диаметр', '2,72 м / 157 мм'], ['Масса', '≈ 89 кг'], ['ГСН', 'ИК, задняя и боковая полусфера']], model: 'magic1' }),
+  av_s530f: from('aim7m', { name: 'Super 530F', short: 'S530F', mass: 245, acc: 125, burn: 5, kd: 1.05, g: 30, life: 38, eccm: 0.4,
+    specs: [['Страна', 'Франция'], ['Длина / диаметр', '3,54 м / 263 мм'], ['Масса', '≈ 245 кг'], ['ГСН', 'полуактивная радиолокационная']], model: 's530f' }),
   av_aim7m: from('aim7m', { name: 'AIM-7M Sparrow', short: 'AIM-7M', burn: 5.5, kd: 0.98, model: 'aim7m' }),
   av_r77: from('r77', { name: trIf('Р-77-1'), short: trIf('Р-77-1'), burn: 7, kd: 0.95, model: 'r77' }),
   av_aim120b: from('aim120c', { name: 'AIM-120B AMRAAM', short: 'AIM-120B', burn: 7, kd: 0.9, g: 34, model: 'aim120b' }),
