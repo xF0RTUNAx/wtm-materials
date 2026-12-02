@@ -305,6 +305,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
   const cmHold = (on) => { cmHeld = !!on; if (on) { cm(); cmT = 0.6; } }; // ловушки зажаты: залп сразу и затем каждые 0,6 с (как в основной игре)
   function update(dt) {
     if (!active) { hudEl.style.display = 'none'; return; } hudEl.style.display = '';
+    if (youWait && plane.ready) { const y = youWait; youWait = null; youNet(y); } /* «you» пришёл, пока модель грузилась (сборка самолёта ставит его на старт) */
     mountMissiles(); setupDamage(); const info = plane.info(); smoke.U.uT.value += dt; fire.U.uT.value += dt; smoke.U.uAmb.value.copy(AU.uAmb.value); smoke.U.uSun.value.copy(AU.uSunL.value).multiplyScalar(1 - AU.uOvc.value);
     smoke.U.uPx.value = fire.U.uPx.value = innerHeight * (devicePixelRatio || 1) * 0.6;
     if (cmHeld && !P.dead && (cmT -= dt) <= 0) { cm(); cmT = 0.6; }
@@ -415,6 +416,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
   // ═════════════ Онлайн (net): ракеты по снимкам, события сервера ═════════════
   // NM - ракеты на картинке: { id (0 - свой пуск ещё без ответа сервера), key, M, pos, dir, speed, motorOn, active, owner, target, mesh, own, slot, t }
   const NM = [], NS = { pos: new THREE.Vector3(), dir: new THREE.Vector3() }, Q0 = new THREE.Quaternion(), E0 = new THREE.Euler();
+  let youWait = null; // «you» сервера, пока модель самолёта ещё грузится (youNet)
   const pOf = (id) => (id === myId() ? P : R_ ? R_.get(id) : null);
   const netSt = (info) => ({ pos: P.pos, yaw: Math.atan2(Math.sin(P.yaw), Math.cos(P.yaw)), pitch: P.pitch, roll: Math.atan2(Math.sin(P.roll), Math.cos(P.roll)), speed: P.speed, thr: P.thr, ab: P.ab, gear: info.gear, ground: info.ground, brake: info.brake, fuel: Math.max(0, Math.min(1, P.fuel)), hp: Math.max(0, Math.min(100, P.hp)) });
   function netMsl(o) { const m = Object.assign({ id: 0, key: '', M: null, pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, -1), speed: 0, motorOn: true, active: false, owner: null, target: null, mesh: null, own: false, slot: -1, t: 0, seenT: 0 }, o);
@@ -436,7 +438,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
   }
   if (NET) {
     const PV = new THREE.Vector3();
-    net.on('room', (m) => { R_.setRoom(m); const p = myP(); if (p) { kills = p.k; deaths = p.d; sorties = p.sorties; } }); /* сбития, потери и вылеты - сервера */
+    net.on('room', (m) => { R_.setRoom(m); const p = myP(); if (p) { kills = p.k; deaths = p.d; sorties = p.sorties; score = p.score; } }); /* сбития, потери, вылеты и очки - сервера (и после перезагрузки страницы) */
     net.on('gone', (m) => R_.drop(m.id));
     net.on('score', (m) => { score = m.score; if (m.why === 'hit') say(tr('попадание +{0}', [m.pts]), 1.5); });
     net.on('hurt', (m) => { // попадание по мне: зоны повреждений - здесь (sim/damage.js), корпус - сервера
@@ -469,19 +471,21 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     });
     net.on('mx', (m) => { const x = NM.find((q) => q.id === m.id); if (x) x.dead = true; PV.fromArray(m.p); boom(PV, m.hit ? 1 : 0.6); S_.explosion(dist(PV), m.hit ? 0.8 : 0.5, 'air'); });
     net.on('cm', (m) => { const o = R_.get(m.id); if (o && !o.dead) B.dropCM(o, m.type); }); // чужие ловушки - картинка
-    net.on('you', (m) => { // самолётом правил ИИ сервера (связь пропадала) - поставить его, где он сейчас, и вести снова
-      if (m.dead) { netDown = true; sorties = m.sorties; return; }
-      plane.place(m.s); P.hp = m.hp; P.fuel = m.fuel; if (m.load) load = m.load.slice(); P.flares = m.flares; P.chaff = m.chaff; showMounts(); netDown = false; net.back(m.n);
-    });
-    net.on('end', (m) => { // итог боя - сервера: победа стороны, счёт, таблица игроков
+    net.on('you', youNet);
+    net.on('end', (m) => { // итог боя - сервера: победа стороны, счёт; таблица игроков и награда - avia/netui.js
       const mine = m.players.find((q) => q.id === myId()) || {}, tm = mine.team ?? myTeam, res = m.win < 0 ? tr('Ничья') : m.win === tm ? tr('Победа') : tr('Поражение');
       if (mine.k !== undefined) { kills = mine.k; deaths = mine.d; score = mine.score; }
       const sc = (m.score || [0, 0]), why = m.why === 'wipe' ? tr('у стороны кончились вылеты') : tr('время вышло');
       end(`${res} · ${tr('Восток')} ${sc[0]} : ${sc[1]} ${tr('Запад')} · ${why}`);
-      const nt = document.getElementById('endNote'); if (nt) { const row = (q) => `<span>${q.id === myId() ? '<b>' : ''}${q.name.replace(/[<>&]/g, '')}${q.id === myId() ? '</b>' : ''} <span class="dim">${(AVIA_AC[q.plane] || {}).name || ''}</span></span><b>${q.k} / ${q.d} · ${q.score}</b>`;
-        nt.innerHTML = [0, 1].map((t) => `<div class="pgSum">${t ? tr('Запад') : tr('Восток')}</div><div class="pgLines">${m.players.filter((q) => q.team === t).sort((a, b) => b.score - a.score).map(row).join('')}</div>`).join(''); }
     });
     net.on('close', () => { if (!over) end(tr('Связь с сервером потеряна')); });
+    net.on('lost', () => { if (!over) end(tr('Связь с сервером потеряна')); }); /* переподключиться не вышло (net.js, 60 с) */
+    if (net.you) youNet(net.you); /* вошли в идущий бой (из меню, после смены самолёта или обрыва): где самолёт сейчас - пришло вместе со start */
+  }
+  function youNet(m) { // самолётом правил ИИ сервера (связь пропадала, страница перезагружалась) - поставить его, где он сейчас, и вести снова; сбит - обломки до нового вылета
+      if (m.dead) { netDown = true; sorties = m.sorties; if (plane.ready) plane.crash(tr('сбит')); else youWait = m; return; }
+      if (!plane.ready) { youWait = m; return; } /* модель ещё грузится - поставим, когда соберётся (update) */
+      plane.place(m.s); P.hp = m.hp; P.fuel = m.fuel; if (m.load) load = m.load.slice(); P.flares = m.flares; P.chaff = m.chaff; showMounts(); netDown = false; net.back(m.n);
   }
   // голоса для объёмного звука (sound.js spatial): самолёты ботов и ракеты с работающим двигателем
   function voices(out) { for (const e of NET ? [...enemies, ...R_.allies] : enemies) if (!e.dead) { e.sfwd = fwdOf(e, e.sfwd || new THREE.Vector3()); out.push({ o: e, kind: 'jet', pos: e.pos, vel: e.vel, fwd: e.sfwd, ab: e.ab, gain: 1.1 }); }

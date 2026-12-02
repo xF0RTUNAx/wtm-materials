@@ -2,7 +2,9 @@
 // Тот же путь, что у «Вылета» (progress-net.js runStart / runClaim): номер боя на сервере перед боем (airdef-solo start, game 'avia', era - АР самолёта),
 // итог после (claim): ev.akills - воздушные победы, ev.back - ни разу не сбит; used - на чём играли (в «Про» всё должно быть куплено, иначе - как «Аркада»).
 // Самолёт АР I - стартовый набор режима (avia-data.js avPlaneFree): в used не идёт. Без аккаунта игры - строка «войдите», как в основной игре.
-import { activeAcc, callFn } from '../account.js?v=20261130a';
+/* global CONFIG */
+import { activeAcc, callFn, authBody, siteNoProgress } from '../account.js?v=20261130a';
+import { ico } from '../icons.js?v=20261130a';
 import { tr, trIf, LOCALE } from '../i18n.js?v=20261130a';
 import { avPlaneAr, avLoadOf, avPlaneFree } from './avia-data.js?v=20261201a';
 
@@ -33,4 +35,25 @@ export function createAviaRun({ plane, modern = false, mode = 'arcade' }) {
       } catch (e) { show(`<span class="dim">${tr('Опыт не начислен: {0}', [e.message])}</span>`); }
     },
   };
+}
+
+// онлайн-бой (avia/netui.js): подписанный итог сервера (game-server/avia-rooms.js, g: 'avia') → функция сайта airdef-claim, как онлайн основной
+// игры (online.js claimOnline): опыт и серебро за бой, в быстром бою «Про» - очки рейтинга (rated). el - #endNote окна итогов
+export async function claimAvia(token, el, rated = false) {
+  const show = (h) => { if (el) el.innerHTML = h; };
+  const acc = activeAcc(); if (!acc || typeof CONFIG === 'undefined' || !CONFIG.SUPABASE_URL || String(acc.id).startsWith('rmock-')) { if (!acc) show(`<span class="dim">${tr('Опыт и серебро копятся, когда вы вошли в аккаунт игры.')}</span>`); return; }
+  show(`<span class="dim">${tr('Начисляем опыт…')}</span>`);
+  try {
+    const key = String(CONFIG.SUPABASE_ANON_KEY).replace(/[^\x21-\x7E]/g, '');
+    const res = await fetch(CONFIG.SUPABASE_URL + '/functions/v1/airdef-claim', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key, apikey: key }, body: JSON.stringify({ ...authBody(acc), token }) }); // keepalive - дойдёт, даже если сразу ушли в меню
+    const d = await res.json().catch(() => ({}));
+    if (res.status === 403 && d.need_game) { if (acc.kind === 'site') siteNoProgress(); show(`<span class="dim">${tr('Создайте аккаунт игры - бой не засчитан')}</span>`); return; }
+    if (!res.ok) { show(`<span class="dim">${tr('Опыт не начислен: {0}', [trIf(d.error || tr('Ошибка сервера'))])}</span>`); return; }
+    const pr = d.progress, tl = (t) => { const m = /^Время в бою \((\d+) мин\)$/.exec(t); return m ? tr('Время в бою ({0} мин)', [m[1]]) : trIf(t); };
+    const lines = pr ? (pr.lines || []).map(([t, v]) => `<span>${tl(t)}</span><b>+${n2(v)}</b>`).join('') + (pr.mult || []).map(([t, k]) => `<span>${trIf(t)}</span><b>×${String(k).replace('.', ',')}</b>`).join('') : '';
+    const rt = d.rating && typeof d.rating.points === 'number' ? (acc.kind === 'airdef' ? (d.rating.parts && d.rating.parts.idle ? tr('Рейтинг: 0 - без действий в бою') : tr('Рейтинг: <b>+{0}</b>', [n2(d.rating.points)])) : d.rating.points > 0 ? tr('Очки рейтинга: <b>{0}</b> - засчитаются, когда перенесёте прогресс в аккаунт игры', [n2(d.rating.points)]) : '')
+      : rated && d.offseason ? tr('Межсезонье: бой в рейтинг не идёт') : '';
+    show((pr && pr.xp ? `<div class="pgSum"><b>+${n2(pr.xp)}</b> ${tr('опыта')} · <b>+${n2(pr.silver)}</b> ${tr('серебра')}</div><div class="pgLines">${lines}</div>` : `<span class="dim">${tr('Результат засчитан')}</span>`)
+      + (rt ? `<div class="avRat">${ico('rating', 'ii')} ${rt}</div>` : ''));
+  } catch (e) { show(`<span class="dim">${tr('Опыт не начислен: {0}', [e.message])}</span>`); }
 }

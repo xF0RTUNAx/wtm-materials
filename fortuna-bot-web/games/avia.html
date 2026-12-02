@@ -147,6 +147,24 @@
   .pauseBtns { display: flex; gap: 8px; } .pauseBtns .btn { margin: 0; flex: 1; }
   #pauseHelp { text-align: left; font-size: 12px; line-height: 1.6; opacity: .8; margin-top: 12px; } #pauseHelp b { color: #f3c96f; font-weight: 600; } body.coarse #pauseHelp { display: none; }
   #endNote { margin-top: 10px; font-size: 13px; } #endNote .pgSum { font-size: 15px; margin-bottom: 4px; } #endNote .pgSum b { color: #f3c96f; } #endNote .pgLines { display: grid; grid-template-columns: auto auto; gap: 2px 14px; justify-content: center; opacity: .85; } #endNote .pgLines b { text-align: right; font-weight: 600; } #endNote .dim { opacity: .7; }
+  /* ── онлайн (avia/netui.js): обрыв связи, выбор самолёта между вылетами, итоги по сторонам, причина без боя ── */
+  #avNet { position: fixed; left: 50%; top: calc(var(--top) + 44px); transform: translateX(-50%); z-index: 29; display: none; padding: 7px 16px; background: rgba(60,16,12,.9); border: 1px solid #a5452f; color: #ffd9cc; font: 500 14px 'Oswald', sans-serif; letter-spacing: .03em; white-space: nowrap; pointer-events: none; }
+  #avNet.on { display: block; animation: avBlink 1.4s ease-in-out infinite; } #avNet span { margin-left: 10px; font: 400 12px 'Golos Text', sans-serif; opacity: .75; } @keyframes avBlink { 50% { opacity: .65; } }
+  #avPick { z-index: 28; background: radial-gradient(ellipse at center, rgba(8,14,22,.45), rgba(4,8,12,.7)); } #avPick .card { width: min(94vw, 620px); }
+  .avcs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .avc { position: relative; padding: 6px 6px 8px; background: rgba(233,230,220,.05); border: 1px solid var(--th-line); color: var(--th-tx); cursor: pointer; font: inherit; text-align: center; }
+  .avc.on { border-color: #e8b04a; box-shadow: inset 0 0 0 1px #e8b04a; background: rgba(232,176,74,.1); } .avc.busy { opacity: .6; } .avc:hover { filter: brightness(1.12); }
+  .avc img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; } .avc b { display: block; font: 500 15px 'Oswald', sans-serif; } .avc i { display: block; font: 500 11px 'Oswald', sans-serif; font-style: normal; color: #e8b04a; letter-spacing: .08em; }
+  .avc em { display: block; margin-top: 3px; font-size: 10.5px; font-style: normal; opacity: .75; line-height: 1.25; }
+  #endScr.win #endH { color: #9be28a; } #endScr.lose #endH { color: #ff9d86; }
+  #endTbl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; text-align: left; } #endTbl:empty { display: none; }
+  .avSide { background: rgba(233,230,220,.04); border: 1px solid var(--th-line); padding: 4px 6px 6px; min-width: 0; } .avSide.mine { border-color: #6d6447; }
+  .avSide .hd { display: flex; align-items: baseline; justify-content: space-between; font: 600 13px 'Oswald', sans-serif; letter-spacing: .1em; text-transform: uppercase; } .avSide.s0 .hd b { color: #e48a6c; } .avSide.s1 .hd b { color: #7fb2e6; } .avSide .hd span { font: 500 20px 'Oswald', sans-serif; color: #f3c96f; letter-spacing: 0; }
+  .avSide table { width: 100%; border-collapse: collapse; font-size: 11.5px; } .avSide th { font: 500 9.5px 'Oswald', sans-serif; letter-spacing: .06em; text-transform: uppercase; opacity: .6; text-align: right; padding: 2px 3px; } .avSide th:first-child, .avSide td:first-child { text-align: left; }
+  .avSide td { padding: 2px 3px; text-align: right; white-space: nowrap; border-top: 1px solid rgba(233,230,220,.07); max-width: 0; overflow: hidden; text-overflow: ellipsis; } .avSide td:first-child { width: 38%; } .avSide td.pl, .avSide th.pl { text-align: left; opacity: .7; width: 28%; } .avSide tr.me td { color: #f3c96f; font-weight: 600; }
+  .avRat { margin-top: 6px; font-size: 13px; } .avRat b { color: #f3c96f; }
+  #endScr .card { width: min(96vw, 640px); }
+  @media (max-height: 500px) { #endScr .card, #avPick .card { padding: 10px 12px; } #endScr h1, #avPick h1 { font-size: 19px; } #endScr .stats { margin: 6px 0; } #endScr .stt { padding: 4px; } #endScr .stt b { font-size: 17px; } .avc img { aspect-ratio: 2 / 1; } .avSide table { font-size: 10.5px; } }
   #pauseEnd { margin-top: 10px; } #pauseIcons { display: none; } body.coarse #pauseIcons { display: grid; grid-template-columns: repeat(2, auto); gap: 6px 18px; justify-content: center; margin-top: 12px; font-size: 12px; opacity: .85; text-align: left; } #pauseIcons span { display: flex; align-items: center; gap: 7px; } #pauseIcons .ic { width: 20px; height: 20px; flex: none; }
 </style>
 </head>
@@ -182,8 +200,9 @@
 </div>
 <div class="screen" id="endScr">
   <div class="card">
-    <h1>Бой окончен</h1><div class="sub" id="endWhy"></div>
+    <h1 id="endH">Бой окончен</h1><div class="sub" id="endWhy"></div>
     <div class="stats"><div class="stt"><b id="endScore">0</b><span>очки</span></div><div class="stt"><b id="endKills">0</b><span>сбито</span></div><div class="stt"><b id="endDeaths">0</b><span>потеряно</span></div></div>
+    <div id="endTbl"></div> <!-- онлайн: стороны и игроки (avia/netui.js) -->
     <div id="endNote"></div> <!-- опыт и серебро за бой (avia-progress.js) -->
     <div class="pauseBtns"><button class="btn" id="againBtn">Новый бой</button><button class="btn alt" id="endExit">В ангар</button></div>
   </div>
@@ -192,6 +211,6 @@
 <script>window.AVIA_GAME = 1;</script>
 <script src="../config.js?v=20261130a"></script> <!-- адрес функций Supabase: опыт и серебро за бой (airdef-solo) -->
 <script src="airdef/vendor/three.r128.min.js?v=20261130a"></script>
-<script type="module" src="airdef/avia/stand.js?v=20261201s8"></script>
+<script type="module" src="airdef/avia/stand.js?v=20261202w4"></script>
 </body>
 </html>

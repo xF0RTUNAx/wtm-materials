@@ -8,6 +8,7 @@ import { SPECS } from '../sim/flight.js?v=20261130a';
 export const SNAP_HZ = 20;       // снимков в секунду от сервера и состояний от клиента
 export const MATCH_T = 1200;     // бой до 20 минут (Mark 2026-12-01)
 export const SORTIES = 3;        // вылетов на игрока - и в «Аркаде», и в «Про» (Mark 2026-12-01)
+export const SET_N = 3;          // самолётов в звене игрока на бой: на каждый вылет - любой из них (AVIA_DESIGN.md §1)
 export const REPAIR_T = 30;      // стоянка на своей площадке до ремонта, ракет и полного бака, с
 export const RESPAWN_T = 20;     // сбит - новый вылет со своего аэродрома через, с (AVIA_DESIGN.md §3)
 export const GHOST_T = 15;       // «призрак» после отрыва: нельзя захватывать и пускать, по нему - тоже

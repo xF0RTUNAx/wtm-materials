@@ -47,11 +47,11 @@ Deno.serve(async (req) => {
           db.rpc("airdef_rating_counted", { p_season: season, p_player: id })]);
         if (error) throw error;
         if (cnt.error) throw cnt.error;
-        // засчитаны - как в таблице сезона (sql/025): по 2 лучших в обороне, вылете и «Мульти-волне» + 1 лучший из остальных
+        // засчитаны - как в таблице сезона (sql/039): по 2 лучших в обороне, вылете и «Мульти-волне» + 1 лучший бой «Авиа боя»
         const counted = (cnt.data || []) as { match_id: string; rating: number }[], best = new Set(counted.map((x) => x.match_id));
         const battles = (list || []).map((x) => {
           const res = (x.result || {}) as Record<string, unknown>;
-          return { at: x.claimed_at, multi: res.mm === 1, mode: x.mode, team: x.team, win: x.win, draw: Number((x.rp || {}).r) === 200, rating: x.rating, rp: x.rp, counted: best.has(x.match_id) };
+          return { at: x.claimed_at, multi: res.mm === 1, avia: res.g === "avia", mode: x.mode, team: x.team, win: x.win, draw: Number((x.rp || {}).r) === 200, rating: x.rating, rp: x.rp, counted: best.has(x.match_id) };
         });
         const acc = pl.kind === "airdef" ? await db.from("airdef_accounts").select("nick").eq("player_id", id).maybeSingle() : null;
         me = { kind: pl.kind, nick: acc?.data?.nick ?? null, place: mine ? Number(mine.place) : null, points: mine ? Number(mine.points) : counted.reduce((a, x) => a + x.rating, 0), n: counted.length, battles };

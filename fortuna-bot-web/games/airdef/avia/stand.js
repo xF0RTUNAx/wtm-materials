@@ -12,13 +12,14 @@ import { createHouses } from './houses.js?v=20261201s8';
 import { createAirbase } from './airbase.js?v=20261201s8';
 import { createPlane } from './plane.js?v=20261201s8';
 import { loadFlameAtlas } from './flame.js?v=20261201q3';
-import { createAviaRun } from './avia-progress.js?v=20261201a';
+import { createAviaRun } from './avia-progress.js?v=20261202w4';
 import { createWeather } from './weather.js?v=20261201s8';
-import { createCombat } from './combat.js?v=20261201r1';
-import { createAviaNet } from './net.js?v=20261201r1';
+import { createCombat } from './combat.js?v=20261202w4';
+import { createAviaNet, aviaAccount, aviaTicket } from './net.js?v=20261202w4';
+import { createNetUI } from './netui.js?v=20261202w4';
 import { createTraining } from './training.js?v=20261201m3';
 import { createAviaUI } from './avia-ui.js?v=20261201k1';
-import { tr, trIf, trDom } from '../i18n.js?v=20261130a';
+import { tr, trDom } from '../i18n.js?v=20261130a';
 import { assetsBase } from '../offline.js?v=20261130a';
 import { createSound } from '../sound.js?v=20261130a';
 import { GTILES_S } from '../ground-tiles-scan.js?v=20261130a';
@@ -47,6 +48,12 @@ async function load(url, onp) {
 const t0 = performance.now();
 const GAME = !!window.AVIA_GAME; let doors = null; const leaveToMenu = () => { const go = () => { if (doors) doors.carry('menu'); location.replace(new URL('airdef.html', location.href).href); }; if (doors) doors.run(go); else go(); }; /* игра (games/avia.html): Прованс, пресет из Настроек, створки, выход в ангар; стенд - avia/stand.html */
 if (GAME) { document.title = tr('Авиа бой'); trDom(document.body); } /* язык - как в основной игре (i18n.js, localStorage): название окна и статичный HTML avia.html; подписи, созданные кодом, идут через tr сами */
+const TRAIN = GAME && (Q.has('lesson') || Q.get('train') === '1'); /* ?lesson=<id> - урок «Обучения» (training.js, avia/lessons.js; ?train=1 - первый урок): без ботов боя, времени и опыта */
+// онлайн (AVIA_DESIGN.md §9): ?room=<код> - бой комнаты из лобби меню (avia/lobby.js): место уже на сервере, вход тем же аккаунтом с resume;
+// ?net=<код> | new - только для проверок разработчика (своя комната или вход по коду без лобби, «Готов» - сам). Связь - сразу, до загрузки карты:
+// сервер держит место 60 с, а карта на телефоне грузится дольше
+const ROOM = GAME && !TRAIN && Q.has('room'), NET = GAME && !TRAIN && (ROOM || Q.has('net')); let net = null, netFail = false;
+const netReady = NET ? (ROOM ? netResume() : netLobby()) : null;
 const WD = (new URLSearchParams(location.search).get('world') || (GAME ? 'provence' : '')) === 'provence' ? assetsBase() + 'avia/world-provence/' : new URL('world/', import.meta.url).href; /* Прованс - на сайте из хранилища R2 (в git только world.json), локально - из папки */ /* от модуля, не от страницы: игра лежит в games/, стенд - в games/airdef/avia/ */ /* ?world=provence - реальная местность (tools/avia/world-real.py) */
 const W = await (await fetch(WD + 'world.json')).json();
 const prog = { h: 0, w: 0, c: 0 }, total = W.n * W.n * 5;
@@ -170,8 +177,7 @@ window.__stand = { get net() { return net; }, look: (y, p) => { lookYaw = y; loo
 // ПК: W/S - нос вверх / вниз, A/D - крен, Q/E - педали, Shift/Ctrl - РУД, Tab - форсаж, B - тормоз, G - шасси, Backspace - заново; мышь - обзор.
 // Телефон: ручка слева (вверх - нос вверх), РУД справа, кнопки форсаж / тормоз / шасси; протяжка по экрану - обзор.
 let avMap = null; /* карта (avmap.js): кнопка «Карта» сверху справа, клавиша M */
-let plane = null, flying = false, combat = null, training = null; const TRAIN = GAME && (Q.has('lesson') || Q.get('train') === '1'); /* ?lesson=<id> - урок «Обучения» (training.js, avia/lessons.js; ?train=1 - первый урок): без ботов боя, времени и опыта */
-const NET = GAME && !TRAIN && Q.has('net'); let net = null; /* онлайн (AVIA_DESIGN.md §9): ?net=<код комнаты> или ?net=new - своя комната (код на экране); лобби в меню - этап 3 */
+let plane = null, flying = false, combat = null, training = null;
 // звук игры (sound.js: двигатель, объёмные голоса самолётов и ракет - HRTF, взрывы с задержкой по скорости звука, СПО); включается первым касанием
 const snd = createSound(); const sndOn = () => snd.unlock(); addEventListener('pointerdown', sndOn); addEventListener('keydown', sndOn);
 // игра (GAME): интерфейс боя и управление в дизайне «Вылета» основной игры (avia-ui.js; разметка и CSS - games/avia.html). Настройки управления - те же, что в основной игре (localStorage fortuna_airdef_sens)
@@ -180,8 +186,10 @@ let ui = null, sens = {};
 if (GAME) {
   try { sens = JSON.parse(localStorage.getItem('fortuna_airdef_sens') || '{}'); } catch (_) { /* нет хранилища */ }
   const togglePause = () => { if (!flying || (combat && combat.over) || (training && training.carding)) return; paused = !paused; ui.setPaused(paused); }; /* онлайн: окно паузы есть, а бой и самолёт не стоят (управление - нейтрально) */ /* карточка урока открыта - пауза уже стоит */
-  ui = createAviaUI({ sens, snd, hasAb: () => !(plane && plane.craft.fm && !(plane.craft.fm.s.ab > 0)), onPause: togglePause, onExit: () => { if (net) net.leave(); leaveToMenu(); }, onAgain: () => { if (net) { const u = new URL(location.href); u.searchParams.set('net', net.room ? net.room.code : 'new'); location.replace(u.href); return; } /* онлайн: «Новый бой» - снова в ту же комнату */ if (combat) combat.restart(); if (avRun) { avRun.start(); avClaimed = false; } }, onEnd: () => { if (paused) togglePause(); if (combat) combat.finish(tr('Бой завершён досрочно')); },
+  ui = createAviaUI({ sens, snd, hasAb: () => !(plane && plane.craft.fm && !(plane.craft.fm.s.ab > 0)), onPause: togglePause, onExit: () => { if (net) { net.leave(); net.close(); } leaveToMenu(); },
+    onAgain: () => { if (ROOM) { toRoom(); return; } if (net) { const u = new URL(location.href); u.searchParams.set('net', net.room ? net.room.code : 'new'); location.replace(u.href); return; } /* онлайн: «В комнату» - лобби комнаты в меню; ?net - снова в ту же комнату */ if (combat) combat.restart(); if (avRun) { avRun.start(); avClaimed = false; } }, onEnd: () => { if (paused) togglePause(); if (ROOM) document.getElementById('againBtn').style.display = 'none'; /* онлайн: вышли из боя сами - в комнату не возвращаемся */ if (combat) combat.finish(tr('Бой завершён досрочно')); },
     onFire: () => { if (combat) combat.fire(); }, onLock: () => { if (combat) combat.lock(); }, onWeapon: (i) => { if (combat) combat.selectWeapon(i); }, onCm: (d) => { if (combat) combat.cmHold(d); }, onCam: () => { camMode = (camMode + 1) % CAM_D.length; } });
+  if (ROOM) document.getElementById('againBtn').textContent = tr('В комнату'); /* итоги онлайн-боя: «В комнату» - лобби этой комнаты в меню */
 }
 const sndCands = [], SV = new THREE.Vector3(), SF = new THREE.Vector3();
 let planeName = Q.get('plane') || 'mig29'; /* онлайн - самолёт из комнаты сервера */
@@ -202,6 +210,7 @@ function startPlane() {
       training = createTraining({ combat, plane, ground, home: site, runway: { x: site.x - 1460 * ca - 600 * sa, z: site.z + 1460 * sa - 600 * ca, hdg: 90 - (site.a || 0) * 180 / Math.PI }, touch: TOUCH, sens, lesson: Q.get('lesson'), onExit: leaveToMenu,
         hold: (on) => { paused = on; if (ui) ui.setPaused(on, true); }, view: () => ({ look: Math.hypot(lookYaw, lookPitch), cam: camMode }) });
       const pt = plane.onReset; plane.onReset = () => { if (pt) pt(); training.reset(); }; }
+    if (combat && ST) { createNetUI({ net, plane: () => planeName, onPlane: replane, onMenu: () => { net.leave(); net.close(); leaveToMenu(); } }); net.release(); } /* онлайн: окна между вылетами и итоги (netui.js); события, пришедшие до боя, - сейчас */
     if (combat && GAME && !TRAIN && !ST) { avRun = createAviaRun({ plane: planeName, modern: Q.get('load') === 'modern', mode: Q.get('mode') === 'real' ? 'real' : 'arcade' }); avRun.start(); avClaimed = false; } /* опыт и серебро за бой (как «Вылет») */
     if (ui) { const pr = plane.onReset; plane.onReset = () => { if (pr) pr(); ui.reset(plane.info().ground ? null : plane.craft.thr); }; } /* новый вылет - газ на ноль, шасси и взлётный набор кнопок (старт урока в воздухе - газ как у самолёта, боевой набор) */
   }
@@ -226,38 +235,58 @@ if (!GAME) { /* стенд: временные ручка, РУД и кнопк�
   document.getElementById('bGear').onclick = () => { gearReq = true; }; document.getElementById('bReset').onclick = () => { if (plane) plane.reset(); };
   addEventListener('keydown', (e) => { if (!flying) return; if (e.code === 'Tab') { e.preventDefault(); abOn = !abOn; } if (e.code === 'KeyG') gearReq = true; if (e.code === 'KeyM' && avMap) avMap.toggle(); if (e.code === 'Backspace' && plane) plane.reset(); });
 }
-// онлайн без лобби (временно, для проверки - лобби в меню будет на этапе 3): вход на сервер /av, комната по коду из ?net= (new - своя, код на экране),
-// сторона - по самолёту, «Готов» - сам, когда в комнате двое людей (или кнопкой - бой с ботами); дальше - start сервера: место на полосе, погода, правила
-async function netLobby() {
-  const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top,0px) + var(--tg-t,0px));transform:translateX(-50%);z-index:2147483000;padding:10px 16px;background:rgba(16,20,15,.94);border:1px solid rgba(233,230,220,.25);color:#e9e6dc;font:13px/1.45 "Golos Text",-apple-system,sans-serif;text-align:center;min-width:240px;max-width:92vw;';
-  document.body.appendChild(box); const say = (h) => { box.innerHTML = h; }; const esc = (t) => String(t).replace(/[<>&]/g, '');
+// онлайн из меню (?room=КОД): вход тем же аккаунтом с resume - сервер возвращает в комнату (start с resume и «you»: где самолёт сейчас). Нет аккаунта,
+// аккаунт сайта без прогресса, сервер недоступен или бой уже кончился - окно с причиной и кнопкой «В ангар» (створки открываются - netFail)
+function netMsg(t) {
+  netFail = true; const box = document.createElement('div'); box.id = 'avMsg'; box.className = 'screen on';
+  box.innerHTML = `<div class="card"><h1>${tr('Авиа бой')}</h1><div class="sub">${t}</div><button class="btn alt">${tr('В ангар')}</button></div>`;
+  box.querySelector('button').onclick = () => { if (net) net.close(); leaveToMenu(); }; document.body.appendChild(box);
+}
+function netResume() {
+  const acc = aviaAccount();
+  if (!acc) { netMsg(tr('Войдите в аккаунт игры - онлайн только с ним.')); return new Promise(() => {}); }
+  const N = net = createAviaNet({ name: acc.nick || acc.login, pid: String(acc.id), ticket: () => aviaTicket(acc), resume: true, keep: true });
+  N.hold(); // события боя - в очередь, пока бой (combat.js) не создан
+  return new Promise((ok) => {
+    N.on('start', () => ok(N));
+    N.on('noresume', () => { if (!N.start) { N.close(); netMsg(tr('Этот бой уже закончился.')); } });
+    N.on('needgame', () => netMsg(tr('Создайте аккаунт игры - онлайн только с ним.')));
+    N.connect().catch(() => { if (N.conn !== 'needgame') netMsg(tr('Сервер «Авиа боя» недоступен')); });
+  });
+}
+// ?net= (разработчик): вход по нику, своя комната (new) или по коду, сторона - по самолёту, «Готов» - сам, когда в комнате ?humans= людей (2)
+function netLobby() {
   let pid = null; try { pid = sessionStorage.getItem('fortuna_avia_pid'); if (!pid) { pid = 'av-' + Math.random().toString(36).slice(2, 10); sessionStorage.setItem('fortuna_avia_pid', pid); } } catch (_) { pid = 'av-' + Math.random().toString(36).slice(2, 10); } /* своя вкладка - свой игрок */
-  const N = net = createAviaNet({ name: Q.get('mpname') || `${tr('Пилот')} ${pid.slice(-3).toUpperCase()}`, pid });
-  say(tr('Подключение к серверу…'));
-  try { await N.connect(); } catch (_) { say(tr('Сервер «Авиа боя» недоступен')); return new Promise(() => {}); }
-  const code = String(Q.get('net') || 'new').toUpperCase(), side = (AV_PLANE[planeName] || {}).side || 'east', modern = Q.get('load') === 'modern';
-  if (code === 'NEW') N.create({ mode: Q.get('mode') === 'real' ? 'real' : 'arcade', size: Math.min(6, Math.max(1, num('size', 2))), side, plane: planeName, modern }); else N.join(code, { side, plane: planeName, modern });
+  const N = net = createAviaNet({ name: Q.get('mpname') || `${tr('Пилот')} ${pid.slice(-3).toUpperCase()}`, pid, keep: true });
+  N.hold();
+  const code = String(Q.get('net') || 'new').toUpperCase(), plane0 = Q.get('plane') || 'mig29', side = (AV_PLANE[plane0] || {}).side || 'east', modern = Q.get('load') === 'modern';
   let auto = false;
-  N.on('err', (m) => say(esc(trIf(m.msg))));
+  N.on('err', (m) => console.warn('«Авиа бой» онлайн:', m.msg));
   N.on('room', (m) => {
     if (m.state !== 'lobby' || N.start) return;
     const mine = m.players.find((p) => p.id === N.me.id); if (!mine) return;
-    if (!auto && m.players.filter((p) => !p.bot).length >= 2 && !mine.ready) { auto = true; N.ready(true); } /* двое людей - «Готов» сам */
-    const row = (p) => `<div style="opacity:${p.ready ? 1 : 0.6}">${p.ready ? '✓ ' : ''}${esc(p.name)} · ${esc((AV_PLANE[p.plane] || {}).name || p.plane)}${p.bot ? ' · ' + tr('бот') : ''}</div>`;
-    say(`<div style="font:500 18px 'Oswald',sans-serif;letter-spacing:.06em">${tr('Комната {0}', [m.code])}</div><div style="opacity:.75;margin-bottom:6px">${m.mode === 'real' ? tr('Про') : tr('Аркада')} · ${m.size} × ${m.size}</div>`
-      + `<div style="display:flex;gap:18px;justify-content:center;text-align:left"><div><b style="color:#93c5fd">${tr('Восток')}</b>${m.players.filter((p) => p.team === 0).map(row).join('')}</div><div><b style="color:#fca5a5">${tr('Запад')}</b>${m.players.filter((p) => p.team === 1).map(row).join('')}</div></div>`
-      + `<button id="netReady" style="margin-top:8px;padding:8px 18px;border:0;background:#e8b04a;color:#17190f;font:500 14px 'Oswald',sans-serif;letter-spacing:.05em;cursor:pointer">${mine.ready ? tr('Не готов') : tr('Готов')}</button>`
-      + `<div style="opacity:.6;font-size:11px;margin-top:4px">${tr('Пустые места займут боты')}</div>`);
-    box.querySelector('#netReady').onclick = () => N.ready(!mine.ready);
+    if (!auto && m.players.filter((p) => !p.bot).length >= num('humans', 2) && !mine.ready) { auto = true; N.ready(true); }
   });
-  return new Promise((ok) => { N.on('start', () => { box.remove(); ok(N); }); });
+  N.connect().then(() => { if (code === 'NEW') N.create({ mode: Q.get('mode') === 'real' ? 'real' : 'arcade', size: Math.min(6, Math.max(1, num('size', 2))), side, plane: plane0, modern }); else N.join(code, { side, plane: plane0, modern }); },
+    () => console.warn('«Авиа бой»: сервер недоступен'));
+  return new Promise((ok) => { N.on('start', () => ok(N)); });
 }
-if (NET && Q.has('plane')) netLobby().then(async () => { /* кадр и створки идут, пока ждём комнату (створки закрыты, пока нет самолёта) */
+// между вылетами выбран другой самолёт звена (сервер принял, netui.js): страница боя - заново с ним, место и бой ждут на сервере (resume)
+function replane(key, modern) {
+  const u = new URL(location.href); u.searchParams.set('plane', key); u.searchParams.set('load', modern ? 'modern' : 'base');
+  const go = () => { if (doors) doors.carry('go'); if (net) net.close(); location.replace(u.href); }; if (doors) doors.run(go); else go();
+}
+// итоги онлайн-боя «В комнату»: в меню, в лобби этой комнаты (menu.js → avia/lobby.js по ?avroom=)
+function toRoom() {
+  const u = new URL('airdef.html', location.href), code = (net && net.room && net.room.code) || Q.get('room'); u.searchParams.set('avroom', code); if (Q.get('mpname')) u.searchParams.set('mpname', Q.get('mpname'));
+  const go = () => { if (doors) doors.carry('menu'); if (net) net.close(); location.replace(u.href); }; if (doors) doors.run(go); else go();
+}
+if (NET) netReady.then(async () => { /* кадр и створки идут, пока ждём комнату (створки закрыты, пока нет самолёта) */
   const mine = net.room && net.room.players.find((p) => p.id === net.me.id); if (mine) planeName = mine.plane; if (ATMO_PRESETS[net.start.weather]) { atmoKey = net.start.weather; applyAtmo(); }
   await flameReady; startPlane(); });
 else if (Q.has('plane')) { await flameReady; startPlane(); }
 // игра: страница начинается с закрытых створок (меню закрыло их и перешло сюда) - расходятся, когда самолёт загружен
-if (GAME) import('../doors.js?v=20261130a').then(({ createDoors }) => { doors = createDoors(); doors.gate = () => !!(plane && plane.ready); doors.release(true); }).catch((e) => console.warn('створки:', e.message));
+if (GAME) import('../doors.js?v=20261130a').then(({ createDoors }) => { doors = createDoors(); doors.gate = () => !!(plane && plane.ready) || netFail; doors.release(true); }).catch((e) => console.warn('створки:', e.message));
 
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), tmp = new THREE.Vector3(), tan = new THREE.Vector3();
 let tBuild = 0;

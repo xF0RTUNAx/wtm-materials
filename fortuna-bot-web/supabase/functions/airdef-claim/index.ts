@@ -1,6 +1,8 @@
 // airdef-claim - итог онлайн-боя «Воздушного превосходства»: результат в свою таблицу (airdef_mp_results, сводка airdef_mp_stats)
 // и награда по правилам онлайна «Летки»; плюс опыт и серебро прокачки (airdef_progress - без дневного предела, «Реализм» ×1,5) (детали, ключи, билет; не больше ONLINE_REWARDS_PER_DAY наградных боёв в сутки, отдельно от «Летки»).
 //   { player_id, token } - итог, подписанный игровым сервером секретом MP_SECRET (game-server/airdef-rooms.js → endBattle).
+//   «Авиа бой» (g: 'avia', game-server/avia-rooms.js → sendResults): та же таблица (team 'air', result.g = 'avia'), опыт и серебро - по ev
+//   (воздушные победы), рейтинг - только быстрый бой «Про» (rt), в сезоне - свой слот (sql/039_airdef_avia_rating.sql).
 import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
 import { supabaseAdmin } from "../_shared/supabase-admin.ts";
 import { logFeedEvent } from "../_shared/game.ts";
@@ -19,13 +21,14 @@ Deno.serve(async (req) => {
     const { player_id, token } = await req.json();
     if (typeof player_id !== "string" || typeof token !== "string") return jsonResponse({ error: "Некорректные параметры" }, 400);
     const p = await verifySigned(token, Deno.env.get("MP_SECRET") || "").catch(() => null); // испорченный итог - 403, не 500
-    if (!p || p.g !== "airdef" || p.p !== player_id || typeof p.m !== "string" || !(Number(p.exp) * 1000 > Date.now())) return jsonResponse({ error: "Итог боя не подтверждён" }, 403);
+    if (!p || (p.g !== "airdef" && p.g !== "avia") || p.p !== player_id || typeof p.m !== "string" || !(Number(p.exp) * 1000 > Date.now())) return jsonResponse({ error: "Итог боя не подтверждён" }, 403);
     const db = supabaseAdmin();
     // новичок с аккаунтом сайта (без прогресса игры) бой не засчитываем - только аккаунт игры; проверка до записи боя
     const g = await load(db, player_id);
     if (!g.exists) return jsonResponse(NOT_FOUND, 404);
     if (g.needGame) return jsonResponse(NEED_GAME, 403);
-    const mode = p.mode === "real" ? "real" : "arcade", team = p.team === "pvo" ? "pvo" : "air", win = p.w === 1;
+    const avia = p.g === "avia"; // «Авиа бой»: лётчик, ничья - w 0, поражение - w −1
+    const mode = p.mode === "real" ? "real" : "arcade", team = !avia && p.team === "pvo" ? "pvo" : "air", win = p.w === 1;
     const kills = Math.max(0, Math.min(99, Math.floor(Number(p.k) || 0))), score = Math.max(0, Math.min(100000, Math.floor(Number(p.s) || 0)));
     const ins = await db.from("airdef_mp_results").insert({ match_id: p.m, player_id, mode, team, win, kills, score, result: p });
     if (ins.error) {
@@ -67,7 +70,7 @@ Deno.serve(async (req) => {
     if (today.error) throw today.error;
     const left = ONLINE_REWARDS_PER_DAY - (today.count ?? 0);
     let r: Reward = { details: 0, keys: 0, ticket: false, success: false }, ticket = "";
-    if (left > 0 && !gameAcc) {
+    if (left > 0 && !gameAcc && !avia) { // награды сайта (детали, ключи) - только за «Вылет и оборону» / «Мульти-волну»
       r = onlineReward(mode, win, kills, p.hm === 1);
       if (r.success && (r.details || r.keys || r.ticket)) {
         const g = await db.rpc("drone_grant", { p_player_id: player_id, p_details: r.details, p_keys: r.keys, p_bonus_ticket: r.ticket });

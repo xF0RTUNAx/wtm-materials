@@ -2,6 +2,6 @@
 import training from './es-training.js?v=20261130a';
 import data from './es-data.js?v=20261130a';
 import guide from './es-guide.js?v=20261130a';
-import ui from './es-ui.js?v=20261201r1';
+import ui from './es-ui.js?v=20261202w4';
 import battle from './es-battle.js?v=20261130a';
 export default { ...training, ...data, ...guide, ...ui, ...battle };

@@ -22,7 +22,7 @@ export const AV_AAM = {
   r33: { side: 'east', ar: 5, kind: 'sarh', parent: 'r27r', name: 'Р-33С', short: 'Р-33С' },
   r74m: { side: 'east', ar: 6, kind: 'ir', parent: 'r73', name: 'Р-74М', short: 'Р-74М' },
   k74m2: { side: 'east', ar: 6, kind: 'ir', parent: 'r74m', name: 'К-74М2', short: 'К-74М2' },
-  k77m: { side: 'east', ar: 6, kind: 'arh', parent: 'r77', name: 'К-77М', short: 'К-77М' },
+  k77m: { side: 'east', ar: 6, kind: 'arh', parent: 'r77', name: 'Р-77М', short: 'Р-77М' }, /* К-77М (изделие 180) - на вооружении Р-77М (Mark 2026-12-02) */
   r37m: { side: 'east', ar: 6, kind: 'arh', parent: 'r33', name: 'Р-37М', short: 'Р-37М' },
   // запад
   aim9m: { side: 'west', ar: 1, kind: 'ir', name: 'AIM-9M Sidewinder', short: 'AIM-9M' },

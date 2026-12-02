@@ -79,7 +79,7 @@ try { const { createAdRooms } = await import('./airdef-rooms.js'); adRooms = cre
 catch (e) { log('«Воздушное превосходство» не загрузилось — онлайн только «Летки»: ' + (e && e.message || e)); }
 // «Авиа бой» - свои комнаты на /av, так же мягко: ошибка в нём не роняет остальные режимы, /av отвечает 503
 let avRooms = null;
-try { const { createAviaRooms } = await import('./avia-rooms.js'); avRooms = createAviaRooms({ log, auth, sign, journal: journal.write, opts: { matchT: +(Deno.env.get('AV_MATCH_T') || 0) || undefined, fast: Deno.env.get('AV_FAST') === '1' } }); }
+try { const { createAviaRooms } = await import('./avia-rooms.js'); avRooms = createAviaRooms({ log, auth, sign, seal, journal: journal.write, opts: { matchT: +(Deno.env.get('AV_MATCH_T') || 0) || undefined, fast: Deno.env.get('AV_FAST') === '1' } }); }
 catch (e) { log('«Авиа бой» не загрузился - его онлайна нет: ' + (e && e.message || e)); }
 journal.write('server_start', { port: PORT, dev: SECRET ? 0 : 1 });
 const cors = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json; charset=utf-8' };

@@ -20,6 +20,7 @@ import { iconize, ico, capsHtml } from './icons.js?v=20261130a';
 import { NODE, owned, researched, canBuy, canResearch, retiredHidden } from './progress.js?v=20261130a';
 import { AV_PLANE, AV_AAM, AV_RANK_NAME, avLoadOf, avCount, avPlaneAr, avPlaneFree } from './avia/avia-data.js?v=20261201a';
 import { loadReady } from './avia/aam.js?v=20261201u8';
+import { createAviaLobby } from './avia/lobby.js?v=20261202w4';
 const loadInBayUi = (L) => { const s = stationsFor(L.plane, L.items.map(([q]) => q)); return s.internal && !s.mixed; }; // весь груз в отсеках (Су-57 - по загрузке)
 
 const LOC = LOCALE; // разделитель тысяч в числах
@@ -68,7 +69,7 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
     $('modeSel').innerHTML = GAMES.map((g) => `<button data-g="${g.k}" class="${setup.game === g.k ? 'on' : ''}"><b>${g.name}</b><span>${g.desc}</span></button>`).join('');
     const G = GAMES.find((g) => g.k === setup.game) || GAMES[0]; // «папка задания»: режим и что в нём делать
     $('mpKind').textContent = G.name; $('mpTitle').textContent = G.desc[0].toUpperCase() + G.desc.slice(1);
-    $('startBtn').textContent = setup.game === 'online' ? C.online.primaryText() : setup.game === 'training' ? tr('Начать урок') : setup.game === 'photo' ? tr('Снимать') : setup.game === 'defense' || (setup.game === 'multi' && setup.mrole !== 'atk') ? tr('К расстановке') : setup.game === 'multi' ? tr('К плану волны') : tr('В бой'); // Mark 2026-11-13: «текст взлет - переделал под В бой»
+    $('startBtn').textContent = setup.game === 'online' ? C.online.primaryText() : setup.game === 'avia' && avLobby.on ? avLobby.primaryText() : setup.game === 'training' ? tr('Начать урок') : setup.game === 'photo' ? tr('Снимать') : setup.game === 'defense' || (setup.game === 'multi' && setup.mrole !== 'atk') ? tr('К расстановке') : setup.game === 'multi' ? tr('К плану волны') : tr('В бой'); // Mark 2026-11-13: «текст взлет - переделал под В бой»
   }
   // пройденные уроки по id; записи прежнего обучения («air0»… - по номеру) переносятся на те же уроки нового учебника
   const OLD = { air: ['ctl', 'bomb', 'lgb', 'agm', 'arm', 'evade'], def: ['d_plan', 'd_op', 'd_gun', 'd_ir', 'd_arm', 'd_short'] };
@@ -355,6 +356,7 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
     return h;
   }
   $('tab-play').onclick = (e) => {
+    if (setup.game === 'avia' && avLobby.on && avLobby.click(e)) return; // экран онлайна «Авиа боя» (avia/lobby.js)
     if (setup.game === 'online') { C.online.onClick(e); return; }
     const sum = e.target.closest('[data-hgset]'); if (sum) { snd.click(); hgSet = !hgSet; render(); return; }
     if (e.target.closest('[data-avtrain]')) { snd.click(); avTrainTab(); return; } // «Авиа бой» → вкладка «Обучение», ветка «Авиа бой» (первый непройденный урок)
@@ -626,12 +628,18 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
   }
   const avTrBtn = (hg) => (hg ? `<button class="hgSum hgSf hgTrn${avTrDone() ? ' done' : ''}" data-avtrain="1"><span class="hgTx">${tr('Обучение')}</span>${avTrDone() ? `<i class="hgOk">${ico('ok')}</i>` : ''}</button>`
     : `<div class="prow"><span>${tr('Обучение')}</span><div class="seg"><button data-avtrain="1">${avTrDone() ? ico('ok', 'ii') + ' ' : ''}${tr('Пройти')}</button></div></div>`);
+  // онлайн режима (avia/lobby.js): кнопка «Онлайн» рядом с «В бой» - экран онлайна в этой панели (звено, поиск, комнаты), лента ангара - для выбранного места звена
+  const avKinds = (k) => (AV_PLANE[k].loadM ? ['base', 'modern'] : ['base']);
+  const avLobby = createAviaLobby(C, { render: () => render(), stars: STAR_SEG, kinds: avKinds, ok: (k, kd) => avReady(k) && avOwnP(k) && loadReady(k, kd === 'modern') && !avMiss(avLoadOf(k, kd === 'modern')).length });
+  C.avLobby = avLobby;
+  $('avOnBtn').onclick = () => orientGate(() => { snd.click(); panel(true); avLobby.open(); render(); });
   function renderAvia() {
     const hg = C.hangar && C.hangar.has(); C.realBlock = false; C.realNeed = null;
     if (!setup.avSide) setup.avSide = (AV_PLANE[setup.avPlane] || {}).side || 'east';
     const planes = AV_ORDER.filter((k) => AV_PLANE[k].side === setup.avSide).sort((a, b) => avPlaneAr(a) - avPlaneAr(b));
     if (!planes.includes(setup.avPlane) || !avReady(setup.avPlane)) setup.avPlane = planes.find(avReady) || planes[0];
-    const k = setup.avPlane, P = AV_PLANE[k], kinds = P.loadM ? ['base', 'modern'] : ['base'];
+    avLobby.post(); // онлайн: выбранное место звена, проверка звена, звено и сторона - серверу (в комнате)
+    const k = setup.avPlane, kinds = avKinds(k);
     const okL = (kd) => loadReady(k, kd === 'modern') && !avMiss(avLoadOf(k, kd === 'modern')).length;
     if (!kinds.includes(setup.avLoad) || !okL(setup.avLoad)) { const f = kinds.find(okL); if (f) setup.avLoad = f; else if (!kinds.includes(setup.avLoad)) setup.avLoad = 'base'; }
     // «Про»: что мешает взлёту - в «Исследования» (кнопка «В бой» становится «Исследования»)
@@ -644,13 +652,14 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
     if (hg) {
       let h = `<button class="hgTop${hgSet ? ' open' : ''}" data-hgset="1"><b class="hgRank">${tr('АР')} ${AV_RANK_NAME[avPlaneAr(k)]}</b><span class="hgSum hgSf"><i class="hgSt">${star}</i><span class="hgTx">${trIf(MODES[setup.diff].name)} · ${wxName}</span></span></button>`;
       if (hgSet) h += `<div class="dset hgd"><div class="drow">${seg('diff', setup.diff, Object.entries(MODES).map(([m, M]) => [m, trIf(M.name)]))}${seg('avSide', setup.avSide, [['east', STAR_SEG.east], ['west', STAR_SEG.west]])}</div><div class="drow">${seg('avWx', setup.avWx || 'clear', wx)}</div></div>`;
-      h += avTrBtn(true) + kinds.map(loadCard).join('');
-      $('hgStrip').innerHTML = planes.map((p) => { const rd = avReady(p), lk = rd && !avOwnP(p);
-        return `<button class="hgc${p === k ? ' on' : ''}${lk ? ' lock' : ''}${rd ? '' : ' soon'}" ${lk ? `data-need="air:${p}"` : rd ? `data-avp="${p}"` : ''}><b>${lk ? ico('lock') + ' ' : ''}${trIf(AV_PLANE[p].name)}</b><img src="airdef/thumbs/air_${p}.webp?v=20261130a" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span class="hgar">${AV_RANK_NAME[avPlaneAr(p)]}</span>${rd ? '' : `<span class="hgsoon">${tr('скоро')}</span>`}</button>`; }).join('');
+      if (avLobby.on) h = avLobby.panel(kinds.map(loadCard).join('')); else h += avTrBtn(true) + kinds.map(loadCard).join('');
+      $('hgStrip').innerHTML = planes.map((p) => { const rd = avReady(p), lk = rd && !avOwnP(p), off = rd && !lk && !avLobby.allowed(p); /* онлайн: место звена 2-3 - только АР ±1 от первого и не повтор */
+        return `<button class="hgc${p === k ? ' on' : ''}${lk ? ' lock' : ''}${off ? ' lock off' : ''}${rd ? '' : ' soon'}" ${lk ? `data-need="air:${p}"` : rd && !off ? `data-avp="${p}"` : ''}><b>${lk ? ico('lock') + ' ' : ''}${trIf(AV_PLANE[p].name)}</b><img src="airdef/thumbs/air_${p}.webp?v=20261130a" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span class="hgar">${AV_RANK_NAME[avPlaneAr(p)]}</span>${rd ? '' : `<span class="hgsoon">${tr('скоро')}</span>`}</button>`; }).join('');
       const sel = $('hgStrip').querySelector && $('hgStrip').querySelector('.hgc.on'); if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       return h;
     }
     // без 3D-ангара (слабое устройство): тот же выбор строками
+    if (avLobby.on) return avLobby.panel(`<div class="prow"><span>${tr('Самолёт')}</span>${seg('avPlane', k, planes.filter((p) => avReady(p) && avLobby.allowed(p)).map((p) => [p, `${trIf(AV_PLANE[p].name)} · ${AV_RANK_NAME[avPlaneAr(p)]}`]))}</div>${kinds.map(loadCard).join('')}`);
     return `<div class="prow"><span>${tr('Режим')}</span>${seg('diff', setup.diff, Object.entries(MODES).map(([m, M]) => [m, trIf(M.name)]))}</div>
       <div class="prow"><span>${tr('Сторона')}</span>${seg('avSide', setup.avSide, [['east', tr('Восток')], ['west', tr('Запад')]])}</div>
       <div class="prow"><span>${tr('Самолёт')}</span>${seg('avPlane', k, planes.filter(avReady).map((p) => [p, `${trIf(AV_PLANE[p].name)} · ${AV_RANK_NAME[avPlaneAr(p)]}`]))}</div>
@@ -661,7 +670,9 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
   $('lobbyTip').onclick = () => { tipT = 0; showTip(true); };
   setInterval(() => { if (C.state === 'menu' && (tipT += 1) > 12) { tipT = 0; showTip(true); } }, 1000);
   $('startBtn').onclick = () => orientGate(() => { if (setup.game === 'online') { C.online.primary(); return; }
+    if (setup.game === 'avia' && avLobby.on) { avLobby.primary(); render(); return; } // онлайн «Авиа боя»: найти бой / создать / войти / «Готов»
     if (C.realBlock && (setup.game === 'air' || setup.game === 'avia')) { snd.deny && snd.deny(); C.research.open(C.realNeed || undefined); return; } // «Про»: нет купленной подвески - в «Исследования»
+
     if (setup.game === 'training' && setup.tside === 'avia') { const L = AVIA_LESSONS[setup.tl] || AVIA_LESSONS[0]; C.avLesson = L.id; C.lastGame = 'training'; C.doors.run(() => C.start('avia')); return; } // урок «Авиа боя» - на странице режима (main.js C.start: avia.html?lesson=…)
     setup.evd = false; C.lastGame = setup.game; C.doors.run(() => C.start(setup.game)); }); // на телефоне вертикально - сначала совет повернуть; вход в бой - за створками
   // опыт и серебро над режимами (тап - «Исследования»); гость - пусто (вход - в строке аккаунта выше)
@@ -700,10 +711,10 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
     const L = setup.game === 'air' && !setup.op && hgPlane && (!cur || cur.plane !== hgPlane) ? list.find((q) => q.plane === hgPlane && ok(q)) : ok(cur) ? cur : list.find(ok);
     if (setup.game === 'avia' && setup.avPlane && planeMeta(setup.avPlane)) C.hangar.show({ plane: setup.avPlane, items: [] }); /* «Авиа бой»: в ангаре - выбранный самолёт (ракеты режима в ангаре не вешаются) */
     else if (L) C.hangar.show(L);
-    const b = $('startBtn'); if ((setup.game === 'air' || setup.game === 'avia') && C.realBlock) b.textContent = tr('Исследования');
+    const b = $('startBtn'); if ((setup.game === 'air' || (setup.game === 'avia' && !avLobby.on)) && C.realBlock) b.textContent = tr('Исследования');
     if (b.classList) b.classList.toggle('long', b.textContent.length > 8);
   }
-  function render() { renderModeSel(); renderPlay(); syncHangar(); renderStats(); renderPg(); if (C.account) C.account.render(); if (C.rating) C.rating.touch(); if (C.shop) C.shop.touch(); if (C.quests) C.quests.touch(); if (C.support) C.support.touch(); renderNotice(); } // аккаунт игры и рейтинг - в углу меню
+  function render() { avLobby.touch(); renderModeSel(); renderPlay(); syncHangar(); $('avOnBtn').style.display = setup.game === 'avia' && !avLobby.on ? '' : 'none'; /* «Онлайн» рядом с «В бой» - в режиме «Авиа бой» */ renderStats(); renderPg(); if (C.account) C.account.render(); if (C.rating) C.rating.touch(); if (C.shop) C.shop.touch(); if (C.quests) C.quests.touch(); if (C.support) C.support.touch(); renderNotice(); } // аккаунт игры и рейтинг - в углу меню
   $('weatherChip').textContent = `${trIf(C.W.name)} · ${C.P.name}`;
   render(); renderRef(); renderGuide(); showTip(false);
   // подложка карт: районы и крупные дома (общая для карты вылета и тактической карты обороны)

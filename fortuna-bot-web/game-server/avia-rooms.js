@@ -22,7 +22,8 @@ import { avPlaneAr, avLoadOf, avPlaneFree } from '../games/airdef/avia/avia-data
 import { SPECS } from '../games/airdef/sim/flight.js?v=20261130a';
 import { hitZones } from '../games/airdef/sim/damage.js?v=20261130a';
 import { tr, trIf } from '../games/airdef/i18n.js?v=20261130a';
-import * as O from '../games/airdef/avia/online.js?v=20261201a';
+import * as O from '../games/airdef/avia/online.js?v=20261202w4';
+import { battleParts } from '../games/airdef/rating.js?v=20261130a';
 import { adProgress, realDeny } from './airdef-own.js';
 
 // ── карта: world.json и раскладки аэродромов - в git (папка игры есть на ноутбуке), height.bin - нет (≈ 19 МБ, в R2) ──
@@ -63,7 +64,7 @@ const loadOf = (k, modern) => ((modern && AVIA_AC[k].loadM) || AVIA_AC[k].load).
 const usedIds = (k, modern) => [...(avPlaneFree(k) ? [] : ['air:' + k]), ...[...new Set(avLoadOf(k, modern))].map((m) => 'avia:' + m)]; // как avia-progress.js
 
 // opts: { matchT, fast } - fast (AV_FAST=1, автотест): короткие отсчёт, возрождение, ремонт, «призрак», итоги и ожидание поиска
-export function createAviaRooms({ log = () => {}, auth, sign = async () => null, journal = () => {}, opts = {} }) {
+export function createAviaRooms({ log = () => {}, auth, sign = async () => null, seal = async () => null, journal = () => {}, opts = {} }) {
   const F = !!opts.fast;
   const T = { match: opts.matchT || O.MATCH_T, respawn: F ? 2 : O.RESPAWN_T, repair: F ? 3 : O.REPAIR_T, ghost: F ? 2 : O.GHOST_T, cd: F ? 1 : O.COUNTDOWN_T,
     results: F ? 3 : O.RESULTS_T, rearm: F ? 2 : O.REARM_T, quickWait: F ? 2 : 8 };
@@ -105,7 +106,7 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
     t: 'room', code: r.code, mode: r.mode, size: r.size, host: r.host, state: r.state, quick: r.quick ? 1 : 0, ar: r.ar ?? null,
     left: r.state === 'play' ? Math.max(0, Math.round(T.match - r.t)) : null, score: r.score,
     players: [...r.players.values()].map((p) => ({ id: p.id, name: p.name, team: p.team, side: sideOf(p), ready: p.ready ? 1 : 0, plane: p.plane, modern: p.modern ? 1 : 0,
-      bot: p.bot ? 1 : 0, away: !p.bot && !p.ws ? 1 : 0, ai: p.ai && !p.bot ? 1 : 0, alive: p.alive ? 1 : 0, sorties: p.sorties, out: p.out ? 1 : 0, k: p.k, d: p.d, score: p.score })),
+      bot: p.bot ? 1 : 0, away: !p.bot && !p.ws ? 1 : 0, ai: p.ai && !p.bot ? 1 : 0, alive: p.alive ? 1 : 0, sorties: p.sorties, out: p.out ? 1 : 0, k: p.k, d: p.d, score: p.score, set: p.set || null })),
   });
   const pushRoom = (r) => broadcast(r, roomView(r));
   const addScore = (r, p, pts, why) => { p.score += pts; r.score[p.team] += pts; send(p, { t: 'score', pts, why, score: p.score }); };
@@ -120,6 +121,18 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
   }
   const defPlane = (team) => DEF_PLANE[O.SIDES[team]];
   function setPlane(p, key, modern) { p.plane = key; p.modern = !!modern && loadReady(key, true); if (!loadReady(key, p.modern)) p.modern = !p.modern; }
+  // звено игрока (AVIA_DESIGN.md §1: три самолёта на бой, на каждый вылет - любой из трёх): [[ключ, современная подвеска 0/1], …] до SET_N, своей стороны,
+  // АР ±1 от основного (p.plane - всегда первый), каждый проходит planeDeny. Нет списка или пусто - только основной
+  function setOf(c, r, team, list) {
+    const out = [[c.plane, c.modern ? 1 : 0]], ar0 = avPlaneAr(c.plane);
+    for (const it of Array.isArray(list) ? list.slice(0, 6) : []) {
+      const key = String(Array.isArray(it) ? it[0] : it), modern = !!(Array.isArray(it) && it[1]);
+      if (out.length >= O.SET_N || !has(AVIA_AC, key) || out.some((q) => q[0] === key) || Math.abs(avPlaneAr(key) - ar0) > 1 || planeDeny(c, r, team, key, modern)) continue;
+      out.push([key, modern && loadReady(key, true) ? 1 : !loadReady(key) ? 1 : 0]);
+    }
+    return out;
+  }
+  const inSet = (p, key) => !p.set || p.set.some((q) => q[0] === key);
   // бот: самолёт своей стороны с готовой подвеской и лётной моделью, АР не дальше ±1 от комнаты (быстрый бой) или от людей (своя комната), ближе - чаще
   function botPlane(r, team) {
     const hs = humans(r).filter((p) => p.plane), ar = r.ar ?? (hs.length ? Math.round(hs.reduce((a, p) => a + avPlaneAr(p.plane), 0) / hs.length) : 4), side = O.SIDES[team];
@@ -139,7 +152,7 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
   function reset(p, r, team) {
     Object.assign(p, { room: r, team, ready: !!p.bot, k: 0, d: 0, score: 0, hits: 0, saved: 0, hp: 100, fuel: 1, alive: false, out: false, st: null, craft: null, ai: !!p.bot,
       sorties: O.SORTIES, lastSt: 0, youN: 0, awayT: 0, seat: 0, load: null, rearm: 0, rearmAt: 0, padSince: 0, outSince: 0, ghostUntil: 0, lastHit: 0, lastHitT: -99 });
-    if (!p.plane || !O.planeOk(p.plane, O.SIDES[team])) setPlane(p, p.bot ? botPlane(r, team) : defPlane(team), false);
+    if (!p.plane || !O.planeOk(p.plane, O.SIDES[team])) { setPlane(p, p.bot ? botPlane(r, team) : defPlane(team), false); p.set = null; }
   }
   function leave(c) {
     const r = c.room; if (!r) return;
@@ -163,7 +176,7 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
     }
     return null;
   }
-  function join(c, r, prefer, plane, modern) {
+  function join(c, r, prefer, plane, modern, set) {
     if (c.room) leave(c);
     unqueue(c);
     const seat = seatFor(r, prefer); if (!seat) return false;
@@ -171,6 +184,7 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
     if (seat.bot) leave(seat.bot);
     reset(c, r, seat.team);
     if (plane && !planeDeny(c, r, seat.team, plane, modern)) setPlane(c, plane, modern);
+    if (!c.bot) c.set = setOf(c, r, seat.team, set);
     J(r, 'join', { who: nm(c), bot: c.bot ? 1 : 0, team: seat.team });
     r.players.set(c.id, c);
     if (r.state === 'countdown' || r.state === 'play') { // вход в идущий бой: своё место на полосе, вылеты - бота или полные
@@ -190,12 +204,12 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
     r.players.set(b.id, b);
     return b;
   }
-  function createRoom(c, mode, size, team, plane, modern, quick = null) {
+  function createRoom(c, mode, size, team, plane, modern, quick = null, set = null) {
     let code; do code = O.makeCode(); while (rooms.has(code));
     const r = { code, mode, size, host: c.id, state: 'lobby', players: new Map(), t: 0, cd: 0, endT: 0, score: [0, 0], weather: 'clear', battle: null, sides: [[], []], mid: 1,
       sunDir: new THREE.Vector3(), sunVis: true, quick: !!quick, ar: quick ? quick.ar : null, fill: true, waitMap: false };
     rooms.set(code, r); log(`«Авиа бой»: комната ${code} ${mode} ${size}×${size}, создал ${c.name}`);
-    join(c, r, team, plane, modern);
+    join(c, r, team, plane, modern, set);
     return r;
   }
   // старт - все люди в лобби нажали «Готов»; пустые места - боты; рельеф ещё не прочитан - ждём (tick пробует снова)
@@ -301,7 +315,7 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
   // «вот ваш самолёт сейчас» - вернувшемуся после ИИ; он ставит самолёт и отвечает back {n}
   function youOf(p) {
     const o = p.craft;
-    if (!p.alive || !o) return { n: ++p.youN, dead: 1, sorties: p.sorties };
+    if (!p.alive || !o) return { n: ++p.youN, dead: 1, sorties: p.sorties, out: p.out ? 1 : 0, plane: p.plane, respawn: p.out || !p.room || p.room.state !== 'play' ? null : r1(Math.max(0, p.respawnAt - p.room.t)) }; // сбит: вылет через respawn с (экран выбора самолёта)
     return { n: ++p.youN, s: O.packState({ ...o, gear: !!o.parked, ground: !!o.parked, fuel: p.fuel, hp: p.hp }), hp: r1(p.hp), fuel: p.fuel, sorties: p.sorties, plane: p.plane,
       load: o.human ? p.load : o.msl.map((x) => (x ? x.key : null)), flares: o.human ? o.flares : o.cmFlare, chaff: o.human ? o.chaff : o.cmChaff };
   }
@@ -421,7 +435,7 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
     if (team < 0) return send(c, { t: 'err', msg: trIf('Выберите самолёт') });
     const why = planeDeny(c, { mode: m.mode, ar: null }, team, key, !!m.modern); if (why) return send(c, { t: 'err', msg: why });
     unqueue(c);
-    queues[m.mode].push({ c, t: clock(), plane: key, modern: !!m.modern, ar: avPlaneAr(key), team }); c.queued = m.mode;
+    queues[m.mode].push({ c, t: clock(), plane: key, modern: !!m.modern, ar: avPlaneAr(key), team, set: Array.isArray(m.set) ? m.set : null }); c.queued = m.mode;
     send(c, { t: 'queued', mode: m.mode, ar: avPlaneAr(key) });
     pushSearch();
   }
@@ -465,8 +479,8 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
     pm.done = true;
     for (const m of pm.members) { const q = queues[pm.mode], i = q.findIndex((e) => e.c === m); if (i >= 0) q.splice(i, 1); m.queued = null; m.match = null; }
     const [first, ...rest] = pm.entries;
-    const r = createRoom(first.c, pm.mode, O.QUICK_SIZE, first.team, first.plane, first.modern, { ar: pm.ar });
-    for (const e of rest) join(e.c, r, e.team, e.plane, e.modern);
+    const r = createRoom(first.c, pm.mode, O.QUICK_SIZE, first.team, first.plane, first.modern, { ar: pm.ar }, first.set);
+    for (const e of rest) join(e.c, r, e.team, e.plane, e.modern, e.set);
     for (const p of r.players.values()) p.ready = true;
     pushSearch(); maybeStart(r);
   }
@@ -482,6 +496,7 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
     async hello(c, m) {
       const who = await auth(m);
       if (!who) { send(c, { t: 'err', msg: trIf('Не удалось подтвердить аккаунт - перезайдите на сайт') }); c.ws.close(); return; }
+      if (who.needGame) return send(c, { t: 'err', msg: trIf('Создайте аккаунт игры - новым игрокам прогресс копится только на нём'), need_game: 1 }); // аккаунт сайта без прогресса игры (билет с ng) - как /ad
       c.name = who.name; c.pid = who.pid; c.authed = true; c.adP = adProgress(who.ad);
       const old = who.pid && findAway(who.pid, !!m.resume); // вернулся в идущий бой (обрыв связи): занимает свою прежнюю запись
       if (old) return resume(c, old);
@@ -493,28 +508,31 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
     create(c, m) {
       if (!O.ONLINE_MODES.includes(m.mode) || !O.SIZES.includes(m.size)) return;
       if (rooms.size >= ROOMS_MAX) return send(c, { t: 'err', msg: trIf('Сервер занят - попробуйте позже') });
-      unqueue(c); createRoom(c, m.mode, m.size, teamOf(m), has(AVIA_AC, m.plane) ? m.plane : null, !!m.modern);
+      unqueue(c); createRoom(c, m.mode, m.size, teamOf(m), has(AVIA_AC, m.plane) ? m.plane : null, !!m.modern, null, m.set);
     },
     join(c, m) {
       const r = rooms.get(O.cleanCode(m.code));
       if (!r) return send(c, { t: 'err', msg: trIf('Комнаты с таким кодом нет') });
-      if (r.state === 'end') return send(c, { t: 'err', msg: trIf('В этой комнате подводят итоги - войдите через несколько секунд') });
       if (r.players.get(c.id)) return;
-      if (!join(c, r, teamOf(m), has(AVIA_AC, m.plane) ? m.plane : null, !!m.modern)) send(c, { t: 'err', msg: trIf('Комната заполнена') });
+      if (!join(c, r, teamOf(m), has(AVIA_AC, m.plane) ? m.plane : null, !!m.modern, m.set)) send(c, { t: 'err', msg: trIf('Комната заполнена') }); // и в итогах боя: вернулся из боя «В комнату» - ждёт лобби в ней
     },
     leave(c) { leave(c); },
     side(c, m) { // сторона в лобби: самолёт другой стороны меняется на основной этой
       const r = c.room, t = teamOf(m); if (!r || r.state !== 'lobby' || t === null || t === c.team) return;
       if (teamCount(r, t) >= r.size) return send(c, { t: 'err', msg: trIf('В этой команде нет мест') });
-      c.team = t; c.ready = false; if (!O.planeOk(c.plane, O.SIDES[t])) setPlane(c, defPlane(t), false);
+      c.team = t; c.ready = false; if (!O.planeOk(c.plane, O.SIDES[t])) { setPlane(c, defPlane(t), false); c.set = null; }
       pushRoom(r);
     },
-    // самолёт и подвеска: в лобби или между вылетами (сбит, вылеты ещё есть) - на следующий вылет любой из своих
+    // самолёт и подвеска: в лобби (с ним - звено set) или между вылетами (сбит, вылеты ещё есть) - на следующий вылет любой из звена
     plane(c, m) {
       const r = c.room; if (!r) return;
-      if (!(r.state === 'lobby' || ((r.state === 'play' || r.state === 'countdown') && !c.alive && c.sorties > 0))) return send(c, { t: 'deny', what: 'plane', msg: trIf('Самолёт меняется только между вылетами') });
+      const lobby = r.state === 'lobby' || r.state === 'end';
+      if (!(lobby || ((r.state === 'play' || r.state === 'countdown') && !c.alive && c.sorties > 0))) return send(c, { t: 'deny', what: 'plane', msg: trIf('Самолёт меняется только между вылетами') });
       const why = planeDeny(c, r, c.team, m.key, !!m.modern); if (why) return send(c, { t: 'deny', what: 'plane', msg: why });
-      setPlane(c, m.key, !!m.modern); pushRoom(r);
+      if (!lobby && !inSet(c, m.key)) return send(c, { t: 'deny', what: 'plane', msg: trIf('Этого самолёта нет в вашем звене') });
+      setPlane(c, m.key, !!m.modern);
+      if (lobby) { c.set = setOf(c, r, c.team, m.set || c.set); if (r.state === 'lobby') c.ready = false; }
+      pushRoom(r);
     },
     ready(c, m) { // «Готов» - только с самолётом, который можно взять (в «Про» - купленный)
       const r = c.room; if (!r || r.state !== 'lobby') return;
@@ -534,7 +552,7 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
     move(c, m) {
       const r = c.room, p = r && r.players.get(m.id); if (!p || r.host !== c.id || r.state !== 'lobby') return;
       const to = 1 - p.team; if (teamCount(r, to) >= r.size) return send(c, { t: 'err', msg: trIf('В этой команде нет мест') });
-      p.team = to; if (!O.planeOk(p.plane, O.SIDES[to])) setPlane(p, p.bot ? botPlane(r, to) : defPlane(to), false);
+      p.team = to; if (!O.planeOk(p.plane, O.SIDES[to])) { setPlane(p, p.bot ? botPlane(r, to) : defPlane(to), false); p.set = null; }
       if (!p.bot) p.ready = false; pushRoom(r);
     },
     fill(c, m) { const r = c.room; if (!r || r.host !== c.id || r.state !== 'lobby') return; r.fill = !!m.on; pushRoom(r); },
@@ -632,7 +650,7 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
       if (!p.ai) toAI(r, p); // пока клиент не поставил самолёт по «you» - ведёт ИИ
       sendStart(r, p, { t: r.t, score: r.score, you: youOf(p) });
       p.youT = clock();
-    }
+    } else if (r.state === 'end' && p.endMsg) { send(p, p.endMsg); if (p.resMsg) send(p, p.resMsg); } // бой кончился, пока его не было (перезагрузка страницы) - итог и награда
     return p;
   }
   function dropped(c) {
@@ -645,6 +663,7 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
       toAI(r, c);
       return;
     }
+    if (r && r.state === 'end') { c.ws = null; c.awayT = clock(); pushRoom(r); return; } // итоги: страница боя ушла в меню («В комнату») - место ждёт до лобби (там не вернувшихся убирает tick)
     leave(c);
   }
 
@@ -656,20 +675,30 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
     for (const p of r.players.values()) { p.craft = null; p.alive = false; }
     r.sides = [[], []];
     const players = [...r.players.values()].map((p) => ({ id: p.id, name: p.name, team: p.team, plane: p.plane, k: p.k, d: p.d, hits: p.hits, saved: p.saved, score: p.score, sorties: p.sorties, bot: p.bot ? 1 : 0 }));
-    broadcast(r, { t: 'end', win, why, score: r.score, players });
+    const endMsg = { t: 'end', win, why, score: r.score, players, code: r.code, quick: r.quick ? 1 : 0, mode: r.mode };
+    for (const p of humans(r)) { p.endMsg = endMsg; p.resMsg = null; } // не на связи в этот момент - получит при возвращении (resume)
+    broadcast(r, endMsg);
     pushRoom(r);
     sendResults(r, win);
     log(`«Авиа бой»: комната ${r.code} итог ${r.score.join(':')} (${why})`);
     J(r, 'end', { win, why, score: r.score, players });
   }
-  // итог каждому человеку - подписанный сервером (награды и рейтинг - edge-функция, этап 3): w - 1 победа / 0 ничья / −1 поражение
+  // итог каждому человеку - подписанный сервером (MP_SECRET), его принимает функция сайта airdef-claim (g: 'avia'): w - 1 победа / 0 ничья / −1 поражение,
+  // team 'air' (лётчик), ev - события для опыта и серебра (воздушные победы, минут в бою, победа, ни разу не сбит, лучший в команде - для заданий),
+  // rt - части рейтинга (games/airdef/rating.js) только у быстрого боя «Про» (AVIA_DESIGN.md §10: третий слот сезона - лучший бой «Авиа боя»;
+  // своя комната рейтинга не даёт, как в основной игре), ope - соперники-люди, запечатанные (seal в server.js). Нет секрета - token null (разработка)
   async function sendResults(r, win) {
-    const all = [...r.players.values()], hm = all.filter((p) => !p.bot).length * 2 > all.length ? 1 : 0;
+    const all = [...r.players.values()], hm = all.filter((p) => !p.bot).length * 2 > all.length ? 1 : 0, min = Math.round((Date.now() - (r.startedAt || Date.now())) / 6000) / 10;
     for (const p of all) {
-      if (p.bot || !p.pid || !p.ws) continue;
-      const w = win < 0 ? 0 : win === p.team ? 1 : -1;
-      const token = await sign({ m: `${r.code}-${r.startedAt}`, p: p.pid, g: 'avia', mode: r.mode, w, k: p.k, d: p.d, s: p.score, pl: p.plane, ar: avPlaneAr(p.plane), q: r.quick ? 1 : 0, hm, exp: Math.floor(Date.now() / 1000) + 3600 });
-      if (token) send(p, { t: 'result', token, w, k: p.k, score: p.score });
+      if (p.bot || !p.pid || String(p.pid).startsWith('test-')) continue;
+      const w = win < 0 ? 0 : win === p.team ? 1 : -1, mates = all.filter((q) => q.team === p.team), opp = all.filter((q) => q.team !== p.team);
+      const ev = { akills: p.k, win: w === 1, min, back: p.d === 0, top: p.score > 0 && mates.every((q) => q.score <= p.score) ? 1 : 0 };
+      const rt = r.quick && r.mode === 'real' ? battleParts({ win: w === 1 ? 1 : w === 0 ? 0.5 : 0, score: p.score, kills: p.k, teamScores: mates.map((q) => q.score), oppHumans: opp.filter((q) => !q.bot).length, oppTotal: opp.length, mode: r.mode, era: 1, multi: true }) : null;
+      const ope = await seal(opp.filter((q) => !q.bot && q.pid && !String(q.pid).startsWith('test-')).map((q) => q.pid));
+      const token = await sign({ m: `${r.code}-${r.startedAt}`, p: p.pid, g: 'avia', mode: r.mode, team: 'air', w, k: p.k, d: p.d, s: p.score, pl: p.plane, ar: avPlaneAr(p.plane), q: r.quick ? 1 : 0, hm, ev, ...(rt ? { rt } : {}), ope, exp: Math.floor(Date.now() / 1000) + 3600 });
+      if (!token) continue;
+      p.resMsg = { t: 'result', token, w, k: p.k, score: p.score, rated: rt ? 1 : 0 };
+      if (p.ws) send(p, p.resMsg);
     }
   }
 
@@ -711,7 +740,7 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
           r.state = 'lobby';
           for (const p of humans(r)) if (!p.ws) leave(p); // не вернувшиеся к концу боя - выбывают
           if (!rooms.has(r.code)) continue;
-          for (const p of r.players.values()) Object.assign(p, { ready: !!p.bot, alive: false, out: false, st: null, ai: !!p.bot, sorties: O.SORTIES });
+          for (const p of r.players.values()) Object.assign(p, { ready: !!p.bot, alive: false, out: false, st: null, ai: !!p.bot, sorties: O.SORTIES, endMsg: null, resMsg: null });
           pushRoom(r);
         }
       }

@@ -142,5 +142,17 @@ const v = view(toProgress(db.T.airdef_progress[0]), extraOf(db.T.airdef_progress
   ok('unseal: испорченное / пустое / не строка - пусто, без исключений', (await unseal(sealed.slice(0, -4) + 'AAAA', secret)).length === 0 && (await unseal('', secret)).length === 0 && (await unseal(undefined, secret)).length === 0 && (await unseal({ a: 1 }, secret)).length === 0 && (await unseal('!!!', secret)).length === 0);
   ok('unseal: старое поле op (голый список) не читается', (await unseal(['id-1'], secret)).length === 0);
 }
+// 15. «Авиа бой» онлайн (подписанный итог g: 'avia', game-server/avia-rooms.js): опыт за воздушные победы и победу команды, задания - только общие,
+// своя комната в задания не идёт; рейтинг - части battleParts (только быстрый бой «Про», без надбавки за ранг)
+{ const { onlineCounters } = await import('../../supabase/functions/_shared/airdef/quests-data.js');
+  const { battleParts, battlePoints } = await import('../../supabase/functions/_shared/airdef/rating.js');
+  const res = { g: 'avia', mode: 'real', team: 'air', w: 1, k: 3, s: 360, q: 1, ev: { akills: 3, win: true, min: 12, back: false, top: 1 } };
+  const c = onlineCounters(res);
+  ok('«Авиа бой»: задания - бой, время, «Про», лучший; без комплексов и объектов', c && c.play === 1 && c.min === 12 && c.real === 1 && c.top === 1 && !c.sams && !c.obj && !c.downs, JSON.stringify(c));
+  ok('«Авиа бой»: своя комната (q 0) в задания не идёт', onlineCounters({ ...res, q: 0 }) === null);
+  const r = credit(toProgress(null), extraOf(null), cleanEvents(res.ev, 12), { real: true, online: true, today: DAY });
+  ok('«Авиа бой»: опыт за воздушные победы и победу команды', r.reward.lines.some(([t]) => t === 'Воздушные победы') && r.reward.lines.some(([t]) => t === 'Победа команды') && r.reward.xp > 0, `опыт ${r.reward.xp}`);
+  const rt = battleParts({ win: 1, score: 360, kills: 3, teamScores: [360, 100, 0], oppHumans: 1, oppTotal: 3, mode: 'real', era: 1, multi: true });
+  ok('«Авиа бой»: рейтинг боя - без надбавки за ранг, режим ×1', rt.k === 1 && rt.m === 1 && battlePoints(rt, 50) > 0, JSON.stringify(rt)); }
 console.log(fails ? `\nИТОГ: ошибок ${fails}` : '\nИТОГ: всё прошло');
 if (fails) Deno.exit(1);

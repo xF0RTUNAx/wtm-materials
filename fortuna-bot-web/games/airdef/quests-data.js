@@ -168,8 +168,9 @@ export function defenseCounters(ev, seconds, nowSec, wavesAll = DEF_WAVES) {
 // null - не считается: своя комната или бой без очков и сбитых. Поля, которых нет у старого игрового сервера, просто дают 0
 export function onlineCounters(p) {
   const e = (p && p.ev && typeof p.ev === 'object' ? p.ev : {}), mm = p.mm === 1, pvo = p.team === 'pvo', k = int(p.k), icp = int(e.icp), drones = int(e.icpD);
-  if (!p.rt || (!(Number(p.s) > 0) && !(k > 0))) return null;
+  const av = p.g === 'avia'; // «Авиа бой»: в задания - только общие (бои, время, «Про», лучший в команде); быстрый бой - по q (рейтинг у него только в «Про»)
+  if (!(av ? p.q === 1 : p.rt) || (!(Number(p.s) > 0) && !(k > 0))) return null;
   return { online: 1, play: 1, min: Math.max(0, Math.min(60, Number(e.min) || 0)), real: p.mode === 'real' ? 1 : 0, top: e.top ? 1 : 0,
-    downs: mm ? icp : pvo ? k : 0, kill3: !mm && pvo && k >= 3 ? 1 : 0, intc: mm ? Math.max(0, icp - drones) : 0, cm: mm ? int(e.icpC) + drones : 0, tbm: mm ? int(e.icpT) : 0,
-    obj: !mm && !pvo ? int(e.obj ?? (Array.isArray(e.targets) ? e.targets.length : 0)) : 0, sams: !mm && !pvo ? k : 0, bld: mm ? int(e.bld) : 0, mwsam: mm ? int(e.samk) : 0 };
+    downs: av ? 0 : mm ? icp : pvo ? k : 0, kill3: !av && !mm && pvo && k >= 3 ? 1 : 0, intc: mm ? Math.max(0, icp - drones) : 0, cm: mm ? int(e.icpC) + drones : 0, tbm: mm ? int(e.icpT) : 0,
+    obj: !av && !mm && !pvo ? int(e.obj ?? (Array.isArray(e.targets) ? e.targets.length : 0)) : 0, sams: !av && !mm && !pvo ? k : 0, bld: mm ? int(e.bld) : 0, mwsam: mm ? int(e.samk) : 0 };
 }

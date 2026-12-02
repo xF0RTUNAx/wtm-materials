@@ -5,7 +5,8 @@
 // по состояниям («призрак» после отрыва, пуск в нём - отказ), пуск ракеты по противнику → попадание (событие с уроном) → сбитие → очки,
 // новый вылет со своего аэродрома (вылеты уменьшаются), «ремонт готов» вне площадки и раньше срока - отказ, на площадке - засчитан (+20 за
 // подбитый), обрыв связи - самолёт ведёт ИИ, быстрый поиск (двое → комната 6 × 6 с ботами), вылеты кончились у стороны - победа другой,
-// конец боя по времени. Итог - список OK / ОШИБКА.
+// конец боя по времени. Этап 3: звено (три самолёта АР ±1, смена между вылетами только из звена), возвращение сбитого с resume (время до
+// вылета), вход в комнату во время итогов. Итог - список OK / ОШИБКА.
 import * as O from '../games/airdef/avia/online.js';
 import { avLoadOf } from '../games/airdef/avia/avia-data.js';
 
@@ -26,7 +27,7 @@ const SLOTS = { east: O.startSlots(W, PL('e'), 'east'), west: O.startSlots(W, PL
 const SITE = { east: O.siteOf(W, 'east'), west: O.siteOf(W, 'west') };
 const d2 = (a, b) => Math.hypot(a[0] - b.x, a[2] - b.z);
 
-async function client(name, pid) {
+async function client(name, pid, resume = false) {
   for (let i = 0; i < 120; i++) {
     try {
       const ws = new WebSocket(`ws://127.0.0.1:${PORT}/av`); const c = { ws, name, msgs: [], last: {} };
@@ -35,7 +36,7 @@ async function client(name, pid) {
       c.send = (m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
       c.mark = () => c.msgs.length;
       c.wait = async (f, ms = 10000, from = 0) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { for (let k = from; k < c.msgs.length; k++) if (f(c.msgs[k])) return c.msgs[k]; await sleep(25); } return null; };
-      c.send({ t: 'hello', name, pid });
+      c.send({ t: 'hello', name, pid, ...(resume ? { resume: 1 } : {}) });
       return c;
     } catch (_) { await sleep(250); }
   }
@@ -68,14 +69,19 @@ async function wipeRoom(C, D) {
   await D.wait((m) => m.t === 'room' && m.players.length === 2 && !m.players.some((q) => q.bot) && m.players.find((q) => q.id === wD.id).modern);
   C.send({ t: 'ready', on: true }); D.send({ t: 'ready', on: true });
   const st = await D.wait((m) => m.t === 'start');
-  const kills = [];
+  const kills = []; let back = null;
   for (let i = 0; i < 3; i++) {
     await sleep(i ? 2600 : 1300); const m0 = D.mark();
     D.send({ t: 'self', why: 'ground' }); D.send({ t: 'self', why: 'ground' }); // второй - уже по сбитому, не считается
     const k = await D.wait((m) => m.t === 'kill' && m.victim === wD.id, 3000, m0); if (k) kills.push(k);
+    if (i === 0) { // сбитый перезагрузил страницу (смена самолёта звена): вернулся с resume - «you» со временем до вылета
+      D.ws.close(); await sleep(200); D = await client('Вылеты2', 'pid-w2', true);
+      const w = await D.wait((m) => m.t === 'welcome'), s2 = await D.wait((m) => m.t === 'start');
+      back = { resumed: w && w.resumed, you: s2 && s2.resume && s2.resume.you };
+    }
   }
   const end = await D.wait((m) => m.t === 'end', 5000);
-  return { st, kills, end, idD: wD.id };
+  return { st, kills, end, idD: wD.id, back, D };
 }
 
 let A, B, Q1, Q2, pA, pB, C, D;
@@ -94,10 +100,12 @@ try {
   Q1.send({ t: 'queue', mode: 'arcade', plane: 'mig29' }); Q2.send({ t: 'queue', mode: 'arcade', plane: 'e_f18c' });
 
   // ── комната по коду: восток создаёт, запад входит, оба «Готов» ──
-  A.send({ t: 'create', mode: 'real', size: 2, side: 'east', plane: 'mig29' });
+  A.send({ t: 'create', mode: 'real', size: 2, side: 'east', plane: 'mig29', set: [['mig29', 0], ['e_su27', 0], ['e_mig21n', 0]] });
   const room0 = await A.wait((m) => m.t === 'room');
   check('комната по коду создана', room0 && /^[A-Z2-9]{4}$/.test(room0.code), room0 && room0.code);
-  B.send({ t: 'join', code: room0.code, side: 'west', plane: 'f16' });
+  const setA = room0 && room0.players.find((q) => q.id === idA).set;
+  check('звено: самолёты АР ±1 от основного, остальное отброшено', JSON.stringify(setA) === JSON.stringify([['mig29', 0], ['e_su27', 0]]), JSON.stringify(setA));
+  B.send({ t: 'join', code: room0.code, side: 'west', plane: 'f16', set: [['f16', 0], ['e_f18c', 0]] });
   const room1 = await B.wait((m) => m.t === 'room' && m.players.length === 2);
   check('второй вошёл по коду за запад', room1 && room1.players.find((q) => q.id === idB).side === 'west' && room1.players.find((q) => q.id === idA).side === 'east');
   B.send({ t: 'plane', key: 'mig29' });
@@ -168,6 +176,11 @@ try {
   check('попадание: событие пострадавшему с уроном и точкой подрыва', hurts.length && hurts.every((m) => m.amount > 0 && Array.isArray(m.p) && m.from === idA), hurts.map((m) => m.amount).join(' + '));
   check('сбитие засчитано стрелку', kill && kill.killer === idA, kill && `${kill.by}, вылетов осталось ${kill.sorties}`);
   check('вылеты уменьшились (3 → 2)', kill && kill.sorties === 2 && !kill.out);
+  // между вылетами - самолёт только из звена
+  const mP = B.mark(); B.send({ t: 'plane', key: 'e_f15e' });
+  const dnS = await B.wait((m) => m.t === 'deny' && m.what === 'plane', 2000, mP);
+  check('сбит: самолёт не из звена - отказ', !!dnS, dnS && dnS.msg);
+  B.send({ t: 'plane', key: 'e_f18c' });
   const scA = A.msgs.slice(mF).filter((m) => m.t === 'score'), hits = scA.filter((m) => m.why === 'hit').length;
   check('очки: попадание +20, сбитие +100', scA.some((m) => m.why === 'kill' && m.pts === 100) && hits > 0 && scA[scA.length - 1].score === 100 + 20 * hits, scA.length ? `${scA[scA.length - 1].score} (попаданий ${hits})` : 'нет');
   pB.on = false;
@@ -175,6 +188,7 @@ try {
   // ── новый вылет запада со своего аэродрома ──
   const sp = await B.wait((m) => m.t === 'spawn' && m.id === idB, 6000, mFB);
   check('новый вылет - со своего аэродрома, на своём месте', sp && Math.hypot(sp.s[0] - SLOTS.west[0].x, sp.s[2] - SLOTS.west[0].z) < 1 && sp.sorties === 2 && !sp.air, sp && `вылетов ${sp.sorties}`);
+  check('новый вылет - на выбранном самолёте звена', sp && sp.plane === 'e_f18c', sp && sp.plane);
   const rv = await B.wait((m) => m.t === 'room' && m.players.find((q) => q.id === idB && q.alive && q.sorties === 2), 3000, mFB);
   check('в комнате у запада 2 вылета', !!rv);
 
@@ -211,6 +225,8 @@ try {
   check('подвеска «Современная» с сервера (F-15E: AIM-120C вместо AIM-7M)', wp.st && wp.st.load && wp.st.load.join() === avLoadOf('e_f15e', true).map((k) => 'av_' + k).join() && wp.st.load[0] === 'av_aim120c', wp.st && wp.st.load && wp.st.load.join(','));
   check('разбился сам: вылет потерян без сбития, повтор не считается', wp.kills.length === 3 && wp.kills.every((k) => !k.killer) && wp.kills.map((k) => k.sorties).join() === '2,1,0' && wp.kills[2].out === 1, wp.kills.map((k) => k.sorties).join(' → '));
   check('у стороны кончились вылеты - победа другой', wp.end && wp.end.why === 'wipe' && wp.end.win === 0, wp.end && `${wp.end.why}, победа ${['восток', 'запад'][wp.end.win] || 'ничья'}`);
+  check('сбитый вернулся с resume: «you» - сбит, время до вылета', wp.back && wp.back.resumed && wp.back.you && wp.back.you.dead === 1 && wp.back.you.respawn >= 0 && wp.back.you.respawn <= 2, JSON.stringify(wp.back && wp.back.you));
+  D = wp.D;
 
   // ── конец боя по времени ──
   const end = await B.wait((m) => m.t === 'end', (MATCH + 15) * 1000, mD);
@@ -219,8 +235,14 @@ try {
   check('боты за весь бой не разбились (взлёт с аэродрома, рельеф)', !crash.length, crash.map((m) => m.by).join(','));
   const pe = end && end.players.find((q) => q.id === idA);
   check('в итогах - сбития, потери и очки игроков', pe && pe.k === 1 && pe.score >= 120 && end.players.find((q) => q.id === idB).d === 1);
+  // во время итогов: вошедший по коду («В комнату» после боя) ждёт лобби в комнате
+  const E = await client('Итоги', 'pid-e'); await E.wait((m) => m.t === 'welcome');
+  E.send({ t: 'join', code: room0.code, side: 'east', plane: 'mig29' });
+  const re = await E.wait((m) => m.t === 'room' && m.code === room0.code, 3000);
+  check('вход по коду во время итогов - в комнате, ждёт лобби', re && re.state === 'end', re && re.state);
   const lobby = await B.wait((m) => m.t === 'room' && m.state === 'lobby' && m.code === room0.code, 8000, mD);
-  check('после итогов - снова лобби', !!lobby);
+  check('после итогов - снова лобби', !!lobby && lobby.players.some((q) => q.name === 'Итоги'));
+  E.ws.close();
 } catch (e) {
   check('без исключений в тесте', false, String(e && e.stack || e));
 } finally {
