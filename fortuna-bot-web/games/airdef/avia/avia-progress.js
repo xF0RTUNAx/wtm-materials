@@ -3,9 +3,9 @@
 // итог после (claim): ev.akills - воздушные победы, ev.back - ни разу не сбит; used - на чём играли (в «Про» всё должно быть куплено, иначе - как «Аркада»).
 // Самолёт АР I - стартовый набор режима (avia-data.js avPlaneFree): в used не идёт. Без аккаунта игры - строка «войдите», как в основной игре.
 /* global CONFIG */
-import { activeAcc, callFn, authBody, siteNoProgress } from '../account.js?v=20261130a';
-import { ico } from '../icons.js?v=20261130a';
-import { tr, trIf, LOCALE } from '../i18n.js?v=20261130a';
+import { activeAcc, callFn, authBody, siteNoProgress } from '../account.js?v=20261202x';
+import { ico } from '../icons.js?v=20261202x';
+import { tr, trIf, LOCALE } from '../i18n.js?v=20261202x';
 import { avPlaneAr, avLoadOf, avPlaneFree } from './avia-data.js?v=20261201a';
 
 const n2 = (v) => Math.round(v).toLocaleString(LOCALE);

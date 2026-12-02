@@ -7,8 +7,8 @@
 /* global THREE */
 import { ATMO_GLSL } from './atmo.js?v=20261201s8';
 import { CLOUD_GLSL, cloudShadowJS } from './clouds.js?v=20261201s8';
-import { ktxLoadUrl } from '../ktx.js?v=20261130a';
-import { assetsBase } from '../offline.js?v=20261130a';
+import { ktxLoadUrl } from '../ktx.js?v=20261202x';
+import { assetsBase } from '../offline.js?v=20261202x';
 
 const ABX = +(new URLSearchParams(location.search).get('abx') || 0);
 const KTX_V = '20261201c'; // версия сжатых текстур (tools/avia/airbase-ktx.js): поднять после пересборки - иначе телефон берёт старые из кэша

@@ -13,23 +13,23 @@
 // ремонт, ракеты и полный бак на своей площадке после REPAIR_T стоянки) → итоги → снова лобби. Быстрый поиск - очередь по режиму, подбор по АР ±1.
 // Рельеф Прованса (height.bin) - из папки игры, нет - из хранилища R2 (и сохраняется рядом); пока не прочитан - бой ждёт.
 /* global THREE */
-import { MISSILES } from '../games/drone/missiles.js?v=20260930m';
-import { AC, createBattle } from '../games/drone/sim/battle.js?v=20260930m';
-import { makeCraft, fwdOf, irWhy, setGround, getGround } from '../games/drone/sim/core.js?v=20260930m';
-import { AVIA_AC, loadReady } from '../games/airdef/avia/aam.js?v=20261201u8';
+import { MISSILES } from '../games/drone/missiles.js?v=20261202x';
+import { AC, createBattle } from '../games/drone/sim/battle.js?v=20261202x';
+import { makeCraft, fwdOf, irWhy, setGround, getGround } from '../games/drone/sim/core.js?v=20261202x';
+import { AVIA_AC, loadReady } from '../games/airdef/avia/aam.js?v=20261202d';
 import { aviaFM } from '../games/airdef/avia/hilift.js?v=20261201u7';
 import { avPlaneAr, avLoadOf, avPlaneFree } from '../games/airdef/avia/avia-data.js?v=20261201a';
-import { SPECS } from '../games/airdef/sim/flight.js?v=20261130a';
-import { hitZones } from '../games/airdef/sim/damage.js?v=20261130a';
-import { tr, trIf } from '../games/airdef/i18n.js?v=20261130a';
+import { SPECS } from '../games/airdef/sim/flight.js?v=20261202x';
+import { hitZones } from '../games/airdef/sim/damage.js?v=20261202x';
+import { tr, trIf } from '../games/airdef/i18n.js?v=20261202x';
 import * as O from '../games/airdef/avia/online.js?v=20261202w4';
-import { battleParts } from '../games/airdef/rating.js?v=20261130a';
+import { battleParts } from '../games/airdef/rating.js?v=20261202x';
 import { adProgress, realDeny } from './airdef-own.js';
 
 // ── карта: world.json и раскладки аэродромов - в git (папка игры есть на ноутбуке), height.bin - нет (≈ 19 МБ, в R2) ──
 const WD = new URL('../games/airdef/avia/world-provence/', import.meta.url);
 const W = JSON.parse(Deno.readTextFileSync(new URL('world.json', WD)));
-const PLACE = { east: JSON.parse(Deno.readTextFileSync(new URL('../airbase/av_air_place_e.json', WD))), west: JSON.parse(Deno.readTextFileSync(new URL('../airbase/av_air_place_w.json', WD))) };
+const PLACE = { east: JSON.parse(Deno.readTextFileSync(new URL('av_air_place_e.json', WD))), west: JSON.parse(Deno.readTextFileSync(new URL('av_air_place_w.json', WD))) };
 const SLOTS = { east: O.startSlots(W, PLACE.east, 'east'), west: O.startSlots(W, PLACE.west, 'west') };
 const SITE = { east: O.siteOf(W, 'east'), west: O.siteOf(W, 'west') };
 const H_URL = 'https://assets.fortunawtm.com/avia/world-provence/height.bin';
@@ -679,7 +679,7 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
     for (const p of humans(r)) { p.endMsg = endMsg; p.resMsg = null; } // не на связи в этот момент - получит при возвращении (resume)
     broadcast(r, endMsg);
     pushRoom(r);
-    sendResults(r, win);
+    sendResults(r, win).catch((e) => log(`«Авиа бой»: комната ${r.code}: итоги не отправлены: ${e && e.message}`));
     log(`«Авиа бой»: комната ${r.code} итог ${r.score.join(':')} (${why})`);
     J(r, 'end', { win, why, score: r.score, players });
   }
@@ -746,8 +746,9 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
       }
     }
   }
-  setInterval(() => tick(1 / O.SNAP_HZ), 1000 / O.SNAP_HZ);
-  setInterval(tickQueues, 1000);
+  // ошибка шага не должна ронять процесс (в нём же бои /ad): пишем в журнал и идём дальше
+  setInterval(() => { try { tick(1 / O.SNAP_HZ); } catch (e) { log(`«Авиа бой»: ошибка шага: ${e && e.stack || e}`); } }, 1000 / O.SNAP_HZ);
+  setInterval(() => { try { tickQueues(); } catch (e) { log(`«Авиа бой»: ошибка очереди: ${e && e.stack || e}`); } }, 1000);
 
   return {
     connect(ws) {

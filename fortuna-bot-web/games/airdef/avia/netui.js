@@ -2,7 +2,7 @@
 // между вылетами (сбит - один из трёх самолётов звена на следующий вылет, таймер до вылета; AVIA_DESIGN.md §1 и §3), итоги онлайн-боя в окне
 // одиночного (#endScr: победа / поражение, счёт сторон, таблица игроков) и награда за бой (подписанный итог сервера → airdef-claim, avia-progress.js).
 // Связь - avia/net.js, сам бой - combat.js; самолёт сменился - страница боя перезагружается с ним (stand.js onPlane), место ждёт на сервере (resume).
-import { tr, trIf } from '../i18n.js?v=20261130a';
+import { tr, trIf } from '../i18n.js?v=20261202x';
 import { AV_PLANE, AV_AAM, AV_RANK_NAME, avPlaneAr, avLoadOf, avCount } from './avia-data.js?v=20261201a';
 import { claimAvia } from './avia-progress.js?v=20261202w4';
 
@@ -26,7 +26,7 @@ export function createNetUI({ net, plane, onPlane, onMenu }) {
       pick.innerHTML = `<div class="card"><h1>${tr('Вылеты кончились')}</h1><div class="sub">${tr('Бой идёт - итоги после его конца')}</div><button class="btn alt" data-a="menu">${tr('В ангар')}</button></div>`;
     } else {
       const card = ([k, m]) => { const l = avLoadOf(k, !!m), on = k === cur;
-        return `<button class="avc${on ? ' on' : ''}${busy === k ? ' busy' : ''}" data-k="${k}" data-m="${m ? 1 : 0}"><img src="airdef/thumbs/air_${k}.webp?v=20261130a" alt="" onerror="this.style.visibility='hidden'"><b>${esc(trIf(AV_PLANE[k].name))}</b><i>${tr('АР')} ${AV_RANK_NAME[avPlaneAr(k)]}</i><em>${avCount(l).map(([a, n]) => `${esc(trIf(AV_AAM[a].short))} ×${n}`).join(' · ')}</em></button>`; };
+        return `<button class="avc${on ? ' on' : ''}${busy === k ? ' busy' : ''}" data-k="${k}" data-m="${m ? 1 : 0}"><img src="airdef/thumbs/air_${k}.webp?v=20261202x" alt="" onerror="this.style.visibility='hidden'"><b>${esc(trIf(AV_PLANE[k].name))}</b><i>${tr('АР')} ${AV_RANK_NAME[avPlaneAr(k)]}</i><em>${avCount(l).map(([a, n]) => `${esc(trIf(AV_AAM[a].short))} ×${n}`).join(' · ')}</em></button>`; };
       pick.innerHTML = `<div class="card"><h1>${left > 0 ? tr('Вылет через {0} с', [left]) : tr('Вылет…')}</h1><div class="sub">${tr('Вылетов осталось: {0}', [sorties])} · ${tr('выберите самолёт')}</div><div class="avcs">${setOf().map(card).join('')}</div></div>`;
     }
     pick.classList.add('on');

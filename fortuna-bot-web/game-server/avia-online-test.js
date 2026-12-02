@@ -22,7 +22,7 @@ const results = [];
 const check = (name, ok, info = '') => { results.push([name, !!ok, info]); console.log((ok ? 'OK      ' : 'ОШИБКА  ') + name + (info ? ' · ' + info : '')); return !!ok; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const W = JSON.parse(Deno.readTextFileSync(new URL('../games/airdef/avia/world-provence/world.json', import.meta.url)));
-const PL = (f) => JSON.parse(Deno.readTextFileSync(new URL(`../games/airdef/avia/airbase/av_air_place_${f}.json`, import.meta.url)));
+const PL = (f) => JSON.parse(Deno.readTextFileSync(new URL(`../games/airdef/avia/world-provence/av_air_place_${f}.json`, import.meta.url)));
 const SLOTS = { east: O.startSlots(W, PL('e'), 'east'), west: O.startSlots(W, PL('w'), 'west') };
 const SITE = { east: O.siteOf(W, 'east'), west: O.siteOf(W, 'west') };
 const d2 = (a, b) => Math.hypot(a[0] - b.x, a[2] - b.z);

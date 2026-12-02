@@ -4,9 +4,9 @@
 // для «Про». Ветки: air - самолёты вылета, wpn - оружие подвесок, pvo - комплексы, strike - удары «Мульти-волны».
 // «Удары» - без рангов (Mark 2026-10-25): ветки по нации (баллистика, крылатые…) от начальной до самой современной, первый в ветке - стартовый;
 // ступень (3-е поле MULTI.items) задаёт только цену и опыт, напрямую не показывается; рангов и паритета сторон у этой ветки нет.
-import { AG, SAM, LOADOUTS, MULTI, MULTI_LINES, SAM_COST, CARRIERS, PLANES, AG_KIND, SAM_TYPE, THREAT, loadoutRole, eqOf, RETIRED_PLANES } from './arsenal.js?v=20261130a';
-import { SPECS, SPEED_K } from './sim/flight.js?v=20261130a';
-import { HSPECS } from './sim/heli.js?v=20261130a';
+import { AG, SAM, LOADOUTS, MULTI, MULTI_LINES, SAM_COST, CARRIERS, PLANES, AG_KIND, SAM_TYPE, THREAT, loadoutRole, eqOf, RETIRED_PLANES } from './arsenal.js?v=20261202x';
+import { SPECS, SPEED_K } from './sim/flight.js?v=20261202x';
+import { HSPECS } from './sim/heli.js?v=20261202x';
 import { AV_AAM, AV_PLANE, AV_RANKS, AV_PAIR } from './avia/avia-data.js?v=20261201a';
 
 export const BRANCHES = [

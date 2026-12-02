@@ -6,19 +6,19 @@
 /* global THREE */
 import { AVIA_AC, loadReady } from './aam.js?v=20261202d';
 import { avPlaneAr } from './avia-data.js?v=20261201a';
-import { tr, trIf, LANG } from '../i18n.js?v=20261130a';
-import { MISSILES } from '../../drone/missiles.js?v=20260930m';
-import { createBattle, AC } from '../../drone/sim/battle.js?v=20261201b1';
-import { setGround, fwdOf, irCanSee, irWhy, angleBetween, dlz, closingOf, D2R } from '../../drone/sim/core.js?v=20260930m';
-import { flightModel, SPECS } from '../sim/flight.js?v=20261130a';
-import { planeModel, wantModel, modelLoaded, planeMeta } from '../models.js?v=20261130a';
-import { initDamage, hitZones, applyDamage, burnRate, dmgBrief } from '../sim/damage.js?v=20261130a';
-import { planeDamageVis, updateDebris } from '../plane-damage.js?v=20261130a';
-import { createFx } from '../units-render.js?v=20261201f1';
+import { tr, trIf, LANG } from '../i18n.js?v=20261202x';
+import { MISSILES } from '../../drone/missiles.js?v=20261202x';
+import { createBattle, AC } from '../../drone/sim/battle.js?v=20261202x';
+import { setGround, fwdOf, irCanSee, irWhy, angleBetween, dlz, closingOf, D2R } from '../../drone/sim/core.js?v=20261202x';
+import { flightModel, SPECS } from '../sim/flight.js?v=20261202x';
+import { planeModel, wantModel, modelLoaded, planeMeta } from '../models.js?v=20261202x';
+import { initDamage, hitZones, applyDamage, burnRate, dmgBrief } from '../sim/damage.js?v=20261202x';
+import { planeDamageVis, updateDebris } from '../plane-damage.js?v=20261202x';
+import { createFx } from '../units-render.js?v=20261202x';
 import { createFlames, sceneLight } from './flame.js?v=20261201q3';
 import { surfRig } from './rig.js?v=20261201u5';
 import { aviaFM, hlStep } from './hilift.js?v=20261201u7';
-import { assetsBase } from '../offline.js?v=20261130a';
+import { assetsBase } from '../offline.js?v=20261202x';
 import { createRemotes } from './remote.js?v=20261202d';
 
 const EVN = { consL: tr('оторвало левую консоль'), consR: tr('оторвало правую консоль'), tailL: tr('повреждён хвост'), tailR: tr('повреждён хвост'), tailAll: tr('оторвало хвост'), fire: tr('ПОЖАР') };

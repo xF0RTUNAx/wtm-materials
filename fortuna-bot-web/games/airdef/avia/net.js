@@ -6,7 +6,7 @@
 // События сервера (start, ml, mx, hurt, kill, spawn …) - через on(t, fn); лобби - avia/lobby.js (меню), бой - combat.js (net), сцена - stand.js.
 /* global CONFIG */
 import { packState, SNAP_HZ } from './online.js?v=20261202w4';
-import { activeAcc, ensureSession, authBody, refreshSession } from '../account.js?v=20261130a';
+import { activeAcc, ensureSession, authBody, refreshSession } from '../account.js?v=20261202x';
 
 const PORT = 8787; // как у онлайна основной игры (airdef/net.js adServerUrl)
 export function avServerUrl() {

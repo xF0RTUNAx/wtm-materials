@@ -3,14 +3,15 @@
 // поворотом носовой стойки, подъём носа на скорости отрыва, отрыв, касание (мягкое - пробег, жёсткое - сначала), уборка и выпуск шасси.
 // Свет модели - солнце и небо из atmo.js (направленный + полусферический свет three для материалов моделей игры).
 /* global THREE */
-import { tr } from '../i18n.js?v=20261130a';
-import { setModelBase, wantModel, modelLoaded, anyModel, planeModel, planeMeta } from '../models.js?v=20261130a';
-import { SPECS, accel } from '../sim/flight.js?v=20261130a';
+import { tr } from '../i18n.js?v=20261202x';
+import { assetsBase } from '../offline.js?v=20261202x';
+import { setModelBase, wantModel, modelLoaded, anyModel, planeModel, planeMeta } from '../models.js?v=20261202x';
+import { SPECS, accel } from '../sim/flight.js?v=20261202x';
 import { aviaFM, hlStep } from './hilift.js?v=20261201u7';
 import { deckSun } from './atmo.js?v=20261201s8';
 import { cloudShadowJS } from './clouds.js?v=20261201s8';
 import { createFlames, sceneLight } from './flame.js?v=20261201q3';
-import { makeCraft, pilotStep, fwdOf, clamp } from '../../drone/sim/core.js?v=20261130a';
+import { makeCraft, pilotStep, fwdOf, clamp } from '../../drone/sim/core.js?v=20261202x';
 import { gearRig, surfRig } from './rig.js?v=20261201u5';
 
 const G = 9.81, KMH = 3.6;
@@ -20,7 +21,7 @@ const G = 9.81, KMH = 3.6;
 // name - модель (mig29, f16, e_su27…); start: { x, z, y, hdg } - начало полосы (мир, курс в градусах по часовой от севера); ground(x, z) - высота земли
 export function createPlane(name, scene, AU, start0, ground) {
   let start = start0; // место старта; setStart - другое (урок «Обучения»: в воздухе, на заходе)
-  setModelBase(new URL('../', import.meta.url).href);
+  setModelBase(assetsBase()); /* на сайте - R2 (assets.fortunawtm.com), на GitHub Pages моделей нет; локально - папка игры */
   const meta = planeMeta(name) || {}, gearKey = meta.avGear || meta.gearModel || `${name}_gear`;
   const avKey = meta.avModel || null; /* модель с вырезанными нишами шасси (Су-27СМ: e_su27_av) - створки в модели шасси */
   wantModel(name); wantModel(gearKey); if (avKey) wantModel(avKey);

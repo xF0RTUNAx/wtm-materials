@@ -3,7 +3,7 @@
 // Параметры: ?auto=1 облёт, ?pr=1.5 плотность пикселей, ?aa=0 без MSAA, ?lv=9 колец, ?G=64 клеток, ?s0=16 шаг, ?spd=250 м/с.
 /* global THREE */
 import { worldTextures, createTerrain, heightFn, setDetail, setWaves, setSat } from './terrain.js?v=20261201s8';
-import { ktxInit, ktxLoad, ktxLoadUrl } from '../ktx.js?v=20261130a';
+import { ktxInit, ktxLoad, ktxLoadUrl } from '../ktx.js?v=20261202x';
 import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261201s8';
 import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261201s8';
 import { createForest } from './forest.js?v=20261201s8';
@@ -19,15 +19,15 @@ import { createAviaNet, aviaAccount, aviaTicket } from './net.js?v=20261202w4';
 import { createNetUI } from './netui.js?v=20261202w4';
 import { createTraining } from './training.js?v=20261201m3';
 import { createAviaUI } from './avia-ui.js?v=20261201k1';
-import { tr, trDom } from '../i18n.js?v=20261130a';
-import { assetsBase } from '../offline.js?v=20261130a';
-import { createSound } from '../sound.js?v=20261130a';
-import { GTILES_S } from '../ground-tiles-scan.js?v=20261130a';
-import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261130a';
+import { tr, trDom } from '../i18n.js?v=20261202x';
+import { assetsBase } from '../offline.js?v=20261202x';
+import { createSound } from '../sound.js?v=20261202x';
+import { GTILES_S } from '../ground-tiles-scan.js?v=20261202x';
+import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261202x';
 import { GTILES_AV } from '../ground-tiles-avia.js?v=20261201t2';
 import { createAviaMap } from './avmap.js?v=20261201c';
 import { AV_PLANE } from './avia-data.js?v=20261201a';
-import { ico } from '../icons.js?v=20261130a';
+import { ico } from '../icons.js?v=20261202x';
 
 const Q = new URLSearchParams(location.search), num = (k, d) => (Q.has(k) ? +Q.get(k) : d);
 const TOUCH = matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).get('touch') === '1'; /* ?touch=1 - телефонные лимиты на ПК (замеры) */
@@ -286,7 +286,7 @@ if (NET) netReady.then(async () => { /* кадр и створки идут, п�
   await flameReady; startPlane(); });
 else if (Q.has('plane')) { await flameReady; startPlane(); }
 // игра: страница начинается с закрытых створок (меню закрыло их и перешло сюда) - расходятся, когда самолёт загружен
-if (GAME) import('../doors.js?v=20261130a').then(({ createDoors }) => { doors = createDoors(); doors.gate = () => !!(plane && plane.ready) || netFail; doors.release(true); }).catch((e) => console.warn('створки:', e.message));
+if (GAME) import('../doors.js?v=20261202x').then(({ createDoors }) => { doors = createDoors(); doors.gate = () => !!(plane && plane.ready) || netFail; doors.release(true); }).catch((e) => console.warn('створки:', e.message));
 
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), tmp = new THREE.Vector3(), tan = new THREE.Vector3();
 let tBuild = 0;

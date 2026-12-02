@@ -10,8 +10,8 @@
 /* global THREE */
 import { ATMO_GLSL } from './atmo.js?v=20261201s8';
 import { CLOUD_GLSL, cloudShadowJS } from './clouds.js?v=20261201s8';
-import { ktxLoadUrl } from '../ktx.js?v=20261130a';
-import { assetsBase } from '../offline.js?v=20261130a';
+import { ktxLoadUrl } from '../ktx.js?v=20261202x';
+import { assetsBase } from '../offline.js?v=20261202x';
 import { okey } from './houses.js?v=20261201s8';
 
 const h2 = (x, z, s) => { let h = (Math.round(x * 1.7) * 374761393 + Math.round(z * 1.7) * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
