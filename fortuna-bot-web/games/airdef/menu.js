@@ -19,7 +19,7 @@ import { guideChapters } from './guide.js?v=20261130a';
 import { iconize, ico, capsHtml } from './icons.js?v=20261130a';
 import { NODE, owned, researched, canBuy, canResearch, retiredHidden } from './progress.js?v=20261130a';
 import { AV_PLANE, AV_AAM, AV_RANK_NAME, avLoadOf, avCount, avPlaneAr, avPlaneFree } from './avia/avia-data.js?v=20261201a';
-import { loadReady } from './avia/aam.js?v=20261202a';
+import { loadReady } from './avia/aam.js?v=20261202b';
 import { createAviaLobby } from './avia/lobby.js?v=20261202w4';
 const loadInBayUi = (L) => { const s = stationsFor(L.plane, L.items.map(([q]) => q)); return s.internal && !s.mixed; }; // весь груз в отсеках (Су-57 - по загрузке)
 

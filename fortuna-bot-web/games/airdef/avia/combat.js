@@ -4,7 +4,7 @@
 // игрока), правила AVIA_DESIGN.md: без пушек, «призрак» 15 с после отрыва (нельзя захватывать и пускать, по нему - тоже), одна перезарядка в воздухе
 // через 10 с после последней ракеты. Картинка: дымные следы, факел двигателя, вспышки ловушек, взрывы; прицельные метки, СПО, строка оружия.
 /* global THREE */
-import { AVIA_AC, loadReady } from './aam.js?v=20261202a';
+import { AVIA_AC, loadReady } from './aam.js?v=20261202b';
 import { avPlaneAr } from './avia-data.js?v=20261201a';
 import { tr, trIf, LANG } from '../i18n.js?v=20261130a';
 import { MISSILES } from '../../drone/missiles.js?v=20260930m';
@@ -19,7 +19,7 @@ import { createFlames, sceneLight } from './flame.js?v=20261201q3';
 import { surfRig } from './rig.js?v=20261201u5';
 import { aviaFM, hlStep } from './hilift.js?v=20261201u7';
 import { assetsBase } from '../offline.js?v=20261130a';
-import { createRemotes } from './remote.js?v=20261202a';
+import { createRemotes } from './remote.js?v=20261202b';
 
 const EVN = { consL: tr('оторвало левую консоль'), consR: tr('оторвало правую консоль'), tailL: tr('повреждён хвост'), tailR: tr('повреждён хвост'), tailAll: tr('оторвало хвост'), fire: tr('ПОЖАР') };
 const DEC = LANG === 'en' ? '.' : ','; // десятичный знак на языке игры

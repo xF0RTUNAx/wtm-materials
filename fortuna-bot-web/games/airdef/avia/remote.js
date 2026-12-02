@@ -7,7 +7,7 @@
 /* global THREE */
 import { planeModel, wantModel, modelLoaded, planeMeta, anyModel } from '../models.js?v=20261130a';
 import { createFlames, sceneLight } from './flame.js?v=20261201q3';
-import { AVIA_AC } from './aam.js?v=20261202a';
+import { AVIA_AC } from './aam.js?v=20261202b';
 import { F_AB, F_GEAR, F_GROUND, PF_ALIVE, PF_GHOST } from './online.js?v=20261201a';
 
 const NEAR = 300, FAR = 8000, HYS = 1.15; // м; HYS - запас, чтобы модель не мигала на границе
