@@ -29,6 +29,14 @@ export const AAM = {
   av_rb24j: from('aim9l', { name: 'Rb 24J', short: 'Rb 24J', acc: 150, burn: 2.4, kd: 2.1, g: 20, life: 20, ir: { range: 5500, fov: 8, slaved: 12, aspect: 90, irccm: 0.2, loal: false, sun: true }, model: 'aim9p' }),
   av_rb74: from('aim9l', { name: 'Rb 74', short: 'Rb 74', acc: 165, burn: 2.8, ir: { range: 8000, fov: 12, slaved: 27, aspect: 180, irccm: 0.45, loal: false, sun: false }, model: 'aim9m' }),
   av_aim9p: from('aim9l', { name: 'AIM-9P Sidewinder', short: 'AIM-9P', acc: 160, burn: 2.6, kd: 2.0, g: 22, life: 22, ir: { range: 6000, fov: 8, slaved: 12, aspect: 90, irccm: 0.25, loal: false, sun: true }, model: 'aim9p' }),
+  // AIM-9B (свой сборщик, 2026-12-02; F-100D - АР 1): первая Sidewinder - неохлаждаемая ГСН, только сзади, солнце и ловушки уводят (каталог «Летки»)
+  av_aim9b: from('aim9b', { name: 'AIM-9B Sidewinder', short: 'AIM-9B', model: 'aim9b' }),
+  // R.550 Magic 2 (свой сборщик, 2026-12-02; Mirage 2000D - АР 3): всеракурсная охлаждаемая ГСН, вёрткая (рули-«утка»), класс AIM-9L; корпус 157 мм - след толще
+  av_magic2: from('aim9l', { name: 'R.550 Magic 2', short: 'Magic 2', mass: 89, acc: 180, burn: 2.6, kd: 1.8, g: 35, life: 24, ir: { range: 8000, fov: 14, slaved: 30, aspect: 180, irccm: 0.5, loal: false, sun: false },
+    hist: ['Французская ракета ближнего боя фирмы Matra. Первая Magic появилась в 1970-х как замена Sidewinder на Mirage, вторая версия (с середины 1980-х) получила охлаждаемую всеракурсную ГСН.',
+      'Magic 2 стояла на Mirage F1, Mirage 2000 и Super Étendard и много лет оставалась основной ракетой ближнего боя ВВС Франции, пока её не сменила MICA ИК.'],
+    guide: 'Тепловая ГСН, охлаждаемая и всеракурсная: видит цель и в лоб. Очень вёрткая - рули спереди. Слабое место - тепловые ловушки.',
+    specs: [['Страна', 'Франция'], ['Длина / диаметр', '2,75 м / 157 мм'], ['Масса', '≈ 89 кг'], ['Боевая часть', '≈ 12,5 кг'], ['Дальность', '≈ 15–20 км'], ['ГСН', 'ИК, охлаждаемая, всеракурсная']], model: 'magic2' }),
   av_aim7m: from('aim7m', { name: 'AIM-7M Sparrow', short: 'AIM-7M', burn: 5.5, kd: 0.98, model: 'aim7m' }),
   av_r77: from('r77', { name: trIf('Р-77-1'), short: trIf('Р-77-1'), burn: 7, kd: 0.95, model: 'r77' }),
   av_aim120b: from('aim120c', { name: 'AIM-120B AMRAAM', short: 'AIM-120B', burn: 7, kd: 0.9, g: 34, model: 'aim120b' }),

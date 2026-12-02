@@ -45,7 +45,7 @@ import { createHangar } from './hangar.js?v=20261130a';
 import { createOnline } from './online.js?v=20261130a';
 import { createProgress } from './progress-net.js?v=20261130a';
 import { createDifficulty } from './difficulty.js?v=20261130a';
-import { createResearch } from './research.js?v=20261201n1';
+import { createResearch } from './research.js?v=20261202a';
 import { createEvent, AUTUMN_OFF } from './event.js?v=20261130a';
 import { createAccount } from './account-ui.js?v=20261130a';
 import { createRating } from './rating-ui.js?v=20261202w4';
@@ -63,7 +63,7 @@ import { createCrashRep } from './crashrep.js?v=20261130a';
 import { diagEarly, diagStart } from './diag.js?v=20261130a'; // ?diag=<ip:порт> - отчёт о работе на Мак (tools/airdef-headless/diag-server.js)
 import { createTraining, LESSONS } from './training.js?v=20261130a';
 import { createPhoto } from './photo.js?v=20261130a';
-import { createMenu } from './menu.js?v=20261202w4';
+import { createMenu } from './menu.js?v=20261202w5';
 import { registerSW, assetsBase } from './offline.js?v=20261130a';
 import { detectGpu, sharpFor, sharpCeil } from './gpu.js?v=20261130a';
 import { orientGate } from '../orient-warn.js?v=20261011a';
