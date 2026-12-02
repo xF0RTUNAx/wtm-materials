@@ -8,28 +8,52 @@ import { CLOUD_GLSL } from './clouds.js?v=20261201s8';
 const DECK_TH = 700; // толщина слоя, м: внутри - мгла
 
 // U - общие uniforms (atmo + облака + uCam); tNoise - шум земли (RGBA, плитка); ground(x, z) - высота земли; phone - меньше струй
-export function createWeather(U0, tNoise, ground, { phone = false } = {}) {
+export function createWeather(U0, tNoise, ground, { phone = false, storm = null } = {}) {
   const group = new THREE.Group(); group.visible = false;
   // ветер для растительности (лес, кусты; forest.js): x, y - направление по земле, z - сила 0…1 (ясно - бриз, гроза - сильный, порывами), w - время
   if (!U0.uWind) U0.uWind = { value: new THREE.Vector4(0.95, 0.31, 0.12, 0) };
   const U = { ...U0, tNoise: { value: tNoise }, uT: { value: 0 }, uFlashP: { value: new THREE.Vector3(0, -1e6, 0) }, uCamV: { value: new THREE.Vector3() }, uRain: { value: 0 } };
+  // верх слоя - текстура грозовых туч сверху (Свои/Облака Авиа боя/грозовой_слой, 2026-12-02): плитка 20,48 км, альбедо + высота/покрытие/полость + нормаль, свет - игровой;
+  // storm - папка avia/storm/ (на сайте R2); телефон - _1k и без тени от башен. Пока не загрузилась (или нет папки) - прежний шум.
+  const DU = { tDeckA: { value: null }, tDeckD: { value: null }, tDeckN: { value: null }, uDeckTex: { value: 0 } };
+  if (storm) {
+    const L = new THREE.TextureLoader(), sf = phone ? '_1k' : '', aniso = 8; let n = 0;
+    for (const [k, f] of [['tDeckA', 'deck_albedo'], ['tDeckD', 'deck_data'], ['tDeckN', 'deck_normal']]) L.load(storm + f + sf + '.webp?v=20261202a', (t) => {
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; t.needsUpdate = true; DU[k].value = t; if (++n === 3) DU.uDeckTex.value = 1;
+    }, undefined, (e) => console.warn('текстура грозового слоя не загрузилась:', f, e && e.message));
+  }
 
   // ── слой: плоскость 120 × 120 км за камерой, вершины - по сетке (даль и солнце по вершинам) ──
   const deckGeo = new THREE.PlaneGeometry(330000, 330000, 66, 66).rotateX(-Math.PI / 2); /* до дальней плоскости камеры (160 км): сверху слой до горизонта, за краем - не земля (Mark: «чёрные полоски») */
-  const deck = new THREE.Mesh(deckGeo, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: `
+  const deck = new THREE.Mesh(deckGeo, new THREE.ShaderMaterial({ uniforms: { ...U, ...DU }, defines: phone ? { LO: 1 } : {}, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: `
 uniform vec3 uCam; varying vec3 vP, vAT, vAL, vSunC;
 ${ATMO_GLSL}
 void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vP = wp.xyz; atmoVert(wp.xyz, uCam, vAT, vAL); vSunC = sunAt(uDeck + 900.0); gl_Position = projectionMatrix * viewMatrix * wp; }`,
     fragmentShader: `
-uniform sampler2D tNoise; uniform vec3 uCam, uFlashP; uniform float uT; varying vec3 vP, vAT, vAL, vSunC;
+uniform sampler2D tNoise, tDeckA, tDeckD, tDeckN; uniform vec3 uCam, uFlashP; uniform float uT, uDeckTex; varying vec3 vP, vAT, vAL, vSunC;
 ${ATMO_GLSL}
+/* верх по текстуре (паспорт сборщика облаков): wrap-свет мягкого облака, тень крупных башен по высоте (6 проб к солнцу, дальше - грубее мип), полость - свет неба в щели, провалы тёмные */
+vec3 deckTop(vec2 p, float c) {
+  vec2 uv = p / 20480.0;
+  float vr = texture2D(tNoise, p / 75000.0 + 0.19).g; /* плитка не повторяется заметно вдали: яркость на 60-90 км */
+  vec3 alb = pow(texture2D(tDeckA, uv).rgb, vec3(2.2)) * (0.85 + 0.3 * vr) * 0.38; /* верх не белый (Mark): альбедо ×0,38 к паспорту (свет слоя ярче, чем в пробе сборщика) */
+  vec3 dd = texture2D(tDeckD, uv).rgb; float h = dd.r * 6000.0;
+  vec3 tn = texture2D(tDeckN, uv).rgb * 2.0 - 1.0; vec3 n = normalize(vec3(tn.r * 0.6, tn.b, tn.g * 0.6)); /* нормаль мягче (0,6): под скользящим взглядом плоскость с полным рельефом выглядит «лунной» */
+  float wrap = pow(clamp((dot(n, uSun) + 0.4) / 1.4, 0.0, 1.0), 1.2), sh = 1.0;
+#ifndef LO
+  vec2 hd = normalize(uSun.xz + 1e-5); float tanE = uSun.y / max(length(uSun.xz), 1e-3), d = 150.0;
+  for (int i = 0; i < 6; i++) { float hs = texture2D(tDeckD, uv + hd * d / 20480.0, max(0.0, log2(d / 80.0))).r * 6000.0; sh *= 1.0 - 0.8 * clamp((hs - (h + d * tanE)) / (120.0 + 0.25 * d), 0.0, 1.0); d *= 1.85; }
+#endif
+  vec3 col = alb * (vSunC * wrap * (0.25 + 0.75 * sh) + uAmb * (0.55 + 0.45 * n.y) * (0.35 + 0.65 * dd.b));
+  return mix(vec3(0.05, 0.055, 0.07) * (uAmb + vSunC * 0.05), col, dd.g);
+}
 void main() {
   vec2 p = vP.xz + vec2(uT * 6.0, uT * 2.0);
   float a = texture2D(tNoise, p / 9000.0).r, b = texture2D(tNoise, p / 2600.0 + 0.37).g, c = texture2D(tNoise, p / 700.0 + 0.71).b;
   float d = clamp(a * 0.55 + b * 0.3 + c * 0.15, 0.0, 1.0); /* густота: тёмные валы и светлее в разрывах */
   float dt = clamp(a * 0.72 + b * 0.22 + c * 0.06, 0.0, 1.0); /* верх: крупные купола (км) важнее мелочи - сверху не «вата» */
   bool below = uCam.y < vP.y;
-  vec3 col = below ? uOvcC * (0.5 + 0.75 * (1.0 - d)) * (0.85 + 0.3 * c)
+  vec3 col = !below && uDeckTex > 0.5 ? deckTop(p, c) : below ? uOvcC * (0.5 + 0.75 * (1.0 - d)) * (0.85 + 0.3 * c)
                    : (vSunC * (0.2 + 0.45 * dt) * 0.6 + uAmb * (0.35 + 0.4 * dt)) * mix(0.62, 1.0, smoothstep(0.15, 0.9, dt)) * (0.92 + 0.16 * c) * 0.8 * vec3(0.92, 0.94, 1.0); /* верх грозовых туч (Mark 2026-12-01: «не должен быть таким белым»): серое поле, светлые только вершины валов, глубокие тени в ложбинах, холодный оттенок */
   col += uOvcC * uFlash * 9.0 * exp(-distance(vP.xz, uFlashP.xz) / 2500.0);
   gl_FragColor = vec4(col * vAT + vAL, uOvc * (0.9 + 0.1 * d));
