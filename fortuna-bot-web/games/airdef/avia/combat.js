@@ -309,7 +309,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
       if (!m.dead && m.motorOn) { V.copy(m.pos).addScaledVector(m.dir, -2.2); fire.add(V, 0.06, 2.2, 1.6); FX.wpnTrail(m.tw || (m.tw = { pos: m.pos, dir: m.dir, key: '', W: { kind: 'aam', vis: { r: mslR(m.M) } } }), V); } /* след - лента и клубы, как у ракет основной игры */
       if (m.dead) { if (m.mesh) { scene.remove(m.mesh); m.mesh = null; } ML.splice(i, 1); }
     }
-    B.updateCMs(dt); for (const c of B.cms) if (c.type === 'flare' && c.life > 0) { if (c.max === undefined) c.max = c.life + dt; FX.flareTick(c, dt); } /* ЛТЦ боя - спрайтом основной игры (cmfx.js) */
+    B.updateCMs(dt); for (const c of B.cms) if (c.type === 'flare' && c.life > 0) { if (c.max === undefined) { c.max = c.life + dt; c.rb = !phone || Math.random() < 0.34; /* на телефоне дымная лента - у каждой третьей (как cmfx.arm) */ } FX.flareTick(c, dt); } /* ЛТЦ боя - спрайтом основной игры (cmfx.js) */
     // модели ботов
     if (NET) R_.update(dt, net, camera, WIND); /* чужие самолёты: модель по расстоянию, факел, дым подбитых */
     const lt = sceneLight(AU); if (!NET) for (const e of enemies) { const sh = botMesh(e); if (sh) { sh.position.copy(e.pos); sh.rotation.set(e.pitch, e.yaw, e.roll); if (e.flames) e.flames.update(dt, e.thr ?? 1, e.ab, lt, { alt: e.pos.y }); if (e.rig && e.rig.count && dt > 0) { const dr = (e.roll - e.r0) / dt; e.r0 = e.roll; const v = Math.max(e.speed || 1, 1), vs = e.fm ? e.fm.vStall(e) : 60; e.rig.step(dt, { roll: Math.max(-1, Math.min(1, -dr / 2)), pitch: Math.max(-1, Math.min(1, (e.wp || 0) / 0.35)), yaw: 0, kmh: v * 3.6, aoaK: Math.max(0, Math.min(1, (e.n || 1) * (vs / v) * (vs / v))), gear: false, brake: false }); } } }
@@ -420,7 +420,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     net.on('repaired', (m) => { if (dmgVis) { initDamage(P); dmgVis.sync(P); } P.hp = m.hp; P.fuel = m.fuel; fuelWarn = 0; load = m.load.slice(); rearm = m.rearm; rearmT = -1; P.flares = m.flares; P.chaff = m.chaff; showMounts();
       say(m.saved ? tr('борт сохранён +{0}', [RULES.saved]) : tr('ремонт и перезарядка готовы'), 3); emit('repaired'); });
     net.on('rearm', (m) => { load = m.load.slice(); rearm = m.left; rearmT = -1; showMounts(); say(tr('перезарядка: подвески полные')); });
-    net.on('deny', (m) => {
+    net.on('deny', (m) => { if (m.what === 'repair') repDone = false; /* сервер отказал в ремонте - попросить снова */
       if (m.what === 'launch') { const k = NM.findIndex((x) => x.own && !x.id && x.slot === m.slot); if (k >= 0) { const x = NM[k]; x.dead = true; if (!load[m.slot]) load[m.slot] = x.key; showMounts(); } } /* отказ - ракета обратно на подвеску */
       if (m.msg) { S_.deny(); say(trIf(m.msg), 2.5); }
     });

@@ -62,11 +62,11 @@ export async function prefetchAll(modelUrls, onProgress, abort = { stop: false }
 export async function prefetchSize(modelUrls) { const j = await prefetchJobs(modelUrls, false); return j.ok ? j.reduce((s, x) => s + x.b, 0) : 0; } // нет списка (сеть) - 0: без числа
 // список скачивания: { u - адрес, m - модель (постоянный кэш), b - байт }; tidy - заодно убрать из кэша устаревшее (перед скачиванием)
 async function prefetchJobs(modelUrls, tidy) {
-  const man = await fetch('airdef/assets.json?v=20261202x').then((r) => r.json()).catch(() => ({ files: [], models: {} }));
+  const man = await fetch('airdef/assets.json?v=20261202z').then((r) => r.json()).catch(() => ({ files: [], models: {} }));
   const has = Object.keys(man.models).length, nm = glbName; // в списке - только существующие файлы
   if (has && tidy) await tidyModels(man.models, man.ktx);
   const jobs = [...modelUrls.filter((u) => !has || man.models[nm(u)] !== undefined).map((u) => ({ u, m: true, b: man.models[nm(u)] || 1048576 })),
-    ...man.files.map(([p, b]) => ({ u: `airdef/${p}?v=20261202x`, m: false, b }))];
+    ...man.files.map(([p, b]) => ({ u: `airdef/${p}?v=20261202z`, m: false, b }))];
   // из хранилища R2: атласы земли по сканам (ktx.js - через загрузчик, кэш браузера) и земля «по форме» (terrain-tin.js - кэш устройства); телефон - *_lo, ПК - *_hi
   if (man.r2) { const lo = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches, want = (p) => (/_(lo|hi)\./.test(p) ? p.includes(lo ? '_lo.' : '_hi.') : true);
     for (const [p, b] of man.r2) { if (!want(p)) continue; const m = /^terrain\//.test(p); if (p.startsWith('tex/') && !ktxOn()) continue; jobs.push({ u: m ? tinUrl(p.slice(8)) : ktxScanUrl(p.slice(4, -5)), m, b }); } }

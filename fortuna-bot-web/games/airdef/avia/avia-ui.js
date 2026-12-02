@@ -98,7 +98,7 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
   // крестовина и клавиши - точная правка курса (пока нажаты - взгляд держится за носом). Обзор (кнопка «глаз» / L): палец водит камеру, самолёт держит курс.
   // aim / free - направление в мире (yaw - как у craft, pitch - вверх +)
   const aim = { yaw: 0, pitch: 0, id: null, x: 0, y: 0 }, free = { on: false, yaw: 0, pitch: 0, id: null, x: 0, y: 0 };
-  const aimOn = () => S.aim !== false;
+  const aimOn = () => IS_TOUCH && S.aim !== false; /* как «Вылет»: наведение камерой - на сенсорном экране (Настройки → «Самолёт»), на ПК мышь осматривает */
   const aimDrag = (dx, dy) => { const kk = 0.0042 * (S.stick || 1); aim.yaw -= dx * kk; aim.pitch = clamp(aim.pitch - dy * kk * inv, -1.2, 1.2); };
   const freeDrag = (dx, dy) => { const kk = 0.005 * (S.stick || 1); free.yaw -= dx * kk; free.pitch = clamp(free.pitch - dy * kk, -1.3, 1.3); };
   function freeLook(on, from) {
