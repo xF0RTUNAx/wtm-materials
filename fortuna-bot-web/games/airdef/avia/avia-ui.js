@@ -5,15 +5,17 @@
 // createAviaUI({ sens, snd, hasAb, onPause, onExit, onAgain, onFire, onLock, onWeapon(i), onCm(down), onCam }) → { state, update, hud, rwr, over, setPaused, reset, setActive }
 //   state() → { rx, ry, rz, thr (0…1, абсолютный), ab, brake, gear }: gear - одноразовый запрос (читается один раз); update(dt, { ground, gear }) - каждый кадр;
 //   hud(data) - «Табло», строка сообщения и предупреждение (10 раз в секунду); rwr(list, mws) - СПО; over(info, h) - итоги боя; reset(air) - новый вылет.
-import { ico } from '../icons.js?v=20261202x';
-import { tr, L10N } from '../i18n.js?v=20261202x';
+import { ico } from '../icons.js?v=20261202z';
+import { tr, L10N } from '../i18n.js?v=20261202z';
+import { useLayoutSet, openLayoutEditor } from '../layout.js?v=20261202z';
+import { endView } from './endview.js?v=20261202z'; // экран итогов боя - в стиле основной игры (endscr.js)
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const $ = (id) => document.getElementById(id);
 const TAKE_HOLD = 4; // сколько секунд после отрыва ещё взлётный набор
 
-export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPause, onExit, onAgain, onEnd, onFire, onLock, onWeapon, onCm, onCam } = {}) {
-  const S = Object.assign({ invert: false, pad: true, padRoll: 'hold', padPitch: 'hold', thrSteps: [40, 60, 80, 100], thrMode: 'btn' }, sens);
+export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPause, onExit, onAgain, onEnd, onFire, onLock, onWeapon, onCm, onCam, onMsg = null, onLookFrom = null } = {}) {
+  const S = Object.assign({ invert: false, pad: true, padRoll: 'hold', padPitch: 'hold', thrSteps: [40, 60, 80, 100], thrMode: 'btn', aim: true, stick: 1 }, sens); /* настройки основной игры (Настройки → «Самолёт»): чувствительность, инверсия, наведение камерой, крестовина */
   const Q = new URLSearchParams(location.search), IS_TOUCH = Q.get('touch') === '1' || matchMedia('(pointer: coarse)').matches, B = document.body;
   B.classList.toggle('coarse', IS_TOUCH); B.classList.toggle('nopad', S.pad === false); B.classList.toggle('thrSlider', IS_TOUCH && S.thrMode === 'slider');
   B.classList.add('sTake'); /* начало - на земле: взлётный набор */
@@ -29,7 +31,7 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
   $('mute').onclick = () => { if (!snd) return; snd.unlock(); snd.setMuted(!snd.muted); muteIco(); };
   $('pause').onclick = () => { if (onPause) onPause(); };
   for (const [id, n] of [['.pu', 'triU'], ['.pl', 'rollL'], ['.pr', 'rollR'], ['.pd', 'triD']]) $('tPad').querySelector(id).innerHTML = ico(n);
-  setIco('tLock', 'target', tr('Захват')); /* без подписи (Mark 2026-12-01) */ $('tWpn').innerHTML = `${ico('rotCw')}<small>${tr('Оружие')}</small>`; $('tCam').innerHTML = ico('camera'); $('tCam').title = tr('Камера');
+  setIco('tLock', 'target', tr('Захват')); /* без подписи (Mark 2026-12-01) */ $('tWpn').innerHTML = `${ico('rotCw')}<small>${tr('Оружие')}</small>`; $('tCam').innerHTML = ico('camera'); $('tCam').title = tr('Камера'); $('tLook').innerHTML = ico('lookAround'); /* без подписи (Mark 2026-12-02), значок крупнее */ $('tLook').title = tr('Обзор') + ' (L)';
   $('tFlare').innerHTML = ico('flares'); $('tFlare').title = tr('Ловушки'); setIco('tGear', 'wheel', L10N.gear); setIco('tAB', 'afterburn', tr('Форсаж')); setIco('tBrake', 'stop', tr('Тормоз')); setIco('tFlap', 'flaps', tr('Закрылки')); /* иконки вместо текста, как у кнопок «Вылета»; подпись - во всплывающей подсказке (L10N.gear: «Шасси» по словарю вышло бы «Chassis») */
   $('resumeBtn').textContent = tr('Продолжить'); $('pauseExit').textContent = tr('В ангар'); $('pauseEnd').textContent = tr('Завершить бой');
   $('pauseIcons').innerHTML = [['afterburn', tr('Форсаж')], ['stop', tr('Тормоз')], ['flaps', tr('Закрылки')], ['wheel', L10N.gear], ['target', tr('Захват')], ['flares', tr('Ловушки')], ['camera', tr('Камера')], ['fire', tr('Пуск')]]
@@ -92,9 +94,27 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
   // ── ручка (плавающая, слева; вверх - нос вверх) и крестовина (▲▼ тангаж, ⟲⟳ крен: по удержанию или с фиксацией, как в Настройках основной игры) ──
   const stick = { id: null, x0: 0, y0: 0, x: 0, y: 0 }, zone = $('stickZone'), knob = $('stickKnob');
   const place = () => { knob.style.left = (stick.x0 + stick.x * 70 - 28) + 'px'; knob.style.top = (stick.y0 + stick.y * 70 - 28) + 'px'; };
-  zone.addEventListener('pointerdown', (e) => { if (!live() || stick.id !== null) return; stick.id = e.pointerId; stick.x0 = e.clientX; stick.y0 = e.clientY; stick.x = stick.y = 0; zone.setPointerCapture(e.pointerId); knob.style.display = 'block'; place(); });
-  zone.addEventListener('pointermove', (e) => { if (e.pointerId !== stick.id) return; stick.x = clamp((e.clientX - stick.x0) / 70, -1, 1); stick.y = clamp((e.clientY - stick.y0) / 70, -1, 1); place(); });
-  const stickEnd = (e) => { if (e.pointerId !== stick.id) return; stick.id = null; stick.x = stick.y = 0; knob.style.display = 'none'; };
+  // наведение камерой (Mark 2026-12-02, как «Вылет» на телефоне): палец в любом свободном месте ведёт взгляд, самолёт сам поворачивает за ним (stand.js aimSteer);
+  // крестовина и клавиши - точная правка курса (пока нажаты - взгляд держится за носом). Обзор (кнопка «глаз» / L): палец водит камеру, самолёт держит курс.
+  // aim / free - направление в мире (yaw - как у craft, pitch - вверх +)
+  const aim = { yaw: 0, pitch: 0, id: null, x: 0, y: 0 }, free = { on: false, yaw: 0, pitch: 0, id: null, x: 0, y: 0 };
+  const aimOn = () => S.aim !== false;
+  const aimDrag = (dx, dy) => { const kk = 0.0042 * (S.stick || 1); aim.yaw -= dx * kk; aim.pitch = clamp(aim.pitch - dy * kk * inv, -1.2, 1.2); };
+  const freeDrag = (dx, dy) => { const kk = 0.005 * (S.stick || 1); free.yaw -= dx * kk; free.pitch = clamp(free.pitch - dy * kk, -1.3, 1.3); };
+  function freeLook(on, from) {
+    if (on === free.on) return; free.on = on; free.id = null;
+    if (on && from) { free.yaw = from.yaw; free.pitch = from.pitch; }
+    $('tLook').classList.toggle('on', on); if (onMsg) onMsg(on ? tr('Обзор: ведите пальцем - камера осматривается, самолёт держит курс') : tr('Камера - снова за самолётом'));
+  }
+  zone.addEventListener('pointerdown', (e) => {
+    if (!live()) return;
+    if (free.on || aimOn()) { const o = free.on ? free : aim; if (o.id === null) { o.id = e.pointerId; o.x = e.clientX; o.y = e.clientY; zone.setPointerCapture(e.pointerId); } return; }
+    if (stick.id !== null) return; stick.id = e.pointerId; stick.x0 = e.clientX; stick.y0 = e.clientY; stick.x = stick.y = 0; zone.setPointerCapture(e.pointerId); knob.style.display = 'block'; place(); });
+  zone.addEventListener('pointermove', (e) => {
+    if (e.pointerId === free.id) { freeDrag(e.clientX - free.x, e.clientY - free.y); free.x = e.clientX; free.y = e.clientY; return; }
+    if (e.pointerId === aim.id) { aimDrag(e.clientX - aim.x, e.clientY - aim.y); aim.x = e.clientX; aim.y = e.clientY; return; }
+    if (e.pointerId !== stick.id) return; stick.x = clamp((e.clientX - stick.x0) / 70, -1, 1); stick.y = clamp((e.clientY - stick.y0) / 70, -1, 1); place(); });
+  const stickEnd = (e) => { if (e.pointerId === free.id) free.id = null; if (e.pointerId === aim.id) aim.id = null; if (e.pointerId !== stick.id) return; stick.id = null; stick.x = stick.y = 0; knob.style.display = 'none'; };
   zone.addEventListener('pointerup', stickEnd); zone.addEventListener('pointercancel', stickEnd);
   const pad = { x: 0, y: 0 }, padHold = { x: null, y: null }, padLat = { x: 0, y: 0 }, padEl = $('tPad');
   const padArms = { u: padEl.querySelector('.pu'), d: padEl.querySelector('.pd'), l: padEl.querySelector('.pl'), r: padEl.querySelector('.pr') };
@@ -121,12 +141,15 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
   // ── кнопки действий ──
   const tap = (id, fn) => $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (live()) fn(); });
   tap('tFire', () => { if (onFire) onFire(); }); tap('tLock', () => { if (onLock) onLock(); }); tap('tWpn', () => { if (onWeapon) onWeapon(-1); }); tap('tCam', () => { if (onCam) onCam(); });
-  tap('tThr', thrStep); tap('tAB', abToggle); tap('tGear', () => { gearReq = true; click(); }); tap('tFlap', () => { flapReq = true; click(); });
+  tap('tThr', thrStep); tap('tAB', abToggle); tap('tGear', () => { gearReq = true; click(); }); tap('tFlap', () => { flapReq = true; click(); }); tap('tLook', () => { freeLook(!free.on, onLookFrom ? onLookFrom() : null); click(); });
   const cmSrc = new Set(), cmSet = (src, on) => { const was = cmSrc.size > 0; if (on) cmSrc.add(src); else cmSrc.delete(src); if (onCm && (cmSrc.size > 0) !== was) onCm(cmSrc.size > 0); }; // ловушки: зажата - очередью (серия в combat.js)
   { const b = $('tFlare'); b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (live()) cmSet('btn', true); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => cmSet('btn', false)); }
   { const b = $('tBrake'); b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (live()) { brakeBtn = true; b.classList.add('on'); } }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { brakeBtn = false; b.classList.remove('on'); }); }
   $('wpn').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (!live()) return; const r = e.target.closest('[data-w]'); if (onWeapon) onWeapon(r ? +r.dataset.w : -1); click(); }); // тап по строке оружия - выбрать его, мимо - следующее
   $('resumeBtn').onclick = () => { if (onPause) onPause(); }; $('pauseExit').onclick = () => { if (onExit) onExit(); }; $('pauseEnd').onclick = () => { if (onEnd) onEnd(); }; /* «Завершить бой» - итоги сразу (как в «Вылете») */
+  // своя раскладка кнопок (Mark 2026-12-02): места, размер и прозрачность - редактор из паузы (layout.js), хранится отдельно от «Вылета»
+  useLayoutSet('fortuna_avia_layout', { avia: { name: tr('Авиа бой'), btns: { tFire: tr('Пуск'), tThr: tr('Газ'), tThrS: tr('Ползунок газа'), tAB: tr('Форсаж'), tFlare: tr('Ловушки'), tLock: tr('Захват'), tCam: tr('Камера'), tLook: tr('Обзор'), tGear: L10N.gear, tFlap: tr('Закрылки'), tBrake: tr('Тормоз'), tPad: tr('Крестовина') } } });
+  $('pauseLayout').textContent = tr('Расположение и размер кнопок…'); $('pauseLayout').onclick = () => { click(); openLayoutEditor(() => {}); };
   $('againBtn').onclick = () => { if (onAgain) onAgain(); }; $('endExit').onclick = () => { if (onExit) onExit(); };
 
   // ── клавиши ПК: стрелки - тангаж и крен, A / D - крен, W / S - газ ступенями, Shift - форсаж, B - тормоз (держать), G - шасси, Пробел / F - пуск, Q / Tab - оружие,
@@ -150,6 +173,7 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
       case 'KeyZ': flapReq = true; break;
       case 'KeyX': case 'KeyC': cmSet(c, true); break;
       case 'KeyV': if (onCam) onCam(); break;
+      case 'KeyL': freeLook(!free.on, onLookFrom ? onLookFrom() : null); break;
     }
   }
   addEventListener('keydown', (e) => onKey(e, true)); addEventListener('keyup', (e) => onKey(e, false));
@@ -164,7 +188,9 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
   }
   const mmss = (s) => `${Math.max(0, Math.floor(s / 60))}:${String(Math.max(0, Math.floor(s % 60))).padStart(2, '0')}`;
   let msgOn = false, warnOn = false;
+  let lastSort = 0, lastSortMax = 0;
   function hud(d) {
+    lastSort = d.sorties; lastSortMax = d.sortiesMax || 0;
     hudPart('a', `<div class="c"><s>${tr('Скорость')}</s><b>${Math.round(d.v)}</b>${d.ab ? `<span class="ab">${tr('Ф')}</span>` : ''}</div><div class="c"><s>${tr('Высота')}</s><b>${Math.round(d.h)}</b></div><div class="c"><s>${tr('Газ')}</s><b>${Math.round(d.thrPct)}<small>%</small></b></div>`, 'g3');
     hudPart('b', `<div class="c"><s>${tr('Время')}</s><b>${mmss(d.time)}</b></div><div class="c"><s>${tr('Очки')}</s><b>${d.score}</b></div><div class="c"><s>${tr('Вылеты')}</s><b>${d.sorties}<small>/${d.sortiesMax || 3}</small></b></div>`, 'g3');
     hudPart('ws', d.weapons.map((w, i) => `<span class="w${w.sel ? ' sel' : ''}${w.count > 0 ? '' : ' out'}" data-w="${i}">${w.key ? `<img src="airdef/thumbs/aam_${w.key}.webp?v=20261201a" alt="" onerror="this.remove()">` : ''}<b>${w.name}</b>${!(w.count > 0) && d.rearmT > 0 ? `<span class="rs">${ico('rotCw', 'ii')}${Math.ceil(d.rearmT)}</span>` : ''}<u>${w.count}</u></span>`).join(''), 'ws');
@@ -211,8 +237,9 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
       let rx = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0), ry = ((k('ArrowUp') ? 1 : 0) - (k('ArrowDown') ? 1 : 0)) * inv;
       padTick(); rx += pad.x; ry += pad.y * inv; if (stick.id !== null) { rx += stick.x; ry -= stick.y * inv; }
       const g = gearReq, f = flapReq; gearReq = flapReq = false;
-      return { rx: clamp(rx, -1, 1), ry: clamp(ry, -1, 1), rz: 0, thr: thrVal(), ab: abOn(), brake: k('KeyB') || brakeBtn, gear: g, flap: f };
+      return { rx: clamp(rx, -1, 1), ry: clamp(ry, -1, 1), rz: 0, thr: thrVal(), ab: abOn(), brake: k('KeyB') || brakeBtn, gear: g, flap: f, manual: !!(rx || ry) };
     },
+    aim, free, aimOn, aimDrag, freeDrag, freeLook,
     // каждый кадр: смена набора кнопок (info.ground - на колёсах), газ и шасси на кнопках
     update(dt, info) {
       if (thrAbSrc !== !!hasAb()) thrBuild(true);
@@ -223,11 +250,11 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
     },
     hud, rwr, click,
     // итоги боя: info - { why, score, kills, deaths } или null (скрыть); h - не нужен, кнопки заданы при создании
-    over(info) { const s = $('endScr'); s.classList.toggle('on', !!info); if (!info) return; $('endWhy').textContent = info.why; $('endScore').textContent = info.score; $('endKills').textContent = info.kills; $('endDeaths').textContent = info.deaths; },
+    over(info) { endView.single(info && { ...info, sorties: lastSort, sortiesMax: lastSortMax }); }, // вылеты - из последнего кадра «Табло» (combat.js отдаёт их в hud)
     setPaused(p, quiet = false) { paused = !!p; $('pauseScr').classList.toggle('on', paused && !quiet); if (paused) { /* quiet - пауза без окна (карточка урока «Обучения» поверх) */ keys.clear(); cmSrc.clear(); if (onCm) onCm(false); brakeBtn = false; stick.id = null; stick.x = stick.y = 0; knob.style.display = 'none'; padReset(); } },
     get paused() { return paused; },
     setActive(v) { active = !!v; },
     // новый вылет (самолёт возвращён на полосу): газ на ноль, шасси выпущены, взлётный набор; air - старт в воздухе (урок «Обучения»): газ - ближайшая ступень к air (0…1), боевой набор
-    reset(air = null) { thrBuild(false); thrI = air === null ? 0 : thrNear(air); thrFree = null; slDraw(); padReset(); gearReq = flapReq = false; lastFlap = null; tAir = air === null ? 0 : TAKE_HOLD; takeMode = air === null; B.classList.toggle('sTake', takeMode); lastGear = null; },
+    reset(air = null) { freeLook(false); aim.id = null; thrBuild(false); thrI = air === null ? 0 : thrNear(air); thrFree = null; slDraw(); padReset(); gearReq = flapReq = false; lastFlap = null; tAir = air === null ? 0 : TAKE_HOLD; takeMode = air === null; B.classList.toggle('sTake', takeMode); lastGear = null; },
   };
 }

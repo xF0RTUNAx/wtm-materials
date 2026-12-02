@@ -8,11 +8,11 @@
 // (LOD0 / 1 / 2) с лимитом на уровень по пресету графики. Ветер - как у леса (weather.js uWind: порывы волнами) по весам вершин
 // (COLOR_0: R гибкость, G фаза ветки, B дрожь края; A - затенение кроны), оттенок листвы - по снимку в этой точке (как forest.js).
 /* global THREE */
-import { ATMO_GLSL } from './atmo.js?v=20261201s8';
-import { CLOUD_GLSL, cloudShadowJS } from './clouds.js?v=20261201s8';
-import { ktxLoadUrl } from '../ktx.js?v=20261202x';
-import { assetsBase } from '../offline.js?v=20261202x';
-import { okey } from './houses.js?v=20261201s8';
+import { ATMO_GLSL } from './atmo.js?v=20261202z';
+import { CLOUD_GLSL, cloudShadowJS } from './clouds.js?v=20261202z';
+import { ktxLoadUrl } from '../ktx.js?v=20261202z';
+import { assetsBase } from '../offline.js?v=20261202z';
+import { okey } from './houses.js?v=20261202z';
 
 const h2 = (x, z, s) => { let h = (Math.round(x * 1.7) * 374761393 + Math.round(z * 1.7) * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const vnoise = (x, z, s) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = h2(i, j, s), b = h2(i + 1, j, s), c = h2(i, j + 1, s), d = h2(i + 1, j + 1, s), su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v); return (a * (1 - su) + b * su) * (1 - sv) + (c * (1 - su) + d * su) * sv; };

@@ -3,21 +3,21 @@
 // переход в бой (лётчик - air.js, ПВО - defense.js в режиме онлайна), итоги волн и боя, журнал сбитий (6 с) и
 // «Мне нужна помощь!» союзникам (метка в кадре и на карте). Связь и зеркало боя - net.js.
 /* global THREE, CONFIG */
-import { tr, trIf, XL, LOCALE, L10N } from './i18n.js?v=20261202x';
-import { trFmt } from './i18n-fmt.js?v=20261202x';
-import { createNet } from './net.js?v=20261202x';
-import * as O from './sim/online.js?v=20261202x';
-import * as MW from './sim/online-multi.js?v=20261202x';
-import { AG, SAM, CARRIERS, LOADOUTS, PLANES, ERAS, loadoutRole, ROLE_NAME, AVA_SHOP } from './arsenal.js?v=20261202x';
-import { retiredHidden } from './progress.js?v=20261202x';
-import { MODES } from './sim/strike.js?v=20261202x';
-import { ICON, ico } from './icons.js?v=20261202x';
-import { activeAcc, siteAcc, siteNoProgress, authBody, RMOCK } from './account.js?v=20261202x';
-import { lobbyMark, nickMark, premById, premByName, drawWings, wingsW } from './prem.js?v=20261202x';
-import { avaSrc } from './avatar.js?v=20261202x';
-import { boardOl, boardMw } from './endscr.js?v=20261202x';
-import { createMM } from './mm.js?v=20261202x';
-import { podBuiltIn } from './models.js?v=20261202x';
+import { tr, trIf, XL, LOCALE, L10N } from './i18n.js?v=20261202z';
+import { trFmt } from './i18n-fmt.js?v=20261202z';
+import { createNet } from './net.js?v=20261202z';
+import * as O from './sim/online.js?v=20261202z';
+import * as MW from './sim/online-multi.js?v=20261202z';
+import { AG, SAM, CARRIERS, LOADOUTS, PLANES, ERAS, loadoutRole, ROLE_NAME, AVA_SHOP } from './arsenal.js?v=20261202z';
+import { retiredHidden } from './progress.js?v=20261202z';
+import { MODES } from './sim/strike.js?v=20261202z';
+import { ICON, ico } from './icons.js?v=20261202z';
+import { activeAcc, siteAcc, siteNoProgress, authBody, RMOCK } from './account.js?v=20261202z';
+import { lobbyMark, nickMark, premById, premByName, drawWings, wingsW } from './prem.js?v=20261202z';
+import { avaSrc } from './avatar.js?v=20261202z';
+import { boardOl, boardMw } from './endscr.js?v=20261202z';
+import { createMM } from './mm.js?v=20261202z';
+import { podBuiltIn } from './models.js?v=20261202z';
 
 // значки «Своей комнаты» (Mark 2026-11-17, макет «Ангарные таблички»): сторона авиации звездой, бот - робот
 const STAR_E = '<svg class="ic star" viewBox="0 0 24 24"><path fill="#d8332a" stroke="#f3e7c8" stroke-width="1.2" d="M12 1.8l2.9 7.2 7.6.4-5.9 4.9 2 7.5L12 17.6l-6.6 4.2 2-7.5-5.9-4.9 7.6-.4z"/></svg>';
@@ -48,11 +48,15 @@ export function createOnline(C, ctrls) {
   let feed = [], helps = [], keepRoom = false, afterBattle = false, endQuick = false; // keepRoom - в меню, не выходя из комнаты; afterBattle - лобби после боя
 
   // ═════════════ Меню: вкладка «Бой» в режиме «Онлайн» ═════════════
+  // плитки игр онлайна (Mark 2026-12-02: «онлайн авиа боя - в категорию онлайн, где и все остальные»): «Авиа бой» открывает свой экран онлайна (avia/lobby.js) в меню
+  const kindRow = (cur) => { const pic = (n, st) => `<img src="airdef/thumbs/${n}.webp?v=20261202x" alt="" style="${st}" onerror="this.style.visibility='hidden'">`;
+    const tile = (v, pics, l) => `<button data-v="${v}" class="${v === cur ? 'on' : ''}"><span class="opics">${pics}</span><em>${l}</em></button>`;
+    return `<div class="seg otiles og ok3" data-oseg="kind">${tile('air', pic('air_e_mig27', 'left:2%;top:0;width:58%;height:84%') + pic('pvo_hawk', 'right:2%;top:16%;width:50%;height:84%'), tr('Вылет и оборона'))}${tile('multi', pic('strike_kalibr', 'left:0;top:6%;width:60%;height:80%') + pic('strike_shahed', 'right:2%;top:18%;width:52%;height:78%'), tr('Мульти-волна'))}${tile('avia', pic('air_mig29', 'left:4%;top:0;width:62%;height:84%') + pic('air_f16', 'right:0;top:14%;width:56%;height:84%'), tr('Авиа бой'))}</div>`; };
   function panel(el) {
     if (N.conn !== 'on') {
       if (N.conn === 'off' || (N.conn === 'error' && (!N.down || Date.now() >= N.down.until) && !N.probing) || (N.conn === 'noacc' && N.account())) N.connect(); // сервер не отвечал (N.down) - перерисовка не подключается, проверку ведёт net.js по паузам // 'noacc' - аккаунт появился (вошли, пришёл статус сайта): подключаемся с ним
       const guest = N.conn === 'noacc' || N.conn === 'needgame'; // гость: онлайн только с аккаунтом игры
-      el.innerHTML = `<div class="cat-h">${tr('Онлайн')}</div><p class="hint">${N.conn === 'noacc' ? tr('Онлайн - только с аккаунтом игры. Войдите или создайте его.')
+      el.innerHTML = `${kindRow(ui.kind)}<div class="cat-h">${tr('Онлайн')}</div><p class="hint">${N.conn === 'noacc' ? tr('Онлайн - только с аккаунтом игры. Войдите или создайте его.')
         : N.conn === 'needgame' ? tr('Создайте аккаунт игры - онлайн только с ним.')
         : N.conn === 'error' ? (N.probing ? tr('Сервер онлайна сейчас недоступен - проверяем…') : N.down ? tr('Сервер онлайна сейчас недоступен. Проверим снова сами через {0} с.', [`<b class="odl">${N.downLeft()}</b>`]) : tr('Сервер онлайна сейчас недоступен. Попробуйте позже.')) : tr('Подключаемся к серверу…')}</p>${N.conn === 'error' && !N.probing ? `<button class="btn alt" data-oa="retry">${tr('Проверить сейчас')}</button>` : ''}${guest ? `<button class="btn alt" data-oa="acc">${tr('Войти или создать аккаунт')}</button>` : ''}`;
       return;
@@ -78,7 +82,7 @@ export function createOnline(C, ctrls) {
         <div class="rplate"><div class="rlbl">${tr('Код комнаты')}</div><div class="prow"><input id="adCode" maxlength="4" placeholder="${tr('Код')}" value="${esc(ui.code)}" style="text-transform:uppercase;width:110px"><button class="btn alt" data-oa="join" style="width:auto">${L10N.join}</button></div></div>`;
       return;
     }
-    el.innerHTML = `<div class="seg otiles og" data-oseg="kind">${tile('air', ui.kind, pic('air_e_mig27', 'left:2%;top:0;width:58%;height:84%') + pic('pvo_hawk', 'right:2%;top:16%;width:50%;height:84%'), tr('Вылет и оборона'))}${tile('multi', ui.kind, pic('strike_kalibr', 'left:0;top:6%;width:60%;height:80%') + pic('strike_shahed', 'right:2%;top:18%;width:52%;height:78%'), tr('Мульти-волна'))}</div>
+    el.innerHTML = `${kindRow(ui.kind)}
       <div class="oq"><div class="cat-h">${tr('Быстрый бой')} <span class="dim">${tr('· на рейтинг')}</span></div>
       ${seg('mode', ui.mode, O.AD_MODES.map((k) => [k, MODES[k].name]))}
       ${mw ? '' : `<div class="seg otiles orole" data-oseg="role">${ROLES.map(([v, l]) => tile(v, ui.role, RP[v], l)).join('')}</div>`}</div>
@@ -121,6 +125,7 @@ export function createOnline(C, ctrls) {
     const b = e.target.closest('[data-v]'), sg = b && b.closest('[data-oseg]');
     if (sg) {
       const v = b.dataset.v, k = sg.dataset.oseg;
+      if (k === 'kind' && v === 'avia') { snd.click(); if (C.openAviaOnline) C.openAviaOnline(); return; }
       if (k === 'kind') ui.kind = v; else if (k === 'mode') ui.mode = v; else if (k === 'role') ui.role = v; else if (k === 'size') ui.size = +v; else if (k === 'era') ui.era = +v; else if (k === 'side') ui.sideAir = v; else if (k === 'fill') ui.fill = v === '1';
       else if (k === 'rkind') N.opts({ kind: v }); else if (k === 'rsize') N.opts({ size: +v }); else if (k === 'rera') N.opts({ era: +v }); else if (k === 'rside') N.opts({ sideAir: v }); else if (k === 'rmode') N.opts({ mode: v });
       saveUi(); snd.click(); if (k === 'kind' && !N.room && !N.queued && mapFix(v, null)) return; rerender(); return;
@@ -579,7 +584,7 @@ export function createOnline(C, ctrls) {
     }
     C.setup.game = 'online'; C.menu.panel(true); C.menu.render();
   }
-  return { N, panel, primary, primaryText, onClick, mock, again() {
+  return { N, panel, primary, primaryText, onClick, mock, kindRow, setKind(v) { ui.kind = v; saveUi(); }, again() {
     const quick = endQuick; endQuick = false;
     if (N.room && !quick && N.room.state === 'lobby' && mapFix(N.room.kind, N.room.map || 'city')) return; // в лобби - уже новая карта комнаты
     if (N.room && !quick && (N.room.state === 'end' || N.room.state === 'lobby')) { keepRoom = true; C.toMenu(); C.setup.game = 'online'; C.menu.panel(true); C.menu.render(); if (N.room.state === 'end') { backWait = true; N.back(); renderBack(); } return; } // в ту же комнату

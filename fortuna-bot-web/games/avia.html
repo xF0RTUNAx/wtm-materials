@@ -95,6 +95,8 @@
   #tCam { right: calc(172px + var(--sa-r)); bottom: 16px; }
   /* закрылки и тормоз - в обоих наборах (Mark 2026-12-01: отдельные кнопки, меняют ЛТХ): тормоз на взлёте - большой на месте «Пуска», в бою - малый над камерой */
   #tFlap { right: calc(172px + var(--sa-r)); bottom: 76px; }
+  #tLook { right: calc(172px + var(--sa-r)); bottom: 136px; } #tLook .ic { width: 40px; height: 40px; } /* обзор: камера осматривается, самолёт держит курс (Mark 2026-12-02) */
+  #aimRing { position: fixed; z-index: 4; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 2px solid rgba(255,255,255,.85); border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.35); pointer-events: none; display: none; } /* куда ведёт взгляд (наведение камерой) */
   body:not(.sTake) #tBrake { right: calc(102px + var(--sa-r)); bottom: 136px; width: 62px; height: 52px; border-color: rgba(233,230,220,.26); }
   body:not(.sTake) #tBrake .ic { width: 32px; height: 32px; } #tFlap .ic { width: 36px; height: 36px; } #tThrS { right: calc(252px + var(--sa-r)); bottom: 16px; }
   #tThr.ab { background: rgba(160,70,10,.65); border-color: #fb923c; }
@@ -146,7 +148,6 @@
   .btn.alt { background: #1c2318; color: var(--th-tx); border: 1px solid var(--th-line); font: 600 14px 'Golos Text', sans-serif; letter-spacing: 0; } .btn:hover { filter: brightness(1.08); }
   .pauseBtns { display: flex; gap: 8px; } .pauseBtns .btn { margin: 0; flex: 1; }
   #pauseHelp { text-align: left; font-size: 12px; line-height: 1.6; opacity: .8; margin-top: 12px; } #pauseHelp b { color: #f3c96f; font-weight: 600; } body.coarse #pauseHelp { display: none; }
-  #endNote { margin-top: 10px; font-size: 13px; } #endNote .pgSum { font-size: 15px; margin-bottom: 4px; } #endNote .pgSum b { color: #f3c96f; } #endNote .pgLines { display: grid; grid-template-columns: auto auto; gap: 2px 14px; justify-content: center; opacity: .85; } #endNote .pgLines b { text-align: right; font-weight: 600; } #endNote .dim { opacity: .7; }
   /* ── онлайн (avia/netui.js): обрыв связи, выбор самолёта между вылетами, итоги по сторонам, причина без боя ── */
   #avNet { position: fixed; left: 50%; top: calc(var(--top) + 44px); transform: translateX(-50%); z-index: 29; display: none; padding: 7px 16px; background: rgba(60,16,12,.9); border: 1px solid #a5452f; color: #ffd9cc; font: 500 14px 'Oswald', sans-serif; letter-spacing: .03em; white-space: nowrap; pointer-events: none; }
   #avNet.on { display: block; animation: avBlink 1.4s ease-in-out infinite; } #avNet span { margin-left: 10px; font: 400 12px 'Golos Text', sans-serif; opacity: .75; } @keyframes avBlink { 50% { opacity: .65; } }
@@ -156,19 +157,85 @@
   .avc.on { border-color: #e8b04a; box-shadow: inset 0 0 0 1px #e8b04a; background: rgba(232,176,74,.1); } .avc.busy { opacity: .6; } .avc:hover { filter: brightness(1.12); }
   .avc img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; } .avc b { display: block; font: 500 15px 'Oswald', sans-serif; } .avc i { display: block; font: 500 11px 'Oswald', sans-serif; font-style: normal; color: #e8b04a; letter-spacing: .08em; }
   .avc em { display: block; margin-top: 3px; font-size: 10.5px; font-style: normal; opacity: .75; line-height: 1.25; }
-  #endScr.win #endH { color: #9be28a; } #endScr.lose #endH { color: #ff9d86; }
-  #endTbl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; text-align: left; } #endTbl:empty { display: none; }
-  .avSide { background: rgba(233,230,220,.04); border: 1px solid var(--th-line); padding: 4px 6px 6px; min-width: 0; } .avSide.mine { border-color: #6d6447; }
-  .avSide .hd { display: flex; align-items: baseline; justify-content: space-between; font: 600 13px 'Oswald', sans-serif; letter-spacing: .1em; text-transform: uppercase; } .avSide.s0 .hd b { color: #e48a6c; } .avSide.s1 .hd b { color: #7fb2e6; } .avSide .hd span { font: 500 20px 'Oswald', sans-serif; color: #f3c96f; letter-spacing: 0; }
-  .avSide table { width: 100%; border-collapse: collapse; font-size: 11.5px; } .avSide th { font: 500 9.5px 'Oswald', sans-serif; letter-spacing: .06em; text-transform: uppercase; opacity: .6; text-align: right; padding: 2px 3px; } .avSide th:first-child, .avSide td:first-child { text-align: left; }
-  .avSide td { padding: 2px 3px; text-align: right; white-space: nowrap; border-top: 1px solid rgba(233,230,220,.07); max-width: 0; overflow: hidden; text-overflow: ellipsis; } .avSide td:first-child { width: 38%; } .avSide td.pl, .avSide th.pl { text-align: left; opacity: .7; width: 28%; } .avSide tr.me td { color: #f3c96f; font-weight: 600; }
-  .avRat { margin-top: 6px; font-size: 13px; } .avRat b { color: #f3c96f; }
-  #endScr .card { width: min(96vw, 640px); }
-  @media (max-height: 500px) { #endScr .card, #avPick .card { padding: 10px 12px; } #endScr h1, #avPick h1 { font-size: 19px; } #endScr .stats { margin: 6px 0; } #endScr .stt { padding: 4px; } #endScr .stt b { font-size: 17px; } .avc img { aspect-ratio: 2 / 1; } .avSide table { font-size: 10.5px; } }
+  /* ── итоги боя в стиле основной игры (airdef/endscr.js; Mark 2026-12-02): одиночный бой - «Разбор» (полосы, косая плашка, плашки цифр, награда сверху), онлайн - «Табло команд»; разметка - avia/endview.js, размеры в «u» (процент ширины окна 16:9, вписанного по высоте) ── */
+  #endScr { padding: 0; align-items: stretch; justify-content: stretch; background: none; }
+  #endScr.on { display: block; } #endScr.cine.on { animation: none; } #endScr.ol { background: rgba(8, 10, 7, .72); }
+  #endScr .endv { position: absolute; inset: 0; container-type: size; --u: min(1vw, 1.7778vh); color: #e9e6dc; font-family: 'Golos Text', -apple-system, sans-serif; line-height: 1.35; }
+  @supports (width: 1cqw) { #endScr .endv { --u: min(1cqw, 1.7778cqh); } } /* iOS 15 и старше: единиц контейнера нет - окно целиком */
+  #endView { position: absolute; inset: 0; overflow: hidden; }
+  /* пока открыт итог - «Табло», СПО, кнопки боя, метки целей не поверх него */
+  body.endOn #wpn, body.endOn #rwr, body.endOn #warn, body.endOn #msg, body.endOn #svc, body.endOn #pause, body.endOn #mute, body.endOn #mapBtn, body.endOn #touch, body.endOn #avMap, body.endOn #aimRing, body.endOn > div[style*="inset:0;pointer-events:none"] { display: none !important; }
+  #endScr .num { font-family: 'Oswald', 'Golos Text', sans-serif; font-variant-numeric: tabular-nums; }
+  #endScr .ic { width: 1em; height: 1em; fill: currentColor; display: inline-block; vertical-align: -0.14em; flex: none; }
+  #endScr #endBtns { position: absolute; display: flex; gap: calc(var(--u) * 1.2); z-index: 3; }
+  #endScr #endBtns .btn { display: block; width: auto; margin: 0; border-radius: 0; box-shadow: none; padding: calc(var(--u) * 1.1) calc(var(--u) * 2.4); font: 500 max(13px, calc(var(--u) * 1.7)) 'Oswald', 'Arial Narrow', sans-serif; letter-spacing: .02em; line-height: 1.2; white-space: nowrap; }
+  #endScr #endBtns .btn:not(.alt) { background: #e8b04a; color: #17190f; } #endScr #endBtns .btn.alt { background: rgba(16, 20, 15, .88); color: #e9e6dc; border: 1px solid #4b5640; }
+  #endScr #endBtns .btn:focus-visible { outline: 2px solid #f3c96f; outline-offset: 2px; }
+  /* «Разбор» - одиночный бой */
+  body.endCine > canvas:not(#rwr) { transform-origin: 60% 50%; animation: avEndFade 6s ease-out both; }
+  @keyframes avEndFade { from { filter: saturate(1) brightness(1); transform: scale(1); } to { filter: saturate(.55) brightness(.62); transform: scale(1.07); } }
+  @media (prefers-reduced-motion: reduce) { body.endCine > canvas:not(#rwr) { animation: none; filter: saturate(.55) brightness(.62); transform: scale(1.07); } }
+  #endScr .bar { position: absolute; left: 0; right: 0; height: calc(var(--u) * 9); background: #070806; } #endScr .bar.t { top: 0; } #endScr .bar.b { bottom: 0; }
+  #endScr .band { position: absolute; left: 0; top: calc(var(--u) * 13); max-width: 78%; padding: calc(var(--u) * 1.4) calc(var(--u) * 6) calc(var(--u) * 1.4) calc(var(--sa-l, 0px) + calc(var(--u) * 5)); font: 600 calc(var(--u) * 4.4)/1 'Oswald', 'Arial Narrow', sans-serif; color: #15170f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; clip-path: polygon(0 0, 100% 0, 95% 100%, 0 100%); background: #8a9378; }
+  #endScr.win .band { background: #e8b04a; } #endScr.lose .band { background: #c4472f; color: #fff4ec; }
+  #endScr .sub { position: absolute; left: calc(var(--sa-l, 0px) + calc(var(--u) * 5)); top: calc(var(--u) * 21.6); max-width: calc(var(--u) * 46); text-shadow: 0 calc(var(--u) * .1) calc(var(--u) * .4) #000; }
+  #endScr .why { font-size: max(11.5px, calc(var(--u) * 1.7)); color: #f1ede2; } #endScr .nt { margin-top: calc(var(--u) * .8); font-size: max(10px, calc(var(--u) * 1.15)); color: #cfd3c3; line-height: 1.4; }
+  #endScr .nt .pgSum, #endScr .rate .pgSum, #endScr .rate .pgLines { display: none; } #endScr .nt .pgLines { display: grid; grid-template-columns: auto auto; gap: calc(var(--u) * .2) calc(var(--u) * 1.4); justify-content: start; } #endScr .pgLines b { text-align: right; font-weight: 600; color: #fff; } #endScr .dim { opacity: .75; }
+  #endScr .plates { position: absolute; right: calc(var(--sa-r, 0px) + calc(var(--u) * 4)); top: calc(var(--u) * 12.5); display: grid; gap: calc(var(--u) * .8); width: calc(var(--u) * 23); }
+  #endScr .plate { background: rgba(10, 12, 9, .78); border-left: calc(var(--u) * .35) solid #e8b04a; padding: calc(var(--u) * .8) calc(var(--u) * 1.2); display: flex; justify-content: space-between; align-items: center; gap: calc(var(--u) * 1); }
+  #endScr.lose .plate { border-left-color: #c4472f; } #endScr.neu .plate { border-left-color: #8a9378; }
+  #endScr .plate b { font: 600 max(15px, calc(var(--u) * 2.6)) 'Oswald', 'Golos Text', sans-serif; font-variant-numeric: tabular-nums; color: #fff; white-space: nowrap; } #endScr .plate span { font-size: max(10px, calc(var(--u) * 1.3)); color: #cfd3c3; text-align: right; }
+  #endScr .rwd { position: absolute; right: calc(var(--sa-r, 0px) + calc(var(--u) * 4)); top: calc(var(--u) * 2.6); display: none; gap: calc(var(--u) * 2); font: 600 max(13px, calc(var(--u) * 1.8)) 'Oswald', 'Golos Text', sans-serif; font-variant-numeric: tabular-nums; color: #fff; } #endScr .rwd.on { display: flex; }
+  #endScr .rwd span, #endScr .rw span { display: inline-flex; gap: calc(var(--u) * .5); align-items: center; } #endScr .xp { color: #9fd3ff; }
+  #endScr .pnot { font: 500 max(9.5px, calc(var(--u) * 1.1)) 'Golos Text', sans-serif; color: #c9b58c; line-height: 1.25; } #endScr .rwd .pnot { position: absolute; right: 0; top: 100%; margin-top: calc(var(--u) * .4); white-space: nowrap; font-weight: 500; }
+  #endScr.cine #endBtns { right: calc(var(--sa-r, 0px) + calc(var(--u) * 4)); bottom: calc(var(--u) * 11.4); }
+  /* «Табло команд» - онлайн: затемнённая игра, счёт сторон, две таблицы, награда и рейтинг */
+  #endScr .verdict { position: absolute; left: 0; right: 0; top: calc(var(--u) * 4.2); text-align: center; font: 600 calc(var(--u) * 5.2)/1 'Oswald', 'Arial Narrow', sans-serif; color: #e9e6dc; }
+  #endScr.win .verdict { color: #f3c96f; } #endScr.lose .verdict { color: #ff8b78; }
+  #endScr .vwhy { position: absolute; left: 0; right: 0; top: calc(var(--u) * 10.2); text-align: center; font-size: max(11px, calc(var(--u) * 1.45)); color: #cfd3c3; }
+  #endScr.ol #endBtns { right: calc(var(--sa-r, 0px) + calc(var(--u) * 4)); top: calc(var(--u) * 4.4); }
+  #endScr .vs { position: absolute; left: calc(var(--u) * 12); right: calc(var(--u) * 12); top: calc(var(--u) * 13.6); height: calc(var(--u) * 2.2); background: #12150f; border: calc(var(--u) * .15) solid #3b4334; display: flex; justify-content: space-between; }
+  #endScr .vs i { display: block; height: 100%; } #endScr .vs i.e { background: linear-gradient(90deg, #8f2f24, #d65a4a); transform-origin: left; } #endScr .vs i.w { background: linear-gradient(270deg, #2a4d82, #5a8fd6); transform-origin: right; }
+  #endScr .vs .val { position: absolute; top: calc(var(--u) * -.3); font: 600 max(13px, calc(var(--u) * 2)) 'Oswald', 'Golos Text', sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; } #endScr .vs .val.l { right: 100%; margin-right: calc(var(--u) * 1.4); color: #f08a7c; } #endScr .vs .val.r { left: 100%; margin-left: calc(var(--u) * 1.4); color: #8fb6ec; }
+  #endScr .teams { position: absolute; left: calc(var(--sa-l, 0px) + calc(var(--u) * 4)); right: calc(var(--sa-r, 0px) + calc(var(--u) * 4)); top: calc(var(--u) * 19.6); bottom: calc(var(--u) * 11.4); display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 3); overflow: hidden; }
+  #endScr .team { min-height: 0; overflow-y: auto; touch-action: pan-y; } #endScr .team h4 { margin: 0 0 calc(var(--u) * .8); font: 500 max(14px, calc(var(--u) * 2)) 'Oswald', 'Arial Narrow', sans-serif; display: flex; justify-content: space-between; align-items: baseline; padding-bottom: calc(var(--u) * .5); border-bottom: calc(var(--u) * .2) solid; }
+  #endScr .team.e h4 { color: #f08a7c; } #endScr .team.w h4 { color: #8fb6ec; }
+  #endScr .team h4 i { display: none; font: normal 600 max(10px, calc(var(--u) * 1.25)) 'Golos Text', sans-serif; color: #15170f; background: #f3c96f; padding: calc(var(--u) * .2) calc(var(--u) * .8); } #endScr .team.won h4 i { display: inline; }
+  #endScr .pr { display: grid; grid-template-columns: 1fr calc(var(--u) * 10.5) calc(var(--u) * 5) calc(var(--u) * 7.5) calc(var(--u) * 7); gap: calc(var(--u) * 1); align-items: baseline; font-size: max(11px, calc(var(--u) * 1.45)); padding: calc(var(--u) * .55) calc(var(--u) * .6); border-bottom: calc(var(--u) * .1) solid rgba(255, 255, 255, .07); }
+  #endScr .pr b { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #endScr .pr span { text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #endScr .pr .bot { color: #8f9884; font-weight: 400; font-size: .85em; }
+  #endScr .pr.hd { color: #8f9884; font-size: max(10px, calc(var(--u) * 1.15)); border-bottom: 0; padding-top: 0; padding-bottom: calc(var(--u) * .2); } #endScr .pr.me { background: rgba(232, 176, 74, .2); }
+  #endScr .rate { position: absolute; left: calc(var(--sa-l, 0px) + calc(var(--u) * 4)); right: calc(var(--sa-r, 0px) + calc(var(--u) * 4)); bottom: calc(var(--u) * 3); display: none; align-items: center; gap: calc(var(--u) * 2.4); padding: calc(var(--u) * 1) calc(var(--u) * 1.4); background: rgba(10, 12, 9, .85); border: calc(var(--u) * .15) solid #4b5640; } #endScr .rate.has { display: flex; }
+  #endScr .rate .rw { display: none; gap: calc(var(--u) * 1.8); font: 600 max(14px, calc(var(--u) * 2.2)) 'Oswald', 'Golos Text', sans-serif; font-variant-numeric: tabular-nums; color: #fff; } #endScr .rate .rw.on { display: inline-flex; }
+  #endScr .rate .txt { font-size: max(11px, calc(var(--u) * 1.35)); color: #cfd3c3; min-width: 0; } #endScr .avRat { font-size: max(12px, calc(var(--u) * 1.6)); color: #cfd3c3; } #endScr .avRat b { font-family: 'Oswald', 'Golos Text', sans-serif; font-weight: 600; font-size: 1.25em; color: #f3c96f; }
+  @media (max-height: 500px) { #avPick .card { padding: 10px 12px; } #avPick h1 { font-size: 19px; } .avc img { aspect-ratio: 2 / 1; } }
   #pauseEnd { margin-top: 10px; } #pauseIcons { display: none; } body.coarse #pauseIcons { display: grid; grid-template-columns: repeat(2, auto); gap: 6px 18px; justify-content: center; margin-top: 12px; font-size: 12px; opacity: .85; text-align: left; } #pauseIcons span { display: flex; align-items: center; gap: 7px; } #pauseIcons .ic { width: 20px; height: 20px; flex: none; }
   /* боевые кнопки чуть скруглены (Mark 2026-12-02: «во всех режимах чуть-чуть скруглёнными»), как в основной игре */
   .tb, #tPad i, #tThrS { border-radius: 6px !important; } #tPad.pad { border-radius: 0 !important; }
   #mute, #pause, #mapBtn { border-radius: 5px !important; }
+  /* редактор раскладки кнопок (layout.js, Mark 2026-12-02: своя раскладка «Авиа боя»; стили - как в airdef.html) */
+  body.layoutEdit .screen.on { visibility: hidden; } body.layoutEdit .tb:not(#tWpn) { display: flex !important; } body.layoutEdit #tPad { display: grid !important; }
+  body.layoutEdit .tb { cursor: grab; }
+  body.layoutEdit .tb.ledOn { border-color: #fb923c; box-shadow: 0 0 0 3px rgba(251,146,60,.45); }
+  body.layoutEdit #stickZone { outline: 2px dashed rgba(255,255,255,.18); outline-offset: -10px; pointer-events: none; }
+  #ledBar { position: fixed; z-index: 57; top: calc(max(8px, var(--sa-t)) + var(--tg-t, 0px)); left: 50%; transform: translateX(-50%); width: min(560px, calc(100vw - 24px));
+    background: rgba(13,17,12,.96); border: 1px solid #3a4334; border-radius: 0; padding: 9px 10px; font-size: 12px; color: #e9e6dc; }
+  #ledBar.low { top: auto; bottom: max(8px, var(--sa-b)); } #ledBar.drag { opacity: .25; pointer-events: none; }
+  #ledBar .ledTop { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 7px; }
+  #ledBar .ledHelp { line-height: 1.35; color: #a9b19c; flex: 1; min-width: 160px; font-size: 11.5px; }
+  /* переключатель и ползунки - как в «Настройках» (#menu .seg, label.chk input[type=range]): без скруглений, дорожка 2 px, светлый бегунок */
+  #ledBar .seg { display: inline-flex; flex-wrap: nowrap; gap: 4px; padding: 0; background: none; border: 0; border-radius: 0; overflow: visible; }
+  #ledBar .seg button { border: 1px solid #4a5443; border-radius: 0; background: transparent; color: #e9e6dc; font: 700 12px 'Golos Text', -apple-system, sans-serif; padding: 5px 9px; cursor: pointer; }
+  #ledBar .seg button.on { background: #e9e6dc; color: #141912; border-color: #e9e6dc; }
+  #ledCtl { display: none; align-items: center; gap: 9px; flex-wrap: wrap; margin-bottom: 7px; } #ledCtl.on { display: flex; }
+  #ledCtl b { color: var(--th-ac); font: 600 12.5px 'Golos Text', -apple-system, sans-serif; min-width: 58px; } #ledCtl label { display: flex; align-items: center; gap: 6px; flex: 1; color: #e9e6dc; }
+  #ledCtl input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 70px; height: 22px; margin: 0; background: none; cursor: pointer; }
+  #ledCtl input[type=range]::-webkit-slider-runnable-track { height: 2px; background: #4a5443; border: 0; }
+  #ledCtl input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 11px; height: 18px; margin-top: -8px; background: #e9e6dc; border: 0; border-radius: 0; }
+  #ledCtl input[type=range]::-moz-range-track { height: 2px; background: #4a5443; border: 0; } #ledCtl input[type=range]::-moz-range-progress { height: 2px; background: #e9e6dc; }
+  #ledCtl input[type=range]::-moz-range-thumb { width: 11px; height: 18px; background: #e9e6dc; border: 0; border-radius: 0; }
+  #ledBar .ledBtns { display: flex; gap: 8px; justify-content: flex-end; } #ledBar #ledReset1 { margin-right: auto; }
+  #ledBar .btn { width: auto; display: inline-block; padding: 7px 12px; font-size: 12.5px; margin: 0; }
+  #ledBar { border-radius: 0; background: var(--th-bg); border: 1px solid var(--th-line); }
 </style>
 </head>
 <body>
@@ -183,11 +250,11 @@
 <button id="mute" aria-label="Звук"></button><button id="mapBtn" aria-label="Карта"></button>
 
 <div id="touch">
-  <div id="stickZone"></div><div id="stickKnob"></div>
+  <div id="aimRing"></div><div id="stickZone"></div><div id="stickKnob"></div>
   <div class="tb big cb" id="tFire">Пуск</div><div class="tb big" id="tBrake">Тормоз</div>
   <div class="tb cb" id="tFlare">Ловушки</div><div class="tb tk" id="tAB">Форсаж</div>
   <div class="tb" id="tGear">Шасси</div><div class="tb" id="tFlap">Закрылки</div>
-  <div class="tb cb" id="tLock">Захват</div><div class="tb cb" id="tWpn">Оружие</div><div class="tb cb" id="tCam">Кам.</div>
+  <div class="tb cb" id="tLock">Захват</div><div class="tb" id="tLook">Обзор</div><div class="tb cb" id="tWpn">Оружие</div><div class="tb cb" id="tCam">Кам.</div>
   <div class="tb" id="tThr">Газ</div><div class="tb" id="tThrS"></div>
   <div class="tb pad" id="tPad"><i class="pu"></i><i class="pl"></i><i class="pr"></i><i class="pd"></i></div>
 </div>
@@ -196,24 +263,18 @@
   <div class="card">
     <h1>Пауза</h1>
     <div class="pauseBtns"><button class="btn" id="resumeBtn">Продолжить</button><button class="btn alt" id="pauseExit">В ангар</button></div>
-    <button class="btn alt sm" id="pauseEnd">Завершить бой</button>
+    <button class="btn alt sm" id="pauseLayout">Расположение кнопок</button><button class="btn alt sm" id="pauseEnd">Завершить бой</button>
     <div id="pauseIcons"></div> <!-- телефон: что значат кнопки (avia-ui.js) -->
     <div id="pauseHelp"></div> <!-- клавиши - avia-ui.js (tr: словарь языка) -->
   </div>
 </div>
-<div class="screen" id="endScr">
-  <div class="card">
-    <h1 id="endH">Бой окончен</h1><div class="sub" id="endWhy"></div>
-    <div class="stats"><div class="stt"><b id="endScore">0</b><span>очки</span></div><div class="stt"><b id="endKills">0</b><span>сбито</span></div><div class="stt"><b id="endDeaths">0</b><span>потеряно</span></div></div>
-    <div id="endTbl"></div> <!-- онлайн: стороны и игроки (avia/netui.js) -->
-    <div id="endNote"></div> <!-- опыт и серебро за бой (avia-progress.js) -->
-    <div class="pauseBtns"><button class="btn" id="againBtn">Новый бой</button><button class="btn alt" id="endExit">В ангар</button></div>
-  </div>
+<div class="screen" id="endScr"> <!-- итоги боя в стиле основной игры (airdef/endscr.js): содержимое #endView рисует avia/endview.js -->
+  <div class="endv"><div id="endView"></div><div id="endBtns"><button class="btn" id="againBtn">Новый бой</button><button class="btn alt" id="endExit">В ангар</button></div></div>
 </div>
 
 <script>window.AVIA_GAME = 1;</script>
-<script src="../config.js?v=20261202x"></script> <!-- адрес функций Supabase: опыт и серебро за бой (airdef-solo) -->
-<script src="airdef/vendor/three.r128.min.js?v=20261202x"></script>
-<script type="module" src="airdef/avia/stand.js?v=20261202w9"></script>
+<script src="../config.js?v=20261202z"></script> <!-- адрес функций Supabase: опыт и серебро за бой (airdef-solo) -->
+<script src="airdef/vendor/three.r128.min.js?v=20261202z"></script>
+<script type="module" src="airdef/avia/stand.js?v=20261202z"></script>
 </body>
 </html>

@@ -6,8 +6,8 @@
 //   • остальное (код, текстуры, звуки, картинки) - сервис-воркер games/airdef-sw.js (Android, ПК), его кэш сменяется при каждом деплое.
 // Только на сайте (fortunawtm.com) или с ?sw=1: на localhost и в локальной сети файлы меняются без смены версии - кэш показывал бы старое.
 // «Скачать всё заранее» (Настройки) - prefetchAll: модели по списку models.js + файлы по games/airdef/assets.json.
-import { ktxOn, ktxIndexUrl, ktxAllUrls, ktxScanUrl } from './ktx.js?v=20261202x';
-import { tinUrl } from './terrain-tin.js?v=20261202x';
+import { ktxOn, ktxIndexUrl, ktxAllUrls, ktxScanUrl } from './ktx.js?v=20261202z';
+import { tinUrl } from './terrain-tin.js?v=20261202z';
 const PROD = typeof location !== 'undefined' && (/fortunawtm\.com$/.test(location.hostname) || /[?&]sw=1/.test(location.search));
 const MCACHE = 'airdef-models-v1', glbName = (u) => (u.match(/models\/([^?]+)\.glb/) || [])[1], ktxName = (u) => (u.match(/models\/ktx\/([^?]+)\.(?:ktx2|json)/) || [])[1]; // сжатые текстуры моделей (models/ktx, ktx.js): имя «<модель>.<номер>», индекс - «index»
 const hasCaches = () => PROD && typeof caches !== 'undefined' && caches && typeof caches.open === 'function';

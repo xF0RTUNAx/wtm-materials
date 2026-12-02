@@ -11,20 +11,20 @@
 // Комната: лобби (команды, «Готов», боты, эпоха и стороны) → по волнам: расстановка и покупки (PLAN_T) → волна (до
 // WAVE_T) → итоги волны → … → итоги боя. Быстрый поиск - очередь по режиму с ролью (авиация / ПВО / любая).
 /* global THREE */
-import { buildCity, CITY, bldMask } from '../games/airdef/city.js?v=20261202x';
-import { createStrike, MODES } from '../games/airdef/sim/strike.js?v=20261202x';
-import { createRaid, STRIKERS } from '../games/airdef/sim/raid.js?v=20261202x';
-import { pickTargets, spotNear, freeGround, roofOk, buildingAt } from '../games/airdef/mission.js?v=20261202x';
-import { AG, SAM, LOADOUTS, DEFENSE, loadoutRole, loadInBay } from '../games/airdef/arsenal.js?v=20261202x';
-import { makeCraft, fwdOf, setGround } from '../games/drone/sim/core.js?v=20261202x';
-import * as O from '../games/airdef/sim/online.js?v=20261202x';
-import { cmOf, cmKey } from '../games/airdef/sim/cm.js?v=20261202x';
+import { buildCity, CITY, bldMask } from '../games/airdef/city.js?v=20261202z';
+import { createStrike, MODES } from '../games/airdef/sim/strike.js?v=20261202z';
+import { createRaid, STRIKERS } from '../games/airdef/sim/raid.js?v=20261202z';
+import { pickTargets, spotNear, freeGround, roofOk, buildingAt } from '../games/airdef/mission.js?v=20261202z';
+import { AG, SAM, LOADOUTS, DEFENSE, loadoutRole, loadInBay } from '../games/airdef/arsenal.js?v=20261202z';
+import { makeCraft, fwdOf, setGround } from '../games/drone/sim/core.js?v=20261202z';
+import * as O from '../games/airdef/sim/online.js?v=20261202z';
+import { cmOf, cmKey } from '../games/airdef/sim/cm.js?v=20261202z';
 import { createMulti } from './airdef-multi.js';
 import { adProgress, realDeny, loadoutIds, samIds, quickEra, useOf, useOut } from './airdef-own.js';
-import { flightModel, loadOf } from '../games/airdef/sim/flight.js?v=20261022d';
-import { initDamage, hitZones, dmgPack, burnRate } from '../games/airdef/sim/damage.js?v=20261022d';
-import { buildWinter } from '../games/airdef/map-winter.js?v=20261022d';
-import { battleParts } from '../games/airdef/rating.js?v=20261202x';
+import { flightModel, loadOf } from '../games/airdef/sim/flight.js?v=20261202z';
+import { initDamage, hitZones, dmgPack, burnRate } from '../games/airdef/sim/damage.js?v=20261202z';
+import { buildWinter } from '../games/airdef/map-winter.js?v=20261202z';
+import { battleParts } from '../games/airdef/rating.js?v=20261202z';
 
 const city = buildCity(1); setGround(city.groundH); // город один для всех комнат (как у клиентов: seed 1), только чтение
 const winter = buildWinter(1); // «Мульти-волна» - зимняя горная долина «Северный рубеж» (как у клиентов: seed 1)

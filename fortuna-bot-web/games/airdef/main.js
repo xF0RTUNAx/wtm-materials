@@ -8,65 +8,65 @@
 // Параметры адреса: ?gfx=low|medium|high|ultra, ?weather=…, ?touch=1, ?test=1 (window.__a), ?go=air|defense - сразу в бой,
 // ?view=x,y,z,курс°,тангаж° - неподвижная камера (снимки города).
 /* global THREE */
-import { NS_ON, shadowPatch } from './near-shadow.js?v=20261202x';
-import { localizeTree } from './lang/data.js?v=20261202x'; // язык: названия и описания из данных (arsenal, flight, heli) - до progress.js, который строит по ним дерево
-import { TREE, BRANCHES } from './progress.js?v=20261202x';
-import { trDom, tr, trIf, LANG, XL, askLang } from './i18n.js?v=20261202x';
-import { ktxInit, ktxRestore, ktxBusy, ktxTrim } from './ktx.js?v=20261202x';
-import { buildCity, CITY, SITES, bldMask } from './city.js?v=20261202x';
-import { buildWinter } from './map-winter.js?v=20261202x';
-import { WINTER_KEYS } from './winter-render.js?v=20261202x';
-import { buildAutumn } from './map-autumn.js?v=20261202x';
-import { AUTUMN_KEYS } from './autumn-render.js?v=20261202x';
-import { buildCityScene, updateCityScene, UPX, ENV, texStats, freezeTree, SITE_ANIMS, farFlat, unitSnow } from './city-render.js?v=20261202x';
-import { addBlast } from './blast.js?v=20261202x';
-import { mergeLocal } from './merge.js?v=20261202x';
-import { createPipeline } from '../drone/post.js?v=20261202x';
-import { setGround, D2R, clamp, fwdOf } from '../drone/sim/core.js?v=20261202x';
-import { WEATHERS, FXU, FX_LAYER, FX_ADD_LAYER } from '../drone/world.js?v=20261202x';
-import { AG, SAM, LOADOUTS, DEFENSE, raidPlane, RETIRED_PLANES } from './arsenal.js?v=20261202x';
-import { createStrike, MODES } from './sim/strike.js?v=20261202x';
-import { createRaid } from './sim/raid.js?v=20261202x';
-import { POD, RAIL, podLift } from './sim/combined.js?v=20261202x';
-import { unitModel, weaponGeo, samMissileMesh, mountWpnFlame, narMesh, flameOf, wpnNozzle, strikerGeo, createFx, attachFlames } from './units-render.js?v=20261202x';
-import { slotCount, LNCH, lnchToWorld, cylPose, mslView } from './launchers.js?v=20261202x';
-import { makeBay, bayHold } from './bay.js?v=20261202x';
-import { spinProps as spinRotors, spinSails, tipPods, modelStats, loadModels, releaseAllModels, FLY, planeModel, heliModel, classOfRole, weaponMesh, pylonMesh, seatStores, unitModelGlb, unitMissileGlb, samMissileLo, samNose, launcherGlb, isUnitModel, isObjModel, objModel, wantUnit, wantUnitNear, bldModel, wantBuildings, wantModel, wantWeapon, weaponPending, anyModel, setWings, glideWings, spinVanes, planeMeta , stOrder } from './models.js?v=20261202x';
-import { planeDamageVis, updateDebris, clearDebris } from './plane-damage.js?v=20261202x';
-import { createSound } from './sound.js?v=20261202x';
-import { createWaitMusic } from './music.js?v=20261202x';
-import { loadTin } from './terrain-tin.js?v=20261202x';
-import { ico, iconize } from './icons.js?v=20261202x';
-import { createAir } from './air.js?v=20261202x';
-import { createDefense } from './defense.js?v=20261202x';
-import { createDirector } from './director.js?v=20261202x';
-import { createMenuBg } from './menubg.js?v=20261202x';
-import { createHangar } from './hangar.js?v=20261202x';
-import { createOnline } from './online.js?v=20261202x';
-import { createProgress } from './progress-net.js?v=20261202x';
-import { createDifficulty } from './difficulty.js?v=20261202x';
-import { createResearch } from './research.js?v=20261202d';
-import { createEvent, AUTUMN_OFF } from './event.js?v=20261202x';
-import { createAccount } from './account-ui.js?v=20261202x';
-import { createRating } from './rating-ui.js?v=20261202w4';
-import { createSupport } from './support-ui.js?v=20261202x';
-import { createShop } from './shop-ui.js?v=20261202x';
-import { createPrem } from './prem.js?v=20261202x';
-import { createPay } from './pay.js?v=20261202x';
-import { createQuests } from './quests.js?v=20261202x';
-import { createEndScreen } from './endscr.js?v=20261202x';
-import { createHints } from './hints.js?v=20261202x';
-import { motorOf, makeFlame, setPuffCam, trailPuffsOn } from './plume.js?v=20261202x';
-import { createShell } from './shell.js?v=20261202x';
-import { createDoors } from './doors.js?v=20261202x';
-import { createCrashRep } from './crashrep.js?v=20261202x';
-import { diagEarly, diagStart } from './diag.js?v=20261202x'; // ?diag=<ip:порт> - отчёт о работе на Мак (tools/airdef-headless/diag-server.js)
-import { createTraining, LESSONS } from './training.js?v=20261202x';
-import { createPhoto } from './photo.js?v=20261202x';
-import { createMenu } from './menu.js?v=20261202w8';
-import { registerSW, assetsBase } from './offline.js?v=20261202x';
-import { detectGpu, sharpFor, sharpCeil } from './gpu.js?v=20261202x';
-import { orientGate } from '../orient-warn.js?v=20261011a';
+import { NS_ON, shadowPatch } from './near-shadow.js?v=20261202z';
+import { localizeTree } from './lang/data.js?v=20261202z'; // язык: названия и описания из данных (arsenal, flight, heli) - до progress.js, который строит по ним дерево
+import { TREE, BRANCHES } from './progress.js?v=20261202z';
+import { trDom, tr, trIf, LANG, XL, askLang } from './i18n.js?v=20261202z';
+import { ktxInit, ktxRestore, ktxBusy, ktxTrim } from './ktx.js?v=20261202z';
+import { buildCity, CITY, SITES, bldMask } from './city.js?v=20261202z';
+import { buildWinter } from './map-winter.js?v=20261202z';
+import { WINTER_KEYS } from './winter-render.js?v=20261202z';
+import { buildAutumn } from './map-autumn.js?v=20261202z';
+import { AUTUMN_KEYS } from './autumn-render.js?v=20261202z';
+import { buildCityScene, updateCityScene, UPX, ENV, texStats, freezeTree, SITE_ANIMS, farFlat, unitSnow } from './city-render.js?v=20261202z';
+import { addBlast } from './blast.js?v=20261202z';
+import { mergeLocal } from './merge.js?v=20261202z';
+import { createPipeline } from '../drone/post.js?v=20261202z';
+import { setGround, D2R, clamp, fwdOf } from '../drone/sim/core.js?v=20261202z';
+import { WEATHERS, FXU, FX_LAYER, FX_ADD_LAYER } from '../drone/world.js?v=20261202z';
+import { AG, SAM, LOADOUTS, DEFENSE, raidPlane, RETIRED_PLANES } from './arsenal.js?v=20261202z';
+import { createStrike, MODES } from './sim/strike.js?v=20261202z';
+import { createRaid } from './sim/raid.js?v=20261202z';
+import { POD, RAIL, podLift } from './sim/combined.js?v=20261202z';
+import { unitModel, weaponGeo, samMissileMesh, mountWpnFlame, narMesh, flameOf, wpnNozzle, strikerGeo, createFx, attachFlames, loadJetAtlas, setJetEnv } from './units-render.js?v=20261202z';
+import { slotCount, LNCH, lnchToWorld, cylPose, mslView } from './launchers.js?v=20261202z';
+import { makeBay, bayHold } from './bay.js?v=20261202z';
+import { spinProps as spinRotors, spinSails, tipPods, modelStats, loadModels, releaseAllModels, FLY, planeModel, heliModel, classOfRole, weaponMesh, pylonMesh, seatStores, unitModelGlb, unitMissileGlb, samMissileLo, samNose, launcherGlb, isUnitModel, isObjModel, objModel, wantUnit, wantUnitNear, bldModel, wantBuildings, wantModel, wantWeapon, weaponPending, anyModel, setWings, glideWings, spinVanes, planeMeta , stOrder } from './models.js?v=20261202z';
+import { planeDamageVis, updateDebris, clearDebris } from './plane-damage.js?v=20261202z';
+import { createSound } from './sound.js?v=20261202z';
+import { createWaitMusic } from './music.js?v=20261202z';
+import { loadTin } from './terrain-tin.js?v=20261202z';
+import { ico, iconize } from './icons.js?v=20261202z';
+import { createAir } from './air.js?v=20261202z';
+import { createDefense } from './defense.js?v=20261202z';
+import { createDirector } from './director.js?v=20261202z';
+import { createMenuBg } from './menubg.js?v=20261202z';
+import { createHangar } from './hangar.js?v=20261202z';
+import { createOnline } from './online.js?v=20261202z';
+import { createProgress } from './progress-net.js?v=20261202z';
+import { createDifficulty } from './difficulty.js?v=20261202z';
+import { createResearch } from './research.js?v=20261202z';
+import { createEvent, AUTUMN_OFF } from './event.js?v=20261202z';
+import { createAccount } from './account-ui.js?v=20261202z';
+import { createRating } from './rating-ui.js?v=20261202z';
+import { createSupport } from './support-ui.js?v=20261202z';
+import { createShop } from './shop-ui.js?v=20261202z';
+import { createPrem } from './prem.js?v=20261202z';
+import { createPay } from './pay.js?v=20261202z';
+import { createQuests } from './quests.js?v=20261202z';
+import { createEndScreen } from './endscr.js?v=20261202z';
+import { createHints } from './hints.js?v=20261202z';
+import { motorOf, makeFlame, setPuffCam, trailPuffsOn } from './plume.js?v=20261202z';
+import { createShell } from './shell.js?v=20261202z';
+import { createDoors } from './doors.js?v=20261202z';
+import { createCrashRep } from './crashrep.js?v=20261202z';
+import { diagEarly, diagStart } from './diag.js?v=20261202z'; // ?diag=<ip:порт> - отчёт о работе на Мак (tools/airdef-headless/diag-server.js)
+import { createTraining, LESSONS } from './training.js?v=20261202z';
+import { createPhoto } from './photo.js?v=20261202z';
+import { createMenu } from './menu.js?v=20261202z';
+import { registerSW, assetsBase } from './offline.js?v=20261202z';
+import { detectGpu, sharpFor, sharpCeil } from './gpu.js?v=20261202z';
+import { orientGate } from '../orient-warn.js?v=20261202z';
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -278,6 +278,7 @@ const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
 if (Q.get('test') !== '1') renderer.debug.checkShaderErrors = false; // без синхронного ожидания сборки каждого шейдера (рывки при первом показе; three r128 WebGLProgram) - ошибки шейдеров ловят проверки (?test=1)
 diagEarly(renderer, Q.get('diag')); ktxInit(renderer); // сжатые текстуры (ktx.js): нужен рендерер - какие форматы есть у устройства
+loadJetAtlas(assetsBase() + 'avia/flame/', IS_TOUCH).catch((e) => console.warn('пламя сопел (атлас) не загрузилось, процедурное:', e.message)); // пламя сопел - как в «Авиа бое» (units-render attachFlames); телефон - лёгкий атлас
 // телефон: текстуры после загрузки на видеокарту освобождаются (models.js, ktx.js) - в бою (онлайн и одиночном) не выбрасывать игрока: сжатые
 // текстуры (модели, земля, листы взрывов) грузятся заново из кэша (ktxRestore - иначе до конца боя чёрные), бой доигрывается, перезагрузка - при выходе в меню
 canvas.addEventListener('webglcontextrestored', () => { if (!IS_TOUCH) return; if ((C.net && C.net.battle) || C.state === 'play') { C.reloadAfterBattle = true; ktxRestore(renderer); } else location.reload(); }); // и в одиночном бою (2026-10-22, «бои изредка вылетают»): свернул Telegram / пришло уведомление - iOS отбирает контекст WebGL, раньше страница сразу перезагружалась и бой пропадал
@@ -1024,6 +1025,7 @@ function wingBank(g, w, dt) {
   g.up.copy(w.bkU);
 }
 function syncWorld(dt, t) {
+  setJetEnv(camera, C.G); // свет и камера для пламени сопел (units-render)
   const S = C.S; if (!S) return;
   for (const m of S.sams) {
     const g = samMeshes.get(m.id); if (!g) continue;
@@ -1115,11 +1117,11 @@ function syncWorld(dt, t) {
       scene.add(g); planeMeshes.set(a.id, g);
     }
     g.position.copy(a.pos); g.rotation.set(a.pitch, a.yaw, a.roll);
-    g.userData.flames.update(a.thr, a.ab);
     spinRotors(g, dt, a.thr); // винты (Ту-95)
     if (g.userData.dm && g.userData.dm.userData.wings) glideWings(g.userData.dm, dt, false); // ложная цель: крылья раскрываются через 0,3 с после пуска за 0,8 с
     const L = g.userData.lod, near = !L || camera.position.distanceToSquared(a.pos) < LOD_D * LOD_D;
     if (L) { L.hi.visible = near; L.lo.visible = !near; }
+    g.userData.flames.update(a.thr, a.ab); // после LOD: пламя строится только у видимой модели (units-render attachFlames)
     const hb = g.userData.bay; if (hb) hb.update(dt); // в отсеке: оружие видно только в открытом
     if (g.userData.hung) for (const h of g.userData.hung) h.m.visible = near && h.l.n > h.k && (!hb || h.out || hb.open(h.m.position) > 0.02);
   }
@@ -1572,8 +1574,8 @@ function warmNow() {
 const pendingObj = [];
 registerSW(); // файлы игры - из кэша устройства (только на сайте; offline.js)
 // замер частей кадра на телефоне (?probe=1): таблица мс поверх игры через 12 с боя (probe.js)
-if (Q.get('lab') === '1') import('./lightlab.js?v=20261202x').then((m) => m.startLab(C, { renderer, scene, pipe, P, W_KEY, MAP, Q })); // стенд света (Mark 2026-11-16): ползунки света и цвета, ракурсы, сохранение
-if (Q.get('probe') === '1') { C.perfScale = perf.scale; C.probeMap = MAP; import('./probe.js?v=20261202x').then((m) => m.startProbe(C, { renderer, scene, pipe })); }
+if (Q.get('lab') === '1') import('./lightlab.js?v=20261202z').then((m) => m.startLab(C, { renderer, scene, pipe, P, W_KEY, MAP, Q })); // стенд света (Mark 2026-11-16): ползунки света и цвета, ракурсы, сохранение
+if (Q.get('probe') === '1') { C.perfScale = perf.scale; C.probeMap = MAP; import('./probe.js?v=20261202z').then((m) => m.startProbe(C, { renderer, scene, pipe })); }
 loadModels(assetsBase(), (name) => {
   warmSoon(); // шейдеры пришедшей модели - сразу, а не когда она впервые попадёт в кадр
   if (C.G && C.G.attachBld && bldModel(name)) C.G.attachBld(name, bldModel(name)); // дома города вблизи (и цеха - та же модель, что у целей)

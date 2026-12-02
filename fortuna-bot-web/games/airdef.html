@@ -693,6 +693,7 @@
   @media (max-height: 500px) { .dset { padding: 4px; gap: 4px; } .dsam .dpic { height: 60px; } .dsam .dst b { font-size: 12px; } .dsam .dst small { font-size: 7.5px; } .hgc.sam { flex-basis: 84px; height: 54px; } .hgc.sam > img { bottom: 12px; width: 62px; height: 34px; } .hgc .dft { left: 3px; right: 4px; bottom: 2px; } .hgc .dft i { font-size: 8.5px; line-height: 11px; } .hgc .dft u { font-size: 10px; } }
   /* «Онлайн» (Mark 2026-11-17, макет «Плитки»): игра и роль картинками */
   #menu .seg.otiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; margin: 0 0 6px; background: none; padding: 0; } #menu .seg.otiles.orole { grid-template-columns: repeat(3, 1fr); margin: 6px 0 0; }
+  #menu .seg.otiles.ok3 { grid-template-columns: repeat(3, 1fr); } /* три игры онлайна: «Вылет и оборона», «Мульти-волна», «Авиа бой» (Mark 2026-12-02) */
   #menu .seg.otiles button { position: relative; height: 84px; padding: 0; background: none; border: 10px solid transparent; border-image: url(airdef/ui/hangar/b_card_n.webp) 30 fill / 10px stretch; color: #ece8dc; }
   #menu .seg.otiles button.on { border-image-source: url(airdef/ui/hangar/b_card_on.webp); background: none; color: #ece8dc; } #menu .seg.otiles.orole button { height: 64px; }
   .otiles .opics { position: absolute; left: 1px; right: 1px; top: 1px; bottom: 17px; overflow: hidden; } /* внутри рамки: раньше картинки уходили под край плитки и резались (Mark 2026-11-18) */ .otiles .opics img { position: absolute; object-fit: contain; }
@@ -1351,11 +1352,11 @@ body.lsnOpen.playing.training #lsnBtn { background-image: var(--tr-q-on); color:
   <div class="endv"><div id="endView"></div><div id="endBtns"><button class="btn" id="againBtn">Ещё раз</button><button class="btn alt" id="closeBtn">В меню</button></div></div>
 </div>
 <script src="https://telegram.org/js/telegram-web-app.js"></script> <!-- Telegram Mini App (вне Telegram - пустой объект) -->
-<script src="airdef/vendor/three.r128.min.js?v=20261202x"></script>
-<script src="../config.js?v=20261202x"></script> <!-- адрес функции mp-ticket и ключ Supabase (билет онлайна) -->
+<script src="airdef/vendor/three.r128.min.js?v=20261202z"></script>
+<script src="../config.js?v=20261202z"></script> <!-- адрес функции mp-ticket и ключ Supabase (билет онлайна) -->
 <script> // сервис-воркер: файлы игры - в кэше устройства (games/airdef-sw.js, airdef/offline.js); только на сайте или с ?sw=1. Версия - как у модулей: поднимается при деплое
-  if ('serviceWorker' in navigator && (/fortunawtm\.com$/.test(location.hostname) || /[?&]sw=1/.test(location.search))) navigator.serviceWorker.register('airdef-sw.js?v=20261202x', { scope: './airdef' }).catch(() => {});
+  if ('serviceWorker' in navigator && (/fortunawtm\.com$/.test(location.hostname) || /[?&]sw=1/.test(location.search))) navigator.serviceWorker.register('airdef-sw.js?v=20261202z', { scope: './airdef' }).catch(() => {});
 </script>
-<script type="module" src="airdef/main.js?v=20261202w8"></script>
+<script type="module" src="airdef/main.js?v=20261202z"></script>
 </body>
 </html>

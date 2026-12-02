@@ -6,8 +6,8 @@
 // общий Math.random не трогается (бой и расписание от этих объектов не зависят).
 // Статика склеена в несколько мешей по материалам; анимация (луч маяка, лодки) — отдельными объектами.
 /* global THREE */
-import { mulberry32 } from './schedule.js?v=20261202x';
-import { M, part, mergeParts } from './models.js?v=20261202x';
+import { mulberry32 } from './schedule.js?v=20261202z';
+import { M, part, mergeParts } from './models.js?v=20261202z';
 
 // C: { WORLD, TOWNS, AIRFIELD, terrainH, lin, add, P, seed, villages, industry, waterMat, noiseTex, waterTime }
 export function buildLandmarks(C) {

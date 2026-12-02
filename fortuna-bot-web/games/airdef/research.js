@@ -2,12 +2,12 @@
 // ветки сверху, стороны слева (нейтрально), колонки - ранги I-IV, линии - от предыдущей единицы к следующей, карточка -
 // модель, название, ранг, цена; строка паритета над колонкой. Тап - досье: игровые ТТХ, аналог другой стороны,
 // «Исследовать» / «Сделать целью» / «Купить». Тратит сервер (progress-net.js → airdef-progress).
-import { NODE, BRANCHES, SIDES, SIDE_NAME, RANKS, RANK_NAME, nodesOf, owned, researched, rankOpen, rankBlock, ranksOf, canBuy, canResearch, cardStats, pairOf, unitType, treeLayout, ranked } from './progress.js?v=20261202x';
-import { SAM, AG, LOADOUTS } from './arsenal.js?v=20261202x';
-import { AV_AAM, AV_PLANE, AV_RANK_NAME, avCount, avLoadOf } from './avia/avia-data.js?v=20261201a';
-import { ico, capsHtml } from './icons.js?v=20261202x';
-import { XP, SV, trMsg } from './progress-net.js?v=20261202x';
-import { tr, trIf, LANG, XL, LOCALE, numLoc, L10N } from './i18n.js?v=20261202x';
+import { NODE, BRANCHES, SIDES, SIDE_NAME, RANKS, RANK_NAME, nodesOf, owned, researched, rankOpen, rankBlock, ranksOf, canBuy, canResearch, cardStats, pairOf, unitType, treeLayout, ranked } from './progress.js?v=20261202z';
+import { SAM, AG, LOADOUTS } from './arsenal.js?v=20261202z';
+import { AV_AAM, AV_PLANE, AV_RANK_NAME, avCount, avLoadOf } from './avia/avia-data.js?v=20261202z';
+import { ico, capsHtml } from './icons.js?v=20261202z';
+import { XP, SV, trMsg } from './progress-net.js?v=20261202z';
+import { tr, trIf, LANG, XL, LOCALE, numLoc, L10N } from './i18n.js?v=20261202z';
 
 // сцены категорий (рендеры сборщика, Mark 2026-11-04): файл ветка_сторона.jpg, у «Авиации» ещё вертолёты
 const BG_SCENE = {}; for (const k of ['air.east', 'air.west', 'air.heli', 'wpn.east', 'wpn.west', 'pvo.east', 'pvo.west', 'strike.east', 'strike.west']) BG_SCENE[k] = `airdef/ui/research/${k.replace('.', '_')}.jpg`;

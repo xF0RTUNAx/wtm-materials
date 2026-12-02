@@ -11,7 +11,7 @@
 // тусклое свечение у среза (днём почти не видно). Днём на солнце пламя полупрозрачно, в сумерках и грозу - ярче (делится на свет сцены).
 // Сзади - светящееся нутро сопла (диск на срезе, видно, когда смотришь в сопло).
 /* global THREE */
-import { ktxLoadUrl } from '../ktx.js?v=20261202x';
+import { ktxLoadUrl } from '../ktx.js?v=20261202z';
 
 const VS = `
 uniform vec3 uCam; uniform float uLen, uR; attribute float aSide; varying vec2 vQ; varying float vView;
@@ -98,6 +98,7 @@ function procFlames(root, nozzles, nr, U0, PF = P0) {
       U.uT.value += dt; U.uAB.value = ab; U.uGrow.value = grow; U.uThr.value = thr; U.uLight.value = Math.max(0.35, light);
       U.uLen.value = nr * 18; for (const it of items) it.visible = thr > 0.05 || ab > 0.02;
     },
+    items, // меши (основная игра переносит их на слой огня: units-render attachFlames)
     dispose() { for (const it of items) it.parent && it.parent.remove(it); },
   };
 }
@@ -199,6 +200,7 @@ export function createFlames(root, nozzles, nr, U0, key) {
         FU.uSpark.value = smf(0.45, 0.8, tI) * (1 - smf(1.5, 2.3, tI)); d.visible = thr > 0.05 || ab > 0.02;
       }
     },
+    items,
     dispose() { for (const it of items) { it.parent && it.parent.remove(it); it.material.dispose(); if (it.geometry !== HG) it.geometry.dispose(); } },
   };
 }

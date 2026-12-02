@@ -3,12 +3,14 @@
 // итог после (claim): ev.akills - воздушные победы, ev.back - ни разу не сбит; used - на чём играли (в «Про» всё должно быть куплено, иначе - как «Аркада»).
 // Самолёт АР I - стартовый набор режима (avia-data.js avPlaneFree): в used не идёт. Без аккаунта игры - строка «войдите», как в основной игре.
 /* global CONFIG */
-import { activeAcc, callFn, authBody, siteNoProgress } from '../account.js?v=20261202x';
-import { ico } from '../icons.js?v=20261202x';
-import { tr, trIf, LOCALE } from '../i18n.js?v=20261202x';
-import { avPlaneAr, avLoadOf, avPlaneFree } from './avia-data.js?v=20261201a';
+import { activeAcc, callFn, authBody, siteNoProgress } from '../account.js?v=20261202z';
+import { ico } from '../icons.js?v=20261202z';
+import { tr, trIf, LOCALE } from '../i18n.js?v=20261202z';
+import { avPlaneAr, avLoadOf, avPlaneFree } from './avia-data.js?v=20261202z';
 
 const n2 = (v) => Math.round(v).toLocaleString(LOCALE);
+// опыт и серебро - экрану итогов (endview.js): счётчики сверху «Разбора» и в плашке онлайна
+const sendReward = (d) => { try { document.dispatchEvent(new CustomEvent('avia-reward', { detail: { xp: d.xp, silver: d.silver, prem: d.prem || 0 } })); } catch (_) { /* без страницы (проверки) */ } };
 export function createAviaRun({ plane, modern = false, mode = 'arcade' }) {
   let run = null;
   const used = () => [...(avPlaneFree(plane) ? [] : ['air:' + plane]), ...[...new Set(avLoadOf(plane, modern))].map((m) => 'avia:' + m)];
@@ -30,6 +32,7 @@ export function createAviaRun({ plane, modern = false, mode = 'arcade' }) {
         if (!d || !d.xp) { show(`<span class="dim">${tr('За этот бой опыта нет.')}</span>`); return; }
         const tl = (t) => { const m = /^Время в бою \((\d+) мин\)$/.exec(t); return m ? tr('Время в бою ({0} мин)', [m[1]]) : trIf(t); };
         const lines = (d.lines || []).map(([t, v]) => `<span>${tl(t)}</span><b>+${n2(v)}</b>`).join('') + (d.mult || []).map(([t, k]) => `<span>${trIf(t)}</span><b>×${String(k).replace('.', ',')}</b>`).join('');
+        sendReward(d);
         show(`<div class="pgSum"><b>+${n2(d.xp)}</b> ${tr('опыта')} · <b>+${n2(d.silver)}</b> ${tr('серебра')}</div><div class="pgLines">${lines}</div>`
           + (d.real === false && d.real_asked ? `<div class="dim">${tr('«Про» на некупленной технике - засчитано как «Аркада».')}</div>` : ''));
       } catch (e) { show(`<span class="dim">${tr('Опыт не начислен: {0}', [e.message])}</span>`); }
@@ -53,6 +56,7 @@ export async function claimAvia(token, el, rated = false) {
     const lines = pr ? (pr.lines || []).map(([t, v]) => `<span>${tl(t)}</span><b>+${n2(v)}</b>`).join('') + (pr.mult || []).map(([t, k]) => `<span>${trIf(t)}</span><b>×${String(k).replace('.', ',')}</b>`).join('') : '';
     const rt = d.rating && typeof d.rating.points === 'number' ? (acc.kind === 'airdef' ? (d.rating.parts && d.rating.parts.idle ? tr('Рейтинг: 0 - без действий в бою') : tr('Рейтинг: <b>+{0}</b>', [n2(d.rating.points)])) : d.rating.points > 0 ? tr('Очки рейтинга: <b>{0}</b> - засчитаются, когда перенесёте прогресс в аккаунт игры', [n2(d.rating.points)]) : '')
       : rated && d.offseason ? tr('Межсезонье: бой в рейтинг не идёт') : '';
+    if (pr && pr.xp) sendReward(pr);
     show((pr && pr.xp ? `<div class="pgSum"><b>+${n2(pr.xp)}</b> ${tr('опыта')} · <b>+${n2(pr.silver)}</b> ${tr('серебра')}</div><div class="pgLines">${lines}</div>` : `<span class="dim">${tr('Результат засчитан')}</span>`)
       + (rt ? `<div class="avRat">${ico('rating', 'ii')} ${rt}</div>` : ''));
   } catch (e) { show(`<span class="dim">${tr('Опыт не начислен: {0}', [e.message])}</span>`); }

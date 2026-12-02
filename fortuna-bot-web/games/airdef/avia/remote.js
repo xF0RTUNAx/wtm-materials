@@ -5,10 +5,10 @@
 // (flame.js), подбитый близкий борт дымит по корпусу из снимка (FX.damageSmoke).
 // Каждому игроку - постоянный «аппарат» (craft): его видят РЛС и ИК-ГСН своего самолёта (battle.js updateRadar, irCanSee), метки, СПО и карта.
 /* global THREE */
-import { planeModel, wantModel, modelLoaded, planeMeta, anyModel } from '../models.js?v=20261202x';
-import { createFlames, sceneLight } from './flame.js?v=20261201q3';
-import { AVIA_AC } from './aam.js?v=20261202d';
-import { F_AB, F_GEAR, F_GROUND, PF_ALIVE, PF_GHOST } from './online.js?v=20261202w4';
+import { planeModel, wantModel, modelLoaded, planeMeta, anyModel } from '../models.js?v=20261202z';
+import { createFlames, sceneLight } from './flame.js?v=20261202z';
+import { AVIA_AC } from './aam.js?v=20261202z';
+import { F_AB, F_GEAR, F_GROUND, PF_ALIVE, PF_GHOST } from './online.js?v=20261202z';
 
 const NEAR = 300, FAR = 8000, HYS = 1.15; // м; HYS - запас, чтобы модель не мигала на границе
 const SMOKE_D = 6000;                      // дым подбитого - ближе, м

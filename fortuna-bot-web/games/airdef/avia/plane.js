@@ -3,16 +3,16 @@
 // поворотом носовой стойки, подъём носа на скорости отрыва, отрыв, касание (мягкое - пробег, жёсткое - сначала), уборка и выпуск шасси.
 // Свет модели - солнце и небо из atmo.js (направленный + полусферический свет three для материалов моделей игры).
 /* global THREE */
-import { tr } from '../i18n.js?v=20261202x';
-import { assetsBase } from '../offline.js?v=20261202x';
-import { setModelBase, wantModel, modelLoaded, anyModel, planeModel, planeMeta } from '../models.js?v=20261202x';
-import { SPECS, accel } from '../sim/flight.js?v=20261202x';
-import { aviaFM, hlStep } from './hilift.js?v=20261201u7';
-import { deckSun } from './atmo.js?v=20261201s8';
-import { cloudShadowJS } from './clouds.js?v=20261201s8';
-import { createFlames, sceneLight } from './flame.js?v=20261201q3';
-import { makeCraft, pilotStep, fwdOf, clamp } from '../../drone/sim/core.js?v=20261202x';
-import { gearRig, surfRig } from './rig.js?v=20261201u5';
+import { tr } from '../i18n.js?v=20261202z';
+import { assetsBase } from '../offline.js?v=20261202z';
+import { setModelBase, wantModel, modelLoaded, anyModel, planeModel, planeMeta } from '../models.js?v=20261202z';
+import { SPECS, accel } from '../sim/flight.js?v=20261202z';
+import { aviaFM, hlStep } from './hilift.js?v=20261202z';
+import { deckSun } from './atmo.js?v=20261202z';
+import { cloudShadowJS } from './clouds.js?v=20261202z';
+import { createFlames, sceneLight } from './flame.js?v=20261202z';
+import { makeCraft, pilotStep, fwdOf, clamp } from '../../drone/sim/core.js?v=20261202z';
+import { gearRig, surfRig } from './rig.js?v=20261202z';
 
 const G = 9.81, KMH = 3.6;
 
@@ -32,7 +32,7 @@ export function createPlane(name, scene, AU, start0, ground) {
   let gT = 0, flames = null; const gP = [0, 1, 2, 3, 4, 5].map(() => Math.random() * 6.28);
   let model = null, gear = null, gearY = 2, gearDown = true, onGround = true, ab = false, brake = false, crashT = 0, msg = '';
   const vStall = () => craft.fm.vStall(craft), vRot = () => vStall() * 1.12;
-  let flaps = false; // закрылки: команда (доля выпуска - craft.flapT, щитки - craft.brakeT; hilift.js)
+  let flapHold = false, flaps = false; // закрылки: команда (доля выпуска - craft.flapT, щитки - craft.brakeT; hilift.js)
   let api = null, gr = gearRig(null), sr = null; // шасси по клипу уборки и рули с механизацией (rig.js)
   function crash(m) { if (crashT > 0) return; crashT = 3; msg = m; craft.speed = 0; } // сбит в бою (combat.js) - через 3 с заново на полосе
   function reset() { camInit = false; /* камера - сразу на место */
@@ -65,7 +65,7 @@ export function createPlane(name, scene, AU, start0, ground) {
     if (craft.fuel !== undefined && craft.fuel <= 0) { craft.thr = 0; craft.ab = false; } /* топливо кончилось (combat.js) - двигатели не тянут */
     if (ctl.gear) { gearDown = !gearDown || onGround; gr.set(gearDown); }
     if (ctl.flap) { flaps = !flaps; msg = flaps ? 'закрылки выпущены' : 'закрылки убраны'; }
-    if (hlStep(craft, dt, flaps, brake && !onGround, gr.k, craft.speed * KMH)) { flaps = false; msg = 'закрылки убраны: скорость'; } // предельная скорость выпущенных закрылков - своя у каждого
+    flapHold = hlStep(craft, dt, flaps, brake && !onGround, gr.k, craft.speed * KMH); /* выше их скорости закрылки не выходят (команда держится - выйдут, когда скорость упадёт; Mark 2026-12-02: «кнопка закрылок не работает» - раньше команда тут же сбрасывалась) */ // предельная скорость выпущенных закрылков - своя у каждого
     const gH = ground(craft.pos.x, craft.pos.z);
     if (onGround) {
       // разбег / пробег: тяга и сопротивление - лётной модели при нулевом тангаже, плюс качение и тормоза; нос - носовой стойкой
@@ -104,17 +104,18 @@ export function createPlane(name, scene, AU, start0, ground) {
   // на 300 м/с отставание - десятки метров и прыгает при неровном шаге кадров - казалось, что дёргается самолёт. Теперь камера всегда ровно
   // на своём расстоянии от самолёта, плавно (по времени, не по кадрам) догоняет только НАПРАВЛЕНИЕ взгляда; расстояние - от длины самолёта.
   const camDir = new THREE.Vector3(), camFw = new THREE.Vector3(), camPos = new THREE.Vector3(), camAt = new THREE.Vector3(), V = new THREE.Vector3(); let camInit = false, camL = 0;
-  function camera(cam, dt, lookYaw = 0, lookPitch = 0, k = 1) {
+  function camera(cam, dt, lookYaw = 0, lookPitch = 0, k = 1, abs = null) { /* abs { yaw, pitch } - камера по направлению в мире (наведение камерой, обзор), горизонт ровный */
     if (!camL && model) { const b = new THREE.Box3(), bb = new THREE.Box3(); model.updateMatrixWorld(true); model.traverse((o) => { if (o.isMesh && !o.userData.fx && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); b.union(bb); } }); const sz = b.getSize(V); camL = Math.max(10, Math.min(30, Math.max(sz.x, sz.z))); } /* габарит без пламени и эффектов */
     const dist = (camL || 18) * k;
-    fwdOf(craft, Fw); const yaw = craft.yaw + lookYaw, pitch = clamp(craft.pitch * 0.7 + lookPitch - 0.12, -1.3, 1.3);
+    fwdOf(craft, Fw); if (abs) Fw.set(-Math.sin(abs.yaw) * Math.cos(abs.pitch), Math.sin(abs.pitch), -Math.cos(abs.yaw) * Math.cos(abs.pitch));
+    const yaw = abs ? abs.yaw : craft.yaw + lookYaw, pitch = abs ? clamp(abs.pitch - 0.12, -1.3, 1.3) : clamp(craft.pitch * 0.7 + lookPitch - 0.12, -1.3, 1.3);
     V.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
     const a = camInit ? 1 - Math.exp(-7 * dt) : 1, af = camInit ? 1 - Math.exp(-12 * dt) : 1; camInit = true;
     camDir.lerp(V, a).normalize(); camFw.lerp(Fw, af).normalize();
     camPos.copy(craft.pos).addScaledVector(camDir, dist); camPos.y = Math.max(camPos.y, ground(camPos.x, camPos.z) + 1.5);
     camAt.copy(craft.pos).addScaledVector(camFw, dist * 0.55); cam.position.copy(camPos); cam.lookAt(camAt); cam.updateMatrixWorld();
   }
-  const info = () => ({ v: craft.speed * KMH, h: craft.pos.y - gearY, agl: craft.pos.y - gearY - ground(craft.pos.x, craft.pos.z), thr: craft.thr, ab: craft.ab, gear: gearDown, gearK: gr.k, flaps, flapK: craft.flapT || 0, brakeK: craft.brakeT || 0, brake, ground: onGround,
+  const info = () => ({ v: craft.speed * KMH, h: craft.pos.y - gearY, agl: craft.pos.y - gearY - ground(craft.pos.x, craft.pos.z), thr: craft.thr, ab: craft.ab, gear: gearDown, gearK: gr.k, flaps, flapK: craft.flapT || 0, flapHold, flapV: ((craft.fm && craft.fm.hl) || { v: 560 }).v, brakeK: craft.brakeT || 0, brake, ground: onGround,
     vs: vStall() * KMH, n: craft.n, msg, crash: crashT > 0, ready: !!model });
   // проверка посадки: в воздухе над полосой на высоте agl, скорость (км/ч), тангаж (рад), шасси выпущено
   function testAir(agl, kmh, pitch) { reset(); onGround = false; craft.pos.y += agl; craft.speed = kmh / KMH; craft.pitch = pitch; craft.q = null; craft.thr = 0.3; }

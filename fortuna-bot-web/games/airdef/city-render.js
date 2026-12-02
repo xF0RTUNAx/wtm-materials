@@ -11,18 +11,18 @@
 //    у домов (запечённое из сетки высот застройки); шум, чтобы не было плоской заливки.
 //  • Река с волнами и отражением неба, деревья в парках и вдоль улиц, облака-«пуховки» (один вызов отрисовки).
 /* global THREE */
-import { CITY, ZONE, KIND, AIRPORT, groundH, zoneAt, riverX, mulberry32, lineW, RN, RS, RURAL_HW, SITES, RELIEF, slopeAt, siteKeep } from './city.js?v=20261202x';
-import { part, mergeParts, M } from '../drone/models.js?v=20261202x';
-import { WEATHERS, ATMO, skyMaterial, skyUniforms, skyPano, SKY, FXU, FX_LAYER, FX_ADD_LAYER } from '../drone/world.js?v=20261202x';
-import { bakeTerrain, ROUGH_GLSL, groundLit } from './terrain-bake.js?v=20261202x';
-import { BU, BLAST_GLSL, tickBlast } from './blast.js?v=20261202x';
-import { createCliffs } from './cliffs.js?v=20261202x';
-import { createTreeFall, TF_ON } from './treefall.js?v=20261202x';
-import { setAir, tickAir, airUniforms, CLD_ON } from './atmo.js?v=20261202x';
-import { setPaintSky } from './paint.js?v=20261202x';
-import { ktxOn, ktxLoad, ktxMeta } from './ktx.js?v=20261202x';
-import { winterWeathers, winterZoneTex, winterNormalTex, winterTextures, winterGroundMaterial, winterTrees, makeSnowfall, winterRoads } from './winter-render.js?v=20261202x';
-import { autumnWeathers, autumnZoneTex, autumnTextures, autumnGroundMaterial, autumnTrees, autumnRoads, autumnWaterMask, autumnProps } from './autumn-render.js?v=20261202x';
+import { CITY, ZONE, KIND, AIRPORT, groundH, zoneAt, riverX, mulberry32, lineW, RN, RS, RURAL_HW, SITES, RELIEF, slopeAt, siteKeep } from './city.js?v=20261202z';
+import { part, mergeParts, M } from '../drone/models.js?v=20261202z';
+import { WEATHERS, ATMO, skyMaterial, skyUniforms, skyPano, SKY, FXU, FX_LAYER, FX_ADD_LAYER } from '../drone/world.js?v=20261202z';
+import { bakeTerrain, ROUGH_GLSL, groundLit } from './terrain-bake.js?v=20261202z';
+import { BU, BLAST_GLSL, tickBlast } from './blast.js?v=20261202z';
+import { createCliffs } from './cliffs.js?v=20261202z';
+import { createTreeFall, TF_ON } from './treefall.js?v=20261202z';
+import { setAir, tickAir, airUniforms, CLD_ON } from './atmo.js?v=20261202z';
+import { setPaintSky } from './paint.js?v=20261202z';
+import { ktxOn, ktxLoad, ktxMeta } from './ktx.js?v=20261202z';
+import { winterWeathers, winterZoneTex, winterNormalTex, winterTextures, winterGroundMaterial, winterTrees, makeSnowfall, winterRoads } from './winter-render.js?v=20261202z';
+import { autumnWeathers, autumnZoneTex, autumnTextures, autumnGroundMaterial, autumnTrees, autumnRoads, autumnWaterMask, autumnProps } from './autumn-render.js?v=20261202z';
 Object.assign(WEATHERS, winterWeathers(WEATHERS), autumnWeathers(WEATHERS)); // зимние и осенние погоды - только в «Воздушном превосходстве»
 // свет погод по стенду Mark (?lab=1, 2026-11-16, tools/airdef-light/lab-values.json): множители силы солнца (sunI) и неба (hemiI), плотности дымки (fogD),
 // цвета. Только здесь - общие погоды «Летки» (drone/world.js) не меняются: правки - копией объекта
@@ -38,16 +38,16 @@ Object.assign(WEATHERS, winterWeathers(WEATHERS), autumnWeathers(WEATHERS)); // 
     WEATHERS[k] = n; } }
 // высота земли и районы - у текущей карты (город - city.js, зима - map-winter.js); выставляет buildCityScene
 let GH = groundH, ZA = zoneAt, LAWNS = []; // LAWNS - объекты с травой на своём участке (o.lawn: склад боеприпасов)
-import { MeshoptSimplifier } from './vendor/meshopt_simplifier.module.js?v=20261202x'; // MIT, meshoptimizer 0.21
-import { bakeGroup, mergeLocal } from './merge.js?v=20261202x';
-import { NOISE_ON, NOISE_GLSL, noiseTex } from './noise-tex.js?v=20261202x';
-import { FAR_U, groundShadowChunk } from './ground-far.js?v=20261202x';
-import { FAC_ON, FAC_MAX, FACU, FAC_GLSL, FAC_MAIN, facadeRow, surfColors } from './facade.js?v=20261202x';
-import { NS_ON, NS_K, nearShadow, treeShadowGeo, tuftShadowGeo, shadowOnly } from './near-shadow.js?v=20261202x';
-import { tinBuild } from './terrain-tin.js?v=20261202x';
-import { BAKE_ON, createGroundBake } from './ground-bake.js?v=20261202x';
-import { GTILES as GT_OWN } from './ground-tiles.js?v=20261202x';
-import { GTILES_S } from './ground-tiles-scan.js?v=20261202x';
+import { MeshoptSimplifier } from './vendor/meshopt_simplifier.module.js?v=20261202z'; // MIT, meshoptimizer 0.21
+import { bakeGroup, mergeLocal } from './merge.js?v=20261202z';
+import { NOISE_ON, NOISE_GLSL, noiseTex } from './noise-tex.js?v=20261202z';
+import { FAR_U, groundShadowChunk } from './ground-far.js?v=20261202z';
+import { FAC_ON, FAC_MAX, FACU, FAC_GLSL, FAC_MAIN, facadeRow, surfColors } from './facade.js?v=20261202z';
+import { NS_ON, NS_K, nearShadow, treeShadowGeo, tuftShadowGeo, shadowOnly } from './near-shadow.js?v=20261202z';
+import { tinBuild } from './terrain-tin.js?v=20261202z';
+import { BAKE_ON, createGroundBake } from './ground-bake.js?v=20261202z';
+import { GTILES as GT_OWN } from './ground-tiles.js?v=20261202z';
+import { GTILES_S } from './ground-tiles-scan.js?v=20261202z';
 // проба «земля по сканам» (Mark 2026-11-25: сравнение Watch Dogs 2 и GTA 6): ?scan=1 - плитки сканов CC0 (tools/airdef-tex/scan-atlas.py), нормали в свете (а не
 // множителем цвета), тень мелочи от солнца, тон асфальта и травы - как у настоящих. Только город
 export const SCAN = typeof location === 'undefined' || !/[?&]scan=0/.test(location.search); // по умолчанию (Mark 2026-11-29: «дай воду, и новую землю тоже включим по умолчанию»); ?scan=0 - прежние земля и вода

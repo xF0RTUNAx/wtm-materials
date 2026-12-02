@@ -13,17 +13,17 @@
 // ремонт, ракеты и полный бак на своей площадке после REPAIR_T стоянки) → итоги → снова лобби. Быстрый поиск - очередь по режиму, подбор по АР ±1.
 // Рельеф Прованса (height.bin) - из папки игры, нет - из хранилища R2 (и сохраняется рядом); пока не прочитан - бой ждёт.
 /* global THREE */
-import { MISSILES } from '../games/drone/missiles.js?v=20261202x';
-import { AC, createBattle } from '../games/drone/sim/battle.js?v=20261202x';
-import { makeCraft, fwdOf, irWhy, setGround, getGround } from '../games/drone/sim/core.js?v=20261202x';
-import { AVIA_AC, loadReady } from '../games/airdef/avia/aam.js?v=20261202d';
-import { aviaFM } from '../games/airdef/avia/hilift.js?v=20261201u7';
-import { avPlaneAr, avLoadOf, avPlaneFree } from '../games/airdef/avia/avia-data.js?v=20261201a';
-import { SPECS } from '../games/airdef/sim/flight.js?v=20261202x';
-import { hitZones } from '../games/airdef/sim/damage.js?v=20261202x';
-import { tr, trIf } from '../games/airdef/i18n.js?v=20261202x';
-import * as O from '../games/airdef/avia/online.js?v=20261202w4';
-import { battleParts } from '../games/airdef/rating.js?v=20261202x';
+import { MISSILES } from '../games/drone/missiles.js?v=20261202z';
+import { AC, createBattle } from '../games/drone/sim/battle.js?v=20261202z';
+import { makeCraft, fwdOf, irWhy, setGround, getGround } from '../games/drone/sim/core.js?v=20261202z';
+import { AVIA_AC, loadReady } from '../games/airdef/avia/aam.js?v=20261202z';
+import { aviaFM } from '../games/airdef/avia/hilift.js?v=20261202z';
+import { avPlaneAr, avLoadOf, avPlaneFree } from '../games/airdef/avia/avia-data.js?v=20261202z';
+import { SPECS } from '../games/airdef/sim/flight.js?v=20261202z';
+import { hitZones } from '../games/airdef/sim/damage.js?v=20261202z';
+import { tr, trIf } from '../games/airdef/i18n.js?v=20261202z';
+import * as O from '../games/airdef/avia/online.js?v=20261202z';
+import { battleParts } from '../games/airdef/rating.js?v=20261202z';
 import { adProgress, realDeny } from './airdef-own.js';
 
 // ── карта: world.json и раскладки аэродромов - в git (папка игры есть на ноутбуке), height.bin - нет (≈ 19 МБ, в R2) ──
@@ -322,6 +322,7 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
 
   // ═════════════ Урон, потеря самолёта, вылеты ═════════════
   const ownerOf = (r, o) => (o ? r.players.get(o.cid) || null : null);
+  const baseOf = (r, craft) => { const p = r.players.get(craft.cid); return !!p && !!p.onBase; }; // на земле своего аэродрома - ракеты не бьют, захват срывается
   const ghostOf = (r, craft) => { const p = r.players.get(craft.cid); return !!p && p.ghostUntil > r.t; };
   function damage(r, v, amount, killer, by, msl) {
     if (!v.alive || r.state !== 'play') return;
@@ -358,7 +359,7 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
     return createBattle({
       mode: () => O.MODE[r.mode], noGuns: true, ground: groundAt, world: AI_WORLD,
       opponents: (o) => r.sides[1 - o.team],
-      targetable: (t) => r.state === 'play' && !t.dead && !ghostOf(r, t),
+      targetable: (t) => r.state === 'play' && !t.dead && !ghostOf(r, t) && !baseOf(r, t),
       canAct: () => r.state === 'play',
       // урон (уже × dmgTaken режима) по человеку или ИИ; сбитие - хозяину ракеты. ИИ: повреждённый летит хуже (зоны - как у ботов combat.js)
       hurt: (t, amount, by, msl, src) => {
@@ -419,7 +420,8 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
     if (prev && (prev[8] & O.F_GROUND) && !(s[8] & O.F_GROUND)) { c.ghostUntil = r.t + T.ghost; J(r, 'takeoff', { who: nm(c) }); }
     if (prev && Math.hypot(s[0] - prev[0], s[2] - prev[2]) > (Math.max(s[6], prev[6]) + 150) * Math.max(0.05, clock() - (c.stPrevT || 0)) + 300) c.jumps = (c.jumps || 0) + 1; // скачок дальше, чем мог пролететь, - в журнал (раз в 5 с)
     c.stPrevT = clock();
-    const parked = (s[8] & O.F_GROUND) && s[6] < 1 && O.onPad(SITE[sideOf(c)], s[0], s[2]);
+    c.onBase = !!(s[8] & O.F_GROUND) && O.onPad(SITE[sideOf(c)], s[0], s[2]); /* на земле своего аэродрома - не цель (Mark 2026-12-02) */
+    const parked = c.onBase && s[6] < 1;
     if (parked) { if (!c.padSince) c.padSince = r.t; } else c.padSince = 0;
     if (s[10] < c.hp - 0.5) { c.hp = s[10]; broadcast(r, { t: 'hp', id: c.id, hp: r1(c.hp) }); if (c.hp <= 0) lose(r, c, 'ПОЖАР'); }
     const out = Math.abs(s[0] - WORLD.cx) > WORLD.R || Math.abs(s[2] - WORLD.cz) > WORLD.R;

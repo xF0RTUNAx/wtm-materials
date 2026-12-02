@@ -1,7 +1,7 @@
 // Расположение сенсорных кнопок (как в «Летке»): свои места, размер и прозрачность каждой кнопки - отдельно для вылета
 // и для оператора ЗРК. Хранится в долях экрана, отдельно для горизонтального и вертикального положения телефона,
 // поверх мест по умолчанию (air.js - layoutTouch, airdef.html - #opBtns). Открывается из «Настроек».
-import { tr, LANG } from './i18n.js?v=20261202x';
+import { tr, LANG } from './i18n.js?v=20261202z';
 const $ = (id) => document.getElementById(id);
 // подпись зоны ручки в редакторе - в CSS страницы (airdef.html: #stickZone::after); на другом языке подменяем правилом
 if (LANG !== 'ru' && typeof document !== 'undefined' && document.head) {
@@ -12,13 +12,19 @@ export const LAYOUT_SETS = {
   air: { name: tr('Вылет'), btns: { tFire: tr('Пуск'), tThr: tr('Газ / форсаж'), tThrS: tr('Ползунок газа'), tFlare: tr('Ловушки'), tLock: tr('Цель'), tMore: tr('Ещё'), tPop: tr('Подскок'), tPad: tr('Крестовина') } },
   op: { name: tr('Оператор ЗРК'), btns: { opFire: tr('Пуск'), opRadar: tr('РЛС'), opMethod: tr('Метод'), opCam: tr('Кам.'), opAuto: tr('Авто'), opMap: tr('Карта') } },
 };
-const ALL = Object.assign({}, LAYOUT_SETS.air.btns, LAYOUT_SETS.op.btns);
-const KEY = 'fortuna_airdef_layout2'; // 2 - после объединения кнопок (газ+форсаж, ЛТЦ+диполи; без «ОРУЖ.», «КОНТ.») старые места не подходят
+let SETS = LAYOUT_SETS, ALL = Object.assign({}, LAYOUT_SETS.air.btns, LAYOUT_SETS.op.btns);
+let KEY = 'fortuna_airdef_layout2'; // 2 - после объединения кнопок (газ+форсаж, ЛТЦ+диполи; без «ОРУЖ.», «КОНТ.») старые места не подходят
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (_) { /* приватный режим */ } } };
 let layout = {};
 try { const v = JSON.parse(ls.get(KEY) || '{}'); if (v && typeof v === 'object') layout = v; } catch (_) { /* по умолчанию */ }
 const orient = () => (innerWidth >= innerHeight ? 'land' : 'port');
 const save = () => ls.set(KEY, JSON.stringify(layout));
+// своя страница со своими кнопками («Авиа бой», avia.html): свой набор и своё хранилище - места «Вылета» не трогает (Mark 2026-12-02: раскладка для «Авиа боя»)
+export function useLayoutSet(key, sets) {
+  KEY = key; SETS = sets; ALL = Object.assign({}, ...Object.values(sets).map((x) => x.btns)); layout = {};
+  try { const v = JSON.parse(ls.get(KEY) || '{}'); if (v && typeof v === 'object') layout = v; } catch (_) { /* по умолчанию */ }
+  applyLayout();
+}
 
 // поставить кнопки по сохранённому (вызывается после мест по умолчанию и при повороте экрана)
 export function applyLayout() {
@@ -61,14 +67,14 @@ function showSet(set) {
 export function openLayoutEditor(onClose) {
   if (led) return;
   const bar = document.createElement('div'); bar.id = 'ledBar';
-  bar.innerHTML = `<div class="ledTop"><span class="seg">${Object.entries(LAYOUT_SETS).map(([k, s]) => `<button data-set="${k}">${s.name}</button>`).join('')}</span>
+  bar.innerHTML = `<div class="ledTop"><span class="seg">${Object.entries(SETS).map(([k, s]) => `<button data-set="${k}">${s.name}</button>`).join('')}</span>
       <span class="ledHelp">${tr('Перетащите кнопку пальцем, нажмите - размер и прозрачность.')}</span></div>
     <div id="ledCtl"><b id="ledSel"></b>
       <label>${tr('Размер')} <input type="range" id="ledS" min="0.6" max="1.8" step="0.05"></label>
       <label>${tr('Прозрачность')} <input type="range" id="ledO" min="0.2" max="1" step="0.05"></label></div>
     <div class="ledBtns"><button class="btn alt sm" id="ledReset1" style="display:none">${tr('Вернуть кнопку')}</button><button class="btn alt sm" id="ledResetAll">${tr('Всё по умолчанию')}</button><button class="btn sm" id="ledDone">${tr('Готово')}</button></div>`;
   document.body.appendChild(bar); document.body.classList.add('layoutEdit');
-  led = { bar, set: 'air', sel: null, drag: null, onClose }; showSet('air'); applyLayout();
+  const s0 = Object.keys(SETS)[0]; led = { bar, set: s0, sel: null, drag: null, onClose }; showSet(s0); applyLayout();
   bar.addEventListener('input', (e) => {
     if (!led.sel) return; const c = entry(led.sel);
     if (e.target.id === 'ledS') c.s = +e.target.value; if (e.target.id === 'ledO') c.o = +e.target.value;
@@ -78,7 +84,7 @@ export function openLayoutEditor(onClose) {
     const L = layout[orient()] || {}, s = e.target.closest('[data-set]');
     if (s) showSet(s.dataset.set);
     if (e.target.id === 'ledReset1' && led.sel) { delete L[led.sel]; applyLayout(); save(); select(led.sel); }
-    if (e.target.id === 'ledResetAll') { for (const k of Object.keys(LAYOUT_SETS[led.set].btns)) delete L[k]; applyLayout(); save(); if (led.sel) select(led.sel); }
+    if (e.target.id === 'ledResetAll') { for (const k of Object.keys(SETS[led.set].btns)) delete L[k]; applyLayout(); save(); if (led.sel) select(led.sel); }
     if (e.target.id === 'ledDone') closeLayoutEditor();
   });
 }
@@ -93,7 +99,7 @@ export const layoutEditing = () => !!led;
 addEventListener('pointerdown', (e) => {
   if (!led) return;
   const el = e.target.closest && e.target.closest('.tb');
-  if (!el || !LAYOUT_SETS[led.set].btns[el.id]) { if (!(e.target.closest && e.target.closest('#ledBar'))) { e.stopPropagation(); e.preventDefault(); } return; }
+  if (!el || !SETS[led.set].btns[el.id]) { if (!(e.target.closest && e.target.closest('#ledBar'))) { e.stopPropagation(); e.preventDefault(); } return; }
   e.stopPropagation(); e.preventDefault();
   select(el.id);
   const r = el.getBoundingClientRect();

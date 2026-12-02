@@ -3,9 +3,11 @@
 // на видеокарту (models.js). Кадр считается только когда что-то меняется: в покое ни 3D, ни нагрева (как прежний фон на кадрах menubg.js).
 // Фон и самолёт масштабируются как одна картинка: «полный кадр» - весь рендер 16:9 с его камерой, экран - окно в нём (setViewOffset), поэтому пол и самолёт совпадают на любом экране.
 // Подвеска расставлена как в бою (air.js: order, buildPylons). Подъёмник: base, ram (шток, длина 1 м, scale.y = ход), head (седло). ?oldbg=1 - прежний фон.
-import { AG } from './arsenal.js?v=20261202x';
-import { setPaintHall, paintOn } from './paint.js?v=20261202x';
-import { planeModel, planeMeta, classOf, wantModel, wantWeapon, weaponPending, weaponFailed, pylonMesh, seatStores, podModel, podModelName, anyModel, modelLoaded, modelFailed, releaseModel, wantCamo, camoKnown, hiKnown, stOrder, setPose, tipPods } from './models.js?v=20261202x';
+import { AG } from './arsenal.js?v=20261202z';
+import { AAM } from './avia/aam.js?v=20261202z';
+import { hangAAM } from './avia/aam-mesh.js?v=20261202z';
+import { setPaintHall, paintOn } from './paint.js?v=20261202z';
+import { planeModel, planeMeta, classOf, wantModel, wantWeapon, weaponPending, weaponFailed, pylonMesh, seatStores, podModel, podModelName, anyModel, modelLoaded, modelFailed, releaseModel, wantCamo, camoKnown, hiKnown, stOrder, setPose, tipPods } from './models.js?v=20261202z';
 
 const VIEWS = { // ПАСПОРТ.json сборщика
   // near, far - не из паспорта: буфер со сглаживанием держит 16 бит глубины, при near 0,3 на 31 м различал только 5 см, и близкие поверхности мерцали лесенкой (Mark, телефон)
@@ -185,7 +187,7 @@ export function createHangar(C, renderer) {
   function show(L) {
     if (!can || !L || !L.plane) return;
     init();
-    const skin = skinOf(L.plane), key = [L.plane, skin || '', L.items.map(([k, n]) => k + n).join(','), L.pod ? 1 : 0].join('|');
+    const skin = skinOf(L.plane), key = [L.plane, skin || '', L.items.map(([k, n]) => k + n).join(','), L.pod ? 1 : 0, (L.avia || []).join(',')].join('|');
     if (want ? want.key === key : cur === key) return;
     want = { key, L, skin, plane: L.plane, asked: false }; wantT = performance.now(); retry = null; clearFocus();
     dirty = true;
@@ -246,6 +248,9 @@ export function createHangar(C, renderer) {
     if (L.pod && pm.pod) { const m = podModel(pm.name) || new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 2.4, 10).rotateX(Math.PI / 2), new THREE.MeshPhongMaterial({ color: 0x5a636c })); m.position.copy(pm.pod); obj.add(m); hung.push(m); seatL.push({ m, pod: true }); } // как в бою: контейнер ещё не пришёл - простая фигура
     pivot.updateMatrixWorld(true);
     hangStores(obj, pm.name, hung, seatL);
+    // «Авиа бой» (Mark 2026-12-02: «выбранные подвески самолётов авиа боя тоже будут отображаться в ангаре»): ракеты режима - как в бою (avia/aam-mesh.js),
+    // в отсеках (Су-57, F-22A, F-35A) - не видны; балки сразу (подъёмники их обходят), ракеты - по приходу файла
+    if (L.avia && L.avia.length && !(planeMeta(pm.name) || {}).internal) for (const mt of hangAAM(obj, pm.stations, L.avia.filter((k) => AAM[k]), (k) => AAM[k], { onMesh: (q) => { q.mesh.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); dirty = true; } })) if (mt.rail) hung.push(mt.rail);
     for (const [key, m] of ms) { let g = groups.find((x) => x.key === key); if (!g) groups.push(g = { key, pos: [] }); g.pos.push(m.position.clone()); }
     const gK = gearOf(pm.name), gear = gK && modelLoaded(gK) ? anyModel(gK) : null; if (gear) { gear.position.set(0, 0, 0); obj.add(gear); } // стойки в тех же осях, что самолёт; не пришли - обычные подъёмники
     setPose(obj, pm.name, 'sweep', 1); if (gear) setPose(obj, pm.name, 'ground', 1); for (const n of (planeMeta(pm.name) || {}).gearHide || []) { const o = obj.getObjectByName(n); if (o) o.visible = !gear; } // A-10A: колёса в обтекателях убраны, когда стоят стойки // на стоянке: крыло B-1B вперёд, крылья B-52H опущены на опоры (только со стойками)

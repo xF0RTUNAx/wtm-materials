@@ -1001,4 +1001,6 @@ export default {
   "К-74М2": "K-74M2",
   "Р-37М": "R-37M",
   "Р-33С": "R-33S",
+  "закрылки выйдут ниже {0} км/ч": "los flaps saldrán por debajo de {0} km/h",
+  "вылетов осталось": "salidas restantes",
 };

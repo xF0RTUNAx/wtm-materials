@@ -16,7 +16,7 @@ const run = async (name, { eco = false, noHrtf = false, noConv = false, noVoices
     if (o.noVoices) BaseAudioContext.prototype.createPanner = function () { const g = this.createGain(); g.connect = () => g; return g; }; // голоса не подключены к выходу — их ветки не считаются
     if (o.noConv) BaseAudioContext.prototype.createConvolver = function () { const g = this.createGain(); g.gain.value = 0; Object.defineProperty(g, 'buffer', { set() {}, get() { return null; } }); return g; };
     let nodes = 0; for (const k of Object.getOwnPropertyNames(BaseAudioContext.prototype)) if (/^create/.test(k) && k !== 'createBuffer' && k !== 'createPeriodicWave') { const f = BaseAudioContext.prototype[k]; BaseAudioContext.prototype[k] = function (...a) { nodes++; return f.apply(this, a); }; }
-    const m = await import('/fortuna-bot-web/games/drone/audio.js?v=bench' + Math.random());
+    const m = await import('/fortuna-bot-web/games/drone/audio.js?v=20261202z' + Math.random());
     const A = m.createAudio(); A.init();
     if (!ctx) return { err: 'нет контекста' };
     const t0 = performance.now(); await ctx.startRendering(); const ms = performance.now() - t0;

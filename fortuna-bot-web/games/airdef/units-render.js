@@ -1,16 +1,16 @@
 // Модели и эффекты «Воздушного превосходства»: зенитные комплексы (процедурные, по мотивам реальных машин),
 // бомбы и ракеты, взрывы, дымные следы ЗУР, трассы зенитных пушек, ловушки, пожары на разрушенных объектах.
 /* global THREE */
-import { part, mergeParts, M, latheZ, plateXZ, plateZY, buildMissileGeo } from '../drone/models.js?v=20261202x';
-import { makeParticles, radialTex } from '../drone/world.js?v=20261202x';
-import { createPlumes, makeFlame, flameTick, motorOf, setFlameLayer, setTrailPuffs, trailPuffsOn, PUFF_MIN, setIgnition } from './plume.js?v=20261202x';
-import { FLAME_KIND, makeJetFlame, setJetLayer } from './jetflame.js?v=20261202x';
-import { createCmFx } from './cmfx.js?v=20261202x';
-import { LNCH, mslView } from './launchers.js?v=20261202x';
-import { createBook } from './flipbook.js?v=20261202x';
-import { ktxOn } from './ktx.js?v=20261202x';
-import { createCloudPuffs } from './cloudpuffs.js?v=20261202x';
-import { makePuffs } from './puffs.js?v=20261202x';
+import { part, mergeParts, M, latheZ, plateXZ, plateZY, buildMissileGeo } from '../drone/models.js?v=20261202z';
+import { makeParticles, radialTex } from '../drone/world.js?v=20261202z';
+import { createPlumes, makeFlame, flameTick, motorOf, setFlameLayer, setTrailPuffs, trailPuffsOn, PUFF_MIN, setIgnition } from './plume.js?v=20261202z';
+import { createFlames, loadFlameAtlas } from './avia/flame.js?v=20261202z'; // пламя сопел - то же, что в «Авиа бое» (jetflame.js игра больше не грузит)
+import { createCmFx } from './cmfx.js?v=20261202z';
+import { LNCH, mslView } from './launchers.js?v=20261202z';
+import { createBook } from './flipbook.js?v=20261202z';
+import { ktxOn } from './ktx.js?v=20261202z';
+import { createCloudPuffs } from './cloudpuffs.js?v=20261202z';
+import { makePuffs } from './puffs.js?v=20261202z';
 
 const OLIVE = 0x4f5c3c, OLIVE_D = 0x3c4630, SAND = 0x6e6a4c, NATO = 0x3f4a35, DARK = 0x1d2024, WHITE = 0xd8d8d0, STEEL = 0x707478;
 
@@ -283,7 +283,9 @@ const flameDry = new THREE.MeshBasicMaterial({ color: lin2(0xff9a3c).multiplySca
 // цвет форсажа по двигателю (Mark 2026-10-21; фото и видео - разведчик): blue - чистое бедное горение, светятся газы: голубое ядро,
 // сине-фиолетовая середина, розовато-красный конец (НК-25 Ту-22М3, НК-32 Ту-160, АЛ-31Ф/117С семейства Су-27, F100-229 F-15E, F135 F-35);
 // sooty - старые двигатели, богатая смесь, светится сажа: жёлто-оранжевый, короткие ромбы; neutral - бело-жёлтое ядро, оранжевый факел
-// FLAME_KIND (ключ самолёта → blue / sooty / neutral) - в jetflame.js (общая таблица прежнего attachFlames и запечённого пламени)
+// FLAME_KIND (ключ самолёта → blue / sooty / neutral) - только для прежнего конуса attachFlamesOld (стенд «было / стало»); копия таблицы из jetflame.js
+const FLAME_KIND = { e_tu22m3: 'blue', e_tu22m2: 'blue', e_tu22: 'blue', e_tu160: 'blue', e_su27: 'blue', su30: 'blue', e_su34: 'blue', e_su35: 'blue', e_su57: 'blue', e_f15e: 'blue', e_f35: 'blue', e_su33: 'blue',
+  e_mig21n: 'sooty', e_mig23: 'sooty', e_mig27: 'sooty', e_mig25: 'sooty', e_mig31: 'sooty', mig29: 'sooty', e_su7b: 'sooty', e_su17: 'sooty', e_su24: 'sooty', e_f4: 'sooty', e_f111: 'sooty', e_f100: 'sooty', e_f5: 'sooty', e_jaguar: 'sooty', e_mirage_f1: 'sooty', e_tornado: 'sooty', e_mig19: 'sooty', e_mig17: 'sooty', e_t4: 'sooty', e_mig29k: 'sooty' };
 const FLAME_COL = { // [ядро, середина, конец] (линейные, ×яркость), ромбы
   blue: [[0.7, 0.85, 1.0], [0.32, 0.42, 1.0], [0.85, 0.3, 0.5], [0.75, 0.88, 1.0]],
   neutral: [[1.0, 0.9, 0.7], [1.0, 0.52, 0.18], [0.8, 0.22, 0.08], [1.0, 0.95, 0.85]],
@@ -317,15 +319,50 @@ function flameGradMat(kind) { // градиент вдоль факела (z 0 -
   });
 }
 const diaMat = {}, coreMat = {};
-// пламя реактивных двигателей - запечённое (jetflame.js: раскал сопла, факел сбоку и в торец, вспышка розжига); API прежний: update(thr, ab),
-// dt считаем здесь по часам (≤ 0,1 с). dry - без форсажа, key - ключ самолёта (цвет и особые сопла), own - свой самолёт
+// пламя реактивных двигателей - то же, что в «Авиа бое» (avia/flame.js: запечённый атлас струи и среза сопла, цвет и длина по двигателю,
+// днём полупрозрачно, в сумерки и ночью ярче; Mark 2026-12-02: «старые эффекты огня из сопел тогда будут не нужны»). Атлас грузит main.js
+// (loadJetAtlas), пока он идёт - пламя не строится, не пришёл совсем - процедурное из того же модуля; стенды без загрузки - процедурное сразу.
+// API прежний: update(thr, ab); dt считаем по часам (≤ 0,1 с). dry - без форсажа, key - ключ самолёта (профиль пламени), own - свой самолёт.
+// Самолётов в бою десятки, поэтому: пламя строится при первом показе (модель видна, ближе JET.far), у скрытой модели (LOD: вдали и вблизи
+// две модели с пламенем) и у дальних не обновляется и не рисуется, при показе - один «догон» состояния (розжиг не играет заново).
+const JET = { state: 'none', far: 3000, light: 1, layer: 0, U0: { uCam: { value: new THREE.Vector3() } }, cam: null };
+const jetLive = new Set(); // слабые ссылки на пламя: самолёты налёта приходят и уходят
+const JET_GHOST = new Set(['e_f117', 'e_b2']); // выхлоп в щелях под экраном - факела нет (как у прежнего: «слабое свечение - без форсажа» не рисуем)
+export function loadJetAtlas(base, phone) { JET.state = 'loading'; JET.far = phone ? 1800 : 3000; return loadFlameAtlas(base, phone).then(() => { JET.state = 'ready'; }, (e) => { JET.state = 'failed'; throw e; }); }
+// слой огня (после дыма; зовёт createFx.setLayers), как у факелов ракет
+export function setJetLayer(l) { JET.layer = l; for (const w of jetLive) { const f = w.deref(); if (f) f.layer(l); else jetLive.delete(w); } }
+const lumOf = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+// камера и свет сцены - раз в кадр (main.js): яркость среды для пламени - как sceneLight «Авиа боя»: ≈ 0,8 ясным днём, 0,3 в сумерки и ночью
+export function setJetEnv(camera, G) {
+  JET.cam = camera.position; JET.U0.uCam.value = camera.position;
+  const S = G && G.sun, H = G && G.hemi, d = G && G.sunDir;
+  // освещённость площадки: солнце × высота + небо (ясный день ≈ 2,7, вечер ≈ 0,6, закат ≈ 0,4, пасмурно ≈ 0,5); 0,8 - день (пламя полупрозрачно), 0,3 - сумерки
+  JET.light = S && H ? 0.3 + 0.5 * Math.pow(Math.min(1, ((d ? Math.max(0, d.y) : 0.7) * S.intensity * lumOf(S.color) + H.intensity * (lumOf(H.color) + lumOf(H.groundColor)) / 2) / 2.2), 0.8) : 0.8;
+}
+const JET_P = new THREE.Vector3();
 export function attachFlames(group, nozzles, r = 1, own = false, dry = false, key = '') {
-  const jf = makeJetFlame(group, nozzles, r, key, { dry, own });
-  let t0 = 0;
-  return {
-    update(thr, ab) { const t = performance.now(); const dt = t0 ? Math.min(0.1, Math.max(0, (t - t0) / 1000)) : 1 / 60; t0 = t; jf.update(thr, ab, dt); },
-    dispose: () => jf.dispose(),
+  if (!nozzles || !nozzles.length || JET_GHOST.has(key)) return { update() {}, dispose() {} };
+  const nr = 0.45 * r, far = JET.far * Math.min(2, Math.max(0.7, nr / 0.6));
+  let cur = null, t0 = 0, hid = false;
+  const show = (v) => { for (const m of cur.items) m.visible = v; };
+  const api = {
+    layer(l) { if (cur) for (const m of cur.items) m.layers.set(l); },
+    update(thr, ab) {
+      const t = performance.now(), dt = t0 ? Math.min(0.1, Math.max(0, (t - t0) / 1000)) : 1 / 60; t0 = t;
+      if (JET.state === 'loading') return; // атлас идёт: пока без пламени (запасное мигнуло бы другим видом)
+      if (!group.visible) { hid = true; return; }
+      group.getWorldPosition(JET_P);
+      if (JET.cam && JET_P.distanceToSquared(JET.cam) > far * far) { if (cur && !hid) show(false); hid = true; return; }
+      const o = { alt: JET_P.y }, abOn = ab && !dry;
+      if (!cur) { cur = createFlames(group, nozzles, nr, JET.U0, key); cur.items.forEach((m) => m.layers.set(JET.layer)); cur.update(3, thr, abOn, JET.light, o); hid = false; if (ref) jetLive.add(ref); } // 3 с - сразу в установившемся виде
+      else if (hid) { cur.update(3, thr, abOn, JET.light, o); hid = false; }
+      cur.update(dt, thr, abOn, JET.light, o);
+    },
+    dispose() { jetLive.delete(ref); if (cur) cur.dispose(); cur = null; },
   };
+  const ref = typeof WeakRef === 'function' ? new WeakRef(api) : null; // старые браузеры без WeakRef: слой огня не переключается
+  if (jetLive.size > 64) for (const w of jetLive) if (!w.deref()) jetLive.delete(w);
+  return api;
 }
 // прежнее пламя - конус, ядро и ромбы (оставлено для стенда «было / стало» tools/airdef-fx/jet-view.html?cmp=)
 export function attachFlamesOld(group, nozzles, r = 1, own = false, dry = false, key = '') {
