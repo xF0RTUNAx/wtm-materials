@@ -8,7 +8,8 @@ const UP = new THREE.Vector3(), OM = new THREE.Vector3(), R0 = new THREE.Vector3
 
 // model - модель самолёта (Object3D в его группе-«корабле»); ship - группа с положением и поворотом самолёта в мире; vel - скорость, м/с;
 // ground(x, z) - высота земли; fx - эффекты основной игры (explosion, damageSmoke); renderer - для включения отсечения; onGround - разбился о землю (обломки подбросит)
-export function createWreck({ scene, model, ship, vel, ground, fx, renderer, wind = null, onGround = false }) {
+// boom: false - без взрыва в момент гибели (его уже дал вызывающий: чужие самолёты, Mark 2026-12-04: «разлом во всех пунктах»)
+export function createWreck({ scene, model, ship, vel, ground, fx, renderer, wind = null, onGround = false, boom = true }) {
   if (renderer) renderer.localClippingEnabled = true;
   ship.updateMatrixWorld(true);
   // габариты в осях «корабля» (нос -z, хвост +z, вправо +x); пламя сопел и прочие эффекты (userData.fx) не считаем
@@ -55,7 +56,7 @@ export function createWreck({ scene, model, ship, vel, ground, fx, renderer, win
     pieces.push({ ...d, g, inner, world, v, w, src, alive: true, pos: g.position, vel: v, r: d.name === 'main' ? Math.max(4, len * 0.35) : 3, dead: false });
   }
   const main = pieces[0];
-  if (fx) fx.explosion(main.pos.clone(), 30, 'plane');
+  if (fx && boom) fx.explosion(main.pos.clone(), 30, 'plane');
   // камера: сбоку от направления полёта, сзади и выше; сторона - та, где нет рельефа выше
   DIR.copy(v0).setY(0); if (DIR.lengthSq() < 1) DIR.copy(fwd).setY(0); DIR.normalize();
   SIDE.set(-DIR.z, 0, DIR.x); if (Math.random() < 0.5) SIDE.negate();

@@ -135,7 +135,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
       launched(m) { if (m.owner === P) S_.airLaunch(30); else S_.airLaunch(dist(m.pos)); aamModel(MISSILES[m.key].model).then((t) => { if (!t || m.dead) return; m.mesh = t.clone(); scene.add(m.mesh); }); m.puffT = 0; },
       motor(m, on) { m.motorOn = on; },
       detonated(m, dealt) { if (m.mesh) { scene.remove(m.mesh); m.mesh = null; } boom(m.pos, dealt ? 1 : 0.6); S_.explosion(dist(m.pos), dealt ? 0.8 : 0.5, 'air'); },
-      killed(e, by, msl) { if (e === P) return; emit('kill', e, msl); kills += e.team === 1 ? 1 : 0; if (msl && msl.owner === P) score += RULES.kill; boom(e.pos, 2.5); S_.planeKill(dist(e.pos)); const sh = meshes.get(e); if (sh) { scene.remove(sh); meshes.delete(e); } say(tr('{0} сбит', [e.S.name || tr('противник')])); },
+      killed(e, by, msl) { if (e === P) return; emit('kill', e, msl); kills += e.team === 1 ? 1 : 0; if (msl && msl.owner === P) score += RULES.kill; boom(e.pos, 2.5); S_.planeKill(dist(e.pos)); const sh = meshes.get(e); if (sh) { foeWreck(sh, sh.children[0], e.vel); scene.remove(sh); meshes.delete(e); } say(tr('{0} сбит', [e.S.name || tr('противник')])); },
       cmDrop(o, type) { S_.flare(); cmFx(o, type); }, aiCM(o, type) { cmFx(o, type); }, /* ловушки - как в «Вылете» (cmfx.js): ЛТЦ - каплей с дымной лентой (по тику ниже), диполи - облаком из точек отстрела */
       missileResult(m, hit) { emit('mslEnd', m, hit); if (m.owner === P && hit) { score += RULES.hit; say(tr('попадание +{0}', [RULES.hit]), 1.5); } },
       hit(e, amount) { if (e.fm) hitZones(e, amount, null); }, // боты: повреждённый летит хуже (подъёмная сила, тяга, управление)
@@ -172,6 +172,13 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     overEl.style.display = ''; }
   function restart() { if (NET) return; over = null; if (ui) ui.over(null); overEl.style.display = 'none'; score = 0; kills = 0; deaths = 0; timeLeft = RULES.time; sorties = RULES.sorties; started = false;
     for (const e of enemies) { e.dead = true; const sh = meshes.get(e); if (sh) { scene.remove(sh); meshes.delete(e); } } enemies.length = 0; spawnT = -1; botsOn = false; for (const m of B.missiles) { m.dead = true; if (m.mesh) scene.remove(m.mesh); } B.missiles.length = 0; plane.reset(); }
+  // сбитый чужой самолёт (бот, соперник онлайн) разламывается и горит, как свой (Mark 2026-12-04); взрыв уже дал boom. Не больше 3 разом и
+  // ближе 6 км: каждая гибель - три копии модели и густой шлейф, на телефоне - 2
+  function foeWreck(ship, model, vel) {
+    if (!ship || !model || !ship.visible || model.visible === false) return; ship.updateMatrixWorld(true);
+    if (burnt.filter((w) => w.foe && !w.done).length >= (phone ? 2 : 3) || ship.position.distanceTo(camera.position) > 6000) return;
+    const w = createWreck({ scene, model, ship, vel, ground, fx: FX, wind: WIND, boom: false }); w.foe = true; burnt.push(w);
+  }
   function boom(p, k) { FX.explosion(p, k >= 1.5 ? 30 : 6 + 4 * k, k >= 1.5 ? 'plane' : 'air'); } /* разрыв ракеты / сбитый самолёт - взрывы основных режимов */
 
   // боты: модель противника, лётная модель игры, подвеска и РЛС «Авиа боя»
@@ -346,7 +353,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     const wasDead = P.dead; P.dead = info.crash;
     if (P.dead && !wasDead && plane.model && !wreck) { wreck = createWreck({ scene, model: plane.model, ship: plane.ship, vel: P.vel, ground, fx: FX, wind: WIND, onGround: info.agl < 6 }); plane.ship.visible = false; } /* гибель: самолёт разламывается (wreck.js), камера - сбоку */
     if (!P.dead && wreck) { wreck.dispose(); burnt.push(wreck); wreck = null; plane.ship.visible = true; } if (wreck) wreck.update(dt);
-    for (let i = burnt.length - 1; i >= 0; i--) { burnt[i].update(dt); if (burnt[i].finished) burnt.splice(i, 1); } /* место падения догорает после нового вылета */
+    for (let i = burnt.length - 1; i >= 0; i--) { burnt[i].update(dt); if (burnt[i].finished) burnt.splice(i, 1); } for (const w of burnt) if (w.foe && w.done && !w.gone) { w.dispose(); w.gone = true; } /* чужие: части упали - убрать (пожар на земле догорает) */ /* место падения догорает после нового вылета */
     if (msgT > 0) msgT -= dt; if (hitT > 0) hitT -= dt;
     if (NET && info.crash && !netDown && !over) { netDown = true; net.self(P.fuel <= 0 ? 'fuel' : 'ground'); boom(P.pos, 1.6); } /* онлайн: разбился о землю (или сел без топлива) - потеря у себя */
     if (cdT > 0) cdT -= dt;
@@ -493,7 +500,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     net.on('kill', (m) => {
       const c = pOf(m.victim), who = (R_.get(m.victim) || {}).label || '';
       if (m.victim === myId()) { if (!netDown) { netDown = true; plane.crash(tr('сбит')); boom(P.pos, 2.2); } sorties = m.sorties; say(m.out ? tr('вылеты кончились') : tr('{0} · новый вылет через {1} с', [m.killer ? tr('сбит') : tr('потерян'), m.respawn]), 5); return; }
-      if (c) { boom(c.pos, 2.5); S_.planeKill(dist(c.pos)); }
+      if (c) { boom(c.pos, 2.5); S_.planeKill(dist(c.pos)); const wv = R_.shown(m.victim); if (wv) foeWreck(wv.ship, wv.model, c.vel); } /* виден - разламывается, как свой (wreck.js) */
       if (m.killer === myId()) { emit('kill', c, null); say(tr('{0} сбит', [who || tr('противник')]), 3); }
     });
     net.on('spawn', (m) => { // новый вылет со своего места на полосе

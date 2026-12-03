@@ -30,11 +30,14 @@ export function makePuffs(scene, N, cfg) {
     vertexShader: `#include <common>
       #include <logdepthbuf_pars_vertex>
       attribute vec3 ipos; attribute float alpha; attribute float size; attribute vec3 pcolor; attribute vec2 pf;
-      uniform float fogDensity; varying vec3 vC; varying float vA; varying float vF; varying vec2 vP, vQ;
+      uniform float fogDensity, scale, fxOn, fxK; varying vec3 vC; varying float vA; varying float vF; varying vec2 vP, vQ;
       void main() { vC = pow(pcolor, vec3(2.2)); vP = pf; vQ = position.xy + 0.5; vec4 mv = modelViewMatrix * vec4(ipos, 1.0); float d = -mv.z;
         vF = 1.0 - exp(-fogDensity * fogDensity * d * d);
         // не больше экрана по высоте; клуб, внутри которого камера, плавно тает (иначе - стена дыма на весь экран и лишняя заливка)
-        float h = min(0.5 * size, d / projectionMatrix[1][1]); vA = alpha * smoothstep(0.25, 0.8, d / max(size, 0.01));
+        // большие клубы (дым обломков, столбы) - как при точках: не больше 400 пикселей (их вид настроен так), но клуб до 30 м - всегда в полный
+        // размер (из таких - след: ужатые, они и рвали его на «бусины»); scale - пикселей на метр на 1 м (main.js resize, combat.fxScale)
+        float cap = max(400.0 * d / (max(scale, 1.0) * (fxOn > 0.5 ? fxK : 1.0)), 30.0);
+        float h = min(0.5 * min(size, cap), d / projectionMatrix[1][1]); vA = alpha * smoothstep(0.25, 0.8, d / max(min(size, cap), 0.01));
         mv.xy += position.xy * 2.0 * h;
         gl_Position = (d > 0.0 && vA > 0.0) ? projectionMatrix * mv : vec4(0.0, 0.0, -2.0, 1.0);
         #include <logdepthbuf_vertex>

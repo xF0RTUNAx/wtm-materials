@@ -119,7 +119,7 @@ if (clouds) {
 }
 // гроза (weather.js): сплошной слой, дождь, молнии - включается погодой «Гроза»
 const inPadAny = (x, z) => W.airs.some((a) => Math.abs(x - a.x) < a.w / 2 && Math.abs(z - a.z) < a.d / 2);
-const weather = createWeather(terr.uniforms, T.tNoise, (x, z) => Math.max(H(x, z), 0), { phone: TOUCH, storm: assetsBase() + 'avia/storm/' }); scene.add(weather.group); weather.onStrike = (d) => snd.explosion(d, 1.6, 'thunder'); // гром: раскат с задержкой по расстоянию
+const weather = createWeather(terr.uniforms, T.tNoise, (x, z) => Math.max(H(x, z), 0), { phone: TOUCH, storm: assetsBase() + 'avia/storm/' }); scene.add(weather.group); weather.onStrike = (d) => (snd.thunder ? snd.thunder(d) : snd.explosion(d, 1.6)); /* гром - запись (sound.js thunder) */ // гром: раскат с задержкой по расстоянию
 // аэродромы (airbase.js, Свои/Аэродром Авиа боя): восток и запад на выровненных площадках; ?air=0 - без них
 /* пламя сопел - запечённый атлас (avia/flame/, на сайте - R2); не загрузится - прежнее процедурное */
 const flameReady = (ktxInit(renderer), loadFlameAtlas(assetsBase() + 'avia/flame/', TOUCH)).catch((e) => console.warn('пламя сопел (атлас) не загрузилось:', e.message));

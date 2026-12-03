@@ -81,5 +81,7 @@ export function createRemotes({ scene, AU, FX, me, myId, team }) {
     for (const [id, r] of recs) if (!samp.has(id) || !samp.get(id).seen) { r.grp.visible = false; r.c.dead = true; }
   }
   const get = (id) => { const r = recs.get(id); return r ? r.c : null; };
-  return { update, setRoom, get, drop, enemies, allies, get count() { return recs.size; }, lodOf: (id) => (recs.get(id) || {}).lod };
+  // что сейчас видно от соперника (для разлома при гибели): группа-«корабль» и модель или null
+  const shown = (id) => { const r = recs.get(id); if (!r || r.lod === 2) return null; const pt = r.lod === 0 ? r.near : r.far; return pt && pt.obj.visible ? { ship: r.grp, model: pt.obj } : null; };
+  return { update, setRoom, get, drop, shown, enemies, allies, get count() { return recs.size; }, lodOf: (id) => (recs.get(id) || {}).lod };
 }

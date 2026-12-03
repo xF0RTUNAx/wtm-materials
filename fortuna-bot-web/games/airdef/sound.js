@@ -28,6 +28,9 @@ export function createSound() {
   // экран подбора онлайна (Mark 2026-11-01): щелчок «Отменить» - Kolombooo «Button click» (CC0), пинг поиска - SamsterBirdies «Sonar Ping» (CC0)
   // РЛС вкл / выкл (Mark 2026-11-26: «с41 годится как включение или выключение рлс»): Sonic Bat «Vintage Radio - Power Button 003», набор Sonniss GDC 2026 (без указания авторов)
   A.loadSample('radarSw', SND + 'radar_sw.mp3?v=20261202x');
+  // гром грозы «Авиа боя» (Mark 2026-12-04): BlueDelta «THUNDER / Rain low frequencies 4-CHANNEL» (freesound 367222, CC0), нарезка - tools/airdef-sounds/thunder.sh:
+  //   thunderNear - удар с треском и перекаты (27 с), thunderFar - низкий далёкий раскат (10 с)
+  A.loadSample('thunderNear', SND + 'thunder_near.mp3?v=20261202x'); A.loadSample('thunderFar', SND + 'thunder_far.mp3?v=20261202x');
   A.loadSample('uiClick', SND + 'ui_click.mp3?v=20261202x'); A.loadSample('mmPing', SND + 'mm_ping.mp3?v=20261202x');
   A.setEngineLoops({ idle: 'engIdle', ab: 'engAB', tprop: 'tu95' }); // tprop - свой Ту-95: та же запись винтов, что у голосов
   A.setVoiceLoops({ heli: ['heliLo', 'heliHi', 'heliFar'], jet: ['jetFront', 'jetRear'], tprop: ['tu95'], tbm: ['rocketFar'] });
@@ -36,6 +39,7 @@ export function createSound() {
   // записи вертикального старта: [хлопок выброса, начало рёва двигателя], с (по огибающей громкости)
   const COLD_SYNC = [[0.3, 0.65], [0.2, 0.6], [0.15, 0.75]];
   const near = (d, ref = 600) => Math.min(1, ref / (d + ref));
+  let thT = -1, thD = 0; // гром: до какого времени звучит последний удар и с какого расстояния
   // СПО: свои ритмы на обзор, захват, пуск; датчик пуска - сирена
   const rw = { known: new Set(), beepT: 0, mwsT: 0, state: '' };
   const S = {
@@ -68,6 +72,16 @@ export function createSound() {
     },
     // взрыв на земле: резкий «хлопок» ударной волны, глубокий толчок (инфранизкий тон), тело взрыва (низкий шум с быстрой
     // атакой), раскат с эхом от домов, треск обломков вблизи. Вдали - позже (скорость звука) и глуше (верх съедает воздух)
+    // гром от молнии на d м: доходит со скоростью звука (до 12 с), вблизи - удар с треском, дальше - он же глуше (воздух съедает верх) и тише,
+    // совсем далеко - низкий раскат; высота тона чуть разная - два удара подряд не звучат одинаково. Нет записи - синтез взрыва, как было
+    thunder(d) {
+      const dl = Math.min(12, d / 343), r = 0.9 + Math.random() * 0.2, cut = 350 + 16000 * Math.exp(-d / 1800), t = A.time();
+      // молнии бьют каждые 2,5-9,5 с, а запись удара длится 27 с: следующий удар в пределах 9 с - только если ближе (иначе - один далёкий раскат), чтобы гул не копился
+      const busy = t < thT && d > thD; if (!busy) { thT = t + dl + 9; thD = d; }
+      const ok = !busy && d < 9000 ? A.sample('thunderNear', Math.min(1.3, 2.4 * near(d, 1500)), dl, r, cut, 0.25) : A.sample('thunderFar', Math.min(1, 1.6 * near(d, 4000)), dl, r, 900, 0.3);
+      if (!busy && d > 3000 && d < 9000) A.sample('thunderFar', 0.5 * near(d, 4000), dl + 0.3, r * 0.95, 700, 0.35); // за раскатом - отзвук
+      if (!ok) S.explosion(d, 1.6);
+    },
     explosion(d, size = 1, kind) {
       if (kind === 'tbm' && d < 3000 && A.sample('iskBoom', 1.1 * near(d, 1500), Math.min(4, d / 343), 0.96 + Math.random() * 0.06, 600 + 12000 * Math.exp(-d / 1500), 0.3)) { A.tone('sine', 45, 20, 1.6, 0.7 * near(d, 1500), Math.min(4, d / 343), 0.3); return; } // взрыв «Искандера» (запись)
       const dl0 = Math.min(4, d / 343), far = Math.min(1, Math.max(0, (d - 600) / 1800)); // вдали - записанный раскат, вблизи - синтез

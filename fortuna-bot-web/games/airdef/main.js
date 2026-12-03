@@ -33,6 +33,7 @@ import { slotCount, LNCH, lnchToWorld, cylPose, mslView } from './launchers.js?v
 import { makeBay, bayHold } from './bay.js?v=20261202z';
 import { spinProps as spinRotors, spinSails, tipPods, modelStats, loadModels, releaseAllModels, FLY, planeModel, heliModel, classOfRole, weaponMesh, pylonMesh, seatStores, unitModelGlb, unitMissileGlb, samMissileLo, samNose, launcherGlb, isUnitModel, isObjModel, objModel, wantUnit, wantUnitNear, bldModel, wantBuildings, wantModel, wantWeapon, weaponPending, anyModel, setWings, glideWings, spinVanes, planeMeta , stOrder } from './models.js?v=20261202z';
 import { planeDamageVis, updateDebris, clearDebris } from './plane-damage.js?v=20261202z';
+import { createWreck } from './wreck.js?v=20261202z';
 import { createSound } from './sound.js?v=20261202z';
 import { createWaitMusic } from './music.js?v=20261202z';
 import { loadTin } from './terrain-tin.js?v=20261202z';
@@ -351,6 +352,7 @@ const C = {
 
 // ═════════════ Бой: город + ПВО + налёт (+ самолёт игрока) ═════════════
 const unitMeshes = new Map(), wpnMeshes = new Map(), samMeshes = new Map(), planeMeshes = new Map(), wrecks = [], debris = [];
+const breaks = []; // сбитые вблизи самолёты налёта разламываются и горят (wreck.js, Mark 2026-12-04: «разлом во всех пунктах»), не больше 3 разом
 const evLaunch = new Map(); // пусковые «Мульти-волны»
 C.unitMeshes = unitMeshes; C.planeMeshes = planeMeshes; // модели самолётов ИИ (промо-ролик: подвеска на пилонах)
 const wMat = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x444444, shininess: 40 });
@@ -438,7 +440,7 @@ function chainStep(dt) {
 function clearBattle() {
   chainQ.length = 0;
   for (const m of [...unitMeshes.values(), ...wpnMeshes.values(), ...samMeshes.values(), ...planeMeshes.values()]) scene.remove(m);
-  for (const w of [...wrecks, ...debris]) scene.remove(w.g);
+  for (const w of [...wrecks, ...debris]) scene.remove(w.g); for (const w of breaks) w.dispose(); breaks.length = 0;
   unitMeshes.clear(); wpnMeshes.clear(); samMeshes.clear(); planeMeshes.clear(); wrecks.length = 0; debris.length = 0; clearDebris(scene);
   for (const g of evLaunch.values()) scene.remove(g); evLaunch.clear(); C.ev = null;
   if (C.fx) { C.fx.clearBurning(); C.fx.clearCraters(); }
@@ -737,7 +739,7 @@ C.podPass = function (cam, at, hPx) {
   };
 };
 const raidFx = {
-  down(a) { C.fx.explosion(a.pos, a.role === 'decoy' ? 8 : 22, a.role === 'decoy' ? 'air' : 'plane'); /* 'plane' - свой лист: топливо и обломки */ if (a.role === 'decoy') snd.samBurst(dist(a.pos), 0.8); else snd.planeKill(dist(a.pos)); const g = planeMeshes.get(a.id); if (g) { planeMeshes.delete(a.id); wrecks.push({ g, vel: a.vel.clone(), spin: (Math.random() - 0.5) * 3, t: 0 }); } if (C.hooks.planeDown) C.hooks.planeDown(a); },
+  down(a) { C.fx.explosion(a.pos, a.role === 'decoy' ? 8 : 22, a.role === 'decoy' ? 'air' : 'plane'); /* 'plane' - свой лист: топливо и обломки */ if (a.role === 'decoy') snd.samBurst(dist(a.pos), 0.8); else snd.planeKill(dist(a.pos)); const g = planeMeshes.get(a.id); if (g) { planeMeshes.delete(a.id); const hi = g.userData.lod && g.userData.lod.hi; if (hi && hi.visible && g.visible && !a.heli && a.role !== 'decoy' && breaks.filter((w) => !w.done).length < (P.fxLo ? 2 : 3) && dist(a.pos) < 6000) { g.updateMatrixWorld(true); breaks.push(createWreck({ scene, model: hi, ship: g, vel: a.vel, ground: (x, z) => city.topAt(x, z), fx: C.fx, renderer, wind: C.windV || null, boom: false })); scene.remove(g); } else wrecks.push({ g, vel: a.vel.clone(), spin: (Math.random() - 0.5) * 3, t: 0 }); } if (C.hooks.planeDown) C.hooks.planeDown(a); },
   out(a) { const g = planeMeshes.get(a.id); if (g) { scene.remove(g); planeMeshes.delete(a.id); } if (C.hooks.planeOut) C.hooks.planeOut(a); },
   release(a, key) { const k = AG[key] && AG[key].kind; if ((k === 'agm' || k === 'arm' || k === 'cruise') && a.role !== 'carrier') snd.airLaunch(dist(a.pos)); if (C.hooks.aiRelease) C.hooks.aiRelease(a, key); }, // ракета с самолёта ИИ - запись пуска
 };
@@ -1141,6 +1143,7 @@ function syncWorld(dt, t) {
     updateDebris(scene, dt, city.groundH, W);
   }
   if (dt > 0) for (const f of S.flares) C.fx.flareTick(f, dt);
+  for (let i = breaks.length - 1; i >= 0; i--) { const w = breaks[i]; w.update(dt); if (w.done && !w.gone) { w.dispose(); w.gone = true; } if (w.finished) breaks.splice(i, 1); } // разлом: части упали - убрать, пожар на земле догорает
   // обломки сбитых: падают, крутятся, дымят; на земле - пожар
   for (let i = wrecks.length - 1; i >= 0; i--) {
     const w = wrecks[i]; w.t += dt; w.vel.y -= 9.8 * dt; w.vel.multiplyScalar(1 - 0.15 * dt);
