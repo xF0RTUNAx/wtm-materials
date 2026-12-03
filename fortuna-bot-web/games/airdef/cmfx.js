@@ -93,6 +93,49 @@ const FS_CHAFF = `#include <common>
     #include <encodings_fragment>
   }`;
 
+// ЛТЦ из Blender (Mark 2026-12-03: «как на видео»; tools/airdef-fx/ltc/flare.py → pack.py → fx/flare2.webp (слабые - flare2_lo.webp), 16 кадров по кругу): ослепительное ядро,
+// короткий язык пламени назад и искры, снесённые потоком. Квадрат повёрнут по проекции скорости на экран, ядро (0,5; 0,7 кадра) - в точке ЛТЦ;
+// хвостовая часть кадра короче, когда ЛТЦ летит на камеру / от неё (pl), и чуть длиннее на скорости. Вдали (квадрат держит minPx) - добавлена точка ядра.
+// ?cmv=1 - прежняя «капля» шейдером.
+const VS_FLARE2 = `#include <common>
+  #include <logdepthbuf_pars_vertex>
+  attribute vec3 iPos, iDir; attribute vec2 iSize; attribute vec4 iF;
+  uniform float scale, minPx, fogDensity;
+  varying vec2 vUv; varying vec3 vF; varying float vA, vFog, vR;
+  void main() {
+    vUv = uv; vF = iF.xyz; vA = iF.w;
+    vec4 mv0 = viewMatrix * vec4(iPos, 1.0); float d = max(-mv0.z, 0.1);
+    float s = max(iSize.x, minPx * 4.0 * d / scale); vR = s / iSize.x;   // ядро - ≈ 1/8 кадра: квадрат не мельче 4·minPx
+    vec3 ax = (viewMatrix * vec4(iDir, 0.0)).xyz; vec2 a2 = ax.xy; float pl = length(a2);
+    vec2 fw = a2 / max(pl, 1e-4); if (pl < 1e-4) fw = vec2(0.0, 1.0);
+    vec2 sd = vec2(fw.y, -fw.x);
+    float y = position.y - 0.2; if (y < 0.0) y *= (0.35 + 0.65 * pl) * (1.0 + (iF.x - 1.0) * 0.2);
+    vec2 q = sd * position.x * s + fw * y * s;
+    gl_Position = projectionMatrix * vec4(mv0.xyz + vec3(q, 0.0), 1.0);
+    vFog = 1.0 - exp(-fogDensity * fogDensity * d * d);
+    #include <logdepthbuf_vertex>
+  }`;
+const FS_FLARE2 = `#include <common>
+  #include <logdepthbuf_pars_fragment>
+  uniform sampler2D map; uniform float gain;
+  varying vec2 vUv; varying vec3 vF; varying float vA, vFog, vR;
+  ${CELL}
+  void main() {
+    #include <logdepthbuf_fragment>
+    float fr = mod(vF.z * 20.0 + vF.y * 2.5, 16.0), f0 = floor(fr);
+    vec3 c = mix(texture2D(map, cell(f0)).rgb, texture2D(map, cell(mod(f0 + 1.0, 16.0))).rgb, fr - f0);
+    c = pow(c, vec3(2.2));                                                  // лист - в sRGB
+    vec2 dp = vUv - vec2(0.5, 0.7); float far = clamp((vR - 1.0) * 0.5, 0.0, 1.0);
+    c += vec3(1.0, 0.9, 0.7) * exp(-dot(dp, dp) / 0.004) * far * 1.4;       // вдали - точка света
+    if (max(c.r, max(c.g, c.b)) * vA < 0.004) discard;
+    gl_FragColor = vec4(c * gain * (1.0 - vFog), vA);
+    #include <tonemapping_fragment>
+    #include <encodings_fragment>
+  }`;
+// диполи из Blender (tools/airdef-fx/ltc/chaff.py → pack.py → fx/chaff2.webp / chaff2_lo.webp): тысячи кувыркающихся полосок фольги и серая дымка; лист - в sRGB
+const FS_CHAFF2 = FS_CHAFF.replace('vec3 c = t.rgb *', 'vec3 c = pow(t.rgb, vec3(2.2)) *').replace('float a = t.a * vA', 'float a = min(1.0, t.a * 2.2) * vA'); // полоски тонкие - облако гуще
+export const CMV = (typeof location !== 'undefined' && location.search && new URLSearchParams(location.search).get('cmv')) || '2';
+
 // набор спрайтов одной раскадровки: один вызов отрисовки; размер, кадры (f0, f1, смесь) и прозрачность - на экземпляр
 function makeSprites(scene, max, tex, fs, additive, uniforms, vs = VS) {
   const geo = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(1, 1);
@@ -112,8 +155,9 @@ function makeSprites(scene, max, tex, fs, additive, uniforms, vs = VS) {
 export function createCmFx(scene, P, PL) {
   const L = WEB ? new THREE.TextureLoader() : null, tex = (f) => (L ? L.load(url(f)) : new THREE.Texture());
   const MAXF = P.fxLo ? 32 : 64, MAXC = 16;
-  const FLS = makeSprites(scene, MAXF, null, FS_FLARE, true, { gain: { value: 1.1 } }, VS_FLARE); // «капля» рисуется шейдером (fx/flare.png больше не нужен)
-  const CHS = makeSprites(scene, MAXC, tex('chaff.png'), FS_CHAFF, false, { ...FXU, fogColor: { value: FOG_LIN }, uLight: { value: new THREE.Vector3(1, 1, 1) } });
+  const V2 = CMV !== '1';
+  const FLS = V2 ? makeSprites(scene, MAXF, tex(P.fxLo ? 'flare2_lo.webp' : 'flare2.webp'), FS_FLARE2, true, { gain: { value: 1.3 } }, VS_FLARE2) : makeSprites(scene, MAXF, null, FS_FLARE, true, { gain: { value: 1.1 } }, VS_FLARE); // ?cmv=1 - «капля» шейдером
+  const CHS = makeSprites(scene, MAXC, tex(V2 ? (P.fxLo ? 'chaff2_lo.webp' : 'chaff2.webp') : 'chaff.png'), V2 ? FS_CHAFF2 : FS_CHAFF, false, { ...FXU, fogColor: { value: FOG_LIN }, uLight: { value: new THREE.Vector3(1, 1, 1) } });
   FLS.mat.uniforms.minPx.value = 6; CHS.mat.uniforms.minPx.value = 12;
   const tick = [], cos = [], clouds = []; // tick - ЛТЦ боя за этот кадр; cos - «картинки» онлайн-клиента; clouds - облака диполей
   const CP = [0, 0, 0], CD = [0, 0, 0];
@@ -127,14 +171,14 @@ export function createCmFx(scene, P, PL) {
     const age = f.max - f.life, k = Math.max(0, Math.min(1, f.life / f.max));
     if (dt > 0 && f.life > 0.05) {
       f.pt = (f.pt || 0) - dt;
-      if (f.pt <= 0) { f.pt = P.fxLo ? 0.08 : 0.05; if (f.rb !== false && PL) PL.add(f, f.pos.x, f.pos.y, f.pos.z, MOTOR.flare, 0.5); }
+      if (f.pt <= 0) { f.pt = P.fxLo ? 0.08 : 0.05; if (f.rb !== false && PL) PL.add(f, f.pos.x, f.pos.y, f.pos.z, V2 ? MOTOR.flare2 : MOTOR.flare, 0.5); }
     }
     // без мерцания: вспышка выброса (0,14 с), полная яркость первую половину горения, затем плавно гаснет и мельчает;
     // хвост - по скорости (торможение в воздухе - капля становится круглее)
     const burst = 1 + 0.35 * Math.max(0, 1 - age / 0.14), sp = f.vel ? f.vel.length() : 0;
     const size = (1.9 + 1.1 * Math.min(1, k * 2)) * burst, el = 1 + Math.min(3.2, sp / 45);
     const a = Math.min(1, age / 0.05 + 0.2) * Math.pow(Math.min(1, k / 0.5), 1.3), iv = sp > 1 ? 1 / sp : 0;
-    live.push({ x: f.pos.x, y: f.pos.y, z: f.pos.z, size, rot: 0, f0: el, f1: f.cs * 6.283, mix: age, a, dx: sp > 1 ? f.vel.x * iv : 0, dy: sp > 1 ? f.vel.y * iv : -1, dz: sp > 1 ? f.vel.z * iv : 0 });
+    live.push({ x: f.pos.x, y: f.pos.y, z: f.pos.z, size: V2 ? size * 1.8 : size, rot: 0, f0: el, f1: f.cs * 6.283, mix: age, a, dx: sp > 1 ? f.vel.x * iv : 0, dy: sp > 1 ? f.vel.y * iv : -1, dz: sp > 1 ? f.vel.z * iv : 0 });
   }
   const api = {
     flares: FLS.mesh, chaff: CHS.mesh, mats: [FLS.mat, CHS.mat],
