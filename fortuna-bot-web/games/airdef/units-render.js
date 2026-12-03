@@ -341,7 +341,7 @@ export function setJetEnv(camera, G) {
 }
 const JET_P = new THREE.Vector3();
 export function attachFlames(group, nozzles, r = 1, own = false, dry = false, key = '') {
-  if (!nozzles || !nozzles.length || JET_GHOST.has(key)) return { update() {}, dispose() {} };
+  if (!nozzles || !nozzles.length || JET_GHOST.has(key) || dry) return { update() {}, dispose() {} }; // dry - без форсажа: огня в сопле не видно (Mark 2026-12-03: Су-25, A-10)
   const nr = 0.45 * r, far = JET.far * Math.min(2, Math.max(0.7, nr / 0.6));
   let cur = null, t0 = 0, hid = false;
   const show = (v) => { for (const m of cur.items) m.visible = v; };
@@ -642,7 +642,7 @@ export function createFx(scene, P) {
         if (t === 'trail') { // клубы следов ракет (Mark 2026-11-01, «по подобию War Thunder»; tools/airdef-fx/explode/trail.py): свой лист и пул - длинные следы ЗУР
           // не вытесняют дым подбитых; рост ∝ √t, как ширина следа (plume.js puffTo); ?wts=0 - как было (лента и мягкие шары)
           if (/[?&]wts=0/.test(location.search)) continue;
-          PT = makePuffs(scene, P.fxLo ? 1500 : 4000, { ktx: u('ktx2'), url: u('webp'), cols: j.cols, rows: j.rows, frames: j.frames, variants: j.variants, times: j.times, fadeIn: 0.05, sqrtGrow: true, k: 1.7, onTex });
+          PT = makePuffs(scene, P.fxLo ? 2000 : 6000, { ktx: u('ktx2'), url: u('webp'), cols: j.cols, rows: j.rows, frames: j.frames, variants: j.variants, times: j.times, fadeIn: 0.05, sqrtGrow: true, k: 1.7, onTex });
           PT.mat.uniforms.scale.value = smoke.mat.uniforms.scale.value; api.mats.push(PT.mat); PT.points.renderOrder = lo ? 1 : 0.46; if (LY) PT.points.layers.set(LY[0]); setTrailPuffs(PT);
           continue;
         }
@@ -981,6 +981,28 @@ export function createFx(scene, P) {
       if (kind === 2) fire.emit(p.x, p.y, p.z, v.x * 0.35, v.y * 0.35, v.z * 0.35, 1, 0.55 + Math.random() * 0.2, 0.18, 0.95, 1.6 + 1.6 * k, 2.5, 0.25, 1.5, 0);
     },
     debrisSmoke(p) { trail(p.x, p.y, p.z, 0, 0.5, 0, 0.6, 0.6, 0.58, 0.35, 1.2, 2, 2.5, 0.2, 0.2); },
+    // горящие обломки сбитого самолёта игрока (wreck.js, Mark 2026-12-03: «свой дым, чтобы смотрелось иммерсивно»): густой чёрный шлейф крупными
+    // клубами, медленно тает и сносится ветром; в голове - пламя и искры. a { pos, vel }, k 0…1 - сила (части поменьше - тоньше).
+    // Клубы - по пройденному пути (шаг ~2 м), чтобы шлейф не рвался на скорости
+    // a.lp - где очаг был в прошлый кадр: клубы ложатся по настоящему пути очага (он крутится вместе с обломком - след вьётся), а не прямой по скорости.
+    // Клубы почти не берут скорость обломка (остаются в воздухе), разного размера и плотности, с завихрением - не «труба»
+    wreckTrail(a, dt, wind, k = 1) {
+      const lp = a.lp || a.pos, D = Math.hypot(a.pos.x - lp.x, a.pos.y - lp.y, a.pos.z - lp.z), n = Math.min(14, Math.max(1, Math.round(D / 2.2 + Math.random() * 0.5)));
+      for (let i = 0; i < n; i++) {
+        const f = (i + Math.random()) / n, x = lp.x + (a.pos.x - lp.x) * f, y = lp.y + (a.pos.y - lp.y) * f, z = lp.z + (a.pos.z - lp.z) * f, c = 0.04 + Math.random() * 0.09, sz = 0.7 + Math.random() * 0.7;
+        trail(x, y, z, a.vel.x * 0.03 + wind.x + (Math.random() - 0.5) * 9, a.vel.y * 0.03 + 1.5 + Math.random() * 3, a.vel.z * 0.03 + wind.z + (Math.random() - 0.5) * 9,
+          c, c * 0.97, c * 0.94, (0.5 + 0.35 * k) * (0.75 + Math.random() * 0.3), (4 + 5 * k) * sz * DS, (12 + 20 * k) * (0.8 + Math.random() * 0.5) * DG, (5 + 6 * k) * (0.8 + Math.random() * 0.4), 1.4, 0.9);
+        if (Math.random() < 0.5 * k + 0.15) fire.emit(x, y, z, a.vel.x * 0.4, a.vel.y * 0.4, a.vel.z * 0.4, 1, 0.45 + Math.random() * 0.25, 0.12, 0.95, 2 + 3.5 * k, 2.2, 0.3, 1.2, 0);
+      }
+      if (Math.random() < 0.35 * k) fire.emit(a.pos.x, a.pos.y, a.pos.z, a.vel.x * 0.6 + (Math.random() - 0.5) * 30, a.vel.y * 0.6 + Math.random() * 20, a.vel.z * 0.6 + (Math.random() - 0.5) * 30, 1, 0.75, 0.35, 1, 0.5, 0.2, 0.8, 0, 0); // искры
+    },
+    // столб дыма с огнём над местом падения обломков; k 0…1 - гаснет со временем
+    wreckPyre(p, dt, wind, k = 1) {
+      if (Math.random() > dt * 10 * k) return;
+      const c = 0.06 + Math.random() * 0.06;
+      trail(p.x + (Math.random() - 0.5) * 6, p.y + 1, p.z + (Math.random() - 0.5) * 6, wind.x * 0.6, 6 + Math.random() * 4, wind.z * 0.6, c, c, c * 0.96, 0.15 + 0.5 * k, 5 * DS, 16 * DG, 11, 0.6, 1);
+      if (Math.random() < 0.6) fire.emit(p.x + (Math.random() - 0.5) * 5, p.y + 0.5, p.z + (Math.random() - 0.5) * 5, 0, 3 + Math.random() * 3, 0, 1, 0.5 + Math.random() * 0.2, 0.12, 0.95, 1 + 4 * k, 2, 0.6, 0, 0);
+    },
     // подбитый самолёт (прочность frac < 0,5): шлейф из хвоста - частица получает часть скорости самолёта и быстро
     // тормозит в воздухе (след ложится по траектории), сносится ветром и поднимается; ниже 25 % - чёрный дым и языки огня.
     // Частиц - по пройденному пути (каждые ~3,5 м), чтобы шлейф не рвался на скорости.

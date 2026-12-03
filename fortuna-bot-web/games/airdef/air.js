@@ -19,6 +19,7 @@ import { heliModel, heliStep, heliInit, heliLand, touchVerdict, tmaxAcc, isHeli 
 import { cmOf, cmKey } from './sim/cm.js?v=20261202z';
 import { initDamage, hitZones, dmgUnpack, burnRate, hullState, dmgBrief } from './sim/damage.js?v=20261202z';
 import { planeDamageVis } from './plane-damage.js?v=20261202z';
+import { createWreck } from './wreck.js?v=20261202z';
 import { placeDefense, pickTargets, entrySpawn } from './mission.js?v=20261202z';
 import { ZONE, newZone, zoneStep } from './sim/online.js?v=20261202z';
 
@@ -105,6 +106,16 @@ export function createAir(C) {
   }
   // оружие на барабане отсека (Ту-95МС) крутится вместе с ним
   function drumMeshes() { if (!shipBay || !shipBay.drum) return; shipBay.drumClear(); for (const m of pylonMeshes) if (m.userData.st !== undefined && !shipOut.has(m.userData.st)) shipBay.drumReg(m); }
+  // гибель (Mark 2026-12-03): самолёт разламывается и горит (wreck.js), камера - издали сбоку; итоги - когда обломки падают
+  let wreck = null, wreckT = 0, deathEnd = null; const burnt = [];
+  const gTop = (x, z) => Math.max(city.topAt(x, z), CITY.WATER_Y);
+  function breakUp(onGround = false) {
+    if (wreck || craft.heli || !shipModel || game.opts.photo) return false;
+    ship.position.copy(craft.pos); ship.rotation.set(craft.pitch, craft.yaw, craft.roll, 'YXZ'); ship.updateMatrixWorld(true);
+    wreck = createWreck({ scene, model: shipModel, ship, vel: craft.vel, ground: gTop, fx: C.fx, renderer, wind: C.windV || null, onGround }); wreckT = 0; ship.visible = false; return true;
+  }
+  const dieThen = (f, kind) => { if (breakUp(kind === 'ground')) deathEnd = { t: kind === 'ground' ? 2.2 : 3.8, f }; else f(); }; // итоги - через пару секунд падения
+  function wreckClear() { if (wreck) { wreck.dispose(); burnt.push(wreck); wreck = null; } deathEnd = null; }
   function hurt(dmg, by, from = null) {
     if (craft.dead || game.over || game.net) return; // онлайн: урон и сбитие - от сервера (netHit / netDown)
     if (game.opts.invuln) { if (!game.opts.photo) { flashT = 0.3; snd.hit(); } return; }
@@ -112,7 +123,7 @@ export function createAir(C) {
     craft.hp -= d; flashT = 0.35; snd.hit();
     dmgEvents(hitZones(craft, d, from), by);
     if (craft.hp > 0) C.bev('r', tr('попадание'), 'hurt', 6);
-    if (craft.hp <= 0) { craft.hp = 0; craft.dead = true; C.fx.explosion(craft.pos, 30, 'plane'); snd.planeKill(0); finish(tr('Сбит: {0}', [by]), false); }
+    if (craft.hp <= 0) { craft.hp = 0; craft.dead = true; C.fx.explosion(craft.pos, 30, 'plane'); snd.planeKill(0); dieThen(() => finish(tr('Сбит: {0}', [by]), false)); }
   }
   // повреждения зон (sim/damage.js): что случилось - словами и звуком, отлетевшее - с самолёта (plane-damage.js)
   const ZNAME = { consL: tr('Оторвало законцовку левого крыла - тянет влево, держите ручку'), consR: tr('Оторвало законцовку правого крыла - тянет вправо, держите ручку'), tailL: tr('Разбит хвост слева - управление хуже, уводит'), tailR: tr('Разбит хвост справа - управление хуже, уводит'), tailAll: tr('Хвост разрушен - самолёт неуправляем!'), fire: tr('Пожар на борту!') };
@@ -1252,6 +1263,7 @@ export function createAir(C) {
     }
   }
   function updateCamera(dt, t) {
+    if (wreck && (!game.net || wreckT < 4.5)) { wreck.camera(camera, dt); return; } // гибель: камера издали сбоку на обломки (онлайн - потом за союзниками)
     if (game.net && craft.dead) { spectate(dt, t); return; } // за союзниками - только когда сбит (решение Mark)
     // модель самолёта - до отрисовки кадра, в ту же точку, по которой ставится камера (иначе самолёт «прыгает» на кадр)
     ship.position.copy(craft.pos); ship.rotation.set(craft.pitch, craft.yaw, craft.roll, 'YXZ');
@@ -1292,6 +1304,7 @@ export function createAir(C) {
   const ENT_DIR = { s: tr('с юга'), se: tr('с юго-востока'), e: tr('с востока'), ne: tr('с северо-востока'), n: tr('с севера'), nw: tr('с северо-запада'), w: tr('с запада'), sw: tr('с юго-запада') };
   const ENT_ALT = { low: tr('низко'), mid: tr('на средней высоте'), high: tr('высоко') };
   function start(opts = {}) {
+    wreckClear(); for (const w of burnt) w.dispose(); burnt.length = 0;
     dmgDt = 0; // время для дыма из зон - с нового вылета (updateCamera; в «Съёмке» и при ?view= камера своя - копилось)
     const setup = C.setup;
     game.opts = opts; C.lastGame = opts.lastGame || 'air'; C.ended = false; demo = null; if (free.on) freeLook(false); binoOff();
@@ -1451,6 +1464,7 @@ export function createAir(C) {
     $('hud').style.display = 'block'; document.body.classList.add('flying'); document.body.classList.toggle('aimmode', aimOn()); layoutTouch(); layoutPod(); snd.resetRwr(); cmReset(); rwrAckReset();
   }
   function netSpawn(m) {
+    wreckClear();
     const o = game.opts, L = { items: m.load.map((l) => [l.key, l.n]), plane: m.plane };
     o.items = L.items; o.plane = m.plane; o.pod = !!(m.choice !== undefined && LOADOUTS[game.net.battle.era][m.choice] && LOADOUTS[game.net.battle.era][m.choice].pod);
     rearm(); if (m.ext) { craft.inBay = false; if (craft.fm) { const Lw = loadOf(craft.fm.key, loadout.map((q) => ({ mass: AG[q.key].mass, n: q.n })), false); craft.dragK = Lw.dragK; } } /* Су-57 с наружным грузом - как у сервера */ if (!m.back || !craft.dz) { initDamage(craft); if (craft.dmgVis) craft.dmgVis.sync(craft); }
@@ -1473,7 +1487,7 @@ export function createAir(C) {
   function netHit(hp, by, pk) { if (craft.dead) return; const hurtNow = hp < craft.hp; craft.hp = hp; if (hurtNow && by) { flashT = 0.35; snd.hit(); } if (pk) dmgEvents(dmgUnpack(craft, pk), by); else if (by) say(tr('Попадание: {0}', [by]), 1.5); }
   function netDown(why) {
     if (craft.dead) return;
-    craft.dead = true; craft.hp = 0; C.fx.explosion(craft.pos, 30, 'plane'); snd.planeKill(0);
+    craft.dead = true; craft.hp = 0; C.fx.explosion(craft.pos, 30, 'plane'); snd.planeKill(0); breakUp(craft.pos.y - gTop(craft.pos.x, craft.pos.z) < 10);
     spec.why = why || tr('Самолёт сбит'); spec.t = 0; spec.init = false; say(spec.why, 4);
   }
   // волна кончилась, а самолёт цел: сервер его уже убрал (endWave) - у игрока он тоже уходит на базу, камера облетает район,
@@ -1647,7 +1661,7 @@ export function createAir(C) {
     // повреждения: течь бака, пожар ест корпус (онлайн - урон считает сервер)
     if (craft.dz && !game.opts.invuln) {
       if (craft.leak && craft.fuel > 0) craft.fuel = Math.max(0, craft.fuel - craft.leak * dt);
-      const br = burnRate(craft); if (br && !game.net) { craft.hp -= br * dt; if (craft.hp <= 0) { craft.hp = 0; craft.dead = true; C.fx.explosion(craft.pos, 30, 'plane'); snd.planeKill(0); finish(craft.det.tailAll ? tr('Потеря управления: хвост разрушен') : tr('Сгорел: пожар на борту'), false); } }
+      const br = burnRate(craft); if (br && !game.net) { craft.hp -= br * dt; if (craft.hp <= 0) { craft.hp = 0; craft.dead = true; C.fx.explosion(craft.pos, 30, 'plane'); snd.planeKill(0); dieThen(() => finish(craft.det.tailAll ? tr('Потеря управления: хвост разрушен') : tr('Сгорел: пожар на борту'), false)); } }
     }
     // топливо: расход по газу, форсаж - втрое; кончилось - двигатель встал, самолёт планирует (в обучении не тратится)
     if (!game.opts.invuln) {
@@ -1754,7 +1768,7 @@ export function createAir(C) {
     if (craft.pos.y < top + 1.5) {
       if (game.opts.invuln) { craft.pos.y = top + 150; craft.pitch = 0.2; craft.q = null; say(tr('Учебный вылет: высоту вернули - не прижимайтесь так низко'), 2.5); }
       else if (game.net) { game.net.selfCrash(); netDown(city.bldAt(craft.pos.x, craft.pos.z) > 0 ? tr('Врезались в здание') : tr('Столкновение с землёй')); }
-      else { craft.dead = true; C.fx.explosion(craft.pos, 25, 'ground'); snd.explosion(0, 3); finish(city.bldAt(craft.pos.x, craft.pos.z) > 0 ? tr('Врезались в здание') : tr('Столкновение с землёй'), false); }
+      else { craft.dead = true; C.fx.explosion(craft.pos, 25, 'ground'); snd.explosion(0, 3); const why = city.bldAt(craft.pos.x, craft.pos.z) > 0 ? tr('Врезались в здание') : tr('Столкновение с землёй'); dieThen(() => finish(why, false), 'ground'); }
     }
   }
   // вертолёт (sim/heli.js): ручка - палец на левой половине экрана / WASD (вперёд - скорость, вбок - смещение, на скорости -
@@ -1824,6 +1838,8 @@ export function createAir(C) {
   }
   function update(dt) {
     game.t += dt;
+    if (wreck) { wreckT += dt; wreck.update(dt); } for (let i = burnt.length - 1; i >= 0; i--) { burnt[i].update(dt); if (burnt[i].finished) burnt.splice(i, 1); } // место падения догорает
+    if (deathEnd && (deathEnd.t -= dt) <= 0) { const f = deathEnd.f; deathEnd = null; f(); }
     reloadStep(dt); zoneUpdate(dt); cmStep(dt);
     if (!craft.dead && !game.over) {
       if (craft.heli) heliFly(dt);

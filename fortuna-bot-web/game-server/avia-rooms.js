@@ -23,6 +23,7 @@ import { SPECS } from '../games/airdef/sim/flight.js?v=20261202z';
 import { hitZones } from '../games/airdef/sim/damage.js?v=20261202z';
 import { tr, trIf } from '../games/airdef/i18n.js?v=20261202z';
 import * as O from '../games/airdef/avia/online.js?v=20261202z';
+import { createSAMs } from '../games/airdef/avia/sam.js?v=20261202z';
 import { battleParts } from '../games/airdef/rating.js?v=20261202z';
 import { adProgress, realDeny } from './airdef-own.js';
 
@@ -225,6 +226,8 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
     r.weather = O.WEATHERS[(Math.random() * O.WEATHERS.length) | 0];
     const sun = O.sunFor(r.weather); r.sunDir.fromArray(sun.dir); r.sunVis = sun.vis;
     r.battle = roomBattle(r); r.sides = [[], []]; r.mid = 1;
+    r.sams = createSAMs({ battle: r.battle, sites: SITE, teamOf: (sd) => O.SIDES.indexOf(sd), foes: (tm) => r.sides[1 - tm], ground: groundAt, /* ПВО аэродромов (sam.js, Mark 2026-12-03) */
+      targetable: (t) => r.state === 'play' && !t.dead && !ghostOf(r, t) && !baseOf(r, t) });
     for (const t of [0, 1]) { // места на полосах: сначала люди, потом боты
       const team = [...r.players.values()].filter((p) => p.team === t).sort((a, b) => (a.bot ? 1 : 0) - (b.bot ? 1 : 0));
       team.forEach((p, i) => { p.seat = i; });
@@ -404,6 +407,7 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
         for (let i = B.missiles.length - 1; i >= 0; i--) { const m = B.missiles[i]; if (!m.dead) B.updateMissile(m, h); if (m.dead) B.missiles.splice(i, 1); }
         B.updateCMs(h);
       }
+      if (r.sams) r.sams.tick(dt); /* ПВО аэродромов: пуски по чужим в зоне (ракеты - тем же движком) */
     } finally { setGround(g0); }
     for (const p of r.players.values()) if (p.ai && p.alive && p.craft && !p.craft.human) p.st = O.packState({ ...p.craft, gear: !!p.craft.parked, ground: !!p.craft.parked, fuel: p.fuel, hp: p.hp });
   }
@@ -595,7 +599,9 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
       if (c.st && (c.st[8] & O.F_GROUND)) return deny(trIf('на земле пуск нельзя'), 'ground');
       const v = m.target ? r.players.get(m.target) : null, t = v && v.alive && v.craft && v.team !== c.team && !(v.ghostUntil > r.t) ? v.craft : null;
       if (m.target && !t) return deny(trIf('ЦЕЛЬ ПОТЕРЯНА'), 'target');
-      if (M_.kind === 'ir') {
+      const lure = M_.kind === 'ir' && (m.lure === 'sun' || m.lure === 'flare') ? m.lure : null; // ГСН клиента ушла на солнце или ловушку (Mark 2026-12-03): ракета уйдёт впустую
+      if (lure) { if (lure === 'flare' && !t) return deny(trIf('ГСН НЕ ВИДИТ ЦЕЛЬ'), 'none'); }
+      else if (M_.kind === 'ir') {
         const w = t && irWhy(M_, t, o.pos, fwdOf(o, new THREE.Vector3()), Math.max(M_.ir.fov, M_.ir.slaved) + IR_SLACK, IR_RANGE_K, IR_ASPECT_SLACK);
         if (w) return deny(trIf('ГСН НЕ ВИДИТ ЦЕЛЬ'), w.why);
         if (!t && !M_.ir.loal) return deny(trIf('ГСН НЕ ВИДИТ ЦЕЛЬ'), 'none');
@@ -606,7 +612,9 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
         if (t.pos.distanceTo(o.pos) < M_.rmin) return deny(trIf('слишком близко'), 'rmin');
       }
       c.load[slot] = null; o.mslT = now;
-      r.battle.launchMissile(o, key, t, { i: slot });
+      const mm = r.battle.launchMissile(o, key, lure === 'sun' ? null : t, { i: slot });
+      if (lure === 'sun') { mm.lost = true; mm.why = 'sun'; }
+      else if (lure === 'flare') { const f = r.battle.cms.findLast((q) => q.type === 'flare' && q.owner === t && q.life > 0); if (f) { mm.decoy = f; mm.why = 'flare'; } else { mm.lost = true; mm.why = 'flare'; } } /* ловушки на сервере нет (рассинхрон) - ракета всё равно ушла мимо */
       if (!c.load.some(Boolean) && c.rearm > 0) c.rearmAt = r.t + T.rearm; // перезарядка в воздухе через 10 с после последней ракеты (как в одиночном бою)
     },
     cm(c, m) { // ЛТЦ / диполи: увод ракет и срыв захватов решает сервер, остальным - событие для картинки
@@ -673,7 +681,7 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
   // win: 0 - восток, 1 - запад, -1 - ничья; why: 'time' | 'wipe'
   function endMatch(r, win, why) {
     if (r.state !== 'play') return;
-    r.state = 'end'; r.endT = T.results; r.battle = null;
+    r.state = 'end'; r.endT = T.results; r.battle = null; r.sams = null;
     for (const p of r.players.values()) { p.craft = null; p.alive = false; }
     r.sides = [[], []];
     const players = [...r.players.values()].map((p) => ({ id: p.id, name: p.name, team: p.team, plane: p.plane, k: p.k, d: p.d, hits: p.hits, saved: p.saved, score: p.score, sorties: p.sorties, bot: p.bot ? 1 : 0 }));

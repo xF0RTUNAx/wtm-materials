@@ -1003,4 +1003,6 @@ export default {
   "Р-33С": "R-33S",
   "закрылки выйдут ниже {0} км/ч": "los flaps saldrán por debajo de {0} km/h",
   "вылетов осталось": "salidas restantes",
+  "Зона ПВО аэродрома противника": "Zona de defensa antiaérea del aeródromo enemigo",
+  "захват ушёл на диполи": "la fijación se fue al chaff",
 };

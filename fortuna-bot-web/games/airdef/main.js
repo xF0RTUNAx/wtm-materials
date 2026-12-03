@@ -1432,6 +1432,7 @@ const FLASH = [], SHK = { a: 0, t: 0, at: 0, q: new THREE.Quaternion(), e: new T
 function boomFlash(p, R, kind) {
   if (FLASH.length) { const F = FLASH.reduce((a, b) => (a.t > b.t ? a : b)); F.t = 0; F.R = R; F.L.position.set(p.x, p.y + Math.max(2, R * 0.35), p.z); F.dur = (0.12 + 0.22 * Math.cbrt(R / 47)) * (kind === 'plane' ? 2.5 : 1); }
   if (/[?&]shake=0/.test(location.search) || !camera) return;
+  const pc = C.ctrl && C.ctrl.craft; if (pc && pc.pos && pc.pos.distanceTo(p) < 300) return; // разрыв у своего самолёта (попадание, гибель) - без тряски (Mark 2026-12-03)
   const d = camera.position.distanceTo(p), a = Math.min(0.012, 0.05 * R / (d + R * 3)); if (a < 0.0008) return;
   SHK.at = d / 343; SHK.a = Math.max(SHK.a, a); SHK.t = 0;
 }

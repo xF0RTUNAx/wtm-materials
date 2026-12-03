@@ -1003,4 +1003,6 @@ export default {
   "Р-33С": "R-33S",
   "закрылки выйдут ниже {0} км/ч": "Landeklappen fahren unter {0} km/h aus",
   "вылетов осталось": "Einsätze übrig",
+  "Зона ПВО аэродрома противника": "Flugabwehrzone des feindlichen Flugplatzes",
+  "захват ушёл на диполи": "Aufschaltung durch Düppel verloren",
 };

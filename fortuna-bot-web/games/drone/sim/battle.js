@@ -265,11 +265,39 @@ export function createBattle(ctx) {
   function spawnCMs(owner, type) {
     let last = null;
     for (let k = 0; k < 2; k++) {
-      const c = { type, owner, pos: owner.pos.clone(), vel: owner.vel.clone().multiplyScalar(0.8).add(new THREE.Vector3((rnd() - 0.5) * 30, -20 - rnd() * 15, (rnd() - 0.5) * 30)), life: type === 'flare' ? 4 : 3.5 };
+      const c = { type, owner, pos: owner.pos.clone(), vel: owner.vel.clone().multiplyScalar(0.8).add(new THREE.Vector3((rnd() - 0.5) * 30, -20 - rnd() * 15, (rnd() - 0.5) * 30)), life: type === 'flare' ? 4 : 3.5, pk: k === 1 }; // pk - последняя в пачке (по ней бросок увода до пуска)
       cms.push(c); last = c;
     }
     while (cms.length > 160) cms.shift();
     return last;
+  }
+  // ЛТЦ до пуска (Mark 2026-12-03): ИК-ГСН, которая держит цель t, может перескочить на свежую ловушку (моложе 1,5 с) рядом с целью (строб LURE_GATE).
+  // Бросок - один раз на пачку и ГСН (who), шанс - как увод летящей ракеты. Вернёт ловушку, на которой ГСН (пока горит), или null.
+  const LURE_GATE = 5 * D2R, LV1 = new THREE.Vector3(), LV2 = new THREE.Vector3();
+  function lureFlare(M_, t, from, who) {
+    if (!t || !M_ || M_.kind !== 'ir') return null;
+    let p = -1;
+    for (let i = cms.length - 1; i >= 0; i--) {
+      const c = cms[i]; if (c.type !== 'flare' || c.owner !== t || !c.pk || c.life <= 0) continue;
+      const r = c.lure || (c.lure = new Map());
+      if (!r.has(who)) {
+        if (c.life < 2.5 || angleBetween(LV1.copy(c.pos).sub(from), LV2.copy(t.pos).sub(from)) > LURE_GATE) continue;
+        if (p < 0) p = clamp((1 - M_.ir.irccm) * 1.7 / (1.7 + seekerHeat(t, from)), 0, 0.92);
+        r.set(who, rnd() < p);
+      }
+      if (r.get(who)) return c;
+    }
+    return null;
+  }
+  // диполи при захвате РЛС (Mark 2026-12-03): свежая пачка (моложе 1,2 с) цели t может «забрать» захват - шанс 35 %, в провале 80 %; бросок один раз на пачку и РЛС
+  function chaffSpoils(t, from, who) {
+    for (let i = cms.length - 1; i >= 0; i--) {
+      const c = cms[i]; if (c.type !== 'chaff' || c.owner !== t || !c.pk || c.life < 2.3) continue;
+      const r = c.lure || (c.lure = new Map());
+      if (!r.has(who)) r.set(who, rnd() < (isNotched(from, t) ? 0.8 : 0.35));
+      if (r.get(who)) return c;
+    }
+    return null;
   }
   function updateCMs(dt) {
     for (let i = cms.length - 1; i >= 0; i--) {
@@ -365,7 +393,7 @@ export function createBattle(ctx) {
   function aiLaunch(e, key) {
     const i = e.msl.findIndex((x) => x && x.key === key); if (i < 0) return;
     const slot = e.msl[i]; e.msl[i] = null;
-    launchMissile(e, key, e.tgt, slot);
+    return launchMissile(e, key, e.tgt, slot);
   }
   function aiThink(e) {
     if (ctx.retarget && (e.rtT = (e.rtT || 0) - 0.25) <= 0 && e.tgt && !e.tgt.dead) { e.rtT = ctx.retarget; const t = pickTarget(e); if (t !== e.tgt) { e.tgt = t; e.stt = false; } }
@@ -409,6 +437,11 @@ export function createBattle(ctx) {
       }
       safety(e); return;
     }
+    // ── домой (поле e.home - «Авиа бой», одиночный бой): ракет нет и своих в воздухе нет - на свой аэродром (там combat.js его снимает: сел, перезаряжается) ──
+    if (e.home && !e.msl.some(Boolean) && !missiles.some((m) => !m.dead && m.owner === e)) {
+      e.state = 'rtb'; e.stt = false; T3.copy(e.home).sub(e.pos); const hd = Math.hypot(T3.x, T3.z) || 1;
+      e.want.set(T3.x / hd, clamp((e.home.y - e.pos.y) / 5000, -0.25, 0.25), T3.z / hd).normalize(); e.wantAB = false; safety(e); return;
+    }
     // ── сопровождение ──
     const hasR = e.msl.some((x) => x && MISSILES[x.key].kind !== 'ir');
     const hasIR = e.msl.some((x) => x && MISSILES[x.key].kind === 'ir');
@@ -427,7 +460,7 @@ export function createBattle(ctx) {
     } else if (e.mslCD <= 0 && hasIR && d < 10000) {
       const irKey = e.msl.find((x) => x && MISSILES[x.key].kind === 'ir').key, M_ = MISSILES[irKey];
       if (d > M_.rmin && irCanSee(M_, p, e.pos, T2, Math.min(M_.ir.fov, 30)) && d < dlz(M_, e.pos.y, e.speed, closingOf(p, e.pos)).rmax * 0.8) {
-        aiLaunch(e, irKey); e.mslCD = 6 + (1 - e.skill) * 5;
+        const fl = lureFlare(M_, p, e.pos, e), m = aiLaunch(e, irKey); if (m && fl) { m.decoy = fl; m.why = 'flare'; } /* ГСН бота перескочила на ловушку - ракета уходит за ней */ e.mslCD = 6 + (1 - e.skill) * 5;
       }
     }
     // ── манёвр ──
@@ -444,7 +477,10 @@ export function createBattle(ctx) {
       e.want.set(Math.sin(a), (p.pos.y - e.pos.y) / Math.max(3000, d), Math.cos(a)).normalize(); e.wantAB = false;
     } else if (d > 6000) {
       e.state = 'engage';
-      e.want.copy(lead).sub(e.pos); e.want.y += 800; e.want.normalize(); e.wantAB = d < 20000 && e.speed < 300;
+      e.want.copy(lead).sub(e.pos);
+      // клещи (поле e.flank ±1 - «Авиа бой»): пара заходит с двух сторон - точка сбоку от цели, ближе - меньше; e.altOff - свой эшелон (по умолчанию +800 м)
+      if (e.flank && d > 8000) { const s = e.flank * Math.min(9000, (d - 8000) * 0.45); T1.set(-e.want.z, 0, e.want.x).normalize(); e.want.addScaledVector(T1, s); }
+      e.want.y += e.altOff ?? 800; e.want.normalize(); e.wantAB = d < 20000 && e.speed < 300;
     } else {
       e.state = 'dogfight';
       e.want.copy(lead).sub(e.pos).normalize(); e.wantAB = e.speed < 290;
@@ -487,6 +523,6 @@ export function createBattle(ctx) {
     fx.aiVisual(e);
   }
 
-  return { missiles, cms, bullets, radarSees, updateRadar, radarDatalink, lockedOn, launchMissile, updateMissile, detonate,
+  return { missiles, cms, bullets, lureFlare, chaffSpoils, radarSees, updateRadar, radarDatalink, lockedOn, launchMissile, updateMissile, detonate,
     dropCM, spawnCMs, updateCMs, damage, kill, fireBullet, updateBullets, pickTarget, spawnAI, spawnCraft, aiFields, aiSees, aiLaunch, updateAI };
 }

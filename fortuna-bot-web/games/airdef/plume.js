@@ -285,7 +285,7 @@ export function createPlumes(scene, P = {}) {
     const ax = c.x, ay = c.y, az = c.z, at = c.t; c.x = x; c.y = y; c.z = z; c.t = time;
     const D = Math.hypot(x - ax, y - ay, z - az); if (D < 1e-3) return;
     const cd = PCAM ? Math.hypot(x - PCAM.position.x, y - PCAM.position.y, z - PCAM.position.z) : 600;
-    const step = (P.step || Math.max(1.5, P.w * 0.4)) * Math.min(5, Math.max(1, cd / 800)), wv = mat.uniforms.uWind.value, j = P.w * 0.25; // клубы перекрываются - след сплошной; вдали - реже
+    const step = (P.step || Math.max(1.5, P.w * 0.4)) * Math.min(3, Math.max(1, cd / 1500)), wv = mat.uniforms.uWind.value, j = P.w * 0.25; // клубы перекрываются - след сплошной; вдали - реже
     // из факела клуб выходит узким (≈ ширина конца факела) и за τ (≈ 2 длины факела пути ракеты) раздаётся до ширины следа; возраст - с момента, когда ракета была в этой точке
     const S = P.w * 1.35, nr = WTF ? Math.min(0.8, Math.max(0.15, 3.6 / m.w)) : 1, dtp = time - at;
     T.pd = (T.pd || 0) + D;
@@ -338,9 +338,9 @@ export function createPlumes(scene, P = {}) {
       // клубов на след - не больше 120 в секунду (на телефоне 60; ревью 2026-11-02: залп НАР на 700 м/с давал сотни клубов в секунду на ракету - пул переполнялся,
       // хвосты следов пропадали, телефон грелся): шаг ≥ скорость / темп. Тонкий быстрый след (НАР, ПЗРК на скорости), где клубы шли бы точками, - только лентой;
       // клубы реже своей ширины - лента остаётся сердцевиной. ЛТЦ (свой набор m.ramp) - своей лентой, как выверено с Mark
-      const S = p.w * 1.35; p.step = Math.max(1.5, p.w * 0.4, sp / (P_FXLO ? 60 : 120));
-      const pu = PUF && PUF.ready && m.a >= PUFF_MIN && !m.ramp && p.step <= S * 2.5, pa = p.a, pl = p.life; if (pu) { p.a *= 0.85; p.life = Math.min(p.life, Math.max(0.06, Math.min(0.4, 30 / Math.max(sp, 1)))); }
-      T.noRib = pu && WTF && p.step < S * 1.2; // факел War Thunder: клубы идут от самого среза сопла (puffTo из tip) - ленты нет (вблизи её прямые края читались «подложкой»)
+      const S = p.w * 1.35; p.step = Math.max(1.5, p.w * 0.4, sp / (P_FXLO ? 90 : 200)); /* Mark 2026-12-03: на большой скорости клубы шли с просветами - темп выше (пул клубов следа под это увеличен: units-render PT) */
+      const pu = PUF && PUF.ready && m.a >= PUFF_MIN && !m.ramp && p.step <= S * 2.5, pa = p.a, pl = p.life; if (pu && p.step <= S * 0.9) { p.a *= 0.85; p.life = Math.min(p.life, Math.max(0.06, Math.min(0.4, 30 / Math.max(sp, 1)))); } /* клубы реже своей ширины (быстрая ракета) - лента остаётся во всю длину сердцевиной, без просветов */
+      T.noRib = pu && WTF && p.step <= S * 0.9; // факел War Thunder: клубы идут от самого среза сопла (puffTo из tip) - ленты нет (вблизи её прямые края читались «подложкой»)
       T.pts.push(p); T.end = Math.max(T.end, time + p.life); T.tip = null;
       if (pu) { T.pp = p; T.pm = m; T.qa = pa; T.ql = pl; puffTo(T, x, y, z, p, m, pa, pl); } T.pu = pu;
       if (T.pts.length > MAXP) { const o = T.pts; T.pts = o.filter((q, i) => i >= o.length / 2 || i % 2 === 0); T.rebuild = true; } // длинная лента - старая половина реже (звенья перенарезаются)

@@ -107,7 +107,7 @@ export function createAviaNet({ name, pid, ticket = null, resume = false, keep =
   N.decline = () => N.send({ t: 'decline' });
   // бой: захват (id цели, 0 - сброс), пуск (ключ av_…, номер в подвеске, цель, состояние в момент нажатия), ловушки, «ремонт готов», потеря самолёта у себя, «поставил по you»
   N.lock = (target) => N.send({ t: 'lock', target: target || 0 });
-  N.launch = (key, slot, target, c) => N.send({ t: 'launch', key, slot, target: target || 0, s: c ? packState(c) : undefined });
+  N.launch = (key, slot, target, c, lure) => N.send({ t: 'launch', key, slot, target: target || 0, s: c ? packState(c) : undefined, lure: lure || undefined }); // lure - ГСН на ловушке ('flare') или солнце ('sun')
   N.cm = (type) => N.send({ t: 'cm', type });
   N.repair = () => N.send({ t: 'repair' });
   N.self = (why) => N.send({ t: 'self', why });

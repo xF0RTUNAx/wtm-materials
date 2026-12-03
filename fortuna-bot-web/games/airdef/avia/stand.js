@@ -65,6 +65,7 @@ const tLoad = performance.now() - t0;
 const hU16 = new Uint16Array(hb, hb.byteLength - W.n * W.n * 2), wU16 = new Uint16Array(wb, wb.byteLength - W.n * W.n * 2), cU8 = new Uint8Array(cb, cb.byteLength - W.n * W.n);
 
 const renderer = new THREE.WebGLRenderer({ antialias: num('aa', GQ.aa) > 0, /* Mark 2026-11-30: на телефоне ×2 без сглаживания (сглаживание стоило 6 мс кадра) */ stencil: true, powerPreference: 'high-performance' });
+renderer.localClippingEnabled = true; /* обломки сбитого самолёта режутся плоскостями (wreck.js) */
 renderer.setPixelRatio(num('pr', Math.min(devicePixelRatio, GQ.pr)));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -228,7 +229,7 @@ function startPlane() {
     // бой против ботов (combat.js): ?bots=0 - без боя, ?bots=N - сколько ботов
     if (!avMap) { avMap = createAviaMap({ airs: W.airs || [], side: (AV_PLANE[planeName] || {}).side || 'east', R: W.play || 64000, base: new URL('./', import.meta.url).href, pro: ST ? ST.mode === 'real' : Q.get('mode') === 'real' });
       const mb = document.getElementById('mapBtn'); if (mb) { mb.innerHTML = ico('map'); mb.title = tr('Карта') + ' (M)'; mb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); avMap.toggle(); }); } }
-    if (ST || num('bots', 2) > 0) combat = createCombat({ scene, camera, AU: terr.uniforms, plane, name: planeName, ground, world: { R: W.play || 64000, CEIL: 18000 }, phone: TOUCH, bots: num('bots', 2), snd, home: site, onExit: GAME ? leaveToMenu : null, ui, loadKind: Q.get('load') === 'modern' ? 'modern' : 'base', diff: (ST ? ST.mode : Q.get('mode')) === 'real' ? 'real' : 'arcade', train: TRAIN, net: ST ? net : null }); /* «Аркада» / «Про» из меню (онлайн - комнаты) */
+    if (ST || num('bots', 2) > 0) combat = createCombat({ scene, camera, AU: terr.uniforms, plane, name: planeName, ground, world: { R: W.play || 64000, CEIL: 18000 }, phone: TOUCH, bots: num('bots', 2), snd, home: site, foeHome: W.airs.find((a) => a.side !== side) || null, sites: { east: W.airs.find((a) => a.side === 'east'), west: W.airs.find((a) => a.side === 'west') }, onExit: GAME ? leaveToMenu : null, ui, loadKind: Q.get('load') === 'modern' ? 'modern' : 'base', diff: (ST ? ST.mode : Q.get('mode')) === 'real' ? 'real' : 'arcade', train: TRAIN, net: ST ? net : null }); /* «Аркада» / «Про» из меню (онлайн - комнаты) */
     if (combat && TRAIN) { /* урок: карточка на паузе без окна паузы (hold), старт урока - на полосе или в воздухе (plane.setStart), обзор камерой - view */
       training = createTraining({ combat, plane, ground, home: site, runway: { x: site.x - 1460 * ca - 600 * sa, z: site.z + 1460 * sa - 600 * ca, hdg: 90 - (site.a || 0) * 180 / Math.PI }, touch: TOUCH, sens, lesson: Q.get('lesson'), onExit: leaveToMenu,
         hold: (on) => { paused = on; if (ui) ui.setPaused(on, true); }, view: () => ({ look: Math.hypot(lookYaw, lookPitch), cam: camMode }) });
@@ -367,7 +368,7 @@ function frame(now) {
     ctl.thrUp = k('ShiftLeft') || k('ShiftRight'); ctl.thrDn = k('ControlLeft') || k('ControlRight'); ctl.brake = k('KeyB') || brkHold; ctl.ab = abOn; ctl.gear = gearReq; gearReq = false; ctl.turb = weather.turbAt(plane.craft.pos.y);
     if (thrTouch !== null) { plane.craft.thr = thrTouch; } thrBar.style.height = `${Math.round(plane.craft.thr * 100)}%`; }
     const run = !paused || NET; if (combat && combat.hold) { ctl.thr = 0; ctl.ab = false; ctl.brake = true; } /* онлайн: отсчёт до боя - на тормозах */
-    if (run) plane.step(dt, ctl); plane.camera(camera, run ? dt : 0, lookYaw, lookPitch, CAM_D[camMode], ui && ui.free.on ? ui.free : ui && ui.aimOn() && !pi0.ground ? ui.aim : null); aimRingDraw(pi0); pos.copy(camera.position); if (combat && run) { combat.update(dt); if (training) training.update(dt); } if (avRun && !avClaimed && combat && combat.over) { avClaimed = true; avRun.claim(combat.over, document.getElementById('endNote')); }
+    if (run) plane.step(dt, ctl); if (!(combat && combat.deathCam(camera, run ? dt : 0))) plane.camera(camera, run ? dt : 0, lookYaw, lookPitch, CAM_D[camMode], ui && ui.free.on ? ui.free : ui && ui.aimOn() && !pi0.ground ? ui.aim : null); aimRingDraw(pi0); pos.copy(camera.position); if (combat && run) { combat.update(dt); if (training) training.update(dt); } if (avRun && !avClaimed && combat && combat.over) { avClaimed = true; avRun.claim(combat.over, document.getElementById('endNote')); }
     { const c = plane.craft, pi = plane.info(); camera.getWorldDirection(SV); SF.set(-Math.sin(c.yaw) * Math.cos(c.pitch), Math.sin(c.pitch), -Math.cos(c.yaw) * Math.cos(c.pitch));
       snd.frame(dt, { on: pi.ready && !pi.crash && run, rpmTarget: c.ab ? 1 : 0.45 + 0.55 * c.thr, ab: c.ab, speed: c.speed, mach: c.speed / 330, sup: c.speed > 340, n: c.n || 1, rear: Math.min(1, Math.max(0, (SF.dot(SV) + 1) / 2)), tprop: false, agl: pi.agl, rain: AU.uOvc.value > 0 ? 1 : 0 });
       sndCands.length = 0; if (combat && run) combat.voices(sndCands); snd.spatial(dt, camera, c.vel, sndCands, true); }

@@ -101,7 +101,7 @@ const GOAL_TAG = L10N.goal; // по-русски та же «ЦЕЛЬ», что 
 const wIco = (k, c) => `<span class="wi" title="${(trIf(AG[k]?.name || k) + (c > 1 ? ` ×${c}` : '')).replace(/"/g, '&quot;')}"><img src="airdef/thumbs/wpn_${k}.webp?v=20261202x" alt="" loading="lazy">${c > 1 ? `<i>×${c}</i>` : ''}</span>`;
 const loadIcons = (n) => { const ls = RANKS.flatMap((e) => (LOADOUTS[e] || []).filter((L) => L.plane === n.key)); return ls.length ? `<span class="ldh">${tr('Подвески')}</span><span class="lds">${ls.map((L) => `<span class="ld" title="${trIf(L.name).replace(/"/g, '&quot;')}">${L.items.map(([k, c]) => wIco(k, c)).join('')}</span>`).join('')}</span>` : ''; };
 // «Авиа бой» в досье самолёта: АР самолёта и подвески (без названий - Mark 2026-12-01) иконками ракет (aam_<ключ>); ещё не купленные ракеты приглушены
-const aIco = (k, c, own) => `<span class="wi${own ? '' : ' off'}" title="${(trIf(AV_AAM[k]?.name || k) + (c > 1 ? ` ×${c}` : '')).replace(/"/g, '&quot;')}"><img src="${aamThumb(k)}" alt="" loading="lazy">${c > 1 ? `<i>×${c}</i>` : ''}</span>`;
+const aIco = (k, c, own) => `<span class="wi${own ? '' : ' off'}" title="${(trIf(AV_AAM[k]?.name || k) + (c > 1 ? ` ×${c}` : '')).replace(/"/g, '&quot;')}"><img src="${aamThumb(k)}" alt="" loading="lazy">${c > 1 ? `<i>×${c}</i>` : ''}${AV_AAM[k] ? `<b class="gk ${AV_AAM[k].kind}">${tr({ ir: 'ИК', sarh: 'ПАРЛ', arh: 'АРЛ' }[AV_AAM[k].kind] || 'ИК')}</b>` : ''}</span>`; /* тип ГСН (Mark 2026-12-03) */
 const aviaBlock = (n, p) => {
   const pl = AV_PLANE[n.key]; if (!pl) return '';
   const row = (lab, load) => `<span class="avr"><em>${lab}</em>${avCount(load).map(([k, c]) => aIco(k, c, owned(p, 'avia:' + k))).join('')}</span>`;

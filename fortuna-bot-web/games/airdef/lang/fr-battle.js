@@ -1003,4 +1003,6 @@ export default {
   "Р-33С": "R-33S",
   "закрылки выйдут ниже {0} км/ч": "les volets sortiront sous {0} km/h",
   "вылетов осталось": "sorties restantes",
+  "Зона ПВО аэродрома противника": "Zone de défense sol-air de l'aérodrome ennemi",
+  "захват ушёл на диполи": "verrouillage perdu sur les paillettes",
 };

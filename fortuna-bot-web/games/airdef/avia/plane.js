@@ -34,7 +34,7 @@ export function createPlane(name, scene, AU, start0, ground) {
   const vStall = () => craft.fm.vStall(craft), vRot = () => vStall() * 1.12;
   let flapHold = false, flaps = false; // закрылки: команда (доля выпуска - craft.flapT, щитки - craft.brakeT; hilift.js)
   let api = null, gr = gearRig(null), sr = null; // шасси по клипу уборки и рули с механизацией (rig.js)
-  function crash(m) { if (crashT > 0) return; crashT = 3; msg = m; craft.speed = 0; } // сбит в бою (combat.js) - через 3 с заново на полосе
+  function crash(m) { if (crashT > 0) return; crashT = craft.pos.y - ground(craft.pos.x, craft.pos.z) > 40 ? 5.5 : 3.5; msg = m; craft.speed = 0; } /* в воздухе дольше: обломки падают (wreck.js) */ // сбит в бою (combat.js) - через 3 с заново на полосе
   function reset() { camInit = false; /* камера - сразу на место */
     craft.pos.set(start.x, 0, start.z); craft.pos.y = ground(start.x, start.z) + gearY;
     craft.yaw = -start.hdg * Math.PI / 180; craft.pitch = 0; craft.roll = 0; craft.speed = 0; craft.thr = 0; craft.wp = craft.wr = craft.wz = 0; craft.q = null;

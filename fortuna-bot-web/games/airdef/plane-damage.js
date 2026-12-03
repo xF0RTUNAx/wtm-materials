@@ -232,7 +232,7 @@ export function planeDamageVis(scene, root, key, meta, fxOf) { // fxOf - эфф�
       // вдоль пройденного отрезка (2026-10-24: раз в 5 м и с потерей остатка при 30 к/с выходило 6-8 м - след вдали рассыпался «бусинами»)
       const STEP = fx.trailStep || 5; acc += (a.speed || 0) * dt; if (acc < STEP) return;
       // больше 4 шагов за кадр (быстро и мало кадров) - 4 клуба на весь пройденный отрезок, а не на последние 7,5 м (ревью 2026-10-24: просветы в следе)
-      const n = Math.min(4, Math.floor(acc / STEP)), gap = n === 4 ? acc / 4 : STEP, back = acc - gap; acc = n === 4 ? 0 : acc - n * STEP;
+      const n = Math.min(10, Math.floor(acc / STEP)), gap = n === 10 ? acc / 10 : STEP, back = acc - gap; acc = n === 10 ? 0 : acc - n * STEP; /* до 10 клубов за кадр (Mark 2026-12-03: на большой скорости между клубами просветы) */
       (root.parent || root).updateMatrixWorld(true); // с группы самолёта: её положение на этот кадр уже выставлено, а matrixWorld - ещё с прошлой отрисовки
       const sp = Math.max(1, a.vel ? a.vel.length() : 0), D = a.dz;
       const emit = (pt, v, kind) => { for (let i = 0; i < n; i++) { W.copy(pt).applyMatrix4(root.matrixWorld); if (a.vel) W.addScaledVector(a.vel, -Math.min(back, (n - 1 - i) * gap) / sp); fx.zoneTrail(W, a.vel, wind, kind, v); } };

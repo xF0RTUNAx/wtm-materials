@@ -623,7 +623,7 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
   const avReady = (k) => !!(planeMeta(k) && planeMeta(k).avModel) && (loadReady(k) || loadReady(k, true));
   const avOwnP = (k) => !realLock() || avPlaneFree(k) || owned(C.progress.P, 'air:' + k);
   const avMiss = (load) => (realLock() ? [...new Set(load)].filter((m) => !owned(C.progress.P, 'avia:' + m)) : []);
-  const aamTiles = (load) => avCount(load).map(([k, n]) => `<span class="hgt"><span class="im"><img src="airdef/thumbs/aam_${k}.webp?v=20261201a" alt="" onerror="this.style.visibility='hidden'"></span><em>${trIf(AV_AAM[k].short)}<u>×${n}</u></em></span>`).join('');
+  const aamTiles = (load) => avCount(load).map(([k, n]) => `<span class="hgt"><span class="im"><img src="airdef/thumbs/aam_${k}.webp?v=20261201a" alt="" onerror="this.style.visibility='hidden'"><b class="gk ${AV_AAM[k].kind}">${tr({ ir: 'ИК', sarh: 'ПАРЛ', arh: 'АРЛ' }[AV_AAM[k].kind] || 'ИК')}</b></span><em>${trIf(AV_AAM[k].short)}<u>×${n}</u></em></span>`).join('');
   // «Обучение» режима: плашка под настройками режима ведёт в «Обучение» на ветку «Авиа бой» (уроки avia/lessons.js); все пройдены - галочка
   const avTrDone = () => { const d = lessonsDone(); return AVIA_LESSONS.every((l) => d[l.id]); };
   function avTrainTab() {

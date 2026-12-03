@@ -57,10 +57,15 @@ export function hangAAM(root, stations, keys, spec, { noMesh = false, onMesh = n
   const light = (k) => spec(k).kind === 'ir' && (spec(k).mass || 90) < 120, idx = keys.map((k, i) => i), slot = new Array(keys.length).fill(null); let lo = 0, hi = uniq.length - 1;
   for (const i of idx.filter((i) => !light(keys[i]))) if (lo <= hi) slot[i] = uniq[lo++];
   const L = idx.filter((i) => light(keys[i])); for (let j = 0; j < L.length; j += 2) { if (lo > hi) break; const b = hi - 1 >= lo ? hi - 1 : hi; slot[L[j]] = uniq[b]; if (L[j + 1] !== undefined && hi !== b) slot[L[j + 1]] = uniq[hi]; hi = b - 1; }
-  const mounts = keys.map((k, i) => ({ st: slot[i], key: k, rail: null, mesh: null }));
+  // сдвоенные балки (Mark 2026-12-03: ракет у младших рангов больше): лёгких тепловых больше, чем мест, - вторая на тот же пилон лёгкой,
+  // бок о бок (АПУ-60-2 у Р-60М, LAU-105 у AIM-9): обе сдвигаются от оси пилона на 3,5 радиуса
+  const twin = [...new Set(L.map((i) => slot[i]).filter(Boolean))]; let q = 0;
+  for (const i of L) if (!slot[i] && q < twin.length) slot[i] = twin[q++];
+  const mounts = keys.map((k, i) => ({ st: slot[i], key: k, rail: null, mesh: null, dx: 0 }));
+  for (const mt of mounts) { if (!mt.st) continue; const same = mounts.filter((o) => o.st === mt.st); if (same.length < 2) continue; const r = mslR(spec(mt.key)) / 1.5, sx = Math.sign(mt.st.x) || 1; mt.dx = (same.indexOf(mt) ? 1 : -1) * sx * r * 3.5; } /* ≈ 0,21 м у Р-60М: оперение не задевает соседку */
   if (noMesh) return mounts;
   for (const mt of mounts) { if (!mt.st) continue; const M = spec(mt.key), r = mslR(M) / 1.5, len = mslLen(M), gap = 0.09;
-    mt.rail = new THREE.Mesh(railGeo, railMat); mt.rail.scale.set(1, gap / 0.1, Math.min(2.2, len * 0.6)); mt.rail.position.copy(mt.st); mt.rail.position.y -= gap / 2; root.add(mt.rail);
-    aamModel(M.model).then((t) => { if (!t || !mt.st) return; mt.mesh = t.clone(); mt.mesh.position.copy(mt.st); mt.mesh.position.y -= gap + r; root.add(mt.mesh); if (onMesh) onMesh(mt); }); }
+    mt.rail = new THREE.Mesh(railGeo, railMat); mt.rail.scale.set(1, gap / 0.1, Math.min(2.2, len * 0.6)); mt.rail.position.copy(mt.st); mt.rail.position.x += mt.dx; mt.rail.position.y -= gap / 2; root.add(mt.rail);
+    aamModel(M.model).then((t) => { if (!t || !mt.st) return; mt.mesh = t.clone(); mt.mesh.position.copy(mt.st); mt.mesh.position.x += mt.dx; mt.mesh.position.y -= gap + r; root.add(mt.mesh); if (onMesh) onMesh(mt); }); }
   return mounts;
 }

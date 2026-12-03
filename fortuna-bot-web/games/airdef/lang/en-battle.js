@@ -969,4 +969,6 @@ export default {
   "Р-33С": "R-33S",
   "закрылки выйдут ниже {0} км/ч": "flaps will extend below {0} km/h",
   "вылетов осталось": "sorties left",
+  "Зона ПВО аэродрома противника": "Enemy airfield air defence zone",
+  "захват ушёл на диполи": "lock lost to chaff",
 };

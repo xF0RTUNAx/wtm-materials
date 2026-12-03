@@ -96,7 +96,7 @@ function procFlames(root, nozzles, nr, U0, PF = P0) {
       const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
       ab = sm(0.25, 1.0, tI); fill = sm(0.3, 1.5, tI) * 1.15; grow = sm(1.45, 2.7, tI); U.uFill.value = fill;
       U.uT.value += dt; U.uAB.value = ab; U.uGrow.value = grow; U.uThr.value = thr; U.uLight.value = Math.max(0.35, light);
-      U.uLen.value = nr * 18; for (const it of items) it.visible = thr > 0.05 || ab > 0.02;
+      U.uLen.value = nr * 18; for (const it of items) it.visible = !PF.noAB && (thr > 0.05 || ab > 0.02); /* без форсажа огня в сопле не видно (Mark 2026-12-03: Су-25, A-10) */
     },
     items, // меши (основная игра переносит их на слой огня: units-render attachFlames)
     dispose() { for (const it of items) it.parent && it.parent.remove(it); },
@@ -105,7 +105,7 @@ function procFlames(root, nozzles, nr, U0, PF = P0) {
 
 
 // пламя по двигателю самолёта (2026-12-01, Mark: «новый огонь сопел для каждого самолёта»): len - длина струи на форсаже (×), gain - яркость,
-// shock - кольца скачков уплотнения (+ ярче, − слабее), noAB - форсажа нет (только свечение на максимале). Палитра - общая (прежний flame.js).
+// shock - кольца скачков уплотнения (+ ярче, − слабее), noAB - форсажа нет (сопло без огня и свечения). Палитра - общая (прежний flame.js).
 const P0 = { len: 1, gain: 1, shock: 0 };
 export const FLAME = {
   mig29: { len: 1, shock: 0.1 }, e_mig29k: { len: 1, shock: 0.1 },                                    // РД-33 / РД-33МК
@@ -193,11 +193,11 @@ export function createFlames(root, nozzles, nr, U0, key) {
           U.uPal.value.set(0, 0); U.uI.value = Math.pow(grow, 0.6); h.scale.z = h.scale.x * Math.max(0.05, grow) * kLen * PF.len;
         }
         U.uFrame.value = (fr + ph) % A.frames; U.uLight.value = L; U.uDay.value = day;
-        h.visible = U.uI.value > 0.01;
+        h.visible = !PF.noAB && U.uI.value > 0.01; /* без форсажа огня в сопле не видно (Mark 2026-12-03: Су-25, A-10) */
       }
       for (const { d, FU, ph } of faces) {
         FU.uFrame.value = (fr + ph) % 16; FU.uAB.value = ab; FU.uFill.value = fill; FU.uThr.value = thr; FU.uLight.value = L;
-        FU.uSpark.value = smf(0.45, 0.8, tI) * (1 - smf(1.5, 2.3, tI)); d.visible = thr > 0.05 || ab > 0.02;
+        FU.uSpark.value = smf(0.45, 0.8, tI) * (1 - smf(1.5, 2.3, tI)); d.visible = !PF.noAB && (thr > 0.05 || ab > 0.02);
       }
     },
     items,

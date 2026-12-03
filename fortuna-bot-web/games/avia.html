@@ -7,6 +7,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Авиа бой</title>
+<!-- вход из меню (doors.js carry): страница открывается уже с закрытыми створками - до загрузки модулей; потом их сменяют створки doors.js -->
+<style>#doorsBoot { display: none; } html.dboot #doorsBoot { display: block; position: fixed; inset: 0; z-index: 2147482900; background: #171b14; }
+  #doorsBoot > div { position: absolute; top: 0; bottom: 0; width: 50.2%; background: #171b14 center / cover no-repeat; }
+  #doorsBoot .dl { left: 0; background-image: var(--dbl); background-position: right center; } #doorsBoot .dr { right: 0; background-image: var(--dbr); background-position: left center; }</style>
+<script>try { var dd = JSON.parse(sessionStorage.getItem('fortuna_ad_doors') || 'null'); if (dd && Date.now() - dd.t < 60000 && /^(has|hangar)$/.test(dd.s) && !matchMedia('(prefers-reduced-motion: reduce)').matches) { var dr = document.documentElement; dr.classList.add('dboot'); setTimeout(function () { dr.classList.remove('dboot'); }, 20000); /* игра не поднялась (ошибка до doors.js) - заглушка не висит вечно */
+  dr.style.setProperty('--dbl', 'url(airdef/ui/doors/' + dd.s + '_l.webp?v=20261202x)'); dr.style.setProperty('--dbr', 'url(airdef/ui/doors/' + dd.s + '_r.webp?v=20261202x)'); } } catch (e) { /* нет хранилища */ }</script>
 <style>
   /* шрифты - как в основной игре (airdef.html): Oswald - заголовки и цифры, Golos Text - текст, JetBrains Mono - числа; файлы те же (OFL) */
   @font-face { font-family: 'Golos Text'; font-style: normal; font-weight: 400 800; font-display: swap; src: url(airdef/fonts/golos-text-cyrillic.woff2) format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
@@ -239,6 +245,7 @@
 </style>
 </head>
 <body>
+<div id="doorsBoot"><div class="dl"></div><div class="dr"></div></div>
 <div id="hud">загрузка мира…</div>
 <div id="btn"><button id="bAtmo">Ясно</button><button id="bAuto">облёт</button><button id="bWater">вода</button><button id="bPlane">самолёт</button></div>
 

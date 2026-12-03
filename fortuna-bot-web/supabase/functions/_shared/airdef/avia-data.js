@@ -60,17 +60,17 @@ export const AV_PAIR = {
   magic2: 'r73', mica_ir: 'r73', aim7m: 'r27r', aim120a: 'r27er', aim120b: 'r77', aim120c: 'r77', aim9x: 'r74m', iris_t: 'r74m', asraam: 'r74m', mica_em: 'r77', aim120d: 'k77m', meteor: 'k77m',
 };
 
-// подвески: [ключ ракеты, число]; load - базовая, loadM - «Современная» (если нет - та же). Порядок - как вешается: от фюзеляжа к законцовкам.
+// подвески: [ключ ракеты, число]; АР I-II - по 4-6 ракет (Mark 2026-12-03: «от них легко уходить, и они быстро заканчиваются»; лишние - на сдвоенных балках, aam-mesh.js); load - базовая, loadM - «Современная» (если нет - та же). Порядок - как вешается: от фюзеляжа к законцовкам.
 const L = (...p) => p.flatMap(([k, n]) => Array(n).fill(k));
 export const AV_PLANE = {
   // восток
-  e_su25: { side: 'east', ar: 1, name: 'Су-25', load: L(['r60m', 2]) },
-  e_yak38: { side: 'east', ar: 1, name: 'Як-38М', load: L(['r60m', 2]) },
-  e_mig27: { side: 'east', ar: 1, name: 'МиГ-27К', load: L(['r60m', 2]) },
-  e_su17: { side: 'east', ar: 1, name: 'Су-17М4', load: L(['r60m', 2]) },
-  e_su24: { side: 'east', ar: 1, name: 'Су-24М', load: L(['r60m', 2]) },
-  e_mig21n: { side: 'east', ar: 2, name: 'МиГ-21бис', load: L(['r13m', 2], ['r60m', 2]), loadM: L(['r60m', 4]) },
-  e_mig23: { side: 'east', ar: 2, name: 'МиГ-23БН', load: L(['r13m', 2]) },
+  e_su25: { side: 'east', ar: 1, name: 'Су-25', load: L(['r60m', 4]) },
+  e_yak38: { side: 'east', ar: 1, name: 'Як-38М', load: L(['r60m', 4]) },
+  e_mig27: { side: 'east', ar: 1, name: 'МиГ-27К', load: L(['r60m', 4]) },
+  e_su17: { side: 'east', ar: 1, name: 'Су-17М4', load: L(['r60m', 4]) },
+  e_su24: { side: 'east', ar: 1, name: 'Су-24М', load: L(['r60m', 4]) },
+  e_mig21n: { side: 'east', ar: 2, name: 'МиГ-21бис', load: L(['r13m', 2], ['r60m', 4]), loadM: L(['r60m', 6]) },
+  e_mig23: { side: 'east', ar: 2, name: 'МиГ-23БН', load: L(['r13m', 2], ['r60m', 4]) },
   mig29: { side: 'east', ar: 4, name: 'МиГ-29', load: L(['r27r', 2], ['r73', 4]), loadM: L(['r77', 2], ['r74m', 4]) },
   e_su33: { side: 'east', ar: 4, name: 'Су-33', load: L(['r27er', 2], ['r27et', 2], ['r73', 4]), loadM: L(['r27er', 2], ['r27et', 2], ['r74m', 4]) },
   e_su34: { side: 'east', ar: 4, name: 'Су-34', load: L(['r27er', 2], ['r73', 2]), loadM: L(['r27er', 2], ['r74m', 2]) },
@@ -81,13 +81,13 @@ export const AV_PLANE = {
   e_su35: { side: 'east', ar: 6, name: 'Су-35С', load: L(['r77', 6], ['r74m', 2]) },
   e_su57: { side: 'east', ar: 6, name: 'Су-57', load: L(['k77m', 4], ['k74m2', 2]) },
   // запад
-  e_a10: { side: 'west', ar: 1, name: 'A-10A', load: L(['aim9m', 2]) },
+  e_a10: { side: 'west', ar: 1, name: 'A-10A', load: L(['aim9m', 4]) },
   e_f100: { side: 'west', ar: 1, name: 'F-100D', load: L(['aim9b', 4]) },
-  e_etendard: { side: 'west', ar: 1, name: 'Super Étendard', load: L(['magic1', 2]) },
-  e_f111: { side: 'west', ar: 1, name: 'F-111F', load: L(['aim9p', 2]) },
-  e_f5: { side: 'west', ar: 2, name: 'F-5E', load: L(['aim9p', 2]) },
+  e_etendard: { side: 'west', ar: 1, name: 'Super Étendard', load: L(['magic1', 4]) },
+  e_f111: { side: 'west', ar: 1, name: 'F-111F', load: L(['aim9p', 4]) },
+  e_f5: { side: 'west', ar: 2, name: 'F-5E', load: L(['aim9p', 4]) },
   e_draken: { side: 'west', ar: 2, name: 'Draken J 35F', load: L(['rb27', 2], ['rb28', 2]) },
-  e_mirage_f1: { side: 'west', ar: 2, name: 'Mirage F1', load: L(['s530f', 1], ['magic1', 2]) },
+  e_mirage_f1: { side: 'west', ar: 2, name: 'Mirage F1', load: L(['s530f', 2], ['magic1', 2]) },
   e_f4: { side: 'west', ar: 2, name: 'F-4E', load: L(['aim7e', 4], ['aim9j', 4]), loadM: L(['aim7f', 4], ['aim9l', 4]) },
   e_viggen: { side: 'west', ar: 3, name: 'Viggen', load: L(['rb74', 2], ['rb24j', 2]) },
   e_mirage: { side: 'west', ar: 3, name: 'Mirage 2000D', load: L(['mica_ir', 2], ['magic2', 2]) },
