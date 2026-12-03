@@ -19,7 +19,7 @@ export const SIZES = [1, 2, 3, 4, 5, 6]; // комнаты до 6 × 6
 export const QUICK_SIZE = 6;     // быстрый бой - 6 × 6, недостающих добивают боты (AVIA_DESIGN.md §2)
 export const ONLINE_MODES = ['arcade', 'real'];
 export const SIDES = ['east', 'west']; // команда 0 - восток, 1 - запад
-export const ZONE = { R: 64000, CEIL: 18000, OUT_T: 10 }; // игровая зона - квадрат ±R от центра карты (world.json play), вне её дольше OUT_T - борт потерян
+export const ZONE = { R: 64000, CEIL: 18000, OUT_T: 30 }; // игровая зона - квадрат ±R от центра карты (world.json play), вне её дольше OUT_T - борт потерян
 export const RULES = { kill: 100, hit: 20, saved: 20 };   // очки: сбитие, попадание, вернул подбитый самолёт на свою площадку
 // «Аркада» / «Про» - как MODE в combat.js (урон по игроку, мастерство ботов, ловушки, перезарядки в воздухе, метки целей)
 export const MODE = {

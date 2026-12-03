@@ -6,7 +6,8 @@ import { makeBay } from './bay.js?v=20261202z';
 import { premById, drawWings, wingsW } from './prem.js?v=20261202z';
 import { tr } from './i18n.js?v=20261202z';
 import { CITY, ZONE_NAME, mulberry32, riverX, objAimXZ, objDist } from './city.js?v=20261202z';
-import { strikerGeo, attachFlames } from './units-render.js?v=20261202z';
+import { strikerGeo, attachFlames, jetLight } from './units-render.js?v=20261202z';
+import { createAero } from './aero.js?v=20261202z';
 import { planeModel, classOf, weaponMesh, pylonMesh, seatStores, podModel, weaponHasModel, planeMeta, spinProps, wantWeapon, hiKnown, stOrder, stationsFor, setPose, tipPods } from './models.js?v=20261202z';
 import { ico, drawIco } from './icons.js?v=20261202z';
 import { applyLayout } from './layout.js?v=20261202z';
@@ -41,7 +42,7 @@ export function createAir(C) {
   const ship = new THREE.Group(); ship.rotation.order = 'YXZ';
   const shipMat = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x666666, shininess: 55 });
   let sweepK = -1; // стреловидность своего B-1B: 0 - сложено (как в файле), 1 - вперёд; −1 - новый вылет: сразу по скорости
-  let shipModel = null, shipSide = null, shipCls = null, shipName = null, shipSkin = null, shipReal = false, shipInternal = false, shipOut = new Set(), flames = null, stations = [], podPos = new THREE.Vector3(0, -1.6, -3.5);
+  let shipModel = null, shipSide = null, shipCls = null, shipName = null, shipSkin = null, shipReal = false, shipInternal = false, shipOut = new Set(), flames = null, aero = null, stations = [], podPos = new THREE.Vector3(0, -1.6, -3.5);
   // cls - ударный (бомбы) или ракетный: Су-30 / F/A-18 или МиГ-29 / F-16
   function buildShip(side, cls = 'strike', name = null) {
     // готовая модель (models.js), если загрузилась, иначе - процедурная; окраска из магазина - надетая на этот самолёт (аккаунт игры, shop-ui.js),
@@ -58,13 +59,14 @@ export function createAir(C) {
       shipModel = pm.obj; shipModel.userData.pm = pm.name + (pm.skin ? '@' + pm.skin : ''); stations = craft.heli ? heliStations(pm.stations, pm.pods4) : pm.stations; podPos = craft.heli ? null : pm.pod; // pod: null - встроенная прицельная система (у вертолёта - всегда)
       shipModel.traverse((o) => { if (o.isMesh && !o.userData.glass) o.castShadow = !!P.shadows; });
       flames = attachFlames(shipModel, pm.nozzles, pm.nr / 0.45, true, pm.dry, pm.name);
+      aero = craft.heli ? null : createAero(shipModel, { key: pm.name, nozzles: pm.nozzles, nr: pm.nr, dry: !!pm.dry }); // шлейф без форсажа, «юбка», жгуты с законцовок (aero.js)
       craft.dmgVis = planeDamageVis(scene, shipModel, pm.name, planeMeta(pm.name), () => C.fx); craft.dmgVis.sync(craft); // зоны повреждений: отрыв частей, дым
       shipBay = pm.internal && !craft.heli ? makeBay(shipModel, planeMeta(pm.name), ship) : null; craft.bayVis = shipBay; drumMeshes(); // отсеки со створками: пуск через них (bay.js)
     } else {
       craft.dmgVis = null; shipBay = null; craft.bayVis = null;
       const sg = strikerGeo(side, true); stations = craft.heli ? heliStations(sg.stations) : sg.stations; podPos = craft.heli ? null : new THREE.Vector3(0, -1.6, -3.5);
       shipModel = new THREE.Group(); const m = new THREE.Mesh(sg.geo, shipMat); m.castShadow = !!P.shadows; shipModel.add(m);
-      flames = attachFlames(shipModel, sg.nozzles, sg.nr / 0.45, true);
+      flames = attachFlames(shipModel, sg.nozzles, sg.nr / 0.45, true); aero = null;
     }
     ship.add(shipModel);
     if (craft.heli) { // высота центра над землёй, стоя на шасси - по низу модели (без подвесок: они не в shipModel)
@@ -1865,6 +1867,7 @@ export function createAir(C) {
     ship.visible = !craft.dead && camMode !== 2;
     if (rwa.on && (craft.dead || game.over)) rwrAckReset();
     flames.update(craft.thr, craft.ab);
+    if (aero && !craft.dead) aero.update(dt, C.fx, { thr: craft.thr, light: jetLight() * 1.25 });
     if (shipModel) spinProps(shipModel, dt, craft.thr); // винты (Ту-95; у вертолёта thr - шаг несущего)
     if (shipModel && shipModel.userData.pm) { const want = craft.speed < 130 ? 1 : craft.speed > 190 ? 0 : (190 - craft.speed) / 60; const k0 = sweepK; sweepK = sweepK < 0 ? want : sweepK + Math.sign(want - sweepK) * Math.min(Math.abs(want - sweepK), dt / 6); if (sweepK !== k0 || shipModel.userData.sweepK !== sweepK) { setPose(shipModel, shipModel.userData.pm.split('@')[0], 'sweep', sweepK); shipModel.userData.sweepK = sweepK; } } // крыло изменяемой стреловидности (B-1B): медленно - вперёд, быстро - сложено; полный ход за 6 с
     if (game.opts.photo && !game.opts.phud) return; // «Съёмка»: без прицелов и панелей - свой интерфейс (photo.js); phud - запись ролика с интерфейсом боя (shot.hud)

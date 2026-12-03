@@ -333,6 +333,7 @@ export function loadJetAtlas(base, phone) { JET.state = 'loading'; JET.far = pho
 export function setJetLayer(l) { JET.layer = l; for (const w of jetLive) { const f = w.deref(); if (f) f.layer(l); else jetLive.delete(w); } }
 const lumOf = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 // камера и свет сцены - раз в кадр (main.js): яркость среды для пламени - как sceneLight «Авиа боя»: ≈ 0,8 ясным днём, 0,3 в сумерки и ночью
+export const jetLight = () => JET.light; // освещённость сцены для эффектов (aero.js): ясный день ≈ 0,8, сумерки ≈ 0,3
 export function setJetEnv(camera, G) {
   JET.cam = camera.position; JET.U0.uCam.value = camera.position;
   const S = G && G.sun, H = G && G.hemi, d = G && G.sunDir;
@@ -1018,6 +1019,7 @@ export function createFx(scene, P) {
         if (dark && Math.random() < 0.5) fire.emit(x, y, z, a.vel.x * 0.3, a.vel.y * 0.3, a.vel.z * 0.3, 1, 0.5 + Math.random() * 0.2, 0.15, 0.9, 2.6, 3, 0.22, 2, 0);
       }
     },
+    ribbon(o, x, y, z, mo, r) { PL.add(o, x, y, z, mo, r); }, // своя лента дыма/пара (aero.js: шлейф без форсажа, жгуты с законцовок): o - ключ ленты, mo - набор как MOTOR
     wpnTrail(w, p) { // p - срез сопла (если известен), иначе 2 м за центром
       const x = p ? p.x : w.pos.x - w.dir.x * 2, y = p ? p.y : w.pos.y - w.dir.y * 2, z = p ? p.z : w.pos.z - w.dir.z * 2, k = p && w.W.vis ? Math.min(1, (w.W.kind === 'rocket' ? narVis(w.key, w.W).r : w.W.vis.r) * 2.5) : 1;
       const W = w.W, kind = W.kind === 'tbm' ? 'tbm' : W.kind, mo = motorOf(w.key, kind, false), r = kind === 'rocket' ? narVis(w.key, W).r : W.vis ? W.vis.r : 0.15; // у НАР - калибр ракеты, а не блока

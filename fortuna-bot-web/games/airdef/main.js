@@ -28,7 +28,7 @@ import { AG, SAM, LOADOUTS, DEFENSE, raidPlane, RETIRED_PLANES } from './arsenal
 import { createStrike, MODES } from './sim/strike.js?v=20261202z';
 import { createRaid } from './sim/raid.js?v=20261202z';
 import { POD, RAIL, podLift } from './sim/combined.js?v=20261202z';
-import { unitModel, weaponGeo, samMissileMesh, mountWpnFlame, narMesh, flameOf, wpnNozzle, strikerGeo, createFx, attachFlames, loadJetAtlas, setJetEnv } from './units-render.js?v=20261202z';
+import { unitModel, weaponGeo, samMissileMesh, mountWpnFlame, narMesh, flameOf, wpnNozzle, strikerGeo, createFx, attachFlames, loadJetAtlas, setJetEnv, jetLight } from './units-render.js?v=20261202z';
 import { slotCount, LNCH, lnchToWorld, cylPose, mslView } from './launchers.js?v=20261202z';
 import { makeBay, bayHold } from './bay.js?v=20261202z';
 import { spinProps as spinRotors, spinSails, tipPods, modelStats, loadModels, releaseAllModels, FLY, planeModel, heliModel, classOfRole, weaponMesh, pylonMesh, seatStores, unitModelGlb, unitMissileGlb, samMissileLo, samNose, launcherGlb, isUnitModel, isObjModel, objModel, wantUnit, wantUnitNear, bldModel, wantBuildings, wantModel, wantWeapon, weaponPending, anyModel, setWings, glideWings, spinVanes, planeMeta , stOrder } from './models.js?v=20261202z';
@@ -67,6 +67,7 @@ import { createMenu } from './menu.js?v=20261202z';
 import { registerSW, assetsBase } from './offline.js?v=20261202z';
 import { detectGpu, sharpFor, sharpCeil } from './gpu.js?v=20261202z';
 import { orientGate } from '../orient-warn.js?v=20261202z';
+import { createAero } from './aero.js?v=20261202z'; // шлейф без форсажа, «юбка», жгуты с законцовок
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -1110,7 +1111,7 @@ function syncWorld(dt, t) {
           g.userData.dv = planeDamageVis(scene, pm.obj, pm.name, planeMeta(pm.name), () => C.fx); // зоны повреждений: отрыв частей, дым из зон
           // пламя - у каждой модели своё (вдали - у простой): иначе у длинных самолётов (Су-34) факелы висели за простой моделью
           const fh = attachFlames(pm.obj, pm.nozzles, pm.nr / 0.45, false, pm.dry, pm.name), fl = attachFlames(lo, pm.nozzles.length ? sg.nozzles : [], sg.nr / 0.45, false, pm.dry, pm.name); // вдали - так же: нет пламени у B-2 и F-117, слабое - без форсажа
-          g.userData.flames = { update(t, ab) { fh.update(t, ab); fl.update(t, ab); } }; const bay = pm.internal ? makeBay(pm.obj, planeMeta(pm.name)) : null; if (bay) { g.userData.bay = bay; a.bayVis = bay; } g.userData.hung = pm.internal && !bay ? [] : hangLoad(g, pm.stations, a.load, pm.name, !!bay, pm.out); if (bay && bay.drum) for (const h of g.userData.hung) if (!h.out) bay.drumReg(h.m); // барабан (Ту-95МС): ракеты крутятся с ним // во внутренних отсеках без створок - не видно
+          g.userData.flames = { update(t, ab) { fh.update(t, ab); fl.update(t, ab); } }; if (a.role !== 'carrier') g.userData.aero = createAero(pm.obj, { key: pm.name, nozzles: pm.nozzles, nr: pm.nr, dry: !!pm.dry }); /* шлейф без форсажа, «юбка», жгуты (aero.js) */ const bay = pm.internal ? makeBay(pm.obj, planeMeta(pm.name)) : null; if (bay) { g.userData.bay = bay; a.bayVis = bay; } g.userData.hung = pm.internal && !bay ? [] : hangLoad(g, pm.stations, a.load, pm.name, !!bay, pm.out); if (bay && bay.drum) for (const h of g.userData.hung) if (!h.out) bay.drumReg(h.m); // барабан (Ту-95МС): ракеты крутятся с ним // во внутренних отсеках без створок - не видно
           if (a.role === 'carrier') lo.visible = false; else g.userData.lod = { hi: pm.obj, lo }; // носитель велик - модель видна и издали
         } else g.userData.flames = attachFlames(g, sg.nozzles, sg.nr / 0.45);
       }
@@ -1121,6 +1122,7 @@ function syncWorld(dt, t) {
     if (g.userData.dm && g.userData.dm.userData.wings) glideWings(g.userData.dm, dt, false); // ложная цель: крылья раскрываются через 0,3 с после пуска за 0,8 с
     const L = g.userData.lod, near = !L || camera.position.distanceToSquared(a.pos) < LOD_D * LOD_D;
     if (L) { L.hi.visible = near; L.lo.visible = !near; }
+    if (g.userData.aero && near && !a.dead) g.userData.aero.update(dt, C.fx, { thr: a.thr, light: jetLight() * 1.25, cam: camera.position });
     g.userData.flames.update(a.thr, a.ab); // после LOD: пламя строится только у видимой модели (units-render attachFlames)
     const hb = g.userData.bay; if (hb) hb.update(dt); // в отсеке: оружие видно только в открытом
     if (g.userData.hung) for (const h of g.userData.hung) h.m.visible = near && h.l.n > h.k && (!hb || h.out || hb.open(h.m.position) > 0.02);

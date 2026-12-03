@@ -46,7 +46,7 @@ export function createPlane(name, scene, AU, start0, ground) {
   function build() {
     const pm = planeModel(meta.side || 'east', meta.cls || 'fighter', name); if (!pm) return false;
     if (avKey && modelLoaded(avKey)) { const o = anyModel(avKey); o.traverse((q) => { if (q.isMesh) q.castShadow = true; }); pm.obj = o; } /* та же модель, но с нишами: подвеска, сопла и паспорт - от основной */
-    model = pm.obj; ship.add(model); api.model = model; api.stations = pm.stations || []; flames = createFlames(model, pm.nozzles, pm.nr || 0.45, AU, name); /* пламя сопел (flame.js) */ // точки подвески (оси модели) - ракеты на пилонах (combat.js)
+    model = pm.obj; ship.add(model); api.model = model; api.stations = pm.stations || []; api.nozzles = pm.nozzles || []; api.nr = pm.nr || 0.45; flames = createFlames(model, pm.nozzles, pm.nr || 0.45, AU, name); /* пламя сопел (flame.js) */ // точки подвески (оси модели) - ракеты на пилонах (combat.js)
     if (modelLoaded(gearKey)) { gear = anyModel(gearKey); gear.position.set(0, 0, 0); gr = gearRig(gear, gearKey); model.add(gear); } // таблицу клипа rig считает до того, как стойки встали в мир
     sr = surfRig(model, (avKey && modelLoaded(avKey) && planeMeta(avKey)) || meta); /* рули - у модели с нишами (отдельные части), у прежней их нет */
     const b = new THREE.Box3().setFromObject(gear || model); gearY = -b.min.y; // ось модели над землёй - по низу колёс
