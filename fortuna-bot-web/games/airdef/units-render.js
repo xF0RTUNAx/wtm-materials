@@ -619,7 +619,7 @@ export function createFx(scene, P) {
   // дым повреждений самолётов (zoneTrail, damageSmoke): размер и рост клуба (2026-10-25, Mark: «достаточно великоват» - при росте 4-10 м/с ×2
   // за 3-6 с жизни клуб выходил до 30-120 м, вдвое-вчетверо больше самолёта; теперь ≈ ×0,55: меньше и перерисовки на экране)
   const DS = 0.85, DG = 0.5;
-  const trail = (x, y, z, vx, vy, vz, r, g, b, a, s, gr, l, dr, gv, st = 0) => { if (PF && PF.ready) PF.emit(x, y, z, vx, vy, vz, r, g, b, a, s, gr, l, dr, gv, st); else smoke.emit(x, y, z, vx, vy, vz, r, g, b, a, s, gr, l, dr, gv); };
+  const trail = (x, y, z, vx, vy, vz, r, g, b, a, s, gr, l, dr, gv, st = 0, ex = 0, et = 0.3) => { if (PF && PF.ready) PF.emit(x, y, z, vx, vy, vz, r, g, b, a, s, gr, l, dr, gv, st, ex, et); else smoke.emit(x, y, z, vx, vy, vz, r, g, b, a, s, gr, l, dr, gv); };
   // лист взрыва по типу; lnch - старт С-300 / С-400 (Свои/С-300/эффекты): вертикальный рисунок - всегда стоит вертикально в мире (flipbook up 'strict': с ракетой
   // совпадает под любым углом камеры - снизу у пусковой, сверху из самолёта), тает сам
   const mkBook = (t, j, u, lnch) => {
@@ -980,7 +980,7 @@ export function createFx(scene, P) {
       // белёсый: в прежнем пуле свет сцены не учитывается - в сумерках и ночью приглушить по освещению (иначе светился бы в темноте; клубы PF - сами по uLight)
       if (kind === 3) { const c = (0.82 + Math.random() * 0.08) * (PF && PF.ready ? 1 : Math.min(1, Math.max(0.25, (LT.x + LT.y + LT.z) / 2.1))); trail(p.x, p.y, p.z, v.x * 0.15 + wind.x + (Math.random() - 0.5) * 2, v.y * 0.15, v.z * 0.15 + wind.z + (Math.random() - 0.5) * 2, c, c, c, (0.2 + 0.25 * k), (1.2 + 1.2 * k) * DS, (3 + 4 * k) * DG, 1.6 + 1.4 * k, 1.8, 0.1, 0.45); return; }
       const c = kind ? 0.1 + Math.random() * 0.06 : 0.45 + Math.random() * 0.1, fb = kind === 2 && FFX.ready ? 1 : 0; // пожар с листом (firefx.js): клубы продолжают его дым - чуть крупнее и гуще (Mark 2026-12-04; «бусины» в «Авиа бое» были от масштаба точек - combat.fxScale)
-      trail(p.x, p.y, p.z, v.x * 0.12 + wind.x + (Math.random() - 0.5) * 2, v.y * 0.12 + 1, v.z * 0.12 + wind.z + (Math.random() - 0.5) * 2, c * (1 - 0.3 * fb), c * (1 - 0.3 * fb), c * 0.97 * (1 - 0.3 * fb), Math.min(0.95, (0.35 + 0.3 * k) * (kind ? 1.1 : 0.8) * (1 + 0.2 * fb)), (1.5 + 2 * k) * DS * (1 + 0.25 * fb), (4 + 6 * k) * DG * (1 + 0.1 * fb), 3 + 3 * k, 1.5, 0.7);
+      trail(p.x, p.y, p.z, v.x * 0.12 + wind.x + (Math.random() - 0.5) * 2, v.y * 0.12 + 1, v.z * 0.12 + wind.z + (Math.random() - 0.5) * 2, c * (1 - 0.3 * fb), c * (1 - 0.3 * fb), c * 0.97 * (1 - 0.3 * fb), Math.min(0.95, (0.35 + 0.3 * k) * (kind ? 1.1 : 0.8) * (1 + 0.2 * fb)), (1.5 + 2 * k) * DS * (1 + 0.25 * fb), (4 + 6 * k) * DG * (1 + 0.1 * fb), 3 + 3 * k, 1.5, 0.7, 0, (1.5 + 2 * k) * DS * 0.9, 0.06); // ex: молодой клуб листа занимает меньше половины клетки - за 0,06 с (≈ 13 м на 220 м/с) раздувается почти вдвое, иначе при шаге 2,5 м у самолёта след шёл комками (Mark 2026-12-04)
       if (kind === 2 && !FFX.ready) fire.emit(p.x, p.y, p.z, v.x * 0.35, v.y * 0.35, v.z * 0.35, 1, 0.55 + Math.random() * 0.2, 0.18, 0.95, 1.6 + 1.6 * k, 2.5, 0.25, 1.5, 0);
     },
     // пожар зоны (plane-damage.js, каждый кадр, пока горит): лист пламени и копоти у пробоины, снос - по потоку; чёрный след дальше - zoneTrail

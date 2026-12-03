@@ -92,14 +92,24 @@ export const planeOk = (key, side) => !!(AV_PLANE[key] && AV_PLANE[key].side ===
 export const arOk = (key, ar) => ar === null || ar === undefined || Math.abs(avPlaneAr(key) - ar) <= 1; // подбор по АР ±1
 
 // ── состояние самолёта в сети (массив чисел) ──
-// [x, y, z, yaw, pitch, roll, скорость м/с, газ 0…1, флаги, топливо 0…1, корпус 0…100]; флаги: форсаж, шасси выпущено, на земле, тормоз
+// [x, y, z, yaw, pitch, roll, скорость м/с, газ 0…1, флаги, топливо 0…1, корпус 0…100]; флаги: форсаж, шасси выпущено, на земле, тормоз, пожар
 export const F_AB = 1, F_GEAR = 2, F_GROUND = 4, F_BRAKE = 8;
+// пожар (Mark 2026-12-04, соперники видят огонь листом): горит левый (у однодвигательного - единственный) / правый двигатель, бак - из зон sim/damage.js
+// хозяина самолёта; сервер флаги не разбирает (пропускает до 255) - обновлять его не нужно
+export const F_FIRE_L = 16, F_FIRE_R = 32, F_FIRE_FUEL = 64;
+const fireBits = (c) => { const D = c.dz; if (!c.fire || !D) return 0; if (c.fire === 2) return F_FIRE_FUEL; return (D.eng[0] < 0.3 ? F_FIRE_L : 0) | (D.eng.length > 1 && D.eng[1] < 0.3 ? F_FIRE_R : 0); };
+// флаги соперника → зоны для вида пожара (avia/remote.js, plane-damage.js planeFire): twin - у модели сопла по обоим бортам
+export function fireOfFlags(fl, twin, out = { dz: { eng: [1, 1], fuel: 1 }, fire: 0 }) {
+  const L = !!(fl & F_FIRE_L), R = !!(fl & F_FIRE_R), F = !!(fl & F_FIRE_FUEL), D = out.dz;
+  D.eng.length = twin ? 2 : 1; D.eng[0] = L ? 0.2 : 1; if (twin) D.eng[1] = R ? 0.2 : 1; D.fuel = F ? 0.2 : 1;
+  out.fire = F ? 2 : L || R ? 1 : 0; return out;
+}
 export const ST_LEN = 11;
 const r1 = (v) => Math.round(v * 10) / 10, r3 = (v) => Math.round(v * 1000) / 1000;
 // c - аппарат { pos {x,y,z}, yaw, pitch, roll, speed, thr, ab, gear, ground, brake, fuel, hp }
 export function packState(c) {
   return [r1(c.pos.x), r1(c.pos.y), r1(c.pos.z), r3(c.yaw), r3(c.pitch), r3(c.roll), r1(c.speed), r3(c.thr ?? 1),
-    (c.ab ? F_AB : 0) | (c.gear ? F_GEAR : 0) | (c.ground ? F_GROUND : 0) | (c.brake ? F_BRAKE : 0), r3(c.fuel ?? 1), r1(c.hp ?? 100)];
+    (c.ab ? F_AB : 0) | (c.gear ? F_GEAR : 0) | (c.ground ? F_GROUND : 0) | (c.brake ? F_BRAKE : 0) | fireBits(c), r3(c.fuel ?? 1), r1(c.hp ?? 100)];
 }
 // разумность: числа конечные, в пределах карты и самолёта (скорость до 1200 м/с - выше не летает ни один самолёт игры)
 export function validState(s) {

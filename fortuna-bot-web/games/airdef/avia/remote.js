@@ -2,14 +2,16 @@
 // Телефон должен тянуть 11 чужих бортов (AVIA_DESIGN.md §9, замер 2026-12-01): у чужих нет зон повреждений и рулей, модель - по расстоянию до камеры:
 // ближе NEAR - полная модель <ключ> (шасси - по флагу из состояния, если у модели есть стойки gearModel), дальше - упрощённая копия <ключ>_rl
 // (~8 тыс. треугольников, без подвески и шасси), дальше FAR - модели нет, только метка (combat.js). Факел сопла - как у ботов одиночного боя
-// (flame.js), подбитый близкий борт дымит по корпусу из снимка (FX.damageSmoke).
+// (flame.js), подбитый близкий борт дымит по корпусу из снимка (FX.damageSmoke), горящий - пламя листом и чёрный след
+// (planeFire, по битам пожара из состояния хозяина: online.js F_FIRE_*).
 // Каждому игроку - постоянный «аппарат» (craft): его видят РЛС и ИК-ГСН своего самолёта (battle.js updateRadar, irCanSee), метки, СПО и карта.
 /* global THREE */
 import { planeModel, wantModel, modelLoaded, planeMeta, anyModel } from '../models.js?v=20261202z';
 import { createFlames, sceneLight, flameOf } from './flame.js?v=20261202z';
 import { createAero } from '../aero.js?v=20261202z';
 import { AVIA_AC } from './aam.js?v=20261202z';
-import { F_AB, F_GEAR, F_GROUND, PF_ALIVE, PF_GHOST } from './online.js?v=20261202z';
+import { F_AB, F_GEAR, F_GROUND, PF_ALIVE, PF_GHOST, fireOfFlags } from './online.js?v=20261202z';
+import { planeFire } from '../plane-damage.js?v=20261202z';
 
 const NEAR = 300, FAR = 8000, HYS = 1.15; // м; HYS - запас, чтобы модель не мигала на границе
 const SMOKE_D = 6000;                      // дым подбитого - ближе, м
@@ -35,7 +37,7 @@ export function createRemotes({ scene, AU, FX, me, myId, team }) {
     const key = near ? r.key : r.key + '_rl', meta = planeMeta(r.key) || {};
     if (!modelLoaded(key)) { wantModel(key); return null; }
     const pm = planeModel(r.side, meta.cls || 'fighter', key); if (!pm || pm.name !== key) return null;
-    const o = { obj: pm.obj, flames: createFlames(pm.obj, pm.nozzles, pm.nr || 0.45, AU, r.key), aero: createAero(pm.obj, { key: r.key + (near ? '' : '_far'), nozzles: pm.nozzles, nr: pm.nr || 0.45, dry: !!flameOf(r.key).noAB, cone: near }), gear: null, gk: near ? meta.gearModel || (planeMeta(r.key + '_gear') ? r.key + '_gear' : null) : null, hide: [] };
+    const o = { obj: pm.obj, flames: createFlames(pm.obj, pm.nozzles, pm.nr || 0.45, AU, r.key), aero: createAero(pm.obj, { key: r.key + (near ? '' : '_far'), nozzles: pm.nozzles, nr: pm.nr || 0.45, dry: !!flameOf(r.key).noAB, cone: near }), fire: planeFire(pm.obj, { nozzles: pm.nozzles, nr: pm.nr }, FX), twin: new Set((pm.nozzles || []).map((v) => Math.sign(v.x || 0.0001))).size > 1, gear: null, gk: near ? meta.gearModel || (planeMeta(r.key + '_gear') ? r.key + '_gear' : null) : null, hide: [] };
     if (o.gk) wantModel(o.gk);
     for (const n of (near && meta.gearHide) || []) { const h = pm.obj.getObjectByName(n); if (h) o.hide.push(h); } // со стойками закрытые створки ниш прячутся (как в ангаре)
     o.obj.visible = false; r.grp.add(o.obj); r[k] = o; return o;
@@ -72,8 +74,9 @@ export function createRemotes({ scene, AU, FX, me, myId, team }) {
         r.grp.position.copy(c.pos); r.grp.rotation.set(c.pitch, c.yaw, c.roll);
         const pt = want === 0 ? r.near : r.far; if (want === 0) gearOf(pt, !!(o.fl & F_GEAR));
         pt.flames.update(dt, c.thr, c.ab, lt, { alt: c.pos.y }); if (pt.aero) pt.aero.update(dt, FX, { thr: c.thr, light: lt, cam: cam.position });
+        r.burn = alive ? fireOfFlags(o.fl, pt.twin, r.burn || undefined) : null; if (r.burn) r.burn.vel = c.vel; pt.fire.update(dt, r.burn, wind); // горит - пламя и след (planeFire)
       }
-      if (alive && c.hp < 65 && d < SMOKE_D && FX) FX.damageSmoke(c, dt, c.hp / 130, wind); // подбитый: клубы следа основной игры (сильнее подбит - темнее и гуще)
+      if (alive && c.hp < 65 && d < SMOKE_D && FX && !(r.burn && r.burn.fire && want < 2)) FX.damageSmoke(c, dt, c.hp / 130, wind); // подбитый: клубы следа основной игры (сильнее подбит - темнее и гуще)
     }
     for (const [id, r] of recs) if (!samp.has(id) || !samp.get(id).seen) { r.grp.visible = false; r.c.dead = true; }
   }

@@ -107,6 +107,26 @@ function zonePoints(root, parts, P) {
   return { wingL, wingR, tail, fuel: new THREE.Vector3(0, (wingL.y + wingR.y) / 2, (wingL.z + wingR.z) / 2) };
 }
 
+// пожар зон (a.dz, a.fire): пламя листом у очага (fx.zoneFlame); PT - точки зон в осях модели, L - длина самолёта, fus - полуширина фюзеляжа, nr - радиус сопла.
+// Общий для planeDamageVis (все зоны) и planeFire (боты и соперники «Авиа боя»)
+function fireOf(root, PT, L, fus, nr) {
+  const FK = [{}, {}, {}], FS = Math.random(), FP = new THREE.Vector3(), FD = new THREE.Vector3();
+  // пожар (Mark 2026-12-03, лист из Blender - firefx.js): у горящего двигателя (a.fire 1, двигатель < 0,3) или бака (a.fire 2) - пламя и копоть,
+  // сносит назад по скорости (без скорости - вверх). Размер - по длине самолёта (истребитель ≈ 1, бомбардировщик до 1,6), длина языка - по скорости и силе повреждения
+  // очаг двигателя - на корпусе впереди среза сопла на 2,6 его радиуса, вынесен к камере на 1,6 радиуса (оси модели: нос - к -z): сбоку огонь охватывает сопло, а не выходит из него (Mark 2026-12-04)
+  function flames(fx, a) {
+    const D = a.dz, sp = a.vel ? a.vel.length() : 0;
+    if (sp > 1) FD.copy(a.vel).multiplyScalar(-1 / sp); else FD.set(0, 1, 0);
+    (root.parent || root).updateMatrixWorld(true);
+    const sz = Math.min(1.6, Math.max(0.8, L / 17)), len = sz * (0.55 + 0.6 * Math.min(1, sp / 220));
+    // горит двигатель - пламя охватывает всё сопло (Mark 2026-12-04): очаг у пробоины не уже 2,4 радиуса сопла (nr модели), сзади - круглый очаг поверх сопла (firefx.js)
+    const one = (i, pt, k, r, push = r * 1.1, fwd = 0) => { const w = sz * (0.85 + 0.3 * k); FP.copy(pt); FP.z -= fwd; FP.applyMatrix4(root.matrixWorld); fx.zoneFlame(FK[i], FP, FD, w, len * (0.8 + 0.4 * k), 1, 0.9, FS + i * 0.37, push, r); };
+    if (a.fire === 1) { const f = nr * 2.6, pu = nr * 1.6; if (D.eng.length > 1) { if (D.eng[0] < 0.3) one(0, PT.engL, 1 - D.eng[0], nr, pu, f); if (D.eng[1] < 0.3) one(1, PT.engR, 1 - D.eng[1], nr, pu, f); } else one(0, PT.eng, 1 - D.eng[0], nr, pu, f); }
+    if (a.fire === 2) one(2, PT.fuel, 1 - D.fuel, 0.35, Math.min(1.2, fus)); // бак - в середине фюзеляжа: вынести на его полуширину
+  }
+  return flames;
+}
+
 export function planeDamageVis(scene, root, key, meta, fxOf) { // fxOf - эффекты боя (или функция, которая их вернёт: создаются позже модели)
   const FX = () => (typeof fxOf === 'function' ? fxOf() : fxOf);
   const { P, parts } = splitPlane(root, key, meta);
@@ -190,21 +210,7 @@ export function planeDamageVis(scene, root, key, meta, fxOf) { // fxOf - эфф�
   const shown = { consL: true, consR: true, tailL: true, tailR: true, tailC: true };
   const gone = (a, z) => !!(a.det && (z === 'tailC' ? a.det.tailAll : a.det[z])); // середина хвоста (одиночный киль) - только со всем хвостом
   let acc = 0;
-  // пожар (Mark 2026-12-03, лист из Blender - firefx.js): у горящего двигателя (a.fire 1, двигатель < 0,3) или бака (a.fire 2) - пламя и копоть,
-  // сносит назад по скорости (без скорости - вверх). Размер - по длине самолёта (истребитель ≈ 1, бомбардировщик до 1,6), длина языка - по скорости и силе повреждения
-  const FK = [{}, {}, {}], FS = Math.random(), FP = new THREE.Vector3(), FD = new THREE.Vector3();
-  // очаг двигателя - на корпусе впереди среза сопла на 2,6 его радиуса, вынесен к камере на 1,6 радиуса (оси модели: нос - к -z): сбоку огонь охватывает сопло, а не выходит из него (Mark 2026-12-04)
-  function flames(fx, a) {
-    const D = a.dz, sp = a.vel ? a.vel.length() : 0;
-    if (sp > 1) FD.copy(a.vel).multiplyScalar(-1 / sp); else FD.set(0, 1, 0);
-    (root.parent || root).updateMatrixWorld(true);
-    const sz = Math.min(1.6, Math.max(0.8, P.L / 17)), len = sz * (0.55 + 0.6 * Math.min(1, sp / 220));
-    // горит двигатель - пламя охватывает всё сопло (Mark 2026-12-04): очаг у пробоины не уже 2,4 радиуса сопла (nr модели), сзади - круглый очаг поверх сопла (firefx.js)
-    const one = (i, pt, k, r, push = r * 1.1, fwd = 0) => { const w = sz * (0.85 + 0.3 * k); FP.copy(pt); FP.z -= fwd; FP.applyMatrix4(root.matrixWorld); fx.zoneFlame(FK[i], FP, FD, w, len * (0.8 + 0.4 * k), 1, 0.9, FS + i * 0.37, push, r); };
-    const nr = (meta && meta.nr) || 0.45;
-    if (a.fire === 1) { const f = nr * 2.6, pu = nr * 1.6; if (D.eng.length > 1) { if (D.eng[0] < 0.3) one(0, PT.engL, 1 - D.eng[0], nr, pu, f); if (D.eng[1] < 0.3) one(1, PT.engR, 1 - D.eng[1], nr, pu, f); } else one(0, PT.eng, 1 - D.eng[0], nr, pu, f); }
-    if (a.fire === 2) one(2, PT.fuel, 1 - D.fuel, 0.35, Math.min(1.2, P.fus || 0.8)); // бак - в середине фюзеляжа: вынести на его полуширину
-  }
+  const flames = fireOf(root, PT, P.L, P.fus || 0.8, (meta && meta.nr) || 0.45);
   const api = {
     P, parts, PT,
     // показать/спрятать отлетающие части по состоянию (новый вылет - всё на месте)
@@ -259,6 +265,36 @@ export function planeDamageVis(scene, root, key, meta, fxOf) { // fxOf - эфф�
     },
   };
   return api;
+}
+// пожар без разреза модели (Mark 2026-12-04: «да, добавь» - боты «Авиа боя» и соперники онлайн): только очаги горящих зон - пламя листом и
+// чёрный след из них; точки - сопла (meta.nozzles) и середина корпуса по габаритам. a - { dz, fire } (бот - зоны sim/damage.js; соперник - из битов
+// состояния, online.js F_FIRE_*); скорость - по движению модели от кадра к кадру
+export function planeFire(root, meta, fxOf) {
+  const FX = () => (typeof fxOf === 'function' ? fxOf() : fxOf);
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), bb = new THREE.Box3(), tb = new THREE.Box3(), mm = new THREE.Matrix4();
+  root.traverse((o) => { if (!o.isMesh || !o.geometry) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); tb.copy(o.geometry.boundingBox).applyMatrix4(mm.multiplyMatrices(inv, o.matrixWorld)); bb.union(tb); });
+  const L = bb.isEmpty() ? 16 : bb.max.z - bb.min.z, cy = bb.isEmpty() ? 0 : (bb.min.y + bb.max.y) / 2, z0 = bb.isEmpty() ? -8 : bb.min.z;
+  const nz = (meta && meta.nozzles) || [], side = (s) => { const Ls = nz.filter((n) => Math.sign(n.x || 0.0001) === s); return Ls.length ? Ls.reduce((p, n) => p.add(n), new THREE.Vector3()).divideScalar(Ls.length) : null; };
+  const eng0 = nz.length ? nz.reduce((p, n) => p.add(n), new THREE.Vector3()).divideScalar(nz.length) : new THREE.Vector3(0, cy, z0 + L - 1);
+  const PT = { engL: side(-1) || eng0, engR: side(1) || eng0, eng: eng0, fuel: new THREE.Vector3(0, cy, z0 + L * 0.55) };
+  const flames = fireOf(root, PT, L, Math.min(1.2, Math.max(0.5, L * 0.045)), (meta && meta.nr) || 0.45);
+  const vel = new THREE.Vector3(), last = new THREE.Vector3(), A = { dz: null, fire: 0, vel, speed: 0 }; let acc = 0, has = false;
+  return {
+    get on() { return has; },
+    update(dt, a, wind) {
+      (root.parent || root).updateMatrixWorld(true); W.setFromMatrixPosition(root.matrixWorld);
+      if (has && dt > 0) vel.subVectors(W, last).divideScalar(dt); last.copy(W); has = !!(a && a.fire && a.dz && root.visible !== false);
+      const fx = FX(); if (!has || !fx || !fx.zoneFlame) { acc = 0; return; }
+      if (a.vel) vel.copy(a.vel); /* скорость из снимка (соперник) - ровнее, чем по кадрам */ A.dz = a.dz; A.fire = a.fire; A.speed = vel.length(); flames(fx, A);
+      const STEP = fx.trailStep || 5; acc += A.speed * dt; if (acc < STEP || !fx.zoneTrail) return;
+      const n = Math.min(10, Math.floor(acc / STEP)), gap = n === 10 ? acc / 10 : STEP, back = acc - gap; acc = n === 10 ? 0 : acc - n * STEP;
+      const sp = Math.max(1, A.speed), D = a.dz, P = new THREE.Vector3();
+      const emit = (pt, v) => { for (let i = 0; i < n; i++) { P.copy(pt).applyMatrix4(root.matrixWorld).addScaledVector(vel, -Math.min(back, (n - 1 - i) * gap) / sp); fx.zoneTrail(P, vel, wind, 2, v); } };
+      if (a.fire === 1) { if (D.eng.length > 1) { if (D.eng[0] < 0.3) emit(PT.engL, 1 - D.eng[0]); if (D.eng[1] < 0.3) emit(PT.engR, 1 - D.eng[1]); } else emit(PT.eng, 1 - D.eng[0]); }
+      if (a.fire === 2) emit(PT.fuel, 1 - D.fuel);
+    },
+  };
 }
 // обломки: падают, кувыркаются, дымят; у земли (или через 14 с) - пропадают
 export function updateDebris(scene, dt, groundAt, wind) {

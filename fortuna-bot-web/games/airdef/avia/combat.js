@@ -14,7 +14,7 @@ import { flightModel, SPECS } from '../sim/flight.js?v=20261202z';
 import { planeModel, wantModel, modelLoaded, planeMeta, wantUnit, unitModelGlb } from '../models.js?v=20261202z';
 import { LNCH } from '../launchers.js?v=20261202z';
 import { initDamage, hitZones, applyDamage, burnRate, dmgBrief } from '../sim/damage.js?v=20261202z';
-import { planeDamageVis, updateDebris } from '../plane-damage.js?v=20261202z';
+import { planeDamageVis, planeFire, updateDebris } from '../plane-damage.js?v=20261202z';
 import { createFx } from '../units-render.js?v=20261202z';
 import { createFlames, sceneLight, flameOf } from './flame.js?v=20261202z';
 import { createAero } from '../aero.js?v=20261202z';
@@ -214,7 +214,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
   }
   function botMesh(e) {
     let sh = meshes.get(e); if (sh) return sh; if (!modelLoaded(e.model)) return null;
-    const pm = planeModel(foe.side, 'fighter', e.model); if (!pm) return null; sh = new THREE.Group(); sh.rotation.order = 'YXZ'; sh.add(pm.obj); scene.add(sh); meshes.set(e, sh); e.flames = createFlames(pm.obj, pm.nozzles, pm.nr || 0.45, AU, e.model); e.aero = createAero(pm.obj, { key: e.model, nozzles: pm.nozzles, nr: pm.nr || 0.45, dry: !!flameOf(e.model).noAB }); /* шлейф без форсажа, «юбка», жгуты с законцовок (aero.js) */ e.rig = surfRig(pm.obj, planeMeta(e.model)); e.r0 = e.roll; return sh; /* рули ботов - по их угловым скоростям: ручки у бота нет, крен - по ходу угла */
+    const pm = planeModel(foe.side, 'fighter', e.model); if (!pm) return null; sh = new THREE.Group(); sh.rotation.order = 'YXZ'; sh.add(pm.obj); scene.add(sh); meshes.set(e, sh); e.flames = createFlames(pm.obj, pm.nozzles, pm.nr || 0.45, AU, e.model); e.aero = createAero(pm.obj, { key: e.model, nozzles: pm.nozzles, nr: pm.nr || 0.45, dry: !!flameOf(e.model).noAB }); /* шлейф без форсажа, «юбка», жгуты с законцовок (aero.js) */ e.rig = surfRig(pm.obj, planeMeta(e.model)); e.r0 = e.roll; e.fireVis = planeFire(pm.obj, { nozzles: pm.nozzles, nr: pm.nr }, FX); /* горящий двигатель или бак - пламя листом и чёрный след (Mark 2026-12-04) */ return sh; /* рули ботов - по их угловым скоростям: ручки у бота нет, крен - по ходу угла */
   }
 
   // ── обучение (training.js): учебные боты летят прямо и не стреляют сами; сценарий ставит их (trainBot) и по сигналу пускает ракету по игроку (trainShoot) ──
@@ -361,7 +361,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     if (SAMS) { SAMS.tick(dt); samMeshes(dt); if (!P.dead && !info.ground) { const z = SAMS.zoneOf(P); if (z && !inSam) say(tr('Зона ПВО аэродрома противника'), 3); inSam = !!z; } } /* ПВО аэродромов (sam.js) */
     if (dmgVis && !P.dead) { const br = burnRate(P); if (br > 0) { P.hp -= br * dt; if (train) P.hp = Math.max(P.hp, 15); /* обучение: пожар не губит */ if (P.hp <= 0) { lost(tr('сгорел'), 'fire'); boom(P.pos, 1.6); } } dmgVis.update(dt, P, WIND); }
     updateDebris(scene, dt, ground, WIND);
-    if (!NET) for (const e of enemies) if (!e.dead && e.hp < 65) FX.damageSmoke(e, dt, e.hp / 130, WIND); /* подбитый бот: клубы следа основной игры (сильнее подбит - темнее и гуще) */ // подбитый бот дымит: серым, сильно подбитый - чёрным
+    if (!NET) for (const e of enemies) if (!e.dead && e.hp < 65 && !(e.fireVis && e.fireVis.on)) FX.damageSmoke(e, dt, e.hp / 130, WIND); /* горит - след даёт пожар (planeFire) */ /* подбитый бот: клубы следа основной игры (сильнее подбит - темнее и гуще) */ // подбитый бот дымит: серым, сильно подбитый - чёрным
     if (!info.ground) started = true;
     if (started && !P.dead && !over) { P.fuel = Math.max(0, P.fuel - fuelBurn(P.thr, P.ab) * dt);
       const fw = P.fuel <= 0 ? 3 : P.fuel < 0.1 ? 2 : P.fuel < 0.25 ? 1 : 0; if (fw > fuelWarn) say(fw === 3 ? tr('Топливо кончилось - двигатели остановлены') : fw === 2 ? tr('Топливо на исходе!') : tr('Топливо: пора на аэродром'), 4); fuelWarn = fw; }
@@ -392,7 +392,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     B.updateCMs(dt); for (const c of B.cms) if (c.type === 'flare' && c.life > 0) { if (c.max === undefined) { c.max = c.life + dt; c.rb = !phone || Math.random() < 0.34; /* на телефоне дымная лента - у каждой третьей (как cmfx.arm) */ } FX.flareTick(c, dt); } /* ЛТЦ боя - спрайтом основной игры (cmfx.js) */
     // модели ботов
     if (NET) R_.update(dt, net, camera, WIND); /* чужие самолёты: модель по расстоянию, факел, дым подбитых */
-    const lt = sceneLight(AU); if (!NET) for (const e of enemies) { const sh = botMesh(e); if (sh) { sh.position.copy(e.pos); sh.rotation.set(e.pitch, e.yaw, e.roll); if (e.flames) e.flames.update(dt, e.thr ?? 1, e.ab, lt, { alt: e.pos.y }); if (e.aero) e.aero.update(dt, FX, { thr: e.thr ?? 1, light: lt, cam: camera.position }); if (e.rig && e.rig.count && dt > 0) { const dr = (e.roll - e.r0) / dt; e.r0 = e.roll; const v = Math.max(e.speed || 1, 1), vs = e.fm ? e.fm.vStall(e) : 60; e.rig.step(dt, { roll: Math.max(-1, Math.min(1, -dr / 2)), pitch: Math.max(-1, Math.min(1, (e.wp || 0) / 0.35)), yaw: 0, kmh: v * 3.6, aoaK: Math.max(0, Math.min(1, (e.n || 1) * (vs / v) * (vs / v))), gear: false, brake: false }); } } }
+    const lt = sceneLight(AU); if (!NET) for (const e of enemies) { const sh = botMesh(e); if (sh) { sh.position.copy(e.pos); sh.rotation.set(e.pitch, e.yaw, e.roll); if (e.flames) e.flames.update(dt, e.thr ?? 1, e.ab, lt, { alt: e.pos.y }); if (e.aero) e.aero.update(dt, FX, { thr: e.thr ?? 1, light: lt, cam: camera.position }); if (e.fireVis) e.fireVis.update(dt, e.dead ? null : e, WIND); if (e.rig && e.rig.count && dt > 0) { const dr = (e.roll - e.r0) / dt; e.r0 = e.roll; const v = Math.max(e.speed || 1, 1), vs = e.fm ? e.fm.vStall(e) : 60; e.rig.step(dt, { roll: Math.max(-1, Math.min(1, -dr / 2)), pitch: Math.max(-1, Math.min(1, (e.wp || 0) / 0.35)), yaw: 0, kmh: v * 3.6, aoaK: Math.max(0, Math.min(1, (e.n || 1) * (vs / v) * (vs / v))), gear: false, brake: false }); } } }
     if (!pAero && plane.ready && plane.model) pAero = createAero(plane.model, { key: name, nozzles: plane.nozzles, nr: plane.nr, dry: !!flameOf(name).noAB }); /* свой самолёт: шлейф без форсажа, «юбка», жгуты (aero.js) */
     if (pAero && !P.dead) pAero.update(dt, FX, { thr: P.thr ?? 1, light: lt, cam: camera.position });
     smoke.flush(); fire.flush(); FX.update(dt);
@@ -463,7 +463,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
   const NM = [], NS = { pos: new THREE.Vector3(), dir: new THREE.Vector3() }, Q0 = new THREE.Quaternion(), E0 = new THREE.Euler();
   let youWait = null; // «you» сервера, пока модель самолёта ещё грузится (youNet)
   const pOf = (id) => (id === myId() ? P : R_ ? R_.get(id) : null);
-  const netSt = (info) => ({ pos: P.pos, yaw: Math.atan2(Math.sin(P.yaw), Math.cos(P.yaw)), pitch: P.pitch, roll: Math.atan2(Math.sin(P.roll), Math.cos(P.roll)), speed: P.speed, thr: P.thr, ab: P.ab, gear: info.gear, ground: info.ground, brake: info.brake, fuel: Math.max(0, Math.min(1, P.fuel)), hp: Math.max(0, Math.min(100, P.hp)) });
+  const netSt = (info) => ({ pos: P.pos, yaw: Math.atan2(Math.sin(P.yaw), Math.cos(P.yaw)), pitch: P.pitch, roll: Math.atan2(Math.sin(P.roll), Math.cos(P.roll)), speed: P.speed, thr: P.thr, ab: P.ab, gear: info.gear, ground: info.ground, brake: info.brake, fuel: Math.max(0, Math.min(1, P.fuel)), hp: Math.max(0, Math.min(100, P.hp)), fire: P.dead ? 0 : P.fire, dz: P.dz }); /* fire, dz - биты пожара для соперников (online.js F_FIRE_*) */
   function netMsl(o) { const m = Object.assign({ id: 0, key: '', M: null, pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, -1), speed: 0, motorOn: true, active: false, owner: null, target: null, mesh: null, own: false, slot: -1, t: 0, seenT: 0 }, o);
     if (m.key && MISSILES[m.key]) { m.M = MISSILES[m.key]; aamModel(m.M.model).then((t) => { if (!t || m.dead) return; m.mesh = t.clone(); scene.add(m.mesh); }); } NM.push(m); return m; }
   // свой пуск: ракета сразу с пилона по носу (как в одиночном бою), сервер ответит ml (дальше - по снимкам) или deny (убрать, ракету - обратно на подвеску)
