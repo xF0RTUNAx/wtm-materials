@@ -36,7 +36,7 @@ try {
   const plan = await P.wait('room', (m) => m.state === 'plan'); check('расстановка (волна 1)', plan && plan.wave === 1);
   const state = await P.wait('state');
   // ПВО: «Оса» рядом с первой целью - ищем свободное место перебором (сервер проверяет землю)
-  const { buildCity } = await import('../games/airdef/city.js?v=20261202z').catch(() => ({}));
+  const { buildCity } = await import('../games/airdef/city.js?v=20261204a').catch(() => ({}));
   let placed = null;
   for (let k = 0; k < 40 && !placed; k++) {
     const x = 500 + (k % 8) * 120, z = -300 + Math.floor(k / 8) * 140;
@@ -49,8 +49,8 @@ try {
   check('чужой комплекс не продают', await P.wait('deny', () => true, 1500));
   // связка: первая из 2-й эпохи за запад, которая по карману (очки первой волны)
   globalThis.THREE = await import('npm:three@0.128.0');
-  const { LOADOUTS } = await import('../games/airdef/arsenal.js?v=20261202z');
-  const O = await import('../games/airdef/sim/online.js?v=20261202z');
+  const { LOADOUTS } = await import('../games/airdef/arsenal.js?v=20261204a');
+  const O = await import('../games/airdef/sim/online.js?v=20261204a');
   const bi = LOADOUTS[2].findIndex((L) => L.side === 'west' && O.loadoutCost(L) <= O.BUDGET0.air && L.items.some(([k]) => k !== 'ecm_w'));
   A.send({ t: 'buyAir', i: bi });
   const chosen = await A.wait('room', (m) => m.players.some((p) => p.name === 'лётчик' && p.choice !== null), 3000);

@@ -1,7 +1,7 @@
 // «Авиа бой»: список уроков обучения - лёгкий модуль без three.js (меню основной игры menu.js берёт отсюда ветку «Авиа бой» вкладки «Обучение»).
 // Сами уроки (карточка, шаги, проверки) - avia/training.js на странице режима avia.html?lesson=<id>. Прохождение - localStorage
 // fortuna_airdef_stats.lessons[id] = 1, как у уроков основных режимов (menu.js lessonDone / lessonsDone): id с приставкой av_, чтобы не совпасть с ними.
-import { tr } from '../i18n.js?v=20261202z';
+import { tr } from '../i18n.js?v=20261204a';
 
 export const AVIA_LESSONS = [
   { id: 'av_ctl', sec: tr('Основы'), name: tr('Управление'), desc: tr('газ ступенями и форсаж, крен и тангаж, разворот креном, обзор камерой') },

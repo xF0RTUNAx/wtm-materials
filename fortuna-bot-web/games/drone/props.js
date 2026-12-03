@@ -4,8 +4,8 @@
 // поэтому вызовов отрисовки добавляется около десятка. Расстановка — по своему генератору от seed,
 // застройку городов и лес не сдвигает. Здесь же — «коробки» для столкновений дрона со строениями.
 /* global THREE */
-import { mulberry32 } from './schedule.js?v=20261202z';
-import { M, part, mergeParts } from './models.js?v=20261202z';
+import { mulberry32 } from './schedule.js?v=20261204a';
+import { M, part, mergeParts } from './models.js?v=20261204a';
 
 // C — окружение из world.js: { WORLD, TOWNS, AIRFIELD, terrainH, airfieldH, lin, add, P, rnd }
 // детали поверхности (Poly Haven, CC0; ../airdef/tex/p_*.jpg — серые 512 px): скалы, пашня, асфальт. Пока не пришла — серая 1×1

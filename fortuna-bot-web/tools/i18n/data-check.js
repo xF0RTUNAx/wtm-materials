@@ -12,15 +12,15 @@ globalThis.location = { search: RU ? '?lang=ru' : '?lang=en' };
 globalThis.document = globalThis.document || {}; // i18n.js без document считает себя онлайн-сервером и держит русский - изображаем страницу
 const A = '../../games/airdef/';
 const LATE = Deno.args.includes('--late'); // дерево прокачки построено ДО локализации (проверка localizeTree)
-if (LATE) await import(A + 'progress.js?v=20261202z');
-await import(A + 'lang/data.js?v=20261202z'); // первым, как в main.js
-const ARS = await import(A + 'arsenal.js?v=20261202z');
-const { SPECS } = await import(A + 'sim/flight.js?v=20261202z');
-const { HSPECS } = await import(A + 'sim/heli.js?v=20261202z');
-const { MODES } = await import(A + 'sim/strike.js?v=20261202z');
-const PR = await import(A + 'progress.js?v=20261202z');
-const { localizeTree } = await import(A + 'lang/data.js?v=20261202z');
-const { guideChapters } = await import(A + 'guide.js?v=20261202z');
+if (LATE) await import(A + 'progress.js?v=20261204a');
+await import(A + 'lang/data.js?v=20261204a'); // первым, как в main.js
+const ARS = await import(A + 'arsenal.js?v=20261204a');
+const { SPECS } = await import(A + 'sim/flight.js?v=20261204a');
+const { HSPECS } = await import(A + 'sim/heli.js?v=20261204a');
+const { MODES } = await import(A + 'sim/strike.js?v=20261204a');
+const PR = await import(A + 'progress.js?v=20261204a');
+const { localizeTree } = await import(A + 'lang/data.js?v=20261204a');
+const { guideChapters } = await import(A + 'guide.js?v=20261204a');
 localizeTree(PR.TREE, PR.BRANCHES);
 
 const cyr = /[А-Яа-яЁё]/;

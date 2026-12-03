@@ -4,27 +4,27 @@
 // игрока), правила AVIA_DESIGN.md: без пушек, «призрак» 15 с после отрыва (нельзя захватывать и пускать, по нему - тоже), одна перезарядка в воздухе
 // через 10 с после последней ракеты. Картинка: дымные следы, факел двигателя, вспышки ловушек, взрывы; прицельные метки, СПО, строка оружия.
 /* global THREE */
-import { AVIA_AC, loadReady } from './aam.js?v=20261202z';
-import { avPlaneAr } from './avia-data.js?v=20261202z';
-import { tr, trIf, LANG } from '../i18n.js?v=20261202z';
-import { MISSILES } from '../../drone/missiles.js?v=20261202z';
-import { createBattle, AC } from '../../drone/sim/battle.js?v=20261202z';
-import { setGround, fwdOf, irCanSee, irWhy, angleBetween, dlz, closingOf, D2R } from '../../drone/sim/core.js?v=20261202z';
-import { flightModel, SPECS } from '../sim/flight.js?v=20261202z';
-import { planeModel, wantModel, modelLoaded, planeMeta, wantUnit, unitModelGlb } from '../models.js?v=20261202z';
-import { LNCH } from '../launchers.js?v=20261202z';
-import { initDamage, hitZones, applyDamage, burnRate, dmgBrief } from '../sim/damage.js?v=20261202z';
-import { planeDamageVis, planeFire, updateDebris } from '../plane-damage.js?v=20261202z';
-import { createFx } from '../units-render.js?v=20261202z';
-import { createFlames, sceneLight, flameOf } from './flame.js?v=20261202z';
-import { createAero } from '../aero.js?v=20261202z';
-import { surfRig } from './rig.js?v=20261202z';
-import { aviaFM, hlStep } from './hilift.js?v=20261202z';
-import { assetsBase } from '../offline.js?v=20261202z';
-import { aamModel, mslR, hangAAM } from './aam-mesh.js?v=20261202z';
-import { createRemotes } from './remote.js?v=20261202z';
-import { createSAMs } from './sam.js?v=20261202z';
-import { createWreck } from '../wreck.js?v=20261202z';
+import { AVIA_AC, loadReady } from './aam.js?v=20261204a';
+import { avPlaneAr } from './avia-data.js?v=20261204a';
+import { tr, trIf, LANG } from '../i18n.js?v=20261204a';
+import { MISSILES } from '../../drone/missiles.js?v=20261204a';
+import { createBattle, AC } from '../../drone/sim/battle.js?v=20261204a';
+import { setGround, fwdOf, irCanSee, irWhy, angleBetween, dlz, closingOf, D2R } from '../../drone/sim/core.js?v=20261204a';
+import { flightModel, SPECS } from '../sim/flight.js?v=20261204a';
+import { planeModel, wantModel, modelLoaded, planeMeta, wantUnit, unitModelGlb } from '../models.js?v=20261204a';
+import { LNCH } from '../launchers.js?v=20261204a';
+import { initDamage, hitZones, applyDamage, burnRate, dmgBrief } from '../sim/damage.js?v=20261204a';
+import { planeDamageVis, planeFire, updateDebris } from '../plane-damage.js?v=20261204a';
+import { createFx } from '../units-render.js?v=20261204a';
+import { createFlames, sceneLight, flameOf } from './flame.js?v=20261204a';
+import { createAero } from '../aero.js?v=20261204a';
+import { surfRig } from './rig.js?v=20261204a';
+import { aviaFM, hlStep } from './hilift.js?v=20261204a';
+import { assetsBase } from '../offline.js?v=20261204a';
+import { aamModel, mslR, hangAAM } from './aam-mesh.js?v=20261204a';
+import { createRemotes } from './remote.js?v=20261204a';
+import { createSAMs } from './sam.js?v=20261204a';
+import { createWreck } from '../wreck.js?v=20261204a';
 
 const EVN = { consL: tr('оторвало левую консоль'), consR: tr('оторвало правую консоль'), tailL: tr('повреждён хвост'), tailR: tr('повреждён хвост'), tailAll: tr('оторвало хвост'), fire: tr('ПОЖАР') };
 const DEC = LANG === 'en' ? '.' : ','; // десятичный знак на языке игры

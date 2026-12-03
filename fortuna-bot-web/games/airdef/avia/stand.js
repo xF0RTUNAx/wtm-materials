@@ -2,32 +2,32 @@
 // ПК: мышь - обзор (зажать), WASD - полёт, R/F - вверх/вниз, Shift - быстрее, колесо - скорость. Телефон: облёт сам, касание с протяжкой - обзор.
 // Параметры: ?auto=1 облёт, ?pr=1.5 плотность пикселей, ?aa=0 без MSAA, ?lv=9 колец, ?G=64 клеток, ?s0=16 шаг, ?spd=250 м/с.
 /* global THREE */
-import { worldTextures, createTerrain, heightFn, setDetail, setWaves, setSat } from './terrain.js?v=20261202z';
-import { ktxInit, ktxLoad, ktxLoadUrl } from '../ktx.js?v=20261202z';
-import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261202z';
-import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261202z';
-import { createForest } from './forest.js?v=20261202z';
-import { createFlora } from './flora.js?v=20261202z';
-import { createHouses } from './houses.js?v=20261202z';
-import { createAirbase } from './airbase.js?v=20261202z';
-import { createPlane } from './plane.js?v=20261202z';
-import { loadFlameAtlas } from './flame.js?v=20261202z';
-import { createAviaRun } from './avia-progress.js?v=20261202z';
-import { createWeather } from './weather.js?v=20261202z';
-import { createCombat } from './combat.js?v=20261202z';
-import { createAviaNet, aviaAccount, aviaTicket } from './net.js?v=20261202z';
-import { createNetUI } from './netui.js?v=20261202z';
-import { createTraining } from './training.js?v=20261202z';
-import { createAviaUI } from './avia-ui.js?v=20261202z';
-import { tr, trDom } from '../i18n.js?v=20261202z';
-import { assetsBase } from '../offline.js?v=20261202z';
-import { createSound } from '../sound.js?v=20261202z';
-import { GTILES_S } from '../ground-tiles-scan.js?v=20261202z';
-import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261202z';
-import { GTILES_AV } from '../ground-tiles-avia.js?v=20261202z';
-import { createAviaMap } from './avmap.js?v=20261202z';
-import { AV_PLANE } from './avia-data.js?v=20261202z';
-import { ico } from '../icons.js?v=20261202z';
+import { worldTextures, createTerrain, heightFn, setDetail, setWaves, setSat } from './terrain.js?v=20261204a';
+import { ktxInit, ktxLoad, ktxLoadUrl } from '../ktx.js?v=20261204a';
+import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261204a';
+import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261204a';
+import { createForest } from './forest.js?v=20261204a';
+import { createFlora } from './flora.js?v=20261204a';
+import { createHouses } from './houses.js?v=20261204a';
+import { createAirbase } from './airbase.js?v=20261204a';
+import { createPlane } from './plane.js?v=20261204a';
+import { loadFlameAtlas } from './flame.js?v=20261204a';
+import { createAviaRun } from './avia-progress.js?v=20261204a';
+import { createWeather } from './weather.js?v=20261204a';
+import { createCombat } from './combat.js?v=20261204a';
+import { createAviaNet, aviaAccount, aviaTicket } from './net.js?v=20261204a';
+import { createNetUI } from './netui.js?v=20261204a';
+import { createTraining } from './training.js?v=20261204a';
+import { createAviaUI } from './avia-ui.js?v=20261204a';
+import { tr, trDom } from '../i18n.js?v=20261204a';
+import { assetsBase } from '../offline.js?v=20261204a';
+import { createSound } from '../sound.js?v=20261204a';
+import { GTILES_S } from '../ground-tiles-scan.js?v=20261204a';
+import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261204a';
+import { GTILES_AV } from '../ground-tiles-avia.js?v=20261204a';
+import { createAviaMap } from './avmap.js?v=20261204a';
+import { AV_PLANE } from './avia-data.js?v=20261204a';
+import { ico } from '../icons.js?v=20261204a';
 
 const Q = new URLSearchParams(location.search), num = (k, d) => (Q.has(k) ? +Q.get(k) : d);
 const TOUCH = matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).get('touch') === '1'; /* ?touch=1 - телефонные лимиты на ПК (замеры) */
@@ -310,7 +310,7 @@ if (NET) netReady.then(async () => { /* кадр и створки идут, п�
   await flameReady; startPlane(); });
 else if (Q.has('plane')) { await flameReady; startPlane(); }
 // игра: страница начинается с закрытых створок (меню закрыло их и перешло сюда) - расходятся, когда самолёт загружен
-if (GAME) import('../doors.js?v=20261202z').then(({ createDoors }) => { doors = createDoors(); doors.gate = () => !!(plane && plane.ready) || netFail; doors.release(true); }).catch((e) => console.warn('створки:', e.message));
+if (GAME) import('../doors.js?v=20261204a').then(({ createDoors }) => { doors = createDoors(); doors.gate = () => !!(plane && plane.ready) || netFail; doors.release(true); }).catch((e) => console.warn('створки:', e.message));
 
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), tmp = new THREE.Vector3(), tan = new THREE.Vector3();
 let tBuild = 0;
@@ -370,7 +370,7 @@ function frame(now) {
     const run = !paused || NET; if (combat && combat.hold) { ctl.thr = 0; ctl.ab = false; ctl.brake = true; } /* онлайн: отсчёт до боя - на тормозах */
     if (run) plane.step(dt, ctl); if (!(combat && combat.deathCam(camera, run ? dt : 0))) plane.camera(camera, run ? dt : 0, lookYaw, lookPitch, CAM_D[camMode], ui && ui.free.on ? ui.free : ui && ui.aimOn() && !pi0.ground ? ui.aim : null); aimRingDraw(pi0); pos.copy(camera.position); if (combat && run) { combat.update(dt); combat.fxScale(renderer.getPixelRatio() * innerHeight / (2 * Math.tan(camera.fov * Math.PI / 360))); if (training) training.update(dt); } if (avRun && !avClaimed && combat && combat.over) { avClaimed = true; avRun.claim(combat.over, document.getElementById('endNote')); }
     { const c = plane.craft, pi = plane.info(); camera.getWorldDirection(SV); SF.set(-Math.sin(c.yaw) * Math.cos(c.pitch), Math.sin(c.pitch), -Math.cos(c.yaw) * Math.cos(c.pitch));
-      snd.frame(dt, { on: pi.ready && !pi.crash && run, rpmTarget: c.ab ? 1 : 0.45 + 0.55 * c.thr, ab: c.ab, speed: c.speed, mach: c.speed / 330, sup: c.speed > 340, n: c.n || 1, rear: Math.min(1, Math.max(0, (SF.dot(SV) + 1) / 2)), tprop: false, agl: pi.agl, rain: AU.uOvc.value > 0 ? 1 : 0 });
+      snd.frame(dt, { on: pi.ready && !pi.crash && run, rpmTarget: c.ab ? 1 : 0.45 + 0.55 * c.thr, ab: c.ab, speed: c.speed, mach: c.speed / 330, sup: c.speed > 340, n: c.n || 1, rear: Math.min(1, Math.max(0, (SF.dot(SV) + 1) / 2)), tprop: false, agl: pi.agl, rain: weather.rainAt ? weather.rainAt(c.pos ? c.pos.y : camera.position.y) : AU.uOvc.value > 0 ? 1 : 0 }); /* дождь - под слоем грозы (запись по фонарю, sound.js) */
       sndCands.length = 0; if (combat && run) combat.voices(sndCands); snd.spatial(dt, camera, c.vel, sndCands, true); }
     if (!drag) { lookYaw *= 1 - Math.min(1, dt * 2); lookPitch *= 1 - Math.min(1, dt * 2); }
   } else if (auto) {

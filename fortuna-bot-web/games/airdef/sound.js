@@ -1,7 +1,7 @@
 // Звук «Воздушного превосходства»: движок и синтез - из «Летки» (drone/audio.js: двигатель, объёмные голоса самолётов
 // и ракет, взрывы с задержкой по скорости звука, «гарнитура» для бортовых сигналов). Здесь - звуки этой игры из тех же
 // кирпичей (A.noise / A.tone): старт ЗУР, очереди зениток, сброс бомб, тоны СПО и датчика пуска, пульт оператора ПВО.
-import { createAudio } from '../drone/audio.js?v=20261202z';
+import { createAudio } from '../drone/audio.js?v=20261204a';
 const SND = new URL('./sounds/', import.meta.url).href; // от модуля, а не от страницы: «Авиа бой» (games/avia.html) и стенд (airdef/avia/stand.html) лежат в других папках
 
 export function createSound() {
@@ -30,6 +30,9 @@ export function createSound() {
   A.loadSample('radarSw', SND + 'radar_sw.mp3?v=20261202x');
   // гром грозы «Авиа боя» (Mark 2026-12-04): BlueDelta «THUNDER / Rain low frequencies 4-CHANNEL» (freesound 367222, CC0), нарезка - tools/airdef-sounds/thunder.sh:
   //   thunderNear - удар с треском и перекаты (27 с), thunderFar - низкий далёкий раскат (10 с)
+  // дождь по фонарю кабины (Mark 2026-12-04): nick121087 «Car Rain Interior» (freesound 342461, CC0) - дождь по лобовому стеклу изнутри салона,
+  //   бесшовная петля 16 с (tools/airdef-sounds/rain.py)
+  A.loadSample('rain', SND + 'rain_loop.wav?v=20261202x');
   A.loadSample('thunderNear', SND + 'thunder_near.mp3?v=20261202x'); A.loadSample('thunderFar', SND + 'thunder_far.mp3?v=20261202x');
   A.loadSample('uiClick', SND + 'ui_click.mp3?v=20261202x'); A.loadSample('mmPing', SND + 'mm_ping.mp3?v=20261202x');
   A.setEngineLoops({ idle: 'engIdle', ab: 'engAB', tprop: 'tu95' }); // tprop - свой Ту-95: та же запись винтов, что у голосов
@@ -39,6 +42,7 @@ export function createSound() {
   // записи вертикального старта: [хлопок выброса, начало рёва двигателя], с (по огибающей громкости)
   const COLD_SYNC = [[0.3, 0.65], [0.2, 0.6], [0.15, 0.75]];
   const near = (d, ref = 600) => Math.min(1, ref / (d + ref));
+  let rainL = null, rainT = 0; // петля дождя (frame) и сколько она уже звучит
   let thT = -1, thD = 0; // гром: до какого времени звучит последний удар и с какого расстояния
   // СПО: свои ритмы на обзор, захват, пуск; датчик пуска - сирена
   const rw = { known: new Set(), beepT: 0, mwsT: 0, state: '' };
@@ -51,7 +55,15 @@ export function createSound() {
     setMuted(m) { muted = m; A.setMuted(m); ls.set('fortuna_airdef_mute', m ? '1' : '0'); },
     setVolume(v) { vol = v; A.setVolume(v); ls.set('fortuna_airdef_vol', String(v)); },
     // тон ГСН (записанные петли sk) звучит, только пока growl() зовут каждый кадр (вид оператора ИК-комплекса): не звали - гасим
-    frame(dt, o) { if (skN > 0 && --skN === 0) for (const k in sk) { sk[k].stop(0.05); delete sk[k]; } A.frame(dt, o); },
+    frame(dt, o) {
+      if (skN > 0 && --skN === 0) for (const k in sk) { sk[k].stop(0.05); delete sk[k]; }
+      // дождь: запись петлёй, громче на скорости (капли бьют сильнее); синтез движка (шум и капли по фюзеляжу) - тихой подложкой; Mark 2026-12-04: «сделай дождь тише» (0,85 → 0,45)
+      const rk = o && o.on ? o.rain || 0 : 0;
+      // в начале боя (и при влёте под слой) дождь нарастает плавно, 4-5 с (Mark 2026-12-04); дальше громкость следует за силой и скоростью за ~1,5 с
+      if (rk > 0.01) { if (!rainL) { rainL = A.loop('rain', 0, 0, 1, 12000); rainT = 0; } if (rainL) { rainT += dt; rainL.set(rk * 0.45 * (0.6 + 0.4 * Math.min(1, (o.speed || 0) / 250)), rainT < 5 ? 1.5 : 0.5); o.rain = rk * 0.15 * Math.min(1, rainT / 4); } }
+      else if (rainL) { rainL.stop(1.5); rainL = null; }
+      A.frame(dt, o);
+    },
     spatial: A.spatial,
     // тон ИК-ГСН у оператора: запись AIM-9 - поиск (низкое «рычание»), цель в поле (ровный тон), захват (высокая трель); нет записи - синтез
     growl(level, freq) {
@@ -63,7 +75,7 @@ export function createSound() {
         if (sk[k]) sk[k].set(k === st ? Math.min(0.5, level * 7) : 0, 0.04);
       }
     },
-    silence() { A.silence(); heliOff(); for (const k in sk) { sk[k].stop(0.05); delete sk[k]; } for (const g of guns.values()) g.h.stop(0.05); guns.clear(); }, // пауза и скрытая вкладка: петли винта и очередей - тоже (кадров нет - сами не погаснут)
+    silence() { if (rainL) { rainL.stop(0.05); rainL = null; } A.silence(); heliOff(); for (const k in sk) { sk[k].stop(0.05); delete sk[k]; } for (const g of guns.values()) g.h.stop(0.05); guns.clear(); }, // пауза и скрытая вкладка: петли винта и очередей - тоже (кадров нет - сами не погаснут)
     // выход из боя (меню, новый бой): всё, что звучит само, - и записанная сирена (47 с) - гаснет (Mark 2026-10-27: звуки «Съёмки» оставались в лобби)
     battleOff() {
       S.silence(); S.resetRwr();

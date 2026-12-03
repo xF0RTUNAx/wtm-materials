@@ -2,8 +2,8 @@
 // дождь (струи вокруг камеры - с учётом её скорости, полосы ливня под мощными облаками поля clouds.js), молнии (разряд облако-земля с ветвями,
 // вспышка подсвечивает низ слоя, облака и всё освещение). Включается погодой «Гроза» (atmo.js: uOvc > 0). Свет и даль - atmo.js.
 /* global THREE */
-import { ATMO_GLSL } from './atmo.js?v=20261202z';
-import { CLOUD_GLSL } from './clouds.js?v=20261202z';
+import { ATMO_GLSL } from './atmo.js?v=20261204a';
+import { CLOUD_GLSL } from './clouds.js?v=20261204a';
 
 const DECK_TH = 700; // толщина слоя, м: внутри - мгла
 
@@ -247,7 +247,9 @@ void main() { vec3 P = mix(aA, aB, aT), d = aB - aA; vec3 side = normalize(cross
     } else { boltCore.visible = boltGlow.visible = false; }
   }
   // болтанка для самолёта: 0…1 (сильнее под слоем и у облаков, в толще слоя - сильнее всего)
+  // сила дождя на высоте y, 0…1 (звук по фонарю): под слоем - льёт, в толще - слабее, над ним - нет
+  function rainAt(y) { if (!on) return 0; const d = U.uDeck.value; return y < d ? 1 : y < d + DECK_TH ? 0.5 : 0; }
   function turbAt(y) { if (!on) return 0; const d = U.uDeck.value; return y < d ? 0.55 + 0.25 * Math.min(1, y / d) : y < d + DECK_TH ? 1 : 0.2; }
-  const api = { group, update, turbAt, strike, onStrike: null };
+  const api = { group, update, turbAt, rainAt, strike, onStrike: null };
   return api;
 }

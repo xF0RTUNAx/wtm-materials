@@ -2,8 +2,8 @@
 // Чистый модуль: без DOM и THREE (числа и массивы), его импортируют Deno-сервер и игра. Решения Mark - AVIA_DESIGN.md §3 и §9,
 // протокол - AVIA_DESIGN.md §9 «Протокол». Правила одиночного боя (combat.js RULES, MODE, fuelBurn) повторены здесь числами:
 // combat.js - клиентский модуль со сценой, сервер его импортировать не может; меняются - менять в обоих местах.
-import { AV_PLANE, avPlaneAr } from './avia-data.js?v=20261202z';
-import { SPECS } from '../sim/flight.js?v=20261202z';
+import { AV_PLANE, avPlaneAr } from './avia-data.js?v=20261204a';
+import { SPECS } from '../sim/flight.js?v=20261204a';
 
 export const SNAP_HZ = 20;       // снимков в секунду от сервера и состояний от клиента
 export const MATCH_T = 1200;     // бой до 20 минут (Mark 2026-12-01)
