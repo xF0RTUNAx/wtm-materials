@@ -1,13 +1,13 @@
 == medium arcade day
-OK   fly 120 s with bot hash 574688022
+OK   fly 120 s with bot hash 1085052060
 == medium arcade day god
-OK   fly 120 s with bot hash 512282495
+OK   fly 120 s with bot hash 1377018497
 == high real rain god
-OK   fly 120 s with bot hash -1084299206
+OK   fly 120 s with bot hash -200206646
 == low training day
 OK   fly 120 s with bot hash 1440100060
 OK   training 150 s hash 1188011748
 == cinema arcade sunset god
-OK   fly 120 s with bot hash 2081997394
+OK   fly 120 s with bot hash 683969251
 == ultra real overcast
-OK   fly 120 s with bot hash -856755662
+OK   fly 120 s with bot hash -1566617028

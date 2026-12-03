@@ -230,6 +230,7 @@ export function createBattle(ctx) {
   }
 
   // ═════════════ Контрмеры: ЛТЦ и дипольные отражатели ═════════════
+  const CM_ROLL = 1.5; // с между бросками увода одной ракеты
   function dropCM(owner, type) {
     if (owner.human) {
       if (!canAct(owner)) return;
@@ -243,13 +244,17 @@ export function createBattle(ctx) {
     }
     const last = spawnCMs(owner, type);
     if (ctx.remoteCM && ctx.remoteCM(owner)) return;
-    // ракеты, наведённые на owner, могут переключиться на ловушку / отражатели
+    // ракеты, наведённые на owner, могут переключиться на ловушку / отражатели; бросок увода - не чаще раза в CM_ROLL с на ракету (Mark 2026-12-03: частые пачки не множат шанс)
     for (const m of missiles) {
       if (m.dead || m.target !== owner || m.decoy || m.lost || m.pos.distanceTo(owner.pos) > 7000) continue;
-      if (type === 'flare' && m.M.kind === 'ir') {
+      const ir = type === 'flare' && m.M.kind === 'ir', rad = type === 'chaff' && m.M.kind !== 'ir' && (m.M.kind === 'sarh' || m.active);
+      if (!ir && !rad) continue;
+      if (m.cmRoll != null && m.t - m.cmRoll < CM_ROLL) continue;
+      m.cmRoll = m.t;
+      if (ir) {
         const heat = seekerHeat(owner, m.pos);
         if (rnd() < clamp((1 - m.M.ir.irccm) * 1.7 / (1.7 + heat), 0, 0.92)) { m.decoy = last; m.why = 'flare'; }
-      } else if (type === 'chaff' && m.M.kind !== 'ir' && (m.M.kind === 'sarh' || m.active)) {
+      } else {
         if (rnd() < (1 - m.M.eccm) * (isNotched(m.pos, owner) ? 0.85 : 0.22)) { m.decoy = last; m.why = 'chaff'; }
       }
     }
@@ -455,12 +460,23 @@ export function createBattle(ctx) {
     fwdOf(e, T2);
     const off = angleBetween(T2, toP);
     const maxInFlight = e.type === 'boss' ? 2 : 1;
+    // вторая ракета залпа (Mark 2026-12-03: «боты пускают по две ракеты»): через ~0,5 с после первой, той же, если цель та же и ещё в поле
+    if (e.salvo) {
+      const s2 = e.salvo; s2.t -= 0.25;
+      if (s2.t <= 0) {
+        e.salvo = null; const M2 = MISSILES[s2.key];
+        if (p === s2.tgt && !p.dead && d > M2.rmin && (M2.kind === 'ir' ? irCanSee(M2, p, e.pos, T2, Math.min(M2.ir.fov, 30)) : e.stt && off < 30 * D2R)) {
+          const fl = M2.kind === 'ir' ? lureFlare(M2, p, e.pos, e) : null, m2 = aiLaunch(e, s2.key); if (m2 && fl) { m2.decoy = fl; m2.why = 'flare'; }
+        }
+      }
+    }
+    const salvo = (key) => { if (e.msl.some((x) => x && x.key === key)) e.salvo = { key, tgt: p, t: 0.5 }; };
     if (e.mslCD <= 0 && radarKey && e.stt && guiding < maxInFlight && d < launchR && d > MISSILES[radarKey].rmin && off < 25 * D2R) {
-      aiLaunch(e, radarKey); e.mslCD = 9 + (1 - e.skill) * 7; e.state = 'crank';
+      aiLaunch(e, radarKey); salvo(radarKey); e.mslCD = 9 + (1 - e.skill) * 7; e.state = 'crank';
     } else if (e.mslCD <= 0 && hasIR && d < 10000) {
       const irKey = e.msl.find((x) => x && MISSILES[x.key].kind === 'ir').key, M_ = MISSILES[irKey];
       if (d > M_.rmin && irCanSee(M_, p, e.pos, T2, Math.min(M_.ir.fov, 30)) && d < dlz(M_, e.pos.y, e.speed, closingOf(p, e.pos)).rmax * 0.8) {
-        const fl = lureFlare(M_, p, e.pos, e), m = aiLaunch(e, irKey); if (m && fl) { m.decoy = fl; m.why = 'flare'; } /* ГСН бота перескочила на ловушку - ракета уходит за ней */ e.mslCD = 6 + (1 - e.skill) * 5;
+        const fl = lureFlare(M_, p, e.pos, e), m = aiLaunch(e, irKey); if (m && fl) { m.decoy = fl; m.why = 'flare'; } /* ГСН бота перескочила на ловушку - ракета уходит за ней */ if (m) salvo(irKey); e.mslCD = 6 + (1 - e.skill) * 5;
       }
     }
     // ── манёвр ──
