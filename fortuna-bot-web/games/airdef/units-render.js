@@ -6,6 +6,7 @@ import { makeParticles, radialTex } from '../drone/world.js?v=20261202z';
 import { createPlumes, makeFlame, flameTick, motorOf, setFlameLayer, setTrailPuffs, trailPuffsOn, PUFF_MIN, setIgnition } from './plume.js?v=20261202z';
 import { createFlames, loadFlameAtlas } from './avia/flame.js?v=20261202z'; // пламя сопел - то же, что в «Авиа бое» (jetflame.js игра больше не грузит)
 import { createCmFx } from './cmfx.js?v=20261202z';
+import { createFireFx } from './firefx.js?v=20261202z';
 import { LNCH, mslView } from './launchers.js?v=20261202z';
 import { createBook } from './flipbook.js?v=20261202z';
 import { ktxOn } from './ktx.js?v=20261202z';
@@ -771,15 +772,16 @@ export function createFx(scene, P) {
     }
   });
   const CMF = createCmFx(scene, P, PL); // ЛТЦ и облака диполей - запечённые спрайты (cmfx.js)
+  const FFX = createFireFx(scene, P); // пожар двигателя / бака подбитого самолёта - лист из Blender (firefx.js)
   let hemi = null, sunL = null;
   const V = new THREE.Vector3();
   let api = null; // сам объект эффектов (explosion вызывают и через обёртки - без this)
   return api = {
-    mats: [smoke.mat, fire.mat, linger.mat, ...CMF.mats], // хозяин выставляет uniforms.scale по высоте кадра
+    mats: [smoke.mat, fire.mat, linger.mat, ...CMF.mats], // пожар зон (FFX) - без uniforms.scale: размер в метрах // хозяин выставляет uniforms.scale по высоте кадра
     // порядок с облаками (у облаков 0,5): камера ниже облаков - дым и взрывы после них (облака - фон; было: у частиц дыма порядок 0 -
     // далёкое облако ложилось поверх близкого дыма белыми клубками); выше облаков - раньше них (облако между камерой и дымом закрывает его)
     setView(camY) { lo = camY < 2250; smoke.points.renderOrder = fire.points.renderOrder = linger.points.renderOrder = lo ? 1 : 0.46; if (PF) PF.points.renderOrder = lo ? 1 : 0.46; if (PT) PT.points.renderOrder = lo ? 1 : 0.46; PL.mesh.renderOrder = lo ? 2 : 0.47; for (const b of books) b.mesh.renderOrder = b.mesh.userData.ro = lo ? 0.8 : 0.44; }, // низ облаков - от 2300 м (city-render buildClouds)
-    setLayers(fxL, addL) { LY = [fxL, addL]; CP.mesh.layers.set(fxL); smoke.points.layers.set(fxL); linger.points.layers.set(fxL); if (PF) PF.points.layers.set(fxL); if (PT) PT.points.layers.set(fxL); fire.points.layers.set(addL); PL.mesh.layers.set(fxL); setFlameLayer(addL); setJetLayer(addL); CMF.setLayers(fxL, addL); for (const b of books) { if (b.mat.defines.SIX) continue; b.mesh.layers.set(fxL); b.pre.layers.set(fxL); } }, // раскадровки огня и взрывов - в проходе дыма: после облаков (фон), до дыма (он закрывает огонь) // дым - в половине разрешения, огонь - поверх (post.js); раскадровки - в основном проходе (там глубина кадра: дома их загораживают)
+    setLayers(fxL, addL) { LY = [fxL, addL]; CP.mesh.layers.set(fxL); smoke.points.layers.set(fxL); linger.points.layers.set(fxL); if (PF) PF.points.layers.set(fxL); if (PT) PT.points.layers.set(fxL); fire.points.layers.set(addL); PL.mesh.layers.set(fxL); setFlameLayer(addL); setJetLayer(addL); CMF.setLayers(fxL, addL); FFX.setLayers(fxL, addL); for (const b of books) { if (b.mat.defines.SIX) continue; b.mesh.layers.set(fxL); b.pre.layers.set(fxL); } }, // раскадровки огня и взрывов - в проходе дыма: после облаков (фон), до дыма (он закрывает огонь) // дым - в половине разрешения, огонь - поверх (post.js); раскадровки - в основном проходе (там глубина кадра: дома их загораживают)
     // kind: 'air' - в воздухе (подрыв ЗУР, сбитый самолёт), 'ground' - ракета, падение; 'bomb' - бомба (крупнее, вспышка с кольцом, пыль)
     explosion(p, R, kind) {
       if (R < 6) { // мелочь (обломки) - частицами
@@ -977,10 +979,12 @@ export function createFx(scene, P) {
     zoneTrail(p, v, wind, kind, k = 1) {
       // белёсый: в прежнем пуле свет сцены не учитывается - в сумерках и ночью приглушить по освещению (иначе светился бы в темноте; клубы PF - сами по uLight)
       if (kind === 3) { const c = (0.82 + Math.random() * 0.08) * (PF && PF.ready ? 1 : Math.min(1, Math.max(0.25, (LT.x + LT.y + LT.z) / 2.1))); trail(p.x, p.y, p.z, v.x * 0.15 + wind.x + (Math.random() - 0.5) * 2, v.y * 0.15, v.z * 0.15 + wind.z + (Math.random() - 0.5) * 2, c, c, c, (0.2 + 0.25 * k), (1.2 + 1.2 * k) * DS, (3 + 4 * k) * DG, 1.6 + 1.4 * k, 1.8, 0.1, 0.45); return; }
-      const c = kind ? 0.1 + Math.random() * 0.06 : 0.45 + Math.random() * 0.1;
-      trail(p.x, p.y, p.z, v.x * 0.12 + wind.x + (Math.random() - 0.5) * 2, v.y * 0.12 + 1, v.z * 0.12 + wind.z + (Math.random() - 0.5) * 2, c, c, c * 0.97, (0.35 + 0.3 * k) * (kind ? 1.1 : 0.8), (1.5 + 2 * k) * DS, (4 + 6 * k) * DG, 3 + 3 * k, 1.5, 0.7);
-      if (kind === 2) fire.emit(p.x, p.y, p.z, v.x * 0.35, v.y * 0.35, v.z * 0.35, 1, 0.55 + Math.random() * 0.2, 0.18, 0.95, 1.6 + 1.6 * k, 2.5, 0.25, 1.5, 0);
+      const c = kind ? 0.1 + Math.random() * 0.06 : 0.45 + Math.random() * 0.1, fb = kind === 2 && FFX.ready ? 1 : 0; // пожар с листом (firefx.js): клубы продолжают его дым - чуть крупнее и гуще (Mark 2026-12-04; «бусины» в «Авиа бое» были от масштаба точек - combat.fxScale)
+      trail(p.x, p.y, p.z, v.x * 0.12 + wind.x + (Math.random() - 0.5) * 2, v.y * 0.12 + 1, v.z * 0.12 + wind.z + (Math.random() - 0.5) * 2, c * (1 - 0.3 * fb), c * (1 - 0.3 * fb), c * 0.97 * (1 - 0.3 * fb), Math.min(0.95, (0.35 + 0.3 * k) * (kind ? 1.1 : 0.8) * (1 + 0.2 * fb)), (1.5 + 2 * k) * DS * (1 + 0.25 * fb), (4 + 6 * k) * DG * (1 + 0.1 * fb), 3 + 3 * k, 1.5, 0.7);
+      if (kind === 2 && !FFX.ready) fire.emit(p.x, p.y, p.z, v.x * 0.35, v.y * 0.35, v.z * 0.35, 1, 0.55 + Math.random() * 0.2, 0.18, 0.95, 1.6 + 1.6 * k, 2.5, 0.25, 1.5, 0);
     },
+    // пожар зоны (plane-damage.js, каждый кадр, пока горит): лист пламени и копоти у пробоины, снос - по потоку; чёрный след дальше - zoneTrail
+    zoneFlame(key, p, d, w, len, kf, ks, seed, push, r) { FFX.put(key, p, d, w, len, kf, ks, seed, push, r); },
     debrisSmoke(p) { trail(p.x, p.y, p.z, 0, 0.5, 0, 0.6, 0.6, 0.58, 0.35, 1.2, 2, 2.5, 0.2, 0.2); },
     // горящие обломки сбитого самолёта игрока (wreck.js, Mark 2026-12-03: «свой дым, чтобы смотрелось иммерсивно»): густой чёрный шлейф крупными
     // клубами, медленно тает и сносится ветром; в голове - пламя и искры. a { pos, vel }, k 0…1 - сила (части поменьше - тоньше).
@@ -1051,7 +1055,7 @@ export function createFx(scene, P) {
       const b = { pos: pos.clone(), r, t: 0 }; if (CB) b.col = colAdd(b); burning.push(b);
     },
     ex6State: () => Object.fromEntries(Object.entries(XB6).map(([k, b]) => [k, b.ready])), // проверка: какие листы взрывов со светом пришли
-    clearBurning() { LATER.length = 0; CP.clear(); if (PF) PF.clear(); if (PT) PT.clear(); for (let i = 0; i < LINGER_N; i++) linger.emit(0, -1e5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1e-4, 0, 0); /* остаточный дым прошлого боя - долой (у пула нет clear: все места - мёртвыми частицами) */ burning.length = 0; PL.clear(); CMF.clear(); if (CB) CB.clear(); }, // новый бой - без пожаров и дымных лент прошлого
+    clearBurning() { LATER.length = 0; CP.clear(); if (PF) PF.clear(); if (PT) PT.clear(); for (let i = 0; i < LINGER_N; i++) linger.emit(0, -1e5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1e-4, 0, 0); /* остаточный дым прошлого боя - долой (у пула нет clear: все места - мёртвыми частицами) */ burning.length = 0; PL.clear(); CMF.clear(); FFX.clear(); if (CB) CB.clear(); }, // новый бой - без пожаров и дымных лент прошлого
     // след взрыва у земли или на крыше: gh - высота земли (city.groundH), bh - высота здания (city.bldAt); kind 'bomb' - яма с
     // бруствером, 'ground' (ракета, снаряд) - ямка поменьше; на крыше - только копоть. Размер - от радиуса поражения R (≈ ∛ массы ВВ).
     // Земля за городом - с холмами: пятно чуть приподнято (на склоне край уходит в грунт)
@@ -1079,7 +1083,7 @@ export function createFx(scene, P) {
       if (PF) PF.update(dt, LT);
       if (PT) PT.update(dt, LT);
       PL.update(dt, LT, null, sunL ? V.copy(sunL.position).sub(sunL.target.position).normalize() : null);
-      CMF.update(dt, LT);
+      CMF.update(dt, LT); FFX.update(dt, LT);
       CR.mat.uniforms.uLight.value.copy(LT).multiplyScalar(0.8); if (sunL) CR.mat.uniforms.uSun.value.copy(sunL.position).sub(sunL.target.position).normalize(); // свет ходит за камерой
       if (scene.fog) { CR.mat.uniforms.uFog.value.copy(scene.fog.color); CR.mat.uniforms.uFogD.value = scene.fog.density || 0; }
       for (let i = 0; i < NT; i++) {

@@ -190,6 +190,21 @@ export function planeDamageVis(scene, root, key, meta, fxOf) { // fxOf - эфф�
   const shown = { consL: true, consR: true, tailL: true, tailR: true, tailC: true };
   const gone = (a, z) => !!(a.det && (z === 'tailC' ? a.det.tailAll : a.det[z])); // середина хвоста (одиночный киль) - только со всем хвостом
   let acc = 0;
+  // пожар (Mark 2026-12-03, лист из Blender - firefx.js): у горящего двигателя (a.fire 1, двигатель < 0,3) или бака (a.fire 2) - пламя и копоть,
+  // сносит назад по скорости (без скорости - вверх). Размер - по длине самолёта (истребитель ≈ 1, бомбардировщик до 1,6), длина языка - по скорости и силе повреждения
+  const FK = [{}, {}, {}], FS = Math.random(), FP = new THREE.Vector3(), FD = new THREE.Vector3();
+  // очаг двигателя - на корпусе впереди среза сопла на 2,6 его радиуса, вынесен к камере на 1,6 радиуса (оси модели: нос - к -z): сбоку огонь охватывает сопло, а не выходит из него (Mark 2026-12-04)
+  function flames(fx, a) {
+    const D = a.dz, sp = a.vel ? a.vel.length() : 0;
+    if (sp > 1) FD.copy(a.vel).multiplyScalar(-1 / sp); else FD.set(0, 1, 0);
+    (root.parent || root).updateMatrixWorld(true);
+    const sz = Math.min(1.6, Math.max(0.8, P.L / 17)), len = sz * (0.55 + 0.6 * Math.min(1, sp / 220));
+    // горит двигатель - пламя охватывает всё сопло (Mark 2026-12-04): очаг у пробоины не уже 2,4 радиуса сопла (nr модели), сзади - круглый очаг поверх сопла (firefx.js)
+    const one = (i, pt, k, r, push = r * 1.1, fwd = 0) => { const w = sz * (0.85 + 0.3 * k); FP.copy(pt); FP.z -= fwd; FP.applyMatrix4(root.matrixWorld); fx.zoneFlame(FK[i], FP, FD, w, len * (0.8 + 0.4 * k), 1, 0.9, FS + i * 0.37, push, r); };
+    const nr = (meta && meta.nr) || 0.45;
+    if (a.fire === 1) { const f = nr * 2.6, pu = nr * 1.6; if (D.eng.length > 1) { if (D.eng[0] < 0.3) one(0, PT.engL, 1 - D.eng[0], nr, pu, f); if (D.eng[1] < 0.3) one(1, PT.engR, 1 - D.eng[1], nr, pu, f); } else one(0, PT.eng, 1 - D.eng[0], nr, pu, f); }
+    if (a.fire === 2) one(2, PT.fuel, 1 - D.fuel, 0.35, Math.min(1.2, P.fus || 0.8)); // бак - в середине фюзеляжа: вынести на его полуширину
+  }
   const api = {
     P, parts, PT,
     // показать/спрятать отлетающие части по состоянию (новый вылет - всё на месте)
@@ -228,6 +243,7 @@ export function planeDamageVis(scene, root, key, meta, fxOf) { // fxOf - эфф�
     // след из зон: a - самолёт (dz, fire, vel), wind - ветер; частицы - по пройденному пути
     update(dt, a, wind) {
       const fx = FX(); if (!a.dz || !fx || !fx.zoneTrail) return;
+      if (a.fire && fx.zoneFlame) flames(fx, a); // пламя у пробоины - каждый кадр (след клубов ниже - по пройденному пути)
       // шаг - меньше молодого клуба (fx.trailStep: 2,5 м, на телефонных пресетах 3,5), остаток пути переносится; за кадр - до 4 клубов,
       // вдоль пройденного отрезка (2026-10-24: раз в 5 м и с потерей остатка при 30 к/с выходило 6-8 м - след вдали рассыпался «бусинами»)
       const STEP = fx.trailStep || 5; acc += (a.speed || 0) * dt; if (acc < STEP) return;
