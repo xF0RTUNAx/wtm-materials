@@ -1010,5 +1010,6 @@ export default {
   "выкатился в воду": "se salió al agua",
   "выкатился за полосу": "se salió de la pista",
   "шасси разрушено на разбеге": "tren destruido en la carrera de despegue",
+  "шасси на пределе - ручку на себя": "tren al límite - tira de la palanca",
   "удар о препятствие": "choque contra un obstáculo",
 };

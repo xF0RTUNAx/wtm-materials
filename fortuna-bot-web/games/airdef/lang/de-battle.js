@@ -1010,5 +1010,6 @@ export default {
   "выкатился в воду": "ins Wasser gerollt",
   "выкатился за полосу": "von der Bahn abgekommen",
   "шасси разрушено на разбеге": "Fahrwerk beim Startlauf zerstört",
+  "шасси на пределе - ручку на себя": "Fahrwerk am Limit - Knüppel ziehen",
   "удар о препятствие": "gegen ein Hindernis geprallt",
 };

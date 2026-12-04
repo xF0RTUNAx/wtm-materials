@@ -976,5 +976,6 @@ export default {
   "выкатился в воду": "ran off into the water",
   "выкатился за полосу": "ran off the runway",
   "шасси разрушено на разбеге": "landing gear failed on the takeoff run",
+  "шасси на пределе - ручку на себя": "gear at its limit - pull up",
   "удар о препятствие": "hit an obstacle",
 };
