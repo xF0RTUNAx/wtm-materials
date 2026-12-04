@@ -253,7 +253,7 @@ let P_FXLO = false; // пресет телефона: клубов следа в
 export function createPlumes(scene, P = {}) {
   P_FXLO = !!P.fxLo;
   texs();
-  const MAXV = P.fxLo ? 8000 : 20000, MAXP = 260, NP = MAXV >> 1; // NP - пар вершин (пара = два края ленты в одной точке следа)
+  const MAXV = P.fxLo ? 12000 : 20000, MAXP = 260, NP = MAXV >> 1; // NP - пар вершин (пара = два края ленты в одной точке следа)
   const geo = new THREE.BufferGeometry();
   const pos = new Float32Array(MAXV * 3), tan = new Float32Array(MAXV * 3), A = new Float32Array(MAXV * 4), B = new Float32Array(MAXV * 4), C = new Float32Array(MAXV * 3);
   const idx = new Uint32Array(MAXV * 3);

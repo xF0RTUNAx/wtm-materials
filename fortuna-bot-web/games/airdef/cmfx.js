@@ -162,9 +162,8 @@ export function createCmFx(scene, P, PL) {
   const tick = [], cos = [], clouds = []; // tick - ЛТЦ боя за этот кадр; cos - «картинки» онлайн-клиента; clouds - облака диполей
   const CP = [0, 0, 0], CD = [0, 0, 0];
   let live = [], idleT = 0;
-  // лента дыма у i-й ЛТЦ залпа: на слабых (P.fxLo) - у каждого третьего «выстрела» из точки отстрела, но из всех точек (раньше - каждая третья по номеру:
-  // в залпе из двух - всегда левая, у правой ленты не было; Mark 2026-10-25)
-  const ribbon = (i, cm) => !P.fxLo || Math.floor(i / Math.max(1, cm && cm.at ? cm.at.length : 1)) % 3 === 0;
+  // Mark 2026-12-04: «пусть у каждой ЛТЦ будет свой след» - лента у всех, и на слабых (там дым ставится реже - раз в 0,08 с)
+  const ribbon = () => true;
   // ЛТЦ в кадр: f - { pos, vel, life, max, rb } (боя или картинка); ленточный дым - раз в 0,05 с (на слабых - реже и не у всех)
   function drawFlare(f, dt) {
     if (f.cs === undefined) f.cs = Math.random();
