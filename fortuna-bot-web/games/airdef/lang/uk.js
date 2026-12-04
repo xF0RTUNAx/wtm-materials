@@ -1,7 +1,7 @@
 // Украинский словарь «русская строка → перевод» (i18n.js); части - как у английского (lang/en.js), порядок тот же. Нет строки - английская.
-import training from './uk-training.js?v=20261204b';
-import data from './uk-data.js?v=20261204b';
-import guide from './uk-guide.js?v=20261204b';
-import ui from './uk-ui.js?v=20261204b';
-import battle from './uk-battle.js?v=20261204b';
+import training from './uk-training.js?v=20261204c';
+import data from './uk-data.js?v=20261204c';
+import guide from './uk-guide.js?v=20261204c';
+import ui from './uk-ui.js?v=20261204c';
+import battle from './uk-battle.js?v=20261204c';
 export default { ...training, ...data, ...guide, ...ui, ...battle };

@@ -9,21 +9,21 @@
 // start(opts) - для обучения: { budget, waves, units: [[ключ, x, z, roof]], op: индекс комплекса, plan: false, wave(raid, rnd, n),
 //   noEnd, hold (волна не кончается сама - урок подаёт цели), onTick(dt), on: { place, waveStart, waveEnd, designate, track, launch, planeDown, arm, radar } }.
 /* global THREE */
-import { tr, trIf } from './i18n.js?v=20261204b';
-import { premById, drawWings, wingsW } from './prem.js?v=20261204b';
-import { trFmt } from './i18n-fmt.js?v=20261204b';
-import { CITY, mulberry32 } from './city.js?v=20261204b';
-import { weaponHasModel } from './models.js?v=20261204b';
-import { LNCH, lnchToWorld, trainable, yawGoal } from './launchers.js?v=20261204b';
-import { ico, iconize, capsHtml, tgtRowHtml, tgtLabel, tgtChoices } from './icons.js?v=20261204b';
-import { SAM, SAM_COST, SAM_TYPE, AG, eqOf, MULTI, CARRIERS, THREAT, COMBINED, DEFENSE, multiBudget, multiItems, MULTI_LINES, threatOf, multiCap, multiSamCost, multiSamCap, multiSamOk, multiSamFree } from './arsenal.js?v=20261204b';
-import { samClass, samCost, samCostFor, LIMIT1 } from './sim/online.js?v=20261204b';
-import { TEAM_NAME, TBM_RULE, TBM_EXCL, tbmOf, tbmCheck, sumN } from './sim/online-multi.js?v=20261204b';
+import { tr, trIf } from './i18n.js?v=20261204c';
+import { premById, drawWings, wingsW } from './prem.js?v=20261204c';
+import { trFmt } from './i18n-fmt.js?v=20261204c';
+import { CITY, mulberry32 } from './city.js?v=20261204c';
+import { weaponHasModel } from './models.js?v=20261204c';
+import { LNCH, lnchToWorld, trainable, yawGoal } from './launchers.js?v=20261204c';
+import { ico, iconize, capsHtml, tgtRowHtml, tgtLabel, tgtChoices } from './icons.js?v=20261204c';
+import { SAM, SAM_COST, SAM_TYPE, AG, eqOf, MULTI, CARRIERS, THREAT, COMBINED, DEFENSE, multiBudget, multiItems, MULTI_LINES, threatOf, multiCap, multiSamCost, multiSamCap, multiSamOk, multiSamFree } from './arsenal.js?v=20261204c';
+import { samClass, samCost, samCostFor, LIMIT1 } from './sim/online.js?v=20261204c';
+import { TEAM_NAME, TBM_RULE, TBM_EXCL, tbmOf, tbmCheck, sumN } from './sim/online-multi.js?v=20261204c';
 const esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-import { clamp, D2R, angleBetween, fwdOf } from '../drone/sim/core.js?v=20261204b';
-import { TGT_CATS, tgtCat } from './sim/strike.js?v=20261204b';
-import { freeGround, buildingAt, roofOk, pickTargets, placeDefense } from './mission.js?v=20261204b';
-import { createCombined, combinedOk, COMBINED_NAME, levelIn, levelOfPlan, levelOfSams, samKnown, planDefaults, unitCfg, carrierOf, CARRIER_WAIT, LAUNCH_R, LIM_ON } from './sim/combined.js?v=20261204b';
+import { clamp, D2R, angleBetween, fwdOf } from '../drone/sim/core.js?v=20261204c';
+import { TGT_CATS, tgtCat } from './sim/strike.js?v=20261204c';
+import { freeGround, buildingAt, roofOk, pickTargets, placeDefense } from './mission.js?v=20261204c';
+import { createCombined, combinedOk, COMBINED_NAME, levelIn, levelOfPlan, levelOfSams, samKnown, planDefaults, unitCfg, carrierOf, CARRIER_WAIT, LAUNCH_R, LIM_ON } from './sim/combined.js?v=20261204c';
 
 export const WAVES = 6;
 const WAVE_N = [3, 4, 6, 7, 9, 11];

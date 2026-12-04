@@ -13,18 +13,18 @@
 // ремонт, ракеты и полный бак на своей площадке после REPAIR_T стоянки) → итоги → снова лобби. Быстрый поиск - очередь по режиму, подбор по АР ±1.
 // Рельеф Прованса (height.bin) - из папки игры, нет - из хранилища R2 (и сохраняется рядом); пока не прочитан - бой ждёт.
 /* global THREE */
-import { MISSILES } from '../games/drone/missiles.js?v=20261204b';
-import { AC, createBattle } from '../games/drone/sim/battle.js?v=20261204b';
-import { makeCraft, fwdOf, irWhy, setGround, getGround } from '../games/drone/sim/core.js?v=20261204b';
-import { AVIA_AC, loadReady } from '../games/airdef/avia/aam.js?v=20261204b';
-import { aviaFM } from '../games/airdef/avia/hilift.js?v=20261204b';
-import { avPlaneAr, avLoadOf, avPlaneFree } from '../games/airdef/avia/avia-data.js?v=20261204b';
-import { SPECS } from '../games/airdef/sim/flight.js?v=20261204b';
-import { hitZones } from '../games/airdef/sim/damage.js?v=20261204b';
-import { tr, trIf } from '../games/airdef/i18n.js?v=20261204b';
-import * as O from '../games/airdef/avia/online.js?v=20261204b';
-import { createSAMs } from '../games/airdef/avia/sam.js?v=20261204b';
-import { battleParts } from '../games/airdef/rating.js?v=20261204b';
+import { MISSILES } from '../games/drone/missiles.js?v=20261204c';
+import { AC, createBattle } from '../games/drone/sim/battle.js?v=20261204c';
+import { makeCraft, fwdOf, irWhy, setGround, getGround } from '../games/drone/sim/core.js?v=20261204c';
+import { AVIA_AC, loadReady } from '../games/airdef/avia/aam.js?v=20261204c';
+import { aviaFM } from '../games/airdef/avia/hilift.js?v=20261204c';
+import { avPlaneAr, avLoadOf, avPlaneFree } from '../games/airdef/avia/avia-data.js?v=20261204c';
+import { SPECS } from '../games/airdef/sim/flight.js?v=20261204c';
+import { hitZones } from '../games/airdef/sim/damage.js?v=20261204c';
+import { tr, trIf } from '../games/airdef/i18n.js?v=20261204c';
+import * as O from '../games/airdef/avia/online.js?v=20261204c';
+import { createSAMs } from '../games/airdef/avia/sam.js?v=20261204c';
+import { battleParts } from '../games/airdef/rating.js?v=20261204c';
 import { adProgress, realDeny } from './airdef-own.js';
 
 // ── карта: world.json и раскладки аэродромов - в git (папка игры есть на ноутбуке), height.bin - нет (≈ 19 МБ, в R2) ──

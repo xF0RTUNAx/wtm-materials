@@ -3,13 +3,13 @@
 // подвеска, «ВЗЛЁТ») и «Оборона от вертолётов» (обычная оборона на осенней карте: сторона ПВО, эпоха). Вертолётов в обычном
 // «Вылете» и «Съёмке» нет (menu.js) - только здесь. Карта и погода строятся при загрузке страницы: смена - перезагрузкой
 // (main.js: wantMap - вертолётная подвеска или setup.evd при go=air / go=defense).
-import { AG, PLANES, ERAS, HELI_LOADOUTS } from './arsenal.js?v=20261204b';
-import { MODES } from './sim/strike.js?v=20261204b';
-import { RAID_HELI } from './sim/raid.js?v=20261204b';
-import { AUTUMN_KEYS } from './autumn-render.js?v=20261204b';
-import { ico } from './icons.js?v=20261204b';
-import { tr, trIf, XL } from './i18n.js?v=20261204b';
-import { orientGate } from '../orient-warn.js?v=20261204b';
+import { AG, PLANES, ERAS, HELI_LOADOUTS } from './arsenal.js?v=20261204c';
+import { MODES } from './sim/strike.js?v=20261204c';
+import { RAID_HELI } from './sim/raid.js?v=20261204c';
+import { AUTUMN_KEYS } from './autumn-render.js?v=20261204c';
+import { ico } from './icons.js?v=20261204c';
+import { tr, trIf, XL } from './i18n.js?v=20261204c';
+import { orientGate } from '../orient-warn.js?v=20261204c';
 
 // решение Mark 2026-10-20: событие идёт 2 месяца; после конца кнопка входа скрыта
 export const EVENT_END = new Date('2026-12-20T23:59:59+03:00');

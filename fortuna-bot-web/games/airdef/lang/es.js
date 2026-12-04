@@ -1,7 +1,7 @@
 // Испанский словарь «русская строка → перевод» (i18n.js); части - как у английского (lang/en.js), порядок тот же. Нет строки - английская.
-import training from './es-training.js?v=20261204b';
-import data from './es-data.js?v=20261204b';
-import guide from './es-guide.js?v=20261204b';
-import ui from './es-ui.js?v=20261204b';
-import battle from './es-battle.js?v=20261204b';
+import training from './es-training.js?v=20261204c';
+import data from './es-data.js?v=20261204c';
+import guide from './es-guide.js?v=20261204c';
+import ui from './es-ui.js?v=20261204c';
+import battle from './es-battle.js?v=20261204c';
 export default { ...training, ...data, ...guide, ...ui, ...battle };

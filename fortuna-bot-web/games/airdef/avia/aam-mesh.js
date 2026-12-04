@@ -1,6 +1,6 @@
 // «Авиа бой»: модели ракет сборщиков (avia/aam/<model>.glb, на сайте - R2) и подвеска на пилоны - общие для боя (combat.js) и ангара (hangar.js)
 /* global THREE */
-import { assetsBase } from '../offline.js?v=20261204b';
+import { assetsBase } from '../offline.js?v=20261204c';
 
 // ── наши модели ракет: glb → группа (меши с узлами, PBR-текстуры из файла) ──
 const AAMC = {};

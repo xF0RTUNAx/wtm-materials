@@ -1,26 +1,26 @@
 // Главное меню: слева - режимы, справа - «папка задания» (настройки режима и старт), Арсенал / Справка / Настройки /
 // Об игре - панель поверх. Фон - готовые кадры (menubg.js), пока их нет - живой бой (director.js).
-import { LANG, LANGS, LOCALE, L10N, setLang, tr, trIf, trDom } from './i18n.js?v=20261204b';
-import { CITY, ZONE } from './city.js?v=20261204b';
-import { AG, SAM, ERAS, LOADOUTS, DEFENSE, SAM_TYPE, AG_KIND, SAM_COST, PLANES, loadoutsOf, loadoutRole, loadoutTargets, ROLE_NAME, COMBINED, CARRIERS, MULTI, multiBudget, multiItems } from './arsenal.js?v=20261204b';
-import { combinedOk, COMBINED_NAME, levelIn, levelOfSams } from './sim/combined.js?v=20261204b';
-import { MODES } from './sim/strike.js?v=20261204b';
-import { WEATHERS } from '../drone/world.js?v=20261204b';
-import { WINTER_KEYS } from './winter-render.js?v=20261204b';
-import { LESSONS as BASE_LESSONS } from './training.js?v=20261204b';
-import { AVIA_LESSONS } from './avia/lessons.js?v=20261204b';
-import { MODEL_CREDITS, modelUrls, planeMeta, stationsFor, podBuiltIn } from './models.js?v=20261204b';
-import { storageInfo, prefetchAll, prefetchSize, offlineOk } from './offline.js?v=20261204b';
-import { openLayoutEditor } from './layout.js?v=20261204b';
-import { orientGate } from '../orient-warn.js?v=20261204b';
-import { ECO_SELECT, setAudioEcoMode } from '../drone/audio.js?v=20261204b';
-import { photoItems } from './photo.js?v=20261204b';
-import { guideChapters } from './guide.js?v=20261204b';
-import { iconize, ico, capsHtml } from './icons.js?v=20261204b';
-import { NODE, owned, researched, canBuy, canResearch, retiredHidden } from './progress.js?v=20261204b';
-import { AV_PLANE, AV_AAM, AV_RANK_NAME, avLoadOf, avCount, avPlaneAr, avPlaneFree } from './avia/avia-data.js?v=20261204b';
-import { loadReady } from './avia/aam.js?v=20261204b';
-import { createAviaLobby } from './avia/lobby.js?v=20261204b';
+import { LANG, LANGS, LOCALE, L10N, setLang, tr, trIf, trDom } from './i18n.js?v=20261204c';
+import { CITY, ZONE } from './city.js?v=20261204c';
+import { AG, SAM, ERAS, LOADOUTS, DEFENSE, SAM_TYPE, AG_KIND, SAM_COST, PLANES, loadoutsOf, loadoutRole, loadoutTargets, ROLE_NAME, COMBINED, CARRIERS, MULTI, multiBudget, multiItems } from './arsenal.js?v=20261204c';
+import { combinedOk, COMBINED_NAME, levelIn, levelOfSams } from './sim/combined.js?v=20261204c';
+import { MODES } from './sim/strike.js?v=20261204c';
+import { WEATHERS } from '../drone/world.js?v=20261204c';
+import { WINTER_KEYS } from './winter-render.js?v=20261204c';
+import { LESSONS as BASE_LESSONS } from './training.js?v=20261204c';
+import { AVIA_LESSONS } from './avia/lessons.js?v=20261204c';
+import { MODEL_CREDITS, modelUrls, planeMeta, stationsFor, podBuiltIn } from './models.js?v=20261204c';
+import { storageInfo, prefetchAll, prefetchSize, offlineOk } from './offline.js?v=20261204c';
+import { openLayoutEditor } from './layout.js?v=20261204c';
+import { orientGate } from '../orient-warn.js?v=20261204c';
+import { ECO_SELECT, setAudioEcoMode } from '../drone/audio.js?v=20261204c';
+import { photoItems } from './photo.js?v=20261204c';
+import { guideChapters } from './guide.js?v=20261204c';
+import { iconize, ico, capsHtml } from './icons.js?v=20261204c';
+import { NODE, owned, researched, canBuy, canResearch, retiredHidden } from './progress.js?v=20261204c';
+import { AV_PLANE, AV_AAM, AV_RANK_NAME, avLoadOf, avCount, avPlaneAr, avPlaneFree } from './avia/avia-data.js?v=20261204c';
+import { loadReady } from './avia/aam.js?v=20261204c';
+import { createAviaLobby } from './avia/lobby.js?v=20261204c';
 const loadInBayUi = (L) => { const s = stationsFor(L.plane, L.items.map(([q]) => q)); return s.internal && !s.mixed; }; // весь груз в отсеках (Су-57 - по загрузке)
 
 const LOC = LOCALE; // разделитель тысяч в числах

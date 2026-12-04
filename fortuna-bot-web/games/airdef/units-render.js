@@ -1,17 +1,17 @@
 // Модели и эффекты «Воздушного превосходства»: зенитные комплексы (процедурные, по мотивам реальных машин),
 // бомбы и ракеты, взрывы, дымные следы ЗУР, трассы зенитных пушек, ловушки, пожары на разрушенных объектах.
 /* global THREE */
-import { part, mergeParts, M, latheZ, plateXZ, plateZY, buildMissileGeo } from '../drone/models.js?v=20261204b';
-import { makeParticles, radialTex } from '../drone/world.js?v=20261204b';
-import { createPlumes, makeFlame, flameTick, motorOf, setFlameLayer, setTrailPuffs, trailPuffsOn, PUFF_MIN, setIgnition } from './plume.js?v=20261204b';
-import { createFlames, loadFlameAtlas } from './avia/flame.js?v=20261204b'; // пламя сопел - то же, что в «Авиа бое» (jetflame.js игра больше не грузит)
-import { createCmFx } from './cmfx.js?v=20261204b';
-import { createFireFx } from './firefx.js?v=20261204b';
-import { LNCH, mslView } from './launchers.js?v=20261204b';
-import { createBook } from './flipbook.js?v=20261204b';
-import { ktxOn } from './ktx.js?v=20261204b';
-import { createCloudPuffs } from './cloudpuffs.js?v=20261204b';
-import { makePuffs } from './puffs.js?v=20261204b';
+import { part, mergeParts, M, latheZ, plateXZ, plateZY, buildMissileGeo } from '../drone/models.js?v=20261204c';
+import { makeParticles, radialTex } from '../drone/world.js?v=20261204c';
+import { createPlumes, makeFlame, flameTick, motorOf, setFlameLayer, setTrailPuffs, trailPuffsOn, PUFF_MIN, setIgnition } from './plume.js?v=20261204c';
+import { createFlames, loadFlameAtlas } from './avia/flame.js?v=20261204c'; // пламя сопел - то же, что в «Авиа бое» (jetflame.js игра больше не грузит)
+import { createCmFx } from './cmfx.js?v=20261204c';
+import { createFireFx } from './firefx.js?v=20261204c';
+import { LNCH, mslView } from './launchers.js?v=20261204c';
+import { createBook } from './flipbook.js?v=20261204c';
+import { ktxOn } from './ktx.js?v=20261204c';
+import { createCloudPuffs } from './cloudpuffs.js?v=20261204c';
+import { makePuffs } from './puffs.js?v=20261204c';
 
 const OLIVE = 0x4f5c3c, OLIVE_D = 0x3c4630, SAND = 0x6e6a4c, NATO = 0x3f4a35, DARK = 0x1d2024, WHITE = 0xd8d8d0, STEEL = 0x707478;
 

@@ -8,8 +8,8 @@
      ?wtf=0 — прежний факел (раскадровка). -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script type="module">
-import { createPlumes, makeFlame, flameTick, MOTOR, setTrailPuffs, setPuffCam, setIgnition, PUFF_MIN } from '../../games/airdef/plume.js?v=20261204b';
-import { makePuffs } from '../../games/airdef/puffs.js?v=20261204b';
+import { createPlumes, makeFlame, flameTick, MOTOR, setTrailPuffs, setPuffCam, setIgnition, PUFF_MIN } from '../../games/airdef/plume.js?v=20261204c';
+import { makePuffs } from '../../games/airdef/puffs.js?v=20261204c';
 const Q = new URLSearchParams(location.search), T = +(Q.get('t') || 8), dusk = Q.get('sky') === 'dusk', ALT = +(Q.get('alt') || 0);
 const r = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true }); r.setPixelRatio(1); r.setSize(innerWidth, innerHeight);
 r.outputEncoding = THREE.sRGBEncoding; r.toneMapping = THREE.ACESFilmicToneMapping; document.body.appendChild(r.domElement);
