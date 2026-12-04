@@ -79,10 +79,10 @@ export function createPlane(name, scene, AU, start0, ground) {
       craft.pitch += (want - craft.pitch) * Math.min(1, 2.5 * dt); craft.roll += (0 - craft.roll) * Math.min(1, 5 * dt);
       fwdOf(craft, F); craft.pos.x += F.x * craft.speed * dt; craft.pos.z += F.z * craft.speed * dt;
       craft.pos.y = gH + gearY;
-      // разбег не бесконечен (Mark 2026-12-04: «не взлететь и продолжать набирать скорость - летит на высоте 0-1 м»): колёса держат до 1,8 скорости
-      // отрыва (не меньше 450 км/ч), за площадкой аэродрома (api.surface - stand.js) - поле: на скорости выше 90 км/ч стойки ломаются; вода; подъём склона
+      // разбег не бесконечен (Mark 2026-12-04: «не взлететь и продолжать набирать скорость - летит на высоте 0-1 м»): колёса держат до 3,6 скорости
+      // отрыва (не меньше 900 км/ч; Mark 2026-12-04: «порог в два раза выше для всех»), за площадкой аэродрома (api.surface - stand.js) - поле: на скорости выше 90 км/ч стойки ломаются; вода; подъём склона
       // (Mark 2026-12-04: «на 352 км/ч современная сушка разваливается» - было 360, а Су с полной загрузкой отрывают и на 330-350); за 50 км/ч - подсказка
-      { const kmh = craft.speed * KMH, lim = Math.max(450, vRot() * KMH * 1.8), warn = tr('шасси на пределе - ручку на себя');
+      { const kmh = craft.speed * KMH, lim = Math.max(900, vRot() * KMH * 3.6), warn = tr('шасси на пределе - ручку на себя');
         if (kmh > lim - 50 && !crashT) msg = warn; else if (msg === warn) msg = '';
         const sf = api.surface ? api.surface(craft.pos.x, craft.pos.z) : 'pad', g2 = ground(craft.pos.x, craft.pos.z), run = craft.speed * dt;
         if (sf === 'water' && kmh > 20) crash(tr('выкатился в воду'));
