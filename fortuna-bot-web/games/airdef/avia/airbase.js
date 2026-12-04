@@ -5,10 +5,10 @@
 // Покрытия - шестиугольная стохастическая раскладка тайлов (av_air_cover.glsl сборщика) + маска площадки; свет и даль - как у земли (atmo.js),
 // тени облаков - тем же полем (clouds.js). Подвижные части пока в покое (створки, ворота, антенна).
 /* global THREE */
-import { ATMO_GLSL } from './atmo.js?v=20261204a';
-import { CLOUD_GLSL, cloudShadowJS } from './clouds.js?v=20261204a';
-import { ktxLoadUrl } from '../ktx.js?v=20261204a';
-import { assetsBase } from '../offline.js?v=20261204a';
+import { ATMO_GLSL } from './atmo.js?v=20261204b';
+import { CLOUD_GLSL, cloudShadowJS } from './clouds.js?v=20261204b';
+import { ktxLoadUrl } from '../ktx.js?v=20261204b';
+import { assetsBase } from '../offline.js?v=20261204b';
 
 const ABX = +(new URLSearchParams(location.search).get('abx') || 0);
 const KTX_V = '20261201c'; // версия сжатых текстур (tools/avia/airbase-ktx.js): поднять после пересборки - иначе телефон берёт старые из кэша

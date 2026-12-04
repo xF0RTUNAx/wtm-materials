@@ -5,8 +5,8 @@
 // снимка вперёд по скорости. Обрыв в бою (keep) - переподключение с resume (место на сервере держится 60 с), не вышло - событие lost.
 // События сервера (start, ml, mx, hurt, kill, spawn …) - через on(t, fn); лобби - avia/lobby.js (меню), бой - combat.js (net), сцена - stand.js.
 /* global CONFIG */
-import { packState, SNAP_HZ } from './online.js?v=20261204a';
-import { activeAcc, ensureSession, authBody, refreshSession } from '../account.js?v=20261204a';
+import { packState, SNAP_HZ } from './online.js?v=20261204b';
+import { activeAcc, ensureSession, authBody, refreshSession } from '../account.js?v=20261204b';
 
 const PORT = 8787; // как у онлайна основной игры (airdef/net.js adServerUrl)
 export function avServerUrl() {
