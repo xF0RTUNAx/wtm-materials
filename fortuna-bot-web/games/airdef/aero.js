@@ -119,10 +119,11 @@ function makeCone(model, g) {
 }
 
 // model - модель самолёта (Object3D, нос -z); key - ключ (кэш законцовок); nozzles - срезы сопел в осях модели; nr - радиус среза, м;
-// dry - без форсажа (тогда есть дымный шлейф); cone - рисовать «юбку» (дозвуковым самолётам не нужна)
-export function createAero(model, { key = '', nozzles = [], nr = 0.45, dry = false, cone = true } = {}) {
+// dry - без форсажа (тогда есть дымный шлейф); cone - рисовать «юбку» (дозвуковым самолётам не нужна); ro - порядок отрисовки «юбки»
+export function createAero(model, { key = '', nozzles = [], nr = 0.45, dry = false, cone = true, ro = 6 } = {}) {
   const g = measure(model, key);
   const C = cone ? makeCone(model, g) : null;
+  if (C) C.m.renderOrder = ro; // «Авиа бой»: после облаков и грозового слоя (clouds 200, weather deck 150/250), иначе слой ложится поверх «юбки» и режет её (Mark 2026-12-04)
   const exh = (nozzles || []).map(() => ({})), EXH = { a: 0, c: [0.42, 0.42, 0.4], w: 4.6, g: [2.2, 0], life: [6, 0], fl: [1, 0.8, 0.6], br: 0.3, len: [1, 1], ramp: 0.05 };
   const VX = { a: 0, c: [0.96, 0.97, 1.0], w: 1.0, g: [0.35, 0], life: [0.9, 0], fl: [1, 1, 1], br: 0.3, len: [1, 1], ramp: 0.02 };
   let msS = null, tipKeys = null, lp = null, lv = new THREE.Vector3(), gS = 1, t = 0, mach = 0;

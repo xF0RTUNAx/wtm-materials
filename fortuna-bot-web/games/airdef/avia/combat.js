@@ -81,7 +81,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
   if (!NET) wantModel(foeName); for (const k of new Set([...me.load, ...(NET ? [] : foe.load)])) aamModel(MISSILES[k].model); /* онлайн: модели чужих ракет - по пуску (ml) */
   setGround(ground);
   // «Аркада» / «Про» (как MODES основной игры, sim/strike.js): урон по игроку, мастерство ботов, ловушки, перезарядки в воздухе, метки целей
-  const PRO = diff === 'real', MODE = PRO ? { aiSkill: 1, dmgTaken: 1, gunHome: 0, cmK: 1, rearms: 1, marks: 'seen' } : { aiSkill: 0.8, dmgTaken: 0.75, gunHome: 0, cmK: 1.4, rearms: 2, marks: 'all' }, meshes = new Map(); let enemies = []; /* онлайн - противники из снимков (remote.js) */
+  const PRO = diff === 'real', MODE = PRO ? { aiSkill: 1, dmgTaken: 1, gunHome: 0, cmK: 2, rearms: 1, marks: 'seen' } : { aiSkill: 0.8, dmgTaken: 0.75, gunHome: 0, cmK: 2.8, rearms: 2, marks: 'all' }, meshes = new Map(); let enemies = []; /* онлайн - противники из снимков (remote.js) */
   const smoke = particles(phone ? 1600 : 4000, false), fire = particles(phone ? 500 : 1200, true); scene.add(smoke.pts, fire.pts);
   // игрок: аппарат лётной модели plane.js + поля боя «Летки»
   const P = plane.craft;
@@ -97,7 +97,8 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
   let score = 0, timeLeft = RULES.time, sorties = RULES.sorties, started = false, over = null, outT = -1, repairT = -1, repDone = false, onBase = false, flapSaid = false; // repDone - только что отремонтирован на этой стоянке (новый ремонт - после взлёта); onBase - на земле своего аэродрома (бить нельзя)
   let botsOn = false; const RESPAWN_BOT = 20; let load = me.load.slice(), rearm = MODE.rearms, rearmT = -1, sel = 'radar', ghostT = 0, wasGround = true, kills = 0, deaths = 0, msgT = 0, msg = '', spawnT = -1, hitT = 0;
   const seeker = { target: null, t: 0, locked: false, why: null };
-  const SUN = { sun: true, pos: new THREE.Vector3(), vel: new THREE.Vector3() }; // солнце как «цель» ГСН (дальняя точка по направлению на солнце)
+  const SUN = { sun: true, pos: new THREE.Vector3(), vel: new THREE.Vector3() };
+  const seekLure = () => { const t = seeker.target; return !t ? null : t === SUN ? 'sun' : t.type === 'flare' ? 'flare' : null; }; // ГСН держит не самолёт: 'sun' / 'flare' // солнце как «цель» ГСН (дальняя точка по направлению на солнце)
   const say = (t, s = 2.5) => { msg = t; msgT = s; };
   plane.onReset = () => { if (dmgVis) { initDamage(P); dmgVis.sync(P); } P.hp = 100; P.fuel = 1; fuelWarn = 0; load = me.load.slice(); rearm = MODE.rearms; rearmT = -1; P.radar.lock = null; P.flares = P.chaff = Math.round(me.cm * 2 * MODE.cmK); ghostT = 0; wasGround = true; showMounts(); };
 
@@ -221,7 +222,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
   }
   function botMesh(e) {
     let sh = meshes.get(e); if (sh) return sh; if (!modelLoaded(e.model)) return null;
-    const pm = planeModel(foe.side, 'fighter', e.model); if (!pm) return null; sh = new THREE.Group(); sh.rotation.order = 'YXZ'; sh.add(pm.obj); scene.add(sh); meshes.set(e, sh); e.flames = createFlames(pm.obj, pm.nozzles, pm.nr || 0.45, AU, e.model); e.aero = createAero(pm.obj, { key: e.model, nozzles: pm.nozzles, nr: pm.nr || 0.45, dry: !!flameOf(e.model).noAB }); /* шлейф без форсажа, «юбка», жгуты с законцовок (aero.js) */ e.rig = surfRig(pm.obj, planeMeta(e.model)); e.r0 = e.roll; e.fireVis = planeFire(pm.obj, { nozzles: pm.nozzles, nr: pm.nr }, FX); /* горящий двигатель или бак - пламя листом и чёрный след (Mark 2026-12-04) */ return sh; /* рули ботов - по их угловым скоростям: ручки у бота нет, крен - по ходу угла */
+    const pm = planeModel(foe.side, 'fighter', e.model); if (!pm) return null; sh = new THREE.Group(); sh.rotation.order = 'YXZ'; sh.add(pm.obj); scene.add(sh); meshes.set(e, sh); e.flames = createFlames(pm.obj, pm.nozzles, pm.nr || 0.45, AU, e.model); e.aero = createAero(pm.obj, { key: e.model, nozzles: pm.nozzles, nr: pm.nr || 0.45, dry: !!flameOf(e.model).noAB, ro: 255 }); /* шлейф без форсажа, «юбка», жгуты с законцовок (aero.js) */ e.rig = surfRig(pm.obj, planeMeta(e.model)); e.r0 = e.roll; e.fireVis = planeFire(pm.obj, { nozzles: pm.nozzles, nr: pm.nr }, FX); /* горящий двигатель или бак - пламя листом и чёрный след (Mark 2026-12-04) */ return sh; /* рули ботов - по их угловым скоростям: ручки у бота нет, крен - по ходу угла */
   }
 
   // ── обучение (training.js): учебные боты летят прямо и не стреляют сами; сценарий ставит их (trainBot) и по сигналу пускает ракету по игроку (trainShoot) ──
@@ -315,7 +316,8 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
   const top = ui ? null : document.createElement('div'); if (top) top.style.cssText = 'position:fixed;right:calc(10px + env(safe-area-inset-right,0px));top:calc(52px + env(safe-area-inset-top,0px));padding:4px 9px;border-radius:6px;background:rgba(10,16,24,.62);font-variant-numeric:tabular-nums;white-space:pre;text-align:right;';
   const overEl = document.createElement('div'); overEl.style.cssText = 'position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);padding:16px 22px;border-radius:10px;background:rgba(10,16,24,.85);text-align:center;font-size:15px;line-height:1.6;display:none;';
   if (ui) hudEl.append(overEl); else hudEl.append(bar, rwr, top, overEl); /* с ui остаются только метки целей: «Табло», СПО и итоги - в интерфейсе игры */
-  const marks = Array.from({ length: NET ? 12 : 6 }, () => { /* онлайн: до 11 чужих - противники и союзники */ const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:26px;height:26px;margin:-13px 0 0 -13px;will-change:transform;border:1.5px solid #8cf0a8;display:none;'; const t = document.createElement('span'); t.style.cssText = 'position:absolute;left:30px;top:-2px;white-space:pre;font-size:11px;text-shadow:0 0 3px #000;'; d.appendChild(t); hudEl.appendChild(d); return d; });
+  const FOE_C = '#ff6a55'; // подписи противника (самолёт, расстояние) - красные, как принято для врага (Mark 2026-12-04: «другой цвет»; союзники онлайн - синие)
+  const marks = Array.from({ length: NET ? 12 : 6 }, () => { /* онлайн: до 11 чужих - противники и союзники */ const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:26px;height:26px;margin:-13px 0 0 -13px;will-change:transform;border:1.5px solid #8cf0a8;display:none;'; const t = document.createElement('span'); t.style.cssText = `position:absolute;left:30px;top:-2px;white-space:pre;font-size:11px;font-weight:600;color:${FOE_C};text-shadow:0 0 2px #000,0 0 4px #000;`; d.appendChild(t); hudEl.appendChild(d); return d; });
   // круги тепловой ГСН (Mark 2026-12-03, как в WTM): большой - поле захвата выбранной ракеты вокруг оси самолёта (держать цель внутри),
   // малый - сама головка: на оси, пока ищет; на цели, когда видит; залит красным - захват (можно пускать)
   const ring = document.createElement('div'), dot = document.createElement('div');
@@ -335,7 +337,8 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     let dx = cx, dy = cy; const t = seeker.target;
     if (t && !t.dead) { V2.copy(t.pos).project(camera); if (V2.z < 1) { dx = (V2.x * 0.5 + 0.5) * innerWidth; dy = (-V2.y * 0.5 + 0.5) * innerHeight; } }
     dot.style.display = ''; dot.style.transform = `translate(${dx}px, ${dy}px)`;
-    dot.style.borderColor = seeker.locked ? '#ff5040' : 'rgba(110,240,140,.9)'; dot.style.background = seeker.locked ? 'rgba(255,80,64,.22)' : 'transparent';
+    const lu = seekLure(); /* ГСН на солнце или ловушке - жёлтая точка и своя строка (Mark 2026-12-04: «солнце не показывается как захваченное»), а не «ЗАХВАТ» цели */
+    dot.style.borderColor = lu ? '#ffc830' : seeker.locked ? '#ff5040' : 'rgba(110,240,140,.9)'; dot.style.background = lu ? 'rgba(255,200,48,.3)' : seeker.locked ? 'rgba(255,80,64,.22)' : 'transparent';
   }
   const pbtn = ui ? null : document.getElementById('pbtn');
   if (pbtn) for (const [t, f] of [['пуск', fire1], ['захват', lock], ['оружие', () => { sel = sel === 'ir' ? 'radar' : 'ir'; }], ['ловушки', cm]]) { const b = document.createElement('button'); b.textContent = t; b.onclick = f; pbtn.prepend(b); }
@@ -399,16 +402,16 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     B.updateCMs(dt); for (const c of B.cms) if (c.type === 'flare' && c.life > 0) { if (c.max === undefined) { c.max = c.life + dt; c.rb = !phone || Math.random() < 0.34; /* на телефоне дымная лента - у каждой третьей (как cmfx.arm) */ } FX.flareTick(c, dt); } /* ЛТЦ боя - спрайтом основной игры (cmfx.js) */
     // модели ботов
     if (NET) R_.update(dt, net, camera, WIND); /* чужие самолёты: модель по расстоянию, факел, дым подбитых */
-    const lt = sceneLight(AU); if (!NET) for (const e of enemies) { const sh = botMesh(e); if (sh) { sh.position.copy(e.pos); sh.rotation.set(e.pitch, e.yaw, e.roll); if (e.flames) e.flames.update(dt, e.thr ?? 1, e.ab, lt, { alt: e.pos.y }); if (e.aero) e.aero.update(dt, FX, { thr: e.thr ?? 1, light: lt, cam: camera.position }); if (e.fireVis) e.fireVis.update(dt, e.dead ? null : e, WIND); if (e.rig && e.rig.count && dt > 0) { const dr = (e.roll - e.r0) / dt; e.r0 = e.roll; const v = Math.max(e.speed || 1, 1), vs = e.fm ? e.fm.vStall(e) : 60; e.rig.step(dt, { roll: Math.max(-1, Math.min(1, -dr / 2)), pitch: Math.max(-1, Math.min(1, (e.wp || 0) / 0.35)), yaw: 0, kmh: v * 3.6, aoaK: Math.max(0, Math.min(1, (e.n || 1) * (vs / v) * (vs / v))), gear: false, brake: false }); } } }
-    if (!pAero && plane.ready && plane.model) pAero = createAero(plane.model, { key: name, nozzles: plane.nozzles, nr: plane.nr, dry: !!flameOf(name).noAB }); /* свой самолёт: шлейф без форсажа, «юбка», жгуты (aero.js) */
-    if (pAero && !P.dead) pAero.update(dt, FX, { thr: P.thr ?? 1, light: lt, cam: camera.position });
+    const lt = sceneLight(AU); if (!NET) for (const e of enemies) { const sh = botMesh(e); if (sh) { sh.position.copy(e.pos); sh.rotation.set(e.pitch, e.yaw, e.roll); if (e.flames) e.flames.update(dt, e.thr ?? 1, e.ab, lt, { alt: e.pos.y }); if (e.aero) e.aero.update(dt, FX, { thr: e.thr ?? 1, light: sceneLight(AU, e.pos.y), cam: camera.position }); if (e.fireVis) e.fireVis.update(dt, e.dead ? null : e, WIND); if (e.rig && e.rig.count && dt > 0) { const dr = (e.roll - e.r0) / dt; e.r0 = e.roll; const v = Math.max(e.speed || 1, 1), vs = e.fm ? e.fm.vStall(e) : 60; e.rig.step(dt, { roll: Math.max(-1, Math.min(1, -dr / 2)), pitch: Math.max(-1, Math.min(1, (e.wp || 0) / 0.35)), yaw: 0, kmh: v * 3.6, aoaK: Math.max(0, Math.min(1, (e.n || 1) * (vs / v) * (vs / v))), gear: false, brake: false }); } } }
+    if (!pAero && plane.ready && plane.model) pAero = createAero(plane.model, { key: name, nozzles: plane.nozzles, nr: plane.nr, dry: !!flameOf(name).noAB, ro: 255 }); /* свой самолёт: шлейф без форсажа, «юбка», жгуты (aero.js) */
+    if (pAero && !P.dead) pAero.update(dt, FX, { thr: P.thr ?? 1, light: sceneLight(AU, P.pos.y), cam: camera.position });
     smoke.flush(); fire.flush(); FX.update(dt);
     if (NET && !netDown && !over) net.tickState(dt, netSt(info)); /* своё состояние серверу, 20 раз в секунду */
     const txt = (hudT -= dt) <= 0; if (txt) { hudT = 0.1; hud(info); } drawMarks(txt); drawSeeker(); // строка и подписи - 10 раз в секунду (DOM на телефоне дорог), метки - каждый кадр
   }
   function hud(info) {
     const k = selKey(), M_ = k && MISSILES[k], n = k ? load.filter((x) => x && (sel === 'ir' ? kindOf(x) === 'ir' : kindOf(x) !== 'ir')).length : 0, L = P.radar.lock;
-    let st = !M_ ? (rearmT > 0 ? tr('перезарядка через {0} с', [Math.ceil(rearmT)]) : tr('ракет нет')) : M_.kind === 'ir' ? (seeker.locked ? tr('ГСН: ЗАХВАТ') : seeker.target ? tr('ГСН: …') : tr('ГСН: поиск')) : (L ? tr('РЛС: захват {0}', [KM(L.pos.distanceTo(P.pos))]) : tr('РЛС: обзор'));
+    let st = !M_ ? (rearmT > 0 ? tr('перезарядка через {0} с', [Math.ceil(rearmT)]) : tr('ракет нет')) : M_.kind === 'ir' ? (seekLure() ? tr(seekLure() === 'sun' ? 'ГСН: СОЛНЦЕ' : 'ГСН: ЛОВУШКА') : seeker.locked ? tr('ГСН: ЗАХВАТ') : seeker.target ? tr('ГСН: …') : tr('ГСН: поиск')) : (L ? tr('РЛС: захват {0}', [KM(L.pos.distanceTo(P.pos))]) : tr('РЛС: обзор'));
     zone = null; if (M_ && L && !L.dead && M_.kind !== 'ir') { const z = dlz(M_, P.pos.y, P.speed, closingOf(L, P.pos)), d = L.pos.distanceTo(P.pos); zone = d > z.rmax ? 'far' : d < z.rne ? 'sure' : 'in'; st += ' · ' + (zone === 'far' ? tr('ДАЛЕКО (≤ {0})', [KM(z.rmax)]) : zone === 'sure' ? tr('НАВЕРНЯКА') : tr('В ЗОНЕ')); } // зона: дальше rmax не долетит, ближе rne - не уйти и манёвром
     const db = P.dz ? dmgBrief(P) : '';
     // СПО: облучение, захват, пуск (ракеты, которые «слышит» станция: активная ГСН, подсвет, пуск при захвате)
@@ -445,14 +448,14 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     for (const e of enemies) {
       if (e.dead || i >= marks.length) continue; V.copy(e.pos).project(camera); const d = marks[i++];
       if (V.z > 1 || Math.abs(V.x) > 1.1 || Math.abs(V.y) > 1.1) { d.style.display = 'none'; continue; }
-      if (d.ally) { d.ally = false; Object.assign(d.firstChild.style, { transform: '', left: '30px', color: '', textAlign: '' }); }
+      if (d.ally) { d.ally = false; Object.assign(d.firstChild.style, { transform: '', left: '30px', color: FOE_C, textAlign: '' }); }
       const seen = P.radar.contacts.has(e), locked = L === e, ir = seeker.target === e;
       if (MODE.marks === 'seen' && !seen && !locked && !ir && e.pos.distanceTo(P.pos) > 4000) { d.style.display = 'none'; continue; } /* «Про»: метки только того, что видно */
       const sx = (V.x * 0.5 + 0.5) * innerWidth, sy = (-V.y * 0.5 + 0.5) * innerHeight;
       d.style.display = ''; d.style.transform = `translate(${sx}px, ${sy}px)${locked ? ' rotate(45deg)' : ''}`;
       const under = R && !locked && sx > R.left - 150 && sx < R.right + 6 && sy > R.top - 24 && sy < R.bottom + 4; d.firstChild.style.top = under ? `${Math.round(R.bottom - sy + 16)}px` : '-2px';
       if (txt) { d.style.borderColor = locked ? '#ff5040' : seen ? '#8cf0a8' : 'rgba(220,235,225,.55)'; d.style.borderRadius = ir && seeker.locked ? '50%' : '0';
-        d.firstChild.style.transform = locked ? 'rotate(-45deg)' : ''; d.firstChild.textContent = `${NET && e.label ? e.label + '\n' : ''}${e.S.name}\n${tr('{0} км/ч', [Math.round((e.speed || (e.vel ? e.vel.length() : 0)) * 3.6)])}`; } /* Mark 2026-12-03: только самолёт и скорость (онлайн - ещё имя игрока) */
+        d.firstChild.style.transform = locked ? 'rotate(-45deg)' : ''; d.firstChild.textContent = `${NET && e.label ? e.label + '\n' : ''}${e.S.name}\n${KM(e.pos.distanceTo(P.pos))}`; } /* Mark 2026-12-03: только самолёт и скорость; 2026-12-04: «не скорость, а расстояние до него» (онлайн - ещё имя игрока) */
     }
     if (NET) for (const a of R_.allies) { /* онлайн: союзники - синие метки с именем над самолётом */
       if (a.dead || i >= marks.length) continue; V.copy(a.pos).project(camera); const d = marks[i++];

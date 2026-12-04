@@ -1005,4 +1005,10 @@ export default {
   "вылетов осталось": "sorties restantes",
   "Зона ПВО аэродрома противника": "Zone de défense sol-air de l'aérodrome ennemi",
   "захват ушёл на диполи": "verrouillage perdu sur les paillettes",
+  "ГСН: СОЛНЦЕ": "AUTODIRECTEUR : SOLEIL",
+  "ГСН: ЛОВУШКА": "AUTODIRECTEUR : LEURRE",
+  "выкатился в воду": "sorti de piste dans l’eau",
+  "выкатился за полосу": "sortie de piste",
+  "шасси разрушено на разбеге": "train détruit au roulage de décollage",
+  "удар о препятствие": "choc contre un obstacle",
 };

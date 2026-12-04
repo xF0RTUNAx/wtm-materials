@@ -971,4 +971,10 @@ export default {
   "вылетов осталось": "sorties left",
   "Зона ПВО аэродрома противника": "Enemy airfield air defence zone",
   "захват ушёл на диполи": "lock lost to chaff",
+  "ГСН: СОЛНЦЕ": "SEEKER: SUN",
+  "ГСН: ЛОВУШКА": "SEEKER: FLARE",
+  "выкатился в воду": "ran off into the water",
+  "выкатился за полосу": "ran off the runway",
+  "шасси разрушено на разбеге": "landing gear failed on the takeoff run",
+  "удар о препятствие": "hit an obstacle",
 };

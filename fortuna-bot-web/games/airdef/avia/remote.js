@@ -37,7 +37,7 @@ export function createRemotes({ scene, AU, FX, me, myId, team }) {
     const key = near ? r.key : r.key + '_rl', meta = planeMeta(r.key) || {};
     if (!modelLoaded(key)) { wantModel(key); return null; }
     const pm = planeModel(r.side, meta.cls || 'fighter', key); if (!pm || pm.name !== key) return null;
-    const o = { obj: pm.obj, flames: createFlames(pm.obj, pm.nozzles, pm.nr || 0.45, AU, r.key), aero: createAero(pm.obj, { key: r.key + (near ? '' : '_far'), nozzles: pm.nozzles, nr: pm.nr || 0.45, dry: !!flameOf(r.key).noAB, cone: near }), fire: planeFire(pm.obj, { nozzles: pm.nozzles, nr: pm.nr }, FX), twin: new Set((pm.nozzles || []).map((v) => Math.sign(v.x || 0.0001))).size > 1, gear: null, gk: near ? meta.gearModel || (planeMeta(r.key + '_gear') ? r.key + '_gear' : null) : null, hide: [] };
+    const o = { obj: pm.obj, flames: createFlames(pm.obj, pm.nozzles, pm.nr || 0.45, AU, r.key), aero: createAero(pm.obj, { key: r.key + (near ? '' : '_far'), nozzles: pm.nozzles, nr: pm.nr || 0.45, dry: !!flameOf(r.key).noAB, ro: 255, cone: near }), fire: planeFire(pm.obj, { nozzles: pm.nozzles, nr: pm.nr }, FX), twin: new Set((pm.nozzles || []).map((v) => Math.sign(v.x || 0.0001))).size > 1, gear: null, gk: near ? meta.gearModel || (planeMeta(r.key + '_gear') ? r.key + '_gear' : null) : null, hide: [] };
     if (o.gk) wantModel(o.gk);
     for (const n of (near && meta.gearHide) || []) { const h = pm.obj.getObjectByName(n); if (h) o.hide.push(h); } // со стойками закрытые створки ниш прячутся (как в ангаре)
     o.obj.visible = false; r.grp.add(o.obj); r[k] = o; return o;
@@ -73,7 +73,7 @@ export function createRemotes({ scene, AU, FX, me, myId, team }) {
       if (want < 2) {
         r.grp.position.copy(c.pos); r.grp.rotation.set(c.pitch, c.yaw, c.roll);
         const pt = want === 0 ? r.near : r.far; if (want === 0) gearOf(pt, !!(o.fl & F_GEAR));
-        pt.flames.update(dt, c.thr, c.ab, lt, { alt: c.pos.y }); if (pt.aero) pt.aero.update(dt, FX, { thr: c.thr, light: lt, cam: cam.position });
+        pt.flames.update(dt, c.thr, c.ab, lt, { alt: c.pos.y }); if (pt.aero) pt.aero.update(dt, FX, { thr: c.thr, light: sceneLight(AU, c.pos.y), cam: cam.position });
         r.burn = alive ? fireOfFlags(o.fl, pt.twin, r.burn || undefined) : null; if (r.burn) r.burn.vel = c.vel; pt.fire.update(dt, r.burn, wind); // горит - пламя и след (planeFire)
       }
       if (alive && c.hp < 65 && d < SMOKE_D && FX && !(r.burn && r.burn.fire && want < 2)) FX.damageSmoke(c, dt, c.hp / 130, wind); // подбитый: клубы следа основной игры (сильнее подбит - темнее и гуще)

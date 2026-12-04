@@ -1005,4 +1005,10 @@ export default {
   "вылетов осталось": "salidas restantes",
   "Зона ПВО аэродрома противника": "Zona de defensa antiaérea del aeródromo enemigo",
   "захват ушёл на диполи": "la fijación se fue al chaff",
+  "ГСН: СОЛНЦЕ": "BUSCADOR: SOL",
+  "ГСН: ЛОВУШКА": "BUSCADOR: BENGALA",
+  "выкатился в воду": "se salió al agua",
+  "выкатился за полосу": "se salió de la pista",
+  "шасси разрушено на разбеге": "tren destruido en la carrera de despegue",
+  "удар о препятствие": "choque contra un obstáculo",
 };

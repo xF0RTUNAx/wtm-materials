@@ -231,6 +231,9 @@ function startPlane() {
     const padH = (x, z) => { const [lx, lz] = loc(x, z); return site.h + (site.gx || 0) * lx + (site.gz || 0) * lz; }; /* наклонная плоскость площадки */
     const ground = (x, z) => (inPad(x, z) ? Math.max(H(x, z), padH(x, z) + 0.15) : Math.max(H(x, z), 0));
     plane = createPlane(planeName, scene, terr.uniforms, ST ? { x: ST.seat.x, z: ST.seat.z, hdg: ST.seat.hdg } : RW0, ground); /* онлайн: своё место на полосе - от сервера */
+    plane.surface = (x, z) => { /* под колёсами: 'pad' - площадка любого аэродрома, 'water' - море, 'field' - всё прочее (plane.js: разбег за полосой) */
+      for (const a of W.airs || []) { const s2 = Math.sin(a.a || 0), c2 = Math.cos(a.a || 0), dx = x - a.x, dz = z - a.z; if (Math.abs(dx * c2 - dz * s2) < a.w / 2 && Math.abs(dx * s2 + dz * c2) < a.d / 2) return 'pad'; }
+      return H(x, z) < 0 ? 'water' : 'field'; };
     if (ST) plane.hold = true; /* онлайн: сбит - обломки до нового вылета от сервера */
     // бой против ботов (combat.js): ?bots=0 - без боя, ?bots=N - сколько ботов
     if (!avMap) { avMap = createAviaMap({ airs: W.airs || [], side: (AV_PLANE[planeName] || {}).side || 'east', R: W.play || 64000, base: new URL('./', import.meta.url).href, pro: ST ? ST.mode === 'real' : Q.get('mode') === 'real' });

@@ -71,7 +71,8 @@ const QG = (() => { const g = new THREE.BufferGeometry(), P = [], I = [], N = 24
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); return g; })();
 
 // яркость сцены для пламени: ≈ 1 ясным днём, меньше в сумерках и под грозой (U - uniforms атмосферы)
-export function sceneLight(U) { const s = U.uSunL.value, a = U.uAmb.value, sun = Math.max(0, U.uSun.value.y) * s.y * (1 - U.uOvc.value * 0.97); return Math.max(0.3, Math.min(1.3, (sun + a.y * 2.2) / 2.8)); }
+// h - высота, м (необязательно): над слоем грозы солнце открыто, как у неба atmo.js (deckSun) - иначе «юбка» над тучами серая (Mark 2026-12-04)
+export function sceneLight(U, h) { const s = U.uSunL.value, a = U.uAmb.value, sun = Math.max(0, U.uSun.value.y) * s.y * (1 - U.uOvc.value * 0.97 * (h == null ? 1 : Math.min(1, Math.max(0, (U.uDeck.value + 250 - h) / 400)))); return Math.max(0.3, Math.min(1.3, (sun + a.y * 2.2) / 2.8)); }
 
 // запасное (атлас не загрузился): прежнее процедурное пламя - лента к камере
 function procFlames(root, nozzles, nr, U0, PF = P0) {

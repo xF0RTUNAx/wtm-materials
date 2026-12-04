@@ -1005,4 +1005,10 @@ export default {
   "вылетов осталось": "Einsätze übrig",
   "Зона ПВО аэродрома противника": "Flugabwehrzone des feindlichen Flugplatzes",
   "захват ушёл на диполи": "Aufschaltung durch Düppel verloren",
+  "ГСН: СОЛНЦЕ": "SUCHKOPF: SONNE",
+  "ГСН: ЛОВУШКА": "SUCHKOPF: TÄUSCHKÖRPER",
+  "выкатился в воду": "ins Wasser gerollt",
+  "выкатился за полосу": "von der Bahn abgekommen",
+  "шасси разрушено на разбеге": "Fahrwerk beim Startlauf zerstört",
+  "удар о препятствие": "gegen ein Hindernis geprallt",
 };

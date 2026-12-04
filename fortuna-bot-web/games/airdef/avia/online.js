@@ -23,8 +23,8 @@ export const ZONE = { R: 64000, CEIL: 18000, OUT_T: 30 }; // игровая зо
 export const RULES = { kill: 100, hit: 20, saved: 20 };   // очки: сбитие, попадание, вернул подбитый самолёт на свою площадку
 // «Аркада» / «Про» - как MODE в combat.js (урон по игроку, мастерство ботов, ловушки, перезарядки в воздухе, метки целей)
 export const MODE = {
-  arcade: { aiSkill: 0.8, dmgTaken: 0.75, gunHome: 0, cmK: 1.4, rearms: 2, marks: 'all' },
-  real: { aiSkill: 1, dmgTaken: 1, gunHome: 0, cmK: 1, rearms: 1, marks: 'seen' },
+  arcade: { aiSkill: 0.8, dmgTaken: 0.75, gunHome: 0, cmK: 2.8, rearms: 2, marks: 'all' }, // cmK - только число ЛТЦ/диполей на вылет; Mark 2026-12-04: «в 2 раза больше» (было 1,4 / 1)
+  real: { aiSkill: 1, dmgTaken: 1, gunHome: 0, cmK: 2, rearms: 1, marks: 'seen' },
 };
 export const cmOf = (cm, mode) => Math.round((cm || 0) * 2 * (MODE[mode] || MODE.arcade).cmK); // ловушек (и диполей) на вылет - как у игрока в combat.js
 

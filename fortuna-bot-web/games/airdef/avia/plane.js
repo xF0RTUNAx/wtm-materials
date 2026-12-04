@@ -79,6 +79,13 @@ export function createPlane(name, scene, AU, start0, ground) {
       craft.pitch += (want - craft.pitch) * Math.min(1, 2.5 * dt); craft.roll += (0 - craft.roll) * Math.min(1, 5 * dt);
       fwdOf(craft, F); craft.pos.x += F.x * craft.speed * dt; craft.pos.z += F.z * craft.speed * dt;
       craft.pos.y = gH + gearY;
+      // разбег не бесконечен (Mark 2026-12-04: «не взлететь и продолжать набирать скорость - летит на высоте 0-1 м»): колёса держат до ~1,35 скорости
+      // отрыва (не меньше 360 км/ч), за площадкой аэродрома (api.surface - stand.js) - поле: на скорости выше 90 км/ч стойки ломаются; вода; подъём склона
+      { const kmh = craft.speed * KMH, sf = api.surface ? api.surface(craft.pos.x, craft.pos.z) : 'pad', g2 = ground(craft.pos.x, craft.pos.z), run = craft.speed * dt;
+        if (sf === 'water' && kmh > 20) crash(tr('выкатился в воду'));
+        else if (sf !== 'pad' && kmh > 90) crash(tr('выкатился за полосу'));
+        else if (kmh > Math.max(360, vRot() * KMH * 1.35)) crash(tr('шасси разрушено на разбеге'));
+        else if (kmh > 60 && run > 0.01 && (g2 - gH) / run > 0.15) crash(tr('удар о препятствие')); }
       // отрыв: скорость выше сваливания и нос поднят
       if (craft.speed > vStall() * 1.05 && craft.pitch > 0.09) { onGround = false; craft.q = null; craft.pos.y += 0.3; msg = tr('отрыв'); }
     } else {
