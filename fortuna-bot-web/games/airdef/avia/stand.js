@@ -221,17 +221,23 @@ function startPlane() {
   if (!plane) {
     const ST = net && net.start, side = ST ? ((net.room.players.find((p) => p.id === net.me.id) || {}).team === 1 ? 'west' : 'east') : /^(f16|f18)$/.test(planeName) || /^e_(f|a10|b|rafale|mirage|typhoon|gripen)/.test(planeName) ? 'west' : 'east', site = W.airs.find((a) => a.side === side) || W.airs[0];
     const sa = Math.sin(site.a || 0), ca = Math.cos(site.a || 0), loc = (x, z) => [(x - site.x) * ca - (z - site.z) * sa, (x - site.x) * sa + (z - site.z) * ca]; /* площадка повёрнута по реальной полосе */
+    /* старт без сервера (бой с ботами, уроки): конец левой полосы, с которого взлёт ближе к курсу на аэродром противника (как startSlots в online.js; Mark 2026-12-04: «старт в противоположную сторону, к краю карты»); */
+    /* полосы площадки - вдоль её оси lx (курс 90 - к +lx, 270 - к -lx), левая на lz = -600, исполнительный старт в 40 м от торца */
+    const RW0 = (() => { const foe = W.airs.find((a) => a.side !== side), tx = foe ? foe.x : W.cx || 0, tz = foe ? foe.z : W.cz || 0, aD = (site.a || 0) * 180 / Math.PI;
+      const toFoe = Math.atan2(tx - site.x, -(tz - site.z)) * 180 / Math.PI, dA = (h) => Math.abs((((h - aD - toFoe) % 360) + 540) % 360 - 180);
+      const e = dA(90) <= dA(270) ? 1 : -1, lx = -1460 * e, lz = -600;
+      return { x: site.x + lx * ca + lz * sa, z: site.z - lx * sa + lz * ca, hdg: ((e > 0 ? 90 : 270) - aD + 360) % 360 }; })();
     const inPad = (x, z) => { const [lx, lz] = loc(x, z); return Math.abs(lx) < site.w / 2 && Math.abs(lz) < site.d / 2; };
     const padH = (x, z) => { const [lx, lz] = loc(x, z); return site.h + (site.gx || 0) * lx + (site.gz || 0) * lz; }; /* наклонная плоскость площадки */
     const ground = (x, z) => (inPad(x, z) ? Math.max(H(x, z), padH(x, z) + 0.15) : Math.max(H(x, z), 0));
-    plane = createPlane(planeName, scene, terr.uniforms, ST ? { x: ST.seat.x, z: ST.seat.z, hdg: ST.seat.hdg } : { x: site.x - 1460 * ca - 600 * sa, z: site.z + 1460 * sa - 600 * ca, hdg: 90 - (site.a || 0) * 180 / Math.PI }, ground); /* онлайн: своё место на полосе - от сервера */
+    plane = createPlane(planeName, scene, terr.uniforms, ST ? { x: ST.seat.x, z: ST.seat.z, hdg: ST.seat.hdg } : RW0, ground); /* онлайн: своё место на полосе - от сервера */
     if (ST) plane.hold = true; /* онлайн: сбит - обломки до нового вылета от сервера */
     // бой против ботов (combat.js): ?bots=0 - без боя, ?bots=N - сколько ботов
     if (!avMap) { avMap = createAviaMap({ airs: W.airs || [], side: (AV_PLANE[planeName] || {}).side || 'east', R: W.play || 64000, base: new URL('./', import.meta.url).href, pro: ST ? ST.mode === 'real' : Q.get('mode') === 'real' });
       const mb = document.getElementById('mapBtn'); if (mb) { mb.innerHTML = ico('map'); mb.title = tr('Карта') + ' (M)'; mb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); avMap.toggle(); }); } }
     if (ST || num('bots', 2) > 0) combat = createCombat({ scene, camera, AU: terr.uniforms, plane, name: planeName, ground, world: { R: W.play || 64000, CEIL: 18000 }, phone: TOUCH, bots: num('bots', 2), snd, home: site, foeHome: W.airs.find((a) => a.side !== side) || null, sites: { east: W.airs.find((a) => a.side === 'east'), west: W.airs.find((a) => a.side === 'west') }, onExit: GAME ? leaveToMenu : null, ui, loadKind: Q.get('load') === 'modern' ? 'modern' : 'base', diff: (ST ? ST.mode : Q.get('mode')) === 'real' ? 'real' : 'arcade', train: TRAIN, net: ST ? net : null }); /* «Аркада» / «Про» из меню (онлайн - комнаты) */
     if (combat && TRAIN) { /* урок: карточка на паузе без окна паузы (hold), старт урока - на полосе или в воздухе (plane.setStart), обзор камерой - view */
-      training = createTraining({ combat, plane, ground, home: site, runway: { x: site.x - 1460 * ca - 600 * sa, z: site.z + 1460 * sa - 600 * ca, hdg: 90 - (site.a || 0) * 180 / Math.PI }, touch: TOUCH, sens, lesson: Q.get('lesson'), onExit: leaveToMenu,
+      training = createTraining({ combat, plane, ground, home: site, runway: RW0, touch: TOUCH, sens, lesson: Q.get('lesson'), onExit: leaveToMenu,
         hold: (on) => { paused = on; if (ui) ui.setPaused(on, true); }, view: () => ({ look: Math.hypot(lookYaw, lookPitch), cam: camMode }) });
       const pt = plane.onReset; plane.onReset = () => { if (pt) pt(); training.reset(); }; }
     if (combat && ST) { createNetUI({ net, plane: () => planeName, onPlane: replane, onMenu: () => { net.leave(); net.close(); leaveToMenu(); } }); net.release(); } /* онлайн: окна между вылетами и итоги (netui.js); события, пришедшие до боя, - сейчас */
