@@ -1011,5 +1011,12 @@ export default {
   "выкатился за полосу": "sortie de piste",
   "шасси разрушено на разбеге": "train détruit au roulage de décollage",
   "шасси на пределе - ручку на себя": "train à la limite - tirez le manche",
+  "союзник {0} сбит": "allié {0} abattu",
+  "союзник сбил {0}": "un allié a abattu {0}",
+  "ПВО {0}": "DCA {0}",
+  "Оса-АКМ": "Osa-AKM",
+  "Стрела-10М3": "Strela-10M3",
+  "Roland 2": "Roland 2",
+  "M48 Chaparral": "M48 Chaparral",
   "удар о препятствие": "choc contre un obstacle",
 };

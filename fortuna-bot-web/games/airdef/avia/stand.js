@@ -26,7 +26,8 @@ import { GTILES_S } from '../ground-tiles-scan.js?v=20261204c';
 import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261204c';
 import { GTILES_AV } from '../ground-tiles-avia.js?v=20261204c';
 import { createAviaMap } from './avmap.js?v=20261204c';
-import { AV_PLANE } from './avia-data.js?v=20261204c';
+import { AV_PLANE, avPlaneAr } from './avia-data.js?v=20261204c';
+import { airsFor } from './online.js?v=20261204c';
 import { ico } from '../icons.js?v=20261204c';
 
 const Q = new URLSearchParams(location.search), num = (k, d) => (Q.has(k) ? +Q.get(k) : d);
@@ -63,6 +64,13 @@ const [hb, wb, cb] = await Promise.all([
 const tLoad = performance.now() - t0;
 // файлы с заголовком? world-bake пишет ровно n² значений (возможен небольшой заголовок - берём хвост)
 const hU16 = new Uint16Array(hb, hb.byteLength - W.n * W.n * 2), wU16 = new Uint16Array(wb, wb.byteLength - W.n * W.n * 2), cU8 = new Uint8Array(cb, cb.byteLength - W.n * W.n);
+// пара аэродромов боя по АР (online.js AIR_PAIRS, Mark 2026-12-05: «адаптируй карту для каждого АР»): онлайн - от сервера (start.air), одиночный бой
+// и уроки - по АР самолёта. Дальше весь код берёт аэродромы из W.airs. Класс 8 «аэродром» - только площадкам пары (на карте у всех шести площадок свой покров)
+{ const arOf = () => (Q.has('ar') ? +Q.get('ar') : avPlaneAr(Q.get('plane') || 'mig29')), /* ?ar=1..6 - пара для проверки (стенд) */ ST0 = NET ? (await netReady).start : null; W.airs = airsFor(W, (ST0 && ST0.air) || arOf());
+  const n = W.n, st = 2 * W.half / (n - 1);
+  for (const a of W.airs) { const ca = Math.cos(a.a || 0), sa = Math.sin(a.a || 0), r = Math.hypot(a.w, a.d) / 2, i0 = Math.max(0, Math.floor((a.x - r + W.half) / st)), i1 = Math.min(n - 1, Math.ceil((a.x + r + W.half) / st)),
+      j0 = Math.max(0, Math.floor((a.z - r + W.half) / st)), j1 = Math.min(n - 1, Math.ceil((a.z + r + W.half) / st));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const dx = i * st - W.half - a.x, dz = j * st - W.half - a.z; if (Math.abs(dx * ca - dz * sa) <= a.w / 2 && Math.abs(dx * sa + dz * ca) <= a.d / 2) cU8[j * n + i] = 8; } } }
 
 const renderer = new THREE.WebGLRenderer({ antialias: num('aa', GQ.aa) > 0, /* Mark 2026-11-30: на телефоне ×2 без сглаживания (сглаживание стоило 6 мс кадра) */ stencil: true, powerPreference: 'high-performance' });
 renderer.localClippingEnabled = true; /* обломки сбитого самолёта режутся плоскостями (wreck.js) */
@@ -238,7 +246,7 @@ function startPlane() {
     // бой против ботов (combat.js): ?bots=0 - без боя, ?bots=N - сколько ботов
     if (!avMap) { avMap = createAviaMap({ airs: W.airs || [], side: (AV_PLANE[planeName] || {}).side || 'east', R: W.play || 64000, base: new URL('./', import.meta.url).href, pro: ST ? ST.mode === 'real' : Q.get('mode') === 'real' });
       const mb = document.getElementById('mapBtn'); if (mb) { mb.innerHTML = ico('map'); mb.title = tr('Карта') + ' (M)'; mb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); avMap.toggle(); }); } }
-    if (ST || num('bots', 2) > 0) combat = createCombat({ scene, camera, AU: terr.uniforms, plane, name: planeName, ground, world: { R: W.play || 64000, CEIL: 18000 }, phone: TOUCH, bots: num('bots', 2), snd, home: site, foeHome: W.airs.find((a) => a.side !== side) || null, sites: { east: W.airs.find((a) => a.side === 'east'), west: W.airs.find((a) => a.side === 'west') }, onExit: GAME ? leaveToMenu : null, ui, loadKind: Q.get('load') === 'modern' ? 'modern' : 'base', diff: (ST ? ST.mode : Q.get('mode')) === 'real' ? 'real' : 'arcade', train: TRAIN, net: ST ? net : null }); /* «Аркада» / «Про» из меню (онлайн - комнаты) */
+    if (ST || num('bots', 2) > 0) combat = createCombat({ scene, camera, AU: terr.uniforms, plane, name: planeName, ground, world: { R: W.play || 64000, CEIL: 18000 }, phone: TOUCH, bots: num('bots', TOUCH ? 3 : 4), allyBots: TRAIN ? 0 : num('allies', TOUCH ? 2 : 3), snd, /* Mark 2026-12-05: «добавь союзных и вражеских ботов» - было 2 противника без союзников; на телефоне меньше (кадр) */ home: site, foeHome: W.airs.find((a) => a.side !== side) || null, sites: { east: W.airs.find((a) => a.side === 'east'), west: W.airs.find((a) => a.side === 'west') }, onExit: GAME ? leaveToMenu : null, ui, loadKind: Q.get('load') === 'modern' ? 'modern' : 'base', diff: (ST ? ST.mode : Q.get('mode')) === 'real' ? 'real' : 'arcade', train: TRAIN, net: ST ? net : null }); /* «Аркада» / «Про» из меню (онлайн - комнаты) */
     if (combat && TRAIN) { /* урок: карточка на паузе без окна паузы (hold), старт урока - на полосе или в воздухе (plane.setStart), обзор камерой - view */
       training = createTraining({ combat, plane, ground, home: site, runway: RW0, touch: TOUCH, sens, lesson: Q.get('lesson'), onExit: leaveToMenu,
         hold: (on) => { paused = on; if (ui) ui.setPaused(on, true); }, view: () => ({ look: Math.hypot(lookYaw, lookPitch), cam: camMode }) });
@@ -399,7 +407,7 @@ function frame(now) {
   }
   if (!(flying && plane)) { camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); } tR = performance.now();
   AU.uCT.value = now / 1000 + num('ct', 0); // время поля облаков (жизнь и снос ветром); ?ct=секунды - сдвиг для проверки
-  sky.position.copy(pos); sky.material.uniforms.uCamY.value = pos.y; terr.update(camera, now / 1000); if (avMap && avMap.on) avMap.draw(dt, { me: plane && plane.craft, foes: combat ? combat.enemies : [], allies: combat ? combat.allies : [] }); const gs = gndOf(camera.position); if (gs !== gndSite) { gndSite = gs; if (forest && forest.setGround) forest.setGround(!!gs); } if (forest) forest.update(camera); if (flora) flora.update(camera, now / 1000, gs); if (houses) houses.update(camera, now / 1000, gs); if (clouds) clouds.update(camera); for (const ab of airbases) ab.update(camera); weather.update(camera, paused ? 0 : dt); { const r = AU.uOvc.value > 0 ? 1 : 0; const UW = terr.uniforms.uWet; if (wetInit < 0) { wetInit = r; UW.value = r; } UW.value += (r - UW.value) * Math.min(1, dt / (r ? 25 : 90)); } /* земля мокнет за ~25 с, сохнет за ~1,5 мин; бой, начатый в дождь, - сразу мокрый */
+  sky.position.copy(pos); sky.material.uniforms.uCamY.value = pos.y; terr.update(camera, now / 1000); if (avMap && avMap.on) avMap.draw(dt, { me: plane && plane.craft, foes: combat ? combat.enemies : [], allies: combat ? combat.allies : [], sams: combat && combat.samInfo ? combat.samInfo() : [] }); const gs = gndOf(camera.position); if (gs !== gndSite) { gndSite = gs; if (forest && forest.setGround) forest.setGround(!!gs); } if (forest) forest.update(camera); if (flora) flora.update(camera, now / 1000, gs); if (houses) houses.update(camera, now / 1000, gs); if (clouds) clouds.update(camera); for (const ab of airbases) ab.update(camera); weather.update(camera, paused ? 0 : dt); { const r = AU.uOvc.value > 0 ? 1 : 0; const UW = terr.uniforms.uWet; if (wetInit < 0) { wetInit = r; UW.value = r; } UW.value += (r - UW.value) * Math.min(1, dt / (r ? 25 : 90)); } /* земля мокнет за ~25 с, сохнет за ~1,5 мин; бой, начатый в дождь, - сразу мокрый */
   if (LOFX) drawLoFx(); else {
   renderer.state.buffers.stencil.setMask(0xff); // кольца земли пишут в трафарет свой бит: без полной маски очистка перед кадром снимает только последний бит - следующий кадр земли не видно
   renderer.render(scene, camera); }

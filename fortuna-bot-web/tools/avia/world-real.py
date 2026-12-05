@@ -23,9 +23,23 @@ T_NODE = Affine(ST, 0, -HALF - ST / 2, 0, -ST, HALF + ST / 2)  # узлы сет
 t0 = time.time()
 def log(s): print(f'{time.time() - t0:6.1f} с  {s}', flush=True)
 
-# аэродромы сторон (реальные авиабазы, по диагонали ~140 км): запад - Оранж-Каритá (BA 115), восток - Кюэр-Пьеррефё (авиабаза ВМС у Тулона)
-# hdg - истинный курс реальной полосы (Оранж 15/33, Кюэр 13/31); наш аэродром разворачивается по ней, главная полоса (местная z = -600) ложится на реальную
-AIRS_LL = [{'side': 'west', 'lon': 4.8664, 'lat': 44.1403, 'name': 'Оранж', 'hdg': 152.0}, {'side': 'east', 'lon': 6.1267, 'lat': 43.2472, 'name': 'Кюэр-Пьеррефё', 'hdg': 132.0}]
+# аэродромы (Mark 2026-12-05: «адаптируй карту для каждого АР»): пара на бой выбирается по АР (avia/online.js AIR_PAIRS) - чем ниже АР, тем ближе
+# аэродромы (у ранних самолётов меньше дальность ракет и топлива). Запад - базы у Бера и Салона, восток - у Тулона. Середина и истинный курс главной
+# полосы - по OurAirports (runways.csv, общественное достояние): наш аэродром (главная полоса - местная z = -600) ложится на реальную полосу;
+# сторону площадки (курс или обратный) скрипт выбирает сам - ту, где меньше воды (Мариньян у самого Бера)
+RW = {  # id: (сторона, имя, порог 1 (lat, lon), порог 2 (lat, lon))
+    'lfma': ('west', 'Экс-Ле-Милль', (43.5116, 5.36236), (43.4997, 5.3735)),
+    'lfml': ('west', 'Марсель-Мариньян', (43.440922, 5.203547), (43.4259, 5.22435)),  # южная полоса 13R/31L: от 13L площадка уходила в Бер на 38 %
+    'lfmy': ('west', 'Салон-де-Прованс', (43.6157, 5.10441), (43.5988, 5.11304)),
+    'lfmi': ('west', 'Истр', (43.5378, 4.9133), (43.5078, 4.93462)),
+    'lfmq': ('east', 'Ле-Кастелле', (43.25648, 5.77811), (43.24847, 5.79275)),
+    'lftf': ('east', 'Кюэр-Пьеррефё', (43.2509, 6.1153), (43.2447, 6.13809)),
+}
+AIRS_LL = []
+for _id, (_sd, _nm, _a, _b) in RW.items():
+    _la, _lo = (_a[0] + _b[0]) / 2, (_a[1] + _b[1]) / 2
+    _h = math.degrees(math.atan2((_b[1] - _a[1]) * math.cos(math.radians(_la)), _b[0] - _a[0])) % 360  # истинный курс порог 1 → порог 2
+    AIRS_LL.append({'id': _id, 'side': _sd, 'lon': _lo, 'lat': _la, 'name': _nm, 'hdg': round(_h, 1)})
 
 
 def to_xz(lon, lat):
@@ -114,28 +128,33 @@ def cover(H):
     return C, Wl, Hf, fr
 
 
-def airfields(H, C):
+def airfields(H, C, Wl):
     """площадка аэродрома: повёрнута по реальной полосе (a - поворот вокруг оси Y, как rotation.y в three: местная +x - вдоль полос);
-    внутри - не ровный стол, а сильно сглаженный реальный рельеф (уклон доли процента), край - плавный откос 600 м"""
+    внутри - не ровный стол, а сильно сглаженный реальный рельеф (уклон доли процента), край - плавный откос 600 м; вода под площадкой - суша"""
     from scipy import ndimage
-    out = []
+    out = []; Hs0 = ndimage.gaussian_filter(H, 900.0 / ST); jj, ii = np.mgrid[0:N, 0:N]; X = ii * ST - HALF; Z = jj * ST - HALF
     for a in AIRS_LL:
-        xr, zr = to_xz(a['lon'], a['lat']); phi = math.radians(90.0 - a['hdg']); c, s_ = math.cos(phi), math.sin(phi)
-        x = xr - (-600.0 * s_); z = zr - (-600.0 * c)  # центр площадки: главная полоса (местная z = -600) - на реальной
-        w, d = 7000, 3200
-        jj, ii = np.mgrid[0:N, 0:N]; dxw = (ii * ST - HALF) - x; dzw = (jj * ST - HALF) - z
-        lx = dxw * c - dzw * s_; lz = dxw * s_ + dzw * c  # мир → местные оси площадки
-        inside = (np.abs(lx) <= w / 2) & (np.abs(lz) <= d / 2)
-        Hs = ndimage.gaussian_filter(H, 900.0 / ST)  # мягкий рельеф под полосами
-        hc = float(Hs[int(round((z + HALF) / ST)), int(round((x + HALF) / ST))])
-        A = np.stack([lx[inside], lz[inside], np.ones(inside.sum())], 1); gx, gz, h0 = np.linalg.lstsq(A, Hs[inside], rcond=None)[0]  # плоскость по сглаженному рельефу
-        gx, gz = float(np.clip(gx, -0.008, 0.008)), float(np.clip(gz, -0.008, 0.008)); hc = float(h0)  # уклон не больше 0,8 %
+        xr, zr = to_xz(a['lon'], a['lat']); w, d = 7000, 3200; best = None
+        for hdg in (a['hdg'], (a['hdg'] + 180) % 360):  # обратный курс - площадка по другую сторону главной полосы
+            phi = math.radians(90.0 - hdg); c, s_ = math.cos(phi), math.sin(phi)
+            for sh in (0, 250, -250, 500, -500, 750, -750, 1000, -1000, 1250, -1250, 1500, -1500, 1750, -1750):  # сдвиг вдоль полосы: площадка 7 км длиннее реальной полосы, её конец мог лечь в воду
+                x = xr - (-600.0 * s_) + sh * c; z = zr - (-600.0 * c) - sh * s_  # центр площадки: главная полоса (местная z = -600) - на реальной
+                lx = (X - x) * c - (Z - z) * s_; lz = (X - x) * s_ + (Z - z) * c  # мир → местные оси площадки
+                inside = (np.abs(lx) <= w / 2) & (np.abs(lz) <= d / 2); wet = float((Wl[inside] > -999).mean())
+                if best is None or wet < best[0] - 0.01: best = (wet, hdg, phi, c, s_, x, z, lx, lz, inside)
+        wet, hdg, phi, c, s_, x, z, lx, lz, inside = best
+        land = inside & (Wl <= -999)
+        Hs = np.where(Wl > -999, np.maximum(Hs0, 2.0), Hs0)  # дно лагуны не тянет площадку вниз
+        sel = land if land.sum() > 100 else inside
+        A = np.stack([lx[sel], lz[sel], np.ones(sel.sum())], 1); gx, gz, h0 = np.linalg.lstsq(A, Hs[sel], rcond=None)[0]  # плоскость по сглаженной суше
+        gx, gz = float(np.clip(gx, -0.008, 0.008)), float(np.clip(gz, -0.008, 0.008)); hc = max(3.0, float(h0))  # уклон не больше 0,8 %, не ниже 3 м
         Hp = hc + gx * lx + gz * lz  # площадка - наклонная плоскость: аэродром наклоняется вместе с ней (airbase.js, stand.js)
         ex = np.maximum(0, np.abs(lx) - w / 2); ez = np.maximum(0, np.abs(lz) - d / 2)
-        t = np.clip(np.hypot(ex, ez) / 600, 0, 1); t = t * t * (3 - 2 * t); H[:] = H * t + Hp * (1 - t)
-        C[inside] = 8
-        out.append({'side': a['side'], 'name': a['name'], 'x': round(x), 'z': round(z), 'w': w, 'd': d, 'h': round(hc, 2), 'a': round(phi, 5), 'gx': round(gx, 5), 'gz': round(gz, 5), 'hdg': a['hdg']})
-        log(f'аэродром {a["name"]}: x {x:.0f}, z {z:.0f}, h {hc:.0f}, курс {a["hdg"]}°, уклон {gx * 100:.2f} / {gz * 100:.2f} %')
+        t = np.clip(np.hypot(ex, ez) / 600, 0, 1); t = t * t * (3 - 2 * t)
+        dry = (t < 1) & (Wl > -999); Wl[dry] = -1000; C[dry & (C <= 1)] = 3  # вода под площадкой и откосом - суша
+        H[:] = H * t + Hp * (1 - t)  # класс 8 «аэродром» ставит игра только площадкам пары боя (stand.js): у остальных - свой покров, а не голый прямоугольник
+        out.append({'id': a['id'], 'side': a['side'], 'name': a['name'], 'x': round(x), 'z': round(z), 'w': w, 'd': d, 'h': round(hc, 2), 'a': round(phi, 5), 'gx': round(gx, 5), 'gz': round(gz, 5), 'hdg': round(hdg, 1)})
+        log(f'аэродром {a["name"]}: x {x:.0f}, z {z:.0f}, h {hc:.0f}, курс {hdg}°, вода под площадкой была {wet * 100:.1f} %, уклон {gx * 100:.2f} / {gz * 100:.2f} %')
     return out
 
 
@@ -245,7 +264,7 @@ def write(H, Wl, C, airs, fr):
 if __name__ == '__main__':
     what = sys.argv[1] if len(sys.argv) > 1 else 'all'
     if what in ('dem', 'cover', 'all'):
-        H = dem(); C, Wl, H, fr = cover(H); airs = airfields(H, C); write(H, Wl, C, airs, fr)
+        H = dem(); C, Wl, H, fr = cover(H); airs = airfields(H, C, Wl); write(H, Wl, C, airs, fr)
     if what in ('colour', 'all'):
         colour(int(sys.argv[2]) if len(sys.argv) > 2 else 4096)
     if what in ('shore', 'colour', 'all'):

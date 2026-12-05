@@ -32,8 +32,8 @@ const LOW_AGL = 150, LOW_R = 3000; // радиолокационный не ви
 
 // места на площадке аэродрома (оси площадки, м: lx - вдоль длинной стороны, lz - поперёк) - по краям, у торцов, далеко от полос и стоянок
 export const SAM_SITES = {
-  east: [{ key: 'av_sam_osa', unit: 'osa', lx: -2700, lz: -1350, radarR: 16000, code: '8' }, { key: 'av_sam_s10', unit: 'strela10', lx: 2700, lz: 1350, code: 'S10' }],
-  west: [{ key: 'av_sam_roland', unit: 'roland', lx: -2700, lz: -1350, radarR: 15000, code: 'RO' }, { key: 'av_sam_chap', unit: 'chaparral', lx: 2700, lz: 1350, code: 'CH' }],
+  east: [{ key: 'av_sam_osa', unit: 'osa', name: 'Оса-АКМ', lx: -2700, lz: -1350, radarR: 16000, code: '8' }, { key: 'av_sam_s10', unit: 'strela10', name: 'Стрела-10М3', lx: 2700, lz: 1350, code: 'S10' }],
+  west: [{ key: 'av_sam_roland', unit: 'roland', name: 'Roland 2', lx: -2700, lz: -1350, radarR: 15000, code: 'RO' }, { key: 'av_sam_chap', unit: 'chaparral', name: 'M48 Chaparral', lx: 2700, lz: 1350, code: 'CH' }],
 };
 
 // battle - createBattle (пуски, ИИ-«видит», ракеты); fire = false - только наведение без пусков (онлайн-клиент); sites - аэродромы { east, west } (world.json airs); teamOf(side) - номер команды стороны в этом бою;

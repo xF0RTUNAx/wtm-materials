@@ -977,5 +977,12 @@ export default {
   "выкатился за полосу": "ran off the runway",
   "шасси разрушено на разбеге": "landing gear failed on the takeoff run",
   "шасси на пределе - ручку на себя": "gear at its limit - pull up",
+  "союзник {0} сбит": "ally {0} shot down",
+  "союзник сбил {0}": "ally shot down {0}",
+  "ПВО {0}": "SAM {0}",
+  "Оса-АКМ": "Osa-AKM",
+  "Стрела-10М3": "Strela-10M3",
+  "Roland 2": "Roland 2",
+  "M48 Chaparral": "M48 Chaparral",
   "удар о препятствие": "hit an obstacle",
 };

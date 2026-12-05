@@ -49,6 +49,25 @@ export function heightOf(W, hU16) {
 }
 // площадка аэродрома повёрнута по реальной полосе (a): оси площадки lx - вдоль полос, lz - поперёк (как W2 в flora.js и loc в stand.js)
 export const siteOf = (W, side) => (W.airs || []).find((a) => a.side === side) || null;
+// пара аэродромов по АР (Mark 2026-12-05: «адаптируй карту для каждого АР»): у ранних самолётов дальность ракет и топливо меньше - аэродромы ближе.
+// id - world.json airs (tools/avia/world-real.py: реальные полосы Прованса); [запад, восток], расстояние между ними - в комментарии
+export const AIR_PAIRS = {
+  1: ['lfma', 'lfmq'], // Экс-Ле-Милль - Ле-Кастелле, ~43 км
+  2: ['lfml', 'lfmq'], // Марсель-Мариньян - Ле-Кастелле, ~50 км
+  3: ['lfmy', 'lfmq'], // Салон-де-Прованс - Ле-Кастелле, ~67 км
+  4: ['lfml', 'lftf'], // Мариньян - Кюэр-Пьеррефё, ~76 км
+  5: ['lfmy', 'lftf'], // Салон - Кюэр, ~91 км
+  6: ['lfmi', 'lftf'], // Истр - Кюэр, ~102 км
+};
+export const pairOfAr = (ar) => AIR_PAIRS[Math.min(6, Math.max(1, Math.round(ar) || 4))];
+// мир боя: в airs - только два аэродрома пары (весь остальной код берёт аэродромы из W.airs по стороне); ids - [запад, восток] или АР.
+// Старая карта (airs без id - стенд «world/») - как есть
+export function airsFor(W, idsOrAr) {
+  const all = W.airsAll || W.airs || []; if (!all.some((a) => a.id)) return all;
+  const ids = Array.isArray(idsOrAr) ? idsOrAr : pairOfAr(idsOrAr), out = ids.map((id) => all.find((a) => a.id === id)).filter(Boolean);
+  return out.length === 2 ? out : pairOfAr(4).map((id) => all.find((a) => a.id === id)).filter(Boolean);
+}
+export function worldFor(W, idsOrAr) { return { ...W, airsAll: W.airsAll || W.airs, airs: airsFor(W, idsOrAr) }; }
 export function padLocal(s, x, z) { const ca = Math.cos(s.a || 0), sa = Math.sin(s.a || 0), dx = x - s.x, dz = z - s.z; return [dx * ca - dz * sa, dx * sa + dz * ca]; }
 export function padWorld(s, lx, lz) { const ca = Math.cos(s.a || 0), sa = Math.sin(s.a || 0); return [s.x + lx * ca + lz * sa, s.z - lx * sa + lz * ca]; }
 export function onPad(s, x, z) { const [lx, lz] = padLocal(s, x, z); return Math.abs(lx) < s.w / 2 && Math.abs(lz) < s.d / 2; }

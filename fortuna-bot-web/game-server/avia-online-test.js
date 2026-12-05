@@ -23,8 +23,10 @@ const check = (name, ok, info = '') => { results.push([name, !!ok, info]); conso
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const W = JSON.parse(Deno.readTextFileSync(new URL('../games/airdef/avia/world-provence/world.json', import.meta.url)));
 const PL = (f) => JSON.parse(Deno.readTextFileSync(new URL(`../games/airdef/avia/world-provence/av_air_place_${f}.json`, import.meta.url)));
-const SLOTS = { east: O.startSlots(W, PL('e'), 'east'), west: O.startSlots(W, PL('w'), 'west') };
-const SITE = { east: O.siteOf(W, 'east'), west: O.siteOf(W, 'west') };
+// пара аэродромов зависит от АР комнаты: сервер шлёт её в start.air
+let SLOTS = null, SITE = null;
+const useAir = (ids) => { const Wp = O.worldFor(W, ids); SLOTS = { east: O.startSlots(Wp, PL('e'), 'east'), west: O.startSlots(Wp, PL('w'), 'west') }; SITE = { east: O.siteOf(Wp, 'east'), west: O.siteOf(Wp, 'west') }; };
+useAir(O.pairOfAr(4));
 const d2 = (a, b) => Math.hypot(a[0] - b.x, a[2] - b.z);
 
 async function client(name, pid, resume = false) {
@@ -115,6 +117,8 @@ try {
   A.send({ t: 'ready', on: true }); B.send({ t: 'ready', on: true });
   const sA = await A.wait((m) => m.t === 'start', 10000, mA), sB = await B.wait((m) => m.t === 'start', 10000, mB);
   check('оба «Готов» - старт боя', sA && sB);
+  check('в старте - пара аэродромов по АР комнаты', sA && Array.isArray(sA.air) && sA.air.join() === O.pairOfAr(sA.ar).join() && sB && sB.air.join() === sA.air.join(), sA && `АР ${sA.ar}: ${sA.air}`);
+  if (sA && sA.air) useAir(sA.air);
   const rStart = await A.wait((m) => m.t === 'room' && m.state !== 'lobby', 5000, mA);
   const bots = rStart ? rStart.players.filter((q) => q.bot) : [];
   check('пустые места заняли боты (2 × 2)', rStart && rStart.players.length === 4 && bots.length === 2 && bots.some((q) => q.side === 'east') && bots.some((q) => q.side === 'west'),
@@ -129,7 +133,7 @@ try {
   check('места по 3 пары, следующая - на 150 м дальше вдоль полосы', Math.abs(Math.hypot(SLOTS.east[4].x - SLOTS.east[0].x, SLOTS.east[4].z - SLOTS.east[0].z) - 150) < 1 && SLOTS.east[2].rw !== SLOTS.east[0].rw);
   const dBases = Math.hypot(SITE.east.x - SITE.west.x, SITE.east.z - SITE.west.z);
   const brg = (Math.atan2(SITE.west.x - SITE.east.x, -(SITE.west.z - SITE.east.z)) * 180 / Math.PI + 360) % 360;
-  check('аэродромы ~140 км, взлёт - в сторону противника', dBases > 130000 && dBases < 150000 && Math.abs(((seatA.hdg - brg) % 360 + 540) % 360 - 180) < 45, `${Math.round(dBases / 1000)} км, курс ${seatA.hdg}° на ${Math.round(brg)}°`);
+  check('аэродромы 40-110 км, взлёт - в сторону противника', dBases > 40000 && dBases < 110000 && Math.abs(((seatA.hdg - brg) % 360 + 540) % 360 - 180) < 45, `${Math.round(dBases / 1000)} км, курс ${seatA.hdg}° на ${Math.round(brg)}°`);
 
   // ── взлёт: разбег по полосе, отрыв, «призрак» ──
   pA = pilot(A); pB = pilot(B); pA.place(seatA); pB.place(seatB);
