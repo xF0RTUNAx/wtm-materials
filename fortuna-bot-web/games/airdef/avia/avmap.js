@@ -15,7 +15,7 @@ export function createAviaMap({ airs = [], side = 'east', R = 64000, base, pro =
   function arrow(px, pz, yaw, col, r) { x.save(); x.translate(px, pz); x.rotate(-yaw); x.fillStyle = col; x.strokeStyle = 'rgba(0,0,0,.7)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(0, -r); x.lineTo(r * 0.65, r * 0.75); x.lineTo(0, r * 0.35); x.lineTo(-r * 0.65, r * 0.75); x.closePath(); x.fill(); x.stroke(); x.restore(); }
 
   // me - свой самолёт { pos, yaw, radar }, foes / allies - { pos, yaw, dead, S: { short, name, code } }
-  function draw(dt, { me, foes = [], allies = [], sams = [] }) {
+  function draw(dt, { me, foes = [], allies = [], sams = [], samMsl = [] }) {
     if (!on || !me) return; t -= dt; if (t > 0) return; t = 0.1;
     const dpr = Math.min(2, window.devicePixelRatio || 1), css = Math.max(200, Math.min(innerWidth, innerHeight) - 40), S = Math.round(css * dpr);
     if (c.width !== S) { c.width = c.height = S; c.style.width = c.style.height = css + 'px'; }
@@ -34,12 +34,16 @@ export function createAviaMap({ airs = [], side = 'east', R = 64000, base, pro =
       for (const zz of [-600, 600]) { const p0 = P2(a.x - 1500 * ca + zz * sa, a.z + 1500 * sa + zz * ca), p1 = P2(a.x + 1500 * ca + zz * sa, a.z - 1500 * sa + zz * ca); x.moveTo(p0[0], p0[1]); x.lineTo(p1[0], p1[1]); }
       x.stroke(); x.beginPath(); x.arc(px, pz, 9 * dpr, 0, 7); x.lineWidth = 1.5 * dpr; x.stroke();
     }
-    // своё ПВО аэродрома (Mark 2026-12-05): зона по горизонту - пунктир, комплекс - голубой треугольник с названием
+    // ПВО аэродромов: своё (Mark 2026-12-05) - голубое; чужое - красное, после его первого пуска (Mark 2026-12-06); зона по горизонту - пунктир
     for (const u of sams) {
-      const [px, pz] = P2(u.x, u.z); x.strokeStyle = 'rgba(147,197,253,.55)'; x.lineWidth = 1.5 * dpr; x.setLineDash([5 * dpr, 4 * dpr]); x.beginPath(); x.arc(px, pz, u.r * k, 0, 7); x.stroke(); x.setLineDash([]);
-      const r = 6 * dpr; x.fillStyle = 'rgba(96,165,250,.85)'; x.strokeStyle = 'rgba(0,0,0,.7)'; x.beginPath(); x.moveTo(px, pz - r); x.lineTo(px + r, pz + r * 0.8); x.lineTo(px - r, pz + r * 0.8); x.closePath(); x.fill(); x.stroke();
-      label(u.name, px, pz, '#bfdbfe', 18 * dpr);
+      const [px, pz] = P2(u.x, u.z); x.strokeStyle = u.foe ? 'rgba(252,165,165,.55)' : 'rgba(147,197,253,.55)'; x.lineWidth = 1.5 * dpr; x.setLineDash([5 * dpr, 4 * dpr]); x.beginPath(); x.arc(px, pz, u.r * k, 0, 7); x.stroke(); x.setLineDash([]);
+      const r = 6 * dpr; x.fillStyle = u.foe ? 'rgba(248,113,113,.85)' : 'rgba(96,165,250,.85)'; x.strokeStyle = 'rgba(0,0,0,.7)'; x.beginPath(); x.moveTo(px, pz - r); x.lineTo(px + r, pz + r * 0.8); x.lineTo(px - r, pz + r * 0.8); x.closePath(); x.fill(); x.stroke();
+      label(u.name, px, pz, u.foe ? '#fecaca' : '#bfdbfe', 18 * dpr);
     }
+    // ракеты ЗРК в полёте (Mark 2026-12-06): точка и хвост по курсу; чужая - красная, своя - голубая
+    for (const m of samMsl) { const [px, pz] = P2(m.x, m.z), h = Math.hypot(m.dx, m.dz) || 1, c = m.foe ? '#f87171' : '#60a5fa';
+      x.strokeStyle = c; x.lineWidth = 2 * dpr; x.beginPath(); x.moveTo(px, pz); x.lineTo(px - m.dx / h * 9 * dpr, pz - m.dz / h * 9 * dpr); x.stroke();
+      x.fillStyle = c; x.beginPath(); x.arc(px, pz, 2.5 * dpr, 0, 7); x.fill(); }
     // противники: «Аркада» - все, «Про» - замеченные
     const seen = (e) => !pro || (me.radar && me.radar.contacts && me.radar.contacts.has && me.radar.contacts.has(e)) || e.pos.distanceTo(me.pos) < 8000;
     for (const e of foes) { if (e.dead || !seen(e)) continue; const [px, pz] = P2(e.pos.x, e.pos.z); arrow(px, pz, e.yaw, '#f87171', 7 * dpr); label((e.S && (e.S.short || e.S.name)) || '', px, pz, '#fecaca', -11 * dpr); }

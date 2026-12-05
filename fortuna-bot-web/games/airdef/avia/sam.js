@@ -68,7 +68,7 @@ export function createSAMs({ battle, sites, teamOf, foes, ground, targetable = (
       if (!fire || u.cd > 0 || bd < u.M.rmin) continue; /* fire = false - онлайн-клиент: стреляет сервер, здесь только захват для СПО */
       const ok = u.radar ? u.stt : irCanSee(u.M, best, u.pos, F.set(-Math.sin(u.yaw) * Math.cos(u.pitch), Math.sin(u.pitch), -Math.cos(u.yaw) * Math.cos(u.pitch)), u.M.ir.fov + 8);
       if (!ok) continue;
-      u.m = battle.launchMissile(u, u.key, best, null); const fl = !u.radar && battle.lureFlare && battle.lureFlare(u.M, best, u.pos, u); if (fl) { u.m.decoy = fl; u.m.why = 'flare'; } /* ГСН перескочила на ловушку */ u.cd = SAM_CD[0] + rnd() * (SAM_CD[1] - SAM_CD[0]);
+      u.m = battle.launchMissile(u, u.key, best, null); u.shown = true; /* после первого пуска противник видит комплекс (Mark 2026-12-06) */ const fl = !u.radar && battle.lureFlare && battle.lureFlare(u.M, best, u.pos, u); if (fl) { u.m.decoy = fl; u.m.why = 'flare'; } /* ГСН перескочила на ловушку */ u.cd = SAM_CD[0] + rnd() * (SAM_CD[1] - SAM_CD[0]);
     }
   }
   // кто из комплексов облучает t (для СПО): радиолокационный в захвате - 'track', с ракетой в воздухе - 'launch', видит, но не стреляет - 'search'

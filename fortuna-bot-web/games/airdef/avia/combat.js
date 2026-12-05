@@ -23,7 +23,7 @@ import { aviaFM, hlStep } from './hilift.js?v=20261204c';
 import { assetsBase } from '../offline.js?v=20261204c';
 import { aamModel, mslR, hangAAM } from './aam-mesh.js?v=20261204c';
 import { createRemotes } from './remote.js?v=20261204c';
-import { createSAMs, SAM_R } from './sam.js?v=20261204c';
+import { createSAMs, SAM_R, SAM_MSL } from './sam.js?v=20261204c';
 const SAM_LBL = 25000; // подпись своего ПВО на земле - ближе, м
 import { createWreck } from '../wreck.js?v=20261204c';
 
@@ -490,17 +490,37 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     // своё ПВО аэродрома (Mark 2026-12-05: «пусть союзное ПВО отображается на карте и на земле, чтобы было понятно его позиции»): голубой треугольник
     // над машиной, подпись - комплекс и расстояние; дальше SAM_LBL - только треугольник
     if (SAMS) for (const u of SAMS.units) {
-      if (u.team !== 0) continue; let d = u.mk;
+      const foeU = u.team !== 0; if (foeU && !u.shown) continue; let d = u.mk; /* чужой - только после его первого пуска, красным */
       if (!d) { d = u.mk = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;will-change:transform;pointer-events:none;display:none;';
-        d.innerHTML = '<svg width="14" height="12" viewBox="0 0 14 12" style="position:absolute;left:-7px;top:-12px;overflow:visible"><path d="M7 1 L13 11 L1 11 Z" fill="rgba(96,165,250,.35)" stroke="#93c5fd" stroke-width="1.5"/></svg><span style="position:absolute;left:0;top:-30px;transform:translateX(-50%);white-space:pre;text-align:center;font:600 11px/1.15 Golos Text,-apple-system,Segoe UI,sans-serif;color:#93c5fd;text-shadow:0 0 2px #000,0 0 4px #000;"></span>';
+        d.innerHTML = `<svg width="14" height="12" viewBox="0 0 14 12" style="position:absolute;left:-7px;top:-12px;overflow:visible"><path d="M7 1 L13 11 L1 11 Z" fill="${foeU ? 'rgba(248,113,113,.35)' : 'rgba(96,165,250,.35)'}" stroke="${foeU ? '#fca5a5' : '#93c5fd'}" stroke-width="1.5"/></svg><span style="position:absolute;left:0;top:-30px;transform:translateX(-50%);white-space:pre;text-align:center;font:600 11px/1.15 Golos Text,-apple-system,Segoe UI,sans-serif;color:${foeU ? '#fca5a5' : '#93c5fd'};text-shadow:0 0 2px #000,0 0 4px #000;"></span>`;
         document.body.appendChild(d); }
       V.copy(u.pos).project(camera); if (V.z > 1 || Math.abs(V.x) > 1.1 || Math.abs(V.y) > 1.1) { d.style.display = 'none'; continue; }
       d.style.display = ''; d.style.transform = `translate(${(V.x * 0.5 + 0.5) * innerWidth}px, ${(-V.y * 0.5 + 0.5) * innerHeight - 6}px)`;
       if (txt) { const r = u.pos.distanceTo(P.pos); d.lastChild.textContent = r < SAM_LBL ? tr('ПВО {0}', [tr(u.def.name)]) + '\n' + KM(r) : ''; }
     }
+    samMslMarks(txt); /* ракеты ЗРК в полёте */
   }
+  // ракеты ЗРК в полёте (Mark 2026-12-06: «пусть заодно показывается ракета ПВО, которая летит»): ромб над ракетой, название и расстояние;
+  // чужая - красная, своя - голубая. Комплекс ракеты: офлайн - владелец (sam.js), онлайн - найден по пуску (net 'ml')
+  const samOf = (m) => m.sam || (m.owner && m.owner.sam ? m.owner : null);
+  const samFlying = () => { const ML = NET ? NM : B.missiles, out = []; for (const m of ML) { if (m.dead || !SAM_MSL[m.key]) continue; const u = samOf(m); out.push({ m, foe: u ? u.team !== 0 : m.target === P }); } return out; };
+  const smk = [];
+  function samMslMarks(txt) {
+    const L = SAMS && !P.dead ? samFlying() : []; let i = 0;
+    for (const { m, foe } of L) {
+      if (i >= 8) break; V.copy(m.pos).project(camera); if (V.z > 1 || Math.abs(V.x) > 1.1 || Math.abs(V.y) > 1.1) continue;
+      let d = smk[i]; if (!d) { d = smk[i] = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;will-change:transform;pointer-events:none;display:none;';
+        d.innerHTML = '<svg width="12" height="12" viewBox="0 0 12 12" style="position:absolute;left:-6px;top:-6px;overflow:visible"><path d="M6 0 L12 6 L6 12 L0 6 Z" stroke-width="1.6"/></svg><span style="position:absolute;left:9px;top:-7px;white-space:nowrap;font:600 11px/1.15 Golos Text,-apple-system,Segoe UI,sans-serif;text-shadow:0 0 2px #000,0 0 4px #000;"></span>';
+        document.body.appendChild(d); }
+      i++; const c = foe ? '#fca5a5' : '#93c5fd', path = d.firstChild.firstChild; path.setAttribute('fill', foe ? 'rgba(248,113,113,.3)' : 'rgba(96,165,250,.3)'); path.setAttribute('stroke', c); d.lastChild.style.color = c;
+      d.style.display = ''; d.style.transform = `translate(${(V.x * 0.5 + 0.5) * innerWidth}px, ${(-V.y * 0.5 + 0.5) * innerHeight}px)`;
+      if (txt) d.lastChild.textContent = ((m.M && m.M.short) || '') + ' ' + KM(m.pos.distanceTo(P.pos));
+    }
+    for (; i < smk.length; i++) smk[i].style.display = 'none';
+  }
+  const samMissiles = () => (SAMS ? samFlying().map(({ m, foe }) => ({ x: m.pos.x, z: m.pos.z, dx: m.dir.x, dz: m.dir.z, foe })) : []);
   // своё ПВО для карты (avmap.js): место, зона по горизонту, название
-  const samInfo = () => (SAMS ? SAMS.units.filter((u) => u.team === 0).map((u) => ({ x: u.base.x, z: u.base.z, r: SAM_R, name: tr(u.def.name), radar: u.radar })) : []);
+  const samInfo = () => (SAMS ? SAMS.units.filter((u) => u.team === 0 || u.shown).map((u) => ({ x: u.base.x, z: u.base.z, r: SAM_R, name: tr(u.def.name), radar: u.radar, foe: u.team !== 0 })) : []); /* чужое - после первого пуска */
 
   // ═════════════ Онлайн (net): ракеты по снимкам, события сервера ═════════════
   // NM - ракеты на картинке: { id (0 - свой пуск ещё без ответа сервера), key, M, pos, dir, speed, motorOn, active, owner, target, mesh, own, slot, t }
@@ -557,6 +577,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
       if (m.owner === myId()) { const x = NM.find((q) => q.own && !q.id && q.slot === m.slot); if (x) { x.id = m.id; return; } }
       if (NM.some((q) => q.id === m.id)) return;
       const o = pOf(m.owner), x = netMsl({ id: m.id, key: m.key, owner: o, target: pOf(m.target), speed: o ? o.speed + 40 : 300 }); x.pos.fromArray(m.p); if (o) fwdOf(o, x.dir);
+      if (!o && SAMS && SAM_MSL[m.key]) { let bu = null, bd = 3000; for (const u of SAMS.units) { if (u.key !== m.key) continue; const d = Math.hypot(u.base.x - x.pos.x, u.base.z - x.pos.z); if (d < bd) { bd = d; bu = u; } } if (bu) { bu.shown = true; x.sam = bu; } } /* пуск ЗРК: комплекс раскрыт */
       S_.airLaunch(dist(x.pos));
     });
     net.on('mx', (m) => { const x = NM.find((q) => q.id === m.id); if (x) x.dead = true; PV.fromArray(m.p); boom(PV, m.hit ? 1 : 0.6); S_.explosion(dist(PV), m.hit ? 0.8 : 0.5, 'air'); });
@@ -583,5 +604,5 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
   // масштаб клубов эффектов основной игры (точки: размер в метрах → пиксели) - по высоте кадра; без него клубы были в 2-3 раза мельче и след
   // подбитого распадался на «бусины» (Mark 2026-12-04; в основной игре это делает main.js resize). Зовёт stand.js каждый кадр (плотность пикселей плавает)
   const fxScale = (v) => { for (const m of FX.mats) if (m.uniforms.scale) m.uniforms.scale.value = v; };
-  return { fxScale, get aero() { return pAero; }, /* свой aero.js (стенды) */ deathCam: (cam, dt) => !!wreck && wreck.camera(cam, dt), get sams() { return SAMS; }, get allies() { return NET ? R_.allies : allies; }, samInfo, get hold() { return NET && cdT > 0; }, get net() { return net; }, get remotes() { return R_; }, get missiles() { return NET ? NM : B.missiles; }, restart, on(n, f) { (EV[n] = EV[n] || []).push(f); }, trainBot, trainShoot, trainLock, trainFlares, trainFoes, trainHurt, get zone() { return zone; }, clearTrain, ammo, refill, weaponName, selected, say, seeker, get repairT() { return repairT; }, finish: (why) => { if (NET) net.leave(); end(why); }, get score() { return score; }, get over() { return over; }, voices, update, setActive(v) { active = v; }, get enemies() { return enemies; }, battle: B, fire: fire1, lock, selectWeapon, cmHold, smoke, fx: fire };
+  return { fxScale, get aero() { return pAero; }, /* свой aero.js (стенды) */ deathCam: (cam, dt) => !!wreck && wreck.camera(cam, dt), get sams() { return SAMS; }, get allies() { return NET ? R_.allies : allies; }, samInfo, samMissiles, get hold() { return NET && cdT > 0; }, get net() { return net; }, get remotes() { return R_; }, get missiles() { return NET ? NM : B.missiles; }, restart, on(n, f) { (EV[n] = EV[n] || []).push(f); }, trainBot, trainShoot, trainLock, trainFlares, trainFoes, trainHurt, get zone() { return zone; }, clearTrain, ammo, refill, weaponName, selected, say, seeker, get repairT() { return repairT; }, finish: (why) => { if (NET) net.leave(); end(why); }, get score() { return score; }, get over() { return over; }, voices, update, setActive(v) { active = v; }, get enemies() { return enemies; }, battle: B, fire: fire1, lock, selectWeapon, cmHold, smoke, fx: fire };
 }
