@@ -463,4 +463,7 @@ export default {
   "Точный удар: JDAM ×8": "Precision strike: JDAM ×8",
   "Штурмовка: С-8 ×6": "Ground attack: S-8 ×6",
   "Штурмовка: Hydra ×8": "Ground attack: Hydra ×8",
+  "Перехват": "Intercept",
+  "Подавление ПВО": "SEAD",
+  "Смешанная": "Mixed",
 };

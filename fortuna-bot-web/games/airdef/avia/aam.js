@@ -6,7 +6,7 @@
 import { MISSILES } from '../../drone/missiles.js?v=20261204c';
 import { D2R } from '../../drone/sim/core.js?v=20261204c';
 import { trIf } from '../i18n.js?v=20261204c';
-import { AV_PLANE, AV_AAM, avLoadOf } from './avia-data.js?v=20261204c';
+import { AV_PLANE, AV_AAM, AV_STRIKE, avLoadOf } from './avia-data.js?v=20261204c';
 
 const from = (k, o) => ({ ...MISSILES[k], ...o });
 export const AAM = {
@@ -135,6 +135,20 @@ for (const [k, P] of Object.entries(AV_PLANE)) {
   const a = AVIA_AC[k] || (AVIA_AC[k] = { code: k, radar: { range: 20000, az: 50 * D2R, el: 45 * D2R, burn: 8000 }, rcs: 6, ir: 1, cm: 24 });
   a.side = P.side; a.name = trIf(P.name); a.load = avLoadOf(k).map((x) => 'av_' + x); a.loadM = avLoadOf(k, true).map((x) => 'av_' + x);
 }
+// штурмовики без «воздух-воздух» (AV_STRIKE, «Прикрытие + Штурмовка + ПВО»): РЛС - прицельная, воздушные цели видит близко; ЭПР и ИК-след - по размеру,
+// малозаметные F-117A и B-2A - как F-35A; ловушки - по типу (у Ту-95МС, B-52H - много, у старых - нет)
+const RD = (range) => ({ range, az: 45 * D2R, el: 40 * D2R, burn: Math.round(range * 0.4) });
+const STRIKE_AC = {
+  e_su7b: { code: '7Б', radar: RD(6000), rcs: 6, ir: 1.3, cm: 0 }, e_il28: { code: '28', radar: RD(8000), rcs: 14, ir: 1.2, cm: 0 },
+  e_tu22: { code: '22', radar: RD(14000), rcs: 25, ir: 1.6, cm: 24 }, e_tu22m2: { code: '22М2', radar: RD(16000), rcs: 25, ir: 1.6, cm: 48 },
+  e_mig25: { code: '25БМ', radar: RD(12000), rcs: 15, ir: 1.8, cm: 24 }, e_t4: { code: '100', radar: RD(16000), rcs: 20, ir: 1.7, cm: 32 },
+  e_tu22m3: { code: '22М3', radar: RD(18000), rcs: 25, ir: 1.6, cm: 64 }, e_tu95: { code: '95', radar: RD(16000), rcs: 100, ir: 1.4, cm: 96 },
+  e_tu160: { code: '160', radar: RD(20000), rcs: 15, ir: 1.8, cm: 96 },
+  e_hunter: { code: 'HN', radar: RD(6000), rcs: 6, ir: 1.0, cm: 0 }, e_vulcan: { code: 'V', radar: RD(12000), rcs: 30, ir: 1.3, cm: 32 },
+  e_f117: { code: '117', radar: RD(6000), rcs: 0.05, ir: 0.6, cm: 16 }, e_b52: { code: 'B52', radar: RD(16000), rcs: 100, ir: 1.5, cm: 96 },
+  e_b1b: { code: 'B1', radar: RD(18000), rcs: 10, ir: 1.7, cm: 96 }, e_b2: { code: 'B2', radar: RD(16000), rcs: 0.1, ir: 0.7, cm: 48 },
+};
+for (const [k, P] of Object.entries(AV_STRIKE)) { const a = AVIA_AC[k] = { ...(STRIKE_AC[k] || { code: k, radar: RD(10000), rcs: 10, ir: 1.2, cm: 24 }) }; a.side = P.side; a.name = trIf(P.name); a.load = []; a.loadM = []; }
 // ракета готова к бою - есть своя модель и запись в каталоге AAM; подвеска - если готовы все её ракеты
 export const aamReady = (k) => !!AAM['av_' + k];
 export const loadReady = (plane, modern = false) => { const l = avLoadOf(plane, modern); return l.length > 0 && l.every(aamReady); };

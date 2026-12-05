@@ -404,7 +404,7 @@ export function createBattle(ctx) {
     if (ctx.retarget && (e.rtT = (e.rtT || 0) - 0.25) <= 0 && e.tgt && !e.tgt.dead) { e.rtT = ctx.retarget; const t = pickTarget(e); if (t !== e.tgt) { e.tgt = t; e.stt = false; } }
     if (!e.tgt || e.tgt.dead) { const t = pickTarget(e); if (t !== e.tgt) { e.tgt = t; e.stt = false; } }
     const p = e.tgt;
-    if (!p) { fwdOf(e, e.want); e.want.y = 0; e.wantAB = false; safety(e); return; } // противников нет — патруль
+    if (!p) { if (e.mission && ctx.mission && ctx.mission(e)) { safety(e); return; } fwdOf(e, e.want); e.want.y = 0; e.wantAB = false; safety(e); return; } // противников нет — патруль (бот со своей задачей - по ней)
     const toP = AI_TOP.copy(p.pos).sub(e.pos), d = toP.length();
     const sees = aiSees(e, p);
     // ── угрозы: ракеты противника, летящие в e (что «знает» его СПО / что видно глазами) ──
@@ -442,6 +442,8 @@ export function createBattle(ctx) {
       }
       safety(e); return;
     }
+    // ── своя задача бота («Авиа бой», штурмовка: ctx.mission задаёт курс e.want, пока ведёт бот к цели и домой); true - курс задан, бой - только оборона выше
+    if (e.mission && ctx.mission && ctx.mission(e)) { safety(e); return; }
     // ── домой (поле e.home - «Авиа бой», одиночный бой): ракет нет и своих в воздухе нет - на свой аэродром (там combat.js его снимает: сел, перезаряжается) ──
     if (e.home && !e.msl.some(Boolean) && !missiles.some((m) => !m.dead && m.owner === e)) {
       e.state = 'rtb'; e.stt = false; T3.copy(e.home).sub(e.pos); const hd = Math.hypot(T3.x, T3.z) || 1;

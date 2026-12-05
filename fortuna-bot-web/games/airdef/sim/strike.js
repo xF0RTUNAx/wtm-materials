@@ -117,7 +117,7 @@ export function createStrike(ctx) {
   }
   function radarSees(u, t) {
     const R = u.S.radar, d = u.ant.distanceTo(t.pos);
-    let range = R.range * Math.min(1.4, Math.pow((t.rcs || 5) / 5, 0.25));
+    const rc = typeof t.rcs === 'function' ? t.rcs() : t.rcs || (t.S && t.S.rcs) || 5; let range = R.range * Math.min(1.4, Math.pow(rc / 5, 0.25)); /* «Авиа бой»: у самолёта игрока ЭПР - функция, у ботов - в S */
     const stl = stealthOf(t); if (stl) range *= stl.range; // малозаметный: дальность обнаружения ниже (до 25 %)
     if (t.W && t.W.kind === 'tbm' && u.S.abm) range = R.range * 1.2; // противоракетный режим РЛС: баллистическую цель видно на полную дальность
     // станция помех цели: РЛС видит её ближе, пока не «прожжёт» помеху (помехозащищённые - почти не замечают)
