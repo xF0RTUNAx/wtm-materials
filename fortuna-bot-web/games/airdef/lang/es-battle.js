@@ -1044,4 +1044,8 @@ export default {
   "По комплексу летит оружие - сниматься нельзя": "Un arma vuela hacia el sistema - no se puede mover",
   "Позиция занята": "Posición ocupada",
   "Парк техники": "Parque de vehículos",
+  "{0}: перехвачено · +40": "{0}: interceptado · +40",
+  "{0}: перехвачено": "{0}: interceptado",
+  "Наш ЗРК сбил {0} · +{1}": "Nuestro SAM derribó {0} · +{1}",
+  "Второй ЗРК {0} развёрнут": "Segundo SAM {0} desplegado",
 };

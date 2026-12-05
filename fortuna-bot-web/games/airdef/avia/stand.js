@@ -237,7 +237,7 @@ function warCfg(side) {
   const ar = Q.has('ar') ? +Q.get('ar') : avPlaneAr(planeName), foe = side === 'east' ? 'west' : 'east', nMe = 1 + num('allies', TOUCH ? 2 : 3), nFoe = num('bots', TOUCH ? 3 : 4);
   // вылет: ?role=strike&lo=<номер ударной подвески> | ?role=cover&lo=int|sead|mixed (без role - штурмовик, если самолёт только ударный, иначе «Смешанная»)
   const roles = avRoles(planeName), role = Q.get('role') || (roles.includes('cover') ? 'cover' : 'strike'), L = sortieLoad(planeName, role, Q.get('lo') || (role === 'cover' ? 'mixed' : 0), Q.get('load') === 'modern');
-  return { coverAt, plan: warPlan, ar, role, aam: L.aam, ag: L.ag, sams: { [side]: pickSams(side, ar, Math.min(4, nMe)), [foe]: pickSams(foe, ar, Math.min(4, nFoe)) } };
+  return { coverAt, plan: warPlan, ar, role, aam: L.aam, ag: L.ag, sams: { [side]: pickSams(side, ar, Math.min(4, nMe)), [foe]: pickSams(foe, ar, Math.min(4, nFoe)) }, reserve: { [side]: pickSams(side, ar, Math.min(4, nMe)), [foe]: pickSams(foe, ar, Math.min(4, nFoe)) } }; /* reserve - второй ЗРК каждого после гибели первого */
 }
 function startPlane() {
   if (!plane) {

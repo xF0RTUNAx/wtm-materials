@@ -106,7 +106,7 @@ export function flattenPlan(PL, W, hU16, cU8) {
 // План выровнен под базы (flattenPlan - до текстур земли). crafts(side) - самолёты стороны (для ЗРК другой стороны);
 // damage(t, amount, by, from) - урон самолёту (бой «Авиа боя»); sams { east: [ключи], west: [...] } - ЗРК в начале боя;
 // onEvent(kind, data) - 'objDead', 'unitDead', 'samLaunch', 'wpnEnd', 'boom'
-export function createGround({ scene, FX, H, coverAt, airs, plan = null, crafts, damage, sams = null, ar = 4, mode = 'arcade', rnd = Math.random, onEvent = () => {} }) {
+export function createGround({ scene, FX, H, coverAt, airs, plan = null, crafts, damage, sams = null, reserve = null, ar = 4, mode = 'arcade', rnd = Math.random, onEvent = () => {} }) {
   const PL = plan || planGround({ H, coverAt, airs }); if (!PL) return null;
   const { bases, toMid } = PL, [mx, mz] = PL.mid, spots = Object.fromEntries(SIDES.map((sd) => [sd, PL.spots[sd].map((q) => ({ ...q, unit: null }))])); /* места - свои у каждого боя */
   // позиция под комплекс: зона огня не за серединой (+10 %); дальние - глубже, ближние - ближе к фронту
@@ -129,6 +129,11 @@ export function createGround({ scene, FX, H, coverAt, airs, plan = null, crafts,
   const wMat = new THREE.MeshStandardMaterial({ color: 0x8a8f86, roughness: 0.6, metalness: 0.3 });
   const deadMat = new THREE.MeshStandardMaterial({ color: 0x1b1a18, roughness: 1 });
   const def = {}; let oid = 1;
+  // второй ЗРК (AVIA_DESIGN.md раздел 2): встаёт на свободную позицию через SPARE_T после гибели первого; reserve { east: [ключи], west: [...] }
+  const SPARE_T = 20, spare = { east: [...((reserve && reserve.east) || [])], west: [...((reserve && reserve.west) || [])] }, queue = [];
+  // цели ЗРК стороны: самолёты другой стороны и летящее в эту сторону оружие, которое перехватывают (крылатые, дроны, планирующие бомбы; Mark 2026-12-06)
+  const interceptable = (w) => !w.dead && (w.W.kind === 'cruise' || w.W.uav || (w.W.kind === 'gps' && w.W.glide));
+  const aircraftFor = (side) => { const a = crafts(other(side)), D = def[side]; if (!D) return a; const m = D.wpns.filter(interceptable); return m.length ? a.concat(m) : a; };
   for (const side of SIDES) {
     const objects = bases[side].map((b) => ({ id: oid++, key: b.key, name: tr(b.name), x: b.x, z: b.z, hp: b.hp, value: b.value, site: b.site, side, parts: siteParts(b.site, b.x, b.z, H) }));
     const fx = {
@@ -146,9 +151,9 @@ export function createGround({ scene, FX, H, coverAt, airs, plan = null, crafts,
       objectDestroyed(o, by, owner) { FX.burn(new THREE.Vector3(o.x, H(o.x, o.z) + 5, o.z), 60); onEvent('objDead', { side, o, owner }); },
       bldDestroyed(o) { const v = vis.objs.get(o); if (v) v.dirty = true; const q = o.parts && o.parts[Math.floor(rnd() * o.parts.length)]; if (q) FX.burn(new THREE.Vector3(q.x, H(q.x, q.z) + 3, q.z), 25); },
       unitHit() {},
-      unitDestroyed(u, by, owner) { FX.burn(u.pos, 12); const v = vis.units.get(u); if (v) v.g.traverse((c) => { if (c.isMesh) c.material = deadMat; }); onEvent('unitDead', { side, u, owner }); },
+      unitDestroyed(u, by, owner) { if (spare[side].length) queue.push({ side, key: spare[side].shift(), t: SPARE_T }); FX.burn(u.pos, 12); const v = vis.units.get(u); if (v) v.g.traverse((c) => { if (c.isMesh) c.material = deadMat; }); onEvent('unitDead', { side, u, owner }); },
     };
-    def[side] = createStrike({ city: cityOf(objects), mode: () => MODES[mode] || MODES.arcade, aircraft: () => crafts(other(side)), game: 'air',
+    def[side] = createStrike({ city: cityOf(objects), mode: () => MODES[mode] || MODES.arcade, aircraft: () => aircraftFor(side), game: 'air',
       hurt: (a, dmg, by, from) => damage(a, dmg, by, from), laserSpot: (a) => a.laserSpot || null, night: 0, rnd, fx });
   }
   // ЗРК в начале боя
@@ -187,6 +192,7 @@ export function createGround({ scene, FX, H, coverAt, airs, plan = null, crafts,
   }
   function stepMoving(dt) {
     now += dt;
+    for (let i = queue.length - 1; i >= 0; i--) { const q = queue[i]; if ((q.t -= dt) > 0) continue; queue.splice(i, 1); const u = deploy(q.side, q.key); if (u) onEvent('samSpare', { side: q.side, u }); }
     for (const side of SIDES) {
       for (const u of def[side].units) { if (u.track) u.trkAt = now; if (u.setupT > 0 && (u.setupT -= dt) <= 0) { u.ammo = u.ammoKeep; u.setupT = 0; onEvent('samReady', { side, u }); } }
       const L = moving[side];

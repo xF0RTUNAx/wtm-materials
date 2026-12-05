@@ -102,10 +102,32 @@ export const AV_PLANE = {
   e_f22: { side: 'west', ar: 6, name: 'F-22A', load: L(['aim120c', 6], ['aim9x', 2]), loadM: L(['aim120d', 6], ['aim9x', 2]) },
 };
 
+// «Прикрытие + Штурмовка + ПВО» (AVIA_DESIGN.md раздел 2, Mark 2026-12-06: «добавь заодно остальные самолёты штурмовки»): ударные без своих
+// «воздух-воздух» - только в штурмовку (самооборона - прикрытие и ловушки). Подвески - из основной игры (strike-data.js, LOADOUTS). АР - по силе удара
+// и живучести: дальние бомбардировщики с крылатыми ракетами - выше. Самолёты AV_PLANE с ударными подвесками основной игры - и прикрытие, и штурмовка.
+export const AV_STRIKE = {
+  e_su7b: { side: 'east', ar: 1, name: 'Су-7БМК' },
+  e_il28: { side: 'east', ar: 1, name: 'Ил-28' },
+  e_tu22: { side: 'east', ar: 2, name: 'Ту-22' },
+  e_tu22m2: { side: 'east', ar: 3, name: 'Ту-22М2' },
+  e_mig25: { side: 'east', ar: 3, name: 'МиГ-25БМ' },
+  e_t4: { side: 'east', ar: 4, name: 'Т-4 «Сотка»' },
+  e_tu22m3: { side: 'east', ar: 4, name: 'Ту-22М3' },
+  e_tu95: { side: 'east', ar: 5, name: 'Ту-95МС' },
+  e_tu160: { side: 'east', ar: 6, name: 'Ту-160' },
+  e_hunter: { side: 'west', ar: 1, name: 'Hunter FGA.9' },
+  e_vulcan: { side: 'west', ar: 2, name: 'Vulcan B.2' },
+  e_f117: { side: 'west', ar: 4, name: 'F-117A' },
+  e_b52: { side: 'west', ar: 4, name: 'B-52H' },
+  e_b1b: { side: 'west', ar: 5, name: 'B-1B' },
+  e_b2: { side: 'west', ar: 6, name: 'B-2A' },
+};
+export const avAnyPlane = (plane) => AV_PLANE[plane] || AV_STRIKE[plane] || null;
+
 // АР подвески и самолёта; число ракет подвески по типам [[ключ, n], …] (для плиток меню и «Исследований»)
 export const avLoadOf = (plane, modern = false) => { const p = AV_PLANE[plane]; return p ? (modern && p.loadM) || p.load : []; };
 export const avLoadAr = (load) => load.reduce((m, k) => Math.max(m, (AV_AAM[k] || { ar: 6 }).ar), 1);
-export const avPlaneAr = (plane) => (AV_PLANE[plane] ? AV_PLANE[plane].ar : 1); // АР самолёта - по раскладке AVIA_DESIGN.md (базовая подвеска)
+export const avPlaneAr = (plane) => (avAnyPlane(plane) || { ar: 1 }).ar; // АР самолёта - по раскладке AVIA_DESIGN.md (базовая подвеска)
 export const avCount = (load) => { const m = new Map(); for (const k of load) m.set(k, (m.get(k) || 0) + 1); return [...m]; };
 // «Про»: самолёт открыт, если куплен в «Авиации» основной игры (air:<ключ>) или он АР I (стартовый набор режима); подвеска - если открыты все её ракеты (avia:<ключ>)
 export const avPlaneFree = (plane) => avPlaneAr(plane) === 1;

@@ -1010,4 +1010,8 @@ export default {
   "По комплексу летит оружие - сниматься нельзя": "Weapon inbound on the system - can't relocate",
   "Позиция занята": "Position occupied",
   "Парк техники": "Motor pool",
+  "{0}: перехвачено · +40": "{0}: intercepted · +40",
+  "{0}: перехвачено": "{0}: intercepted",
+  "Наш ЗРК сбил {0} · +{1}": "Our SAM shot down {0} · +{1}",
+  "Второй ЗРК {0} развёрнут": "Second SAM {0} deployed",
 };
