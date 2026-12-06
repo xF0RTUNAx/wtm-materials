@@ -28,7 +28,8 @@ import { GTILES_AV } from '../ground-tiles-avia.js?v=20261204c';
 import { createAviaMap } from './avmap.js?v=20261204c';
 import { AV_PLANE, avAnyPlane, avPlaneAr } from './avia-data.js?v=20261204c';
 import { airsFor } from './online.js?v=20261204c';
-import { pickSams, planGround, flattenPlan } from './ground.js?v=20261204c';
+import { pickSams, samsForAr, planGround, flattenPlan } from './ground.js?v=20261204c';
+import { createSortieUI } from './sortie.js?v=20261204c';
 import { avRoles, sortieLoad } from './strike-data.js?v=20261204c';
 import { ico } from '../icons.js?v=20261204c';
 
@@ -231,12 +232,28 @@ if (GAME) {
 }
 const sndCands = [], SV = new THREE.Vector3(), SF = new THREE.Vector3();
 let planeName = Q.get('plane') || 'mig29'; /* онлайн - самолёт из комнаты сервера */
+// набор 2+2+2 из меню (?war=1&set=прикрытие|штурмовка|ЗРК, напр. e_su35:int,e_mig31:sead|e_su34:0,e_tu22m3:0|torm2,bukm3): 4 вылета, борт - в окне вылета (sortie.js)
+const SETQ = (() => {
+  const q = Q.get('set'); if (!q || !warPlan || TRAIN) return null;
+  const [c = '', s = '', m = ''] = q.split('|'), pr = (t, isNum) => t.split(',').filter(Boolean).map((x) => { const [k, v] = x.split(':'); return [k, isNum ? Math.max(0, +v || 0) : ['int', 'sead', 'mixed'].includes(v) ? v : 'mixed']; }).filter(([k]) => avAnyPlane(k)).slice(0, 2);
+  const set = { cover: pr(c, false), strike: pr(s, true), sam: m.split(',').filter(Boolean).slice(0, 2) };
+  return set.cover.length || set.strike.length ? set : null;
+})();
+if (SETQ && ![...SETQ.cover, ...SETQ.strike].some(([k]) => k === planeName)) planeName = (SETQ.cover[0] || SETQ.strike[0])[0];
+let sortieUI = null;
 // «Прикрытие + Штурмовка + ПВО» (ground.js; ?war=1 - стенд): покров для мест базы и ЗРК, ЗРК сторон - игрок и союзники / противники, по одному на каждого
 function warCfg(side) {
   if (!warPlan) return null;
   const ar = Q.has('ar') ? +Q.get('ar') : avPlaneAr(planeName), foe = side === 'east' ? 'west' : 'east', nMe = 1 + num('allies', TOUCH ? 2 : 3), nFoe = num('bots', TOUCH ? 3 : 4);
   // вылет: ?role=strike&lo=<номер ударной подвески> | ?role=cover&lo=int|sead|mixed (без role - штурмовик, если самолёт только ударный, иначе «Смешанная»)
-  const roles = avRoles(planeName), role = Q.get('role') || (roles.includes('cover') ? 'cover' : 'strike'), L = sortieLoad(planeName, role, Q.get('lo') || (role === 'cover' ? 'mixed' : 0), Q.get('load') === 'modern');
+  const roles = avRoles(planeName), role = SETQ ? (SETQ.cover.some(([k]) => k === planeName) && Q.get('role') !== 'strike' ? 'cover' : 'strike') : Q.get('role') || (roles.includes('cover') ? 'cover' : 'strike');
+  const slot = SETQ && SETQ[role].find(([k]) => k === planeName), L = sortieLoad(planeName, role, slot ? slot[1] : Q.get('lo') || (role === 'cover' ? 'mixed' : 0), Q.get('load') === 'modern');
+  if (SETQ) { /* набор: первый ЗРК игрока стоит с начала боя, второй - только после его гибели; остальные места стороны - союзники */
+    const mine = SETQ.sam.filter((k) => samsForAr(side, 6).includes(k)), more = (n) => pickSams(side, ar, n + mine.length).filter((k) => !mine.includes(k)).slice(0, n), k = Math.min(4, nMe) - 1;
+    SETQ.sam = mine;
+    return { coverAt, plan: warPlan, ar, role, aam: L.aam, ag: L.ag, set: SETQ, sams: { [side]: [...mine.slice(0, 1), ...more(k)], [foe]: pickSams(foe, ar, Math.min(4, nFoe)) },
+      reserve: { [side]: [...(mine[1] ? [{ key: mine[1], after: mine[0] }] : []), ...more(k)], [foe]: pickSams(foe, ar, Math.min(4, nFoe)) } };
+  }
   return { coverAt, plan: warPlan, ar, role, aam: L.aam, ag: L.ag, sams: { [side]: pickSams(side, ar, Math.min(4, nMe)), [foe]: pickSams(foe, ar, Math.min(4, nFoe)) }, reserve: { [side]: pickSams(side, ar, Math.min(4, nMe)), [foe]: pickSams(foe, ar, Math.min(4, nFoe)) } }; /* reserve - второй ЗРК каждого после гибели первого */
 }
 function startPlane() {
@@ -256,7 +273,7 @@ function startPlane() {
     plane.surface = (x, z) => { /* под колёсами: 'pad' - площадка любого аэродрома, 'water' - море, 'field' - всё прочее (plane.js: разбег за полосой) */
       for (const a of W.airs || []) { const s2 = Math.sin(a.a || 0), c2 = Math.cos(a.a || 0), dx = x - a.x, dz = z - a.z; if (Math.abs(dx * c2 - dz * s2) < a.w / 2 && Math.abs(dx * s2 + dz * c2) < a.d / 2) return 'pad'; }
       return H(x, z) < 0 ? 'water' : 'field'; };
-    if (ST) plane.hold = true; /* онлайн: сбит - обломки до нового вылета от сервера */
+    if (ST || SETQ) plane.hold = true; /* онлайн: сбит - обломки до нового вылета от сервера; набор 2+2+2 - до «На полосу» в окне вылета */
     // бой против ботов (combat.js): ?bots=0 - без боя, ?bots=N - сколько ботов
     if (!avMap) { avMap = createAviaMap({ airs: W.airs || [], side: (avAnyPlane(planeName) || {}).side || 'east', R: W.play || 64000, base: new URL('./', import.meta.url).href, pro: ST ? ST.mode === 'real' : Q.get('mode') === 'real' });
       if (warPlan) avMap.setPick((x, z, tol) => combat && combat.mapPick && combat.mapPick(x, z, Math.max(2500, tol)));
@@ -266,6 +283,7 @@ function startPlane() {
       training = createTraining({ combat, plane, ground, home: site, runway: RW0, touch: TOUCH, sens, lesson: Q.get('lesson'), onExit: leaveToMenu,
         hold: (on) => { paused = on; if (ui) ui.setPaused(on, true); }, view: () => ({ look: Math.hypot(lookYaw, lookPitch), cam: camMode }) });
       const pt = plane.onReset; plane.onReset = () => { if (pt) pt(); training.reset(); }; }
+    if (combat && SETQ && combat.sortieInfo && !sortieUI) sortieUI = createSortieUI({ combat, modern: Q.get('load') === 'modern', onMap: () => { if (avMap) avMap.toggle(); } }); /* окно вылета: первый борт и после каждой потери */
     if (combat && ST) { createNetUI({ net, plane: () => planeName, onPlane: replane, onMenu: () => { net.leave(); net.close(); leaveToMenu(); } }); net.release(); } /* онлайн: окна между вылетами и итоги (netui.js); события, пришедшие до боя, - сейчас */
     if (combat && GAME && !TRAIN && !ST) { avRun = createAviaRun({ plane: planeName, modern: Q.get('load') === 'modern', mode: Q.get('mode') === 'real' ? 'real' : 'arcade' }); avRun.start(); avClaimed = false; } /* опыт и серебро за бой (как «Вылет») */
     if (ui) { const pr = plane.onReset; plane.onReset = () => { if (pr) pr(); ui.reset(plane.info().ground ? null : plane.craft.thr); aimSync(plane.craft); }; } /* новый вылет - газ на ноль, шасси и взлётный набор кнопок (старт урока в воздухе - газ как у самолёта, боевой набор) */

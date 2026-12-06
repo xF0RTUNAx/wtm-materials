@@ -1770,4 +1770,7 @@ export default {
   "Ремонт будет готов через {0} с": "Reparación lista en {0} s",
   "Итог сезона - 7 боёв: по 2 лучших за ПВО, за лётчика и в Мульти-волне и 1 лучший бой «Авиа боя».": "Total de la temporada: 7 combates; tus 2 mejores como defensa antiaérea, 2 como piloto, 2 en Multioleada y tu mejor combate de «Combate aéreo».",
   "Звено на бой": "Tus tres aviones",
+  "Истребители": "Cazas",
+  "Штурмовка и ПВО": "Ataque y antiaérea",
+  "Прикрытие": "Cobertura",
 };

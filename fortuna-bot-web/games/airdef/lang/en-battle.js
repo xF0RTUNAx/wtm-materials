@@ -1014,4 +1014,14 @@ export default {
   "{0}: перехвачено": "{0}: intercepted",
   "Наш ЗРК сбил {0} · +{1}": "Our SAM shot down {0} · +{1}",
   "Второй ЗРК {0} развёрнут": "Second SAM {0} deployed",
+  // avia/sortie.js - окно вылета набора 2+2+2
+  "Прикрытие": "Cover",
+  "ВЫЛЕТАЛ": "FLOWN",
+  "ПОТЕРЯН": "LOST",
+  "марш": "moving",
+  "резерв": "reserve",
+  "вылет через": "sortie in",
+  "НА ПОЛОСУ": "TO RUNWAY",
+  "Точный удар": "Precision strike",
+  "НАР и бомбы": "Rockets and bombs",
 };

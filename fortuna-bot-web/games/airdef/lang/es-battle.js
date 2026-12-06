@@ -1048,4 +1048,13 @@ export default {
   "{0}: перехвачено": "{0}: interceptado",
   "Наш ЗРК сбил {0} · +{1}": "Nuestro SAM derribó {0} · +{1}",
   "Второй ЗРК {0} развёрнут": "Segundo SAM {0} desplegado",
+  "Прикрытие": "Cobertura",
+  "ВЫЛЕТАЛ": "YA VOLÓ",
+  "ПОТЕРЯН": "PERDIDO",
+  "марш": "en marcha",
+  "резерв": "reserva",
+  "вылет через": "despegue en",
+  "НА ПОЛОСУ": "A PISTA",
+  "Точный удар": "Ataque de precisión",
+  "НАР и бомбы": "Cohetes y bombas",
 };

@@ -157,6 +157,50 @@
   /* ── онлайн (avia/netui.js): обрыв связи, выбор самолёта между вылетами, итоги по сторонам, причина без боя ── */
   #avNet { position: fixed; left: 50%; top: calc(var(--top) + 44px); transform: translateX(-50%); z-index: 29; display: none; padding: 7px 16px; background: rgba(60,16,12,.9); border: 1px solid #a5452f; color: #ffd9cc; font: 500 14px 'Oswald', sans-serif; letter-spacing: .03em; white-space: nowrap; pointer-events: none; }
   #avNet.on { display: block; animation: avBlink 1.4s ease-in-out infinite; } #avNet span { margin-left: 10px; font: 400 12px 'Golos Text', sans-serif; opacity: .75; } @keyframes avBlink { 50% { opacity: .65; } }
+  /* окно вылета набора 2+2+2 (avia/sortie.js; макет v2, Mark 2026-12-06): лента карточек как в ангаре, плашка «НА ПОЛОСУ» */
+  #sortie { position: fixed; inset: 0; z-index: 19; pointer-events: none; font-family: 'Oswald', sans-serif; color: #ece8dc; }
+  #sortie .ic { display: inline-block; fill: currentColor; }
+  #sortie .shade { position: absolute; inset: auto 0 0 0; height: 48%; background: linear-gradient(to top, rgba(6,8,6,.92), rgba(6,8,6,.55) 55%, transparent); }
+  #sortie .clock { position: absolute; left: 50%; top: 16%; transform: translateX(-50%); text-align: center; text-shadow: 0 2px 8px #000; }
+  #sortie .clock small { display: block; font: 500 13px 'Oswald', sans-serif; letter-spacing: .32em; color: #f3c96f; text-transform: uppercase; }
+  #sortie .clock b { display: block; font: 600 64px/1 'Oswald', sans-serif; letter-spacing: .02em; }
+  #sortie .sorties { display: flex; gap: 4px; justify-content: center; margin-top: 6px; } #sortie .sorties .ic { width: 18px; height: 18px; color: #f3c96f; } #sortie .sorties .ic.off { color: #5a5848; }
+  #sortie .dock { position: absolute; left: calc(14px + var(--sa-l, 0px)); right: calc(214px + var(--sa-r, 0px)); bottom: calc(10px + var(--sa-b, 0px)); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: auto; }
+  #sortie .row { display: flex; gap: 14px; align-items: flex-end; }
+  #sortie .los { display: flex; gap: 6px; max-width: 100%; overflow-x: auto; scrollbar-width: none; } #sortie .los::-webkit-scrollbar { display: none; }
+  #sortie .grp { display: flex; flex-direction: column; gap: 4px; }
+  #sortie .tab { display: flex; align-items: center; gap: 5px; font: 500 12px 'Oswald', sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #cfc8b2; text-shadow: 0 1px 2px #000; }
+  #sortie .tab .ic { width: 17px; height: 17px; color: #f3c96f; } #sortie .tab u { text-decoration: none; margin-left: 6px; display: flex; gap: 2px; } #sortie .tab u i { width: 10px; height: 4px; background: #f3c96f; } #sortie .tab u i.off { background: #4a4838; }
+  #sortie .cards { display: flex; gap: 6px; }
+  #sortie .c2 { position: relative; width: 156px; height: 92px; padding: 0; background: rgba(14,17,15,.88); border: 1px solid #333d2c; overflow: hidden; cursor: pointer; color: inherit; font: inherit; text-align: left; -webkit-tap-highlight-color: transparent; }
+  #sortie .c2 > img { position: absolute; right: -6px; top: 14px; width: 122px; height: 56px; object-fit: contain; }
+  #sortie .c2 > b { position: absolute; left: 7px; top: 4px; font: 500 14px 'Oswald', sans-serif; text-shadow: 0 1px 2px #000; z-index: 1; white-space: nowrap; }
+  #sortie .c2 .ar { position: absolute; right: 5px; top: 4px; font: 600 11px 'Oswald', sans-serif; color: #f3c96f; text-shadow: 0 0 3px #000; z-index: 1; }
+  #sortie .c2 .w { position: absolute; left: 7px; right: 7px; bottom: 4px; display: flex; gap: 7px; z-index: 1; } #sortie .c2 .w span { position: relative; width: 38px; height: 17px; } #sortie .c2 .w img { width: 100%; height: 100%; object-fit: contain; }
+  #sortie .c2 .w u { position: absolute; right: -7px; bottom: -4px; font: 600 11.5px 'Oswald', sans-serif; color: #f3c96f; text-decoration: none; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+  #sortie .c2.on { border-color: #e8b04a; background: rgba(40,36,20,.94); box-shadow: inset 0 -3px 0 #e8b04a; }
+  #sortie .c2.flown { cursor: default; } #sortie .c2.flown > img, #sortie .c2.flown .w { filter: grayscale(1) brightness(.45); } #sortie .c2.flown > b { color: #8a8674; }
+  #sortie .c2 .stamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-12deg); border: 2px solid #b8b2a0; color: #d7d1bd; padding: 1px 8px; font: 600 13px 'Oswald', sans-serif; letter-spacing: .18em; opacity: .85; z-index: 2; white-space: nowrap; }
+  #sortie .c2.lock { cursor: default; } #sortie .c2.lock > img, #sortie .c2.lock .w { filter: saturate(.35) brightness(.55); } #sortie .c2.lock > b .ic { width: .95em; height: .95em; vertical-align: -.1em; color: #f3c96f; margin-right: 3px; }
+  #sortie .c2.sam { width: 112px; cursor: default; } #sortie .c2.sam > img { top: 16px; width: 92px; height: 46px; right: -2px; }
+  #sortie .c2 .lamp { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #8bd36a; box-shadow: 0 0 6px #8bd36a; margin-right: 4px; vertical-align: 1px; }
+  #sortie .c2.empty .lamp { background: #d0a14a; box-shadow: 0 0 6px #d0a14a; }
+  #sortie .c2.res > img { filter: grayscale(.8) brightness(.5); } #sortie .c2 .n { position: absolute; left: 7px; bottom: 4px; font: 600 12px 'Oswald', sans-serif; color: #f3c96f; z-index: 1; }
+  #sortie .c2 .mapb { position: absolute; right: 4px; bottom: 4px; width: 24px; height: 22px; display: flex; align-items: center; justify-content: center; background: rgba(232,176,74,.16); border: 1px solid #6b5a2c; z-index: 2; cursor: pointer; } #sortie .c2 .mapb .ic { width: 15px; height: 15px; color: #f3c96f; }
+  #sortie .lo { display: flex; gap: 4px; margin-bottom: 2px; }
+  #sortie .lo button { padding: 3px 8px; font: 500 12px 'Oswald', sans-serif; background: rgba(14,17,15,.88); border: 1px solid #333d2c; color: #bdb6a0; cursor: pointer; white-space: nowrap; }
+  #sortie .lo button.on { border-color: #e8b04a; color: #fff; background: rgba(40,36,20,.94); } #sortie .lo .arr { color: #f3c96f; padding: 3px 7px; }
+  #sortie .go { position: absolute; right: calc(14px + var(--sa-r, 0px)); bottom: calc(10px + var(--sa-b, 0px)); width: 190px; height: 82px; border: 0; padding: 0; background: url(airdef/ui/quests/btn_take.webp) center/100% 100% no-repeat; display: flex; align-items: center; justify-content: center; font: 600 24px/1 'Oswald', sans-serif; letter-spacing: .08em; color: #2a1d08; text-shadow: 0 1px 0 rgba(255,236,190,.55); pointer-events: auto; cursor: pointer; }
+  #sortie .go.off { filter: grayscale(1) brightness(.6); cursor: default; }
+  @media (max-height: 500px) { body.sortieOn #wpn { display: none; } }
+  @media (max-height: 500px), (max-width: 1100px) { /* телефон лёжа и узкое окно: карточки как в телефонной ленте ангара */
+    #sortie .clock { top: 9%; } #sortie .clock b { font-size: 44px; } #sortie .clock small { font-size: 11px; }
+    #sortie .dock { right: calc(138px + var(--sa-r, 0px)); bottom: calc(5px + var(--sa-b, 0px)); gap: 5px; } #sortie .row { gap: 8px; } #sortie .cards, #sortie .los { gap: 4px; }
+    #sortie .c2 { width: 104px; height: 60px; } #sortie .c2 > img { top: 10px; width: 84px; height: 36px; } #sortie .c2 > b { font-size: 11.5px; left: 4px; top: 2px; } #sortie .c2 .ar { font-size: 9.5px; }
+    #sortie .c2 .w { left: 4px; bottom: 2px; gap: 5px; } #sortie .c2 .w span { width: 24px; height: 11px; } #sortie .c2 .w u { font-size: 9.5px; right: -6px; bottom: -3px; }
+    #sortie .c2.sam { width: 76px; } #sortie .c2.sam > img { width: 62px; height: 32px; top: 12px; } #sortie .c2 .stamp { font-size: 10px; padding: 0 5px; } #sortie .c2 .mapb { width: 20px; height: 18px; } #sortie .c2 .n { left: 4px; bottom: 2px; font-size: 10px; }
+    #sortie .tab { font-size: 10px; } #sortie .tab .ic { width: 14px; height: 14px; } #sortie .lo button { font-size: 10.5px; padding: 2px 6px; }
+    #sortie .go { width: 116px; height: 50px; font-size: 15px; bottom: calc(5px + var(--sa-b, 0px)); } }
   #avPick { z-index: 28; background: radial-gradient(ellipse at center, rgba(8,14,22,.45), rgba(4,8,12,.7)); } #avPick .card { width: min(94vw, 620px); }
   .avcs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
   .avc { position: relative; padding: 6px 6px 8px; background: rgba(233,230,220,.05); border: 1px solid var(--th-line); color: var(--th-tx); cursor: pointer; font: inherit; text-align: center; }

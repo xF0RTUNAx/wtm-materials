@@ -1804,4 +1804,8 @@ export default {
   "Ремонт будет готов через {0} с": "Repairs ready in {0} s",
   "Итог сезона - 7 боёв: по 2 лучших за ПВО, за лётчика и в Мульти-волне и 1 лучший бой «Авиа боя».": "Season total - 7 battles: your 2 best as air defense, 2 best as pilot, 2 best in Multi-Wave, plus your best Air Combat battle.",
   "Звено на бой": "Your three jets",
+  // ── menu.js: «Авиа бой», режим «Штурмовка и ПВО» (набор 2 + 2 + 2) ──
+  "Истребители": "Fighters",
+  "Штурмовка и ПВО": "Strike and air defense",
+  "Прикрытие": "Cover",
 };

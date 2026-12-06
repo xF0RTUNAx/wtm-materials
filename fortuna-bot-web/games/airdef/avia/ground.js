@@ -130,6 +130,7 @@ export function createGround({ scene, FX, H, coverAt, airs, plan = null, crafts,
   const deadMat = new THREE.MeshStandardMaterial({ color: 0x1b1a18, roughness: 1 });
   const def = {}; let oid = 1;
   // второй ЗРК (AVIA_DESIGN.md раздел 2): встаёт на свободную позицию через SPARE_T после гибели первого; reserve { east: [ключи], west: [...] }
+  // ключ - запасной на любую гибель; { key, after } - только после гибели ЗРК after (набор 2+2+2: второй ЗРК игрока - после его первого)
   const SPARE_T = 20, spare = { east: [...((reserve && reserve.east) || [])], west: [...((reserve && reserve.west) || [])] }, queue = [];
   // цели ЗРК стороны: самолёты другой стороны и летящее в эту сторону оружие, которое перехватывают (крылатые, дроны, планирующие бомбы; Mark 2026-12-06)
   const interceptable = (w) => !w.dead && (w.W.kind === 'cruise' || w.W.uav || (w.W.kind === 'gps' && w.W.glide));
@@ -151,7 +152,7 @@ export function createGround({ scene, FX, H, coverAt, airs, plan = null, crafts,
       objectDestroyed(o, by, owner) { FX.burn(new THREE.Vector3(o.x, H(o.x, o.z) + 5, o.z), 60); onEvent('objDead', { side, o, owner }); },
       bldDestroyed(o) { const v = vis.objs.get(o); if (v) v.dirty = true; const q = o.parts && o.parts[Math.floor(rnd() * o.parts.length)]; if (q) FX.burn(new THREE.Vector3(q.x, H(q.x, q.z) + 3, q.z), 25); },
       unitHit() {},
-      unitDestroyed(u, by, owner) { if (spare[side].length) queue.push({ side, key: spare[side].shift(), t: SPARE_T }); FX.burn(u.pos, 12); const v = vis.units.get(u); if (v) v.g.traverse((c) => { if (c.isMesh) c.material = deadMat; }); onEvent('unitDead', { side, u, owner }); },
+      unitDestroyed(u, by, owner) { const sp = spare[side], j = sp.findIndex((q) => typeof q === 'string' || q.after === u.key); if (j >= 0) { const q = sp.splice(j, 1)[0]; queue.push({ side, key: typeof q === 'string' ? q : q.key, t: SPARE_T }); } FX.burn(u.pos, 12); const v = vis.units.get(u); if (v) v.g.traverse((c) => { if (c.isMesh) c.material = deadMat; }); onEvent('unitDead', { side, u, owner }); },
     };
     def[side] = createStrike({ city: cityOf(objects), mode: () => MODES[mode] || MODES.arcade, aircraft: () => aircraftFor(side), game: 'air',
       hurt: (a, dmg, by, from) => damage(a, dmg, by, from), laserSpot: (a) => a.laserSpot || null, night: 0, rnd, fx });
@@ -201,7 +202,7 @@ export function createGround({ scene, FX, H, coverAt, airs, plan = null, crafts,
         u.side = side; u.spot = s; s.unit = u; u.hp = m.hp; u.relocAt = m.relocAt; u.shown = false; u.ammoKeep = m.ammo; u.ammo = 0; u.setupT = RELOC.setup; }
     }
   }
-  const movingOf = (side) => moving[side].map((m) => { const k = Math.min(1, m.t / m.T); return { x: m.from.x + (m.to.x - m.from.x) * k, z: m.from.z + (m.to.z - m.from.z) * k, to: m.to, left: Math.ceil(m.T - m.t), name: m.name }; });
+  const movingOf = (side) => moving[side].map((m) => { const k = Math.min(1, m.t / m.T); return { x: m.from.x + (m.to.x - m.from.x) * k, z: m.from.z + (m.to.z - m.from.z) * k, to: m.to, left: Math.ceil(m.T - m.t), name: m.name, key: m.key }; });
   for (const b of BASE_OBJS) { wantModel(b.site); wantModel(b.site + '_lo'); }
 
   // ── вид: сцены базы (целые / руины по постройкам), машины ЗРК, ракеты и оружие в полёте ──

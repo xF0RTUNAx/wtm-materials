@@ -22,14 +22,14 @@ const G = 9.81, KMH = 3.6;
 export function createPlane(name, scene, AU, start0, ground) {
   let start = start0; // место старта; setStart - другое (урок «Обучения»: в воздухе, на заходе)
   setModelBase(assetsBase()); /* на сайте - R2 (assets.fortunawtm.com), на GitHub Pages моделей нет; локально - папка игры */
-  const meta = planeMeta(name) || {}, gearKey = meta.avGear || meta.gearModel || `${name}_gear`;
-  const avKey = meta.avModel || null; /* модель с вырезанными нишами шасси (Су-27СМ: e_su27_av) - створки в модели шасси */
+  let meta = planeMeta(name) || {}, gearKey = meta.avGear || meta.gearModel || `${name}_gear`;
+  let avKey = meta.avModel || null; /* модель с вырезанными нишами шасси (Су-27СМ: e_su27_av) - створки в модели шасси */
   wantModel(name); wantModel(gearKey); if (avKey) wantModel(avKey);
   const ship = new THREE.Group(); ship.rotation.order = 'YXZ'; scene.add(ship);
   const sun = new THREE.DirectionalLight(0xffffff, 1), hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1); scene.add(sun, sun.target, hemi);
   const craft = makeCraft({ gmax: 9, wCap: 0.95, agil: 6, vStall: 60, speed: 0, thr: 0 });
   craft.fm = aviaFM(SPECS[name] ? name : meta.side === 'west' ? 'f16' : 'mig29');
-  let gT = 0, flames = null; const gP = [0, 1, 2, 3, 4, 5].map(() => Math.random() * 6.28);
+  let gT = 0, flames = null, swapT = 0; const gP = [0, 1, 2, 3, 4, 5].map(() => Math.random() * 6.28);
   let model = null, gear = null, gearY = 2, gearDown = true, onGround = true, ab = false, brake = false, crashT = 0, msg = '';
   const vStall = () => craft.fm.vStall(craft), vRot = () => vStall() * 1.12;
   let flapHold = false, flaps = false; // закрылки: команда (доля выпуска - craft.flapT, щитки - craft.brakeT; hilift.js)
@@ -55,7 +55,7 @@ export function createPlane(name, scene, AU, start0, ground) {
   const F = new THREE.Vector3(), Fw = new THREE.Vector3();
   // ctl: { rx, ry, rz - ручка и педали -1…1, thrUp, thrDn (РУД плавно) или thr (0…1, РУД задан целиком), ab, brake, gear } - с клавиатуры или экрана
   function step(dt, ctl) {
-    if (!model) { if (modelLoaded(name) && ((modelLoaded(gearKey) && (!avKey || modelLoaded(avKey))) || performance.now() > 8000)) build(); return; }
+    if (!model) { if (modelLoaded(name) && ((modelLoaded(gearKey) && (!avKey || modelLoaded(avKey))) || performance.now() - swapT > 8000)) build(); return; }
     // свет модели - как у земли: солнце (цвет на высоте самолёта приближённо - у земли) и небо
     sun.position.copy(craft.pos).addScaledVector(AU.uSun.value, 1000); sun.target.position.copy(craft.pos);
     const sl = AU.uSunL.value, am = AU.uAmb.value; const ds = deckSun(AU, craft.pos.y) * (1 - cloudShadowJS(AU, craft.pos.x, craft.pos.y, craft.pos.z)); /* под слоем грозы и в тени облака - темнее */ sun.color.setRGB(sl.x * ds, sl.y * ds, sl.z * ds); sun.intensity = 1; hemi.color.setRGB(am.x, am.y, am.z); hemi.groundColor.setRGB(am.x * 0.35, am.y * 0.33, am.z * 0.28); hemi.intensity = 1.2;
@@ -132,6 +132,14 @@ export function createPlane(name, scene, AU, start0, ground) {
   // онлайн: самолётом правил ИИ сервера (обрыв связи, свёрнутая вкладка) - поставить его, где он сейчас (сообщение you: s - [x, y, z, yaw, pitch, roll, скорость, газ, флаги]; флаги: 2 шасси, 4 на земле)
   function place(s) { craft.pos.set(s[0], s[1], s[2]); craft.yaw = s[3]; craft.pitch = s[4]; craft.roll = s[5]; craft.speed = s[6]; craft.thr = s[7]; craft.q = null; craft.wp = craft.wr = craft.wz = 0; crashT = 0; msg = '';
     onGround = !!(s[8] & 4); gearDown = !!(s[8] & 2) || onGround; gr.set(gearDown, true); fwdOf(craft, craft.vel).multiplyScalar(craft.speed); if (onGround) craft.pos.y = ground(s[0], s[2]) + gearY; }
-  api = { craft, ship, step, camera, info, reset, testAir, crash, place, hold: false, setStart(s) { start = s; }, get ready() { return !!model; } };
+  // другой самолёт на тот же аппарат (craft - тот же объект: на него ссылаются бой, боты и ЗРК): «Прикрытие + Штурмовка + ПВО» - новый вылет
+  // на другом борту набора без перезагрузки боя. Старая модель (с пламенем, стойками и подвеской) уходит, новая строится в step, когда загрузится, - и reset на полосу
+  function swap(k) {
+    if (model) { ship.remove(model); model = null; } gear = null; flames = null; sr = null; gr = gearRig(null); api.model = null; api.stations = []; api.nozzles = [];
+    name = k; meta = planeMeta(k) || {}; gearKey = meta.avGear || meta.gearModel || `${k}_gear`; avKey = meta.avModel || null; api.name = k;
+    wantModel(k); wantModel(gearKey); if (avKey) wantModel(avKey);
+    craft.fm = aviaFM(SPECS[k] ? k : meta.side === 'west' ? 'f16' : 'mig29'); crashT = 0; msg = ''; camL = 0; camInit = false; swapT = performance.now();
+  }
+  api = { craft, ship, step, camera, info, reset, testAir, crash, place, swap, name, hold: false, setStart(s) { start = s; }, get ready() { return !!model; } };
   return api;
 }
