@@ -4,10 +4,10 @@
 // для «Про». Ветки: air - самолёты вылета, wpn - оружие подвесок, pvo - комплексы, strike - удары «Мульти-волны».
 // «Удары» - без рангов (Mark 2026-10-25): ветки по нации (баллистика, крылатые…) от начальной до самой современной, первый в ветке - стартовый;
 // ступень (3-е поле MULTI.items) задаёт только цену и опыт, напрямую не показывается; рангов и паритета сторон у этой ветки нет.
-import { AG, SAM, LOADOUTS, MULTI, MULTI_LINES, SAM_COST, CARRIERS, PLANES, AG_KIND, SAM_TYPE, THREAT, loadoutRole, eqOf, RETIRED_PLANES } from './arsenal.js?v=20261204c';
-import { SPECS, SPEED_K } from './sim/flight.js?v=20261204c';
-import { HSPECS } from './sim/heli.js?v=20261204c';
-import { AV_AAM, AV_PLANE, AV_RANKS, AV_PAIR } from './avia/avia-data.js?v=20261204c';
+import { AG, SAM, LOADOUTS, MULTI, MULTI_LINES, SAM_COST, CARRIERS, PLANES, AG_KIND, SAM_TYPE, THREAT, loadoutRole, eqOf, RETIRED_PLANES } from './arsenal.js?v=20261206a';
+import { SPECS, SPEED_K } from './sim/flight.js?v=20261206a';
+import { HSPECS } from './sim/heli.js?v=20261206a';
+import { AV_AAM, AV_PLANE, AV_RANKS, AV_PAIR } from './avia/avia-data.js?v=20261206a';
 
 export const BRANCHES = [
   { id: 'air', name: 'Авиация', hint: 'самолёты для вылета' },
@@ -262,7 +262,7 @@ export function cardStats(n) {
 
 // ── награда за бой ──
 // ev: { min - минут в бою, targets: [ценность 0,5…2], sams, samsLong, back, downs, kills (перехваты), waves: [номера],
-//   mwObj (очки угрозы разрушенного), mwSam, mwInt (очки угрозы перехваченного), win }
+//   mwObj (очки угрозы разрушенного), mwSam, mwInt (очки угрозы перехваченного), win, akills, avObj / avInt («Авиа бой»: объекты базы, перехват оружия) }
 // o: { real, arcade, online, training, firstWin, dayXp - опыт за сегодня (все бои, для дневного предела) }
 // Темп (Mark 2026-10-20): линия I→IV вместе с паритетом (≈ 62 500) - около недели. «Про» ≈ 4300 опыта в час, «Аркада» - вдвое
 // меньше; за день полным темпом - до DAY_FULL, дальше - ×DAY_OVER (неделя - и для того, кто играет весь день)
@@ -279,6 +279,7 @@ export function battleReward(ev, o = {}) {
   add('Сбитые самолёты', 25 * (ev.downs || 0)); // оборона давала вдвое больше вылета за то же время - выровнено (было 40 и 60 × волна)
   add('Перехваты', 15 * (ev.kills || 0));
   add('Воздушные победы', 50 * (ev.akills || 0)); // «Авиа бой»: сбитые ракетами самолёты ботов (15 минут, ~6 побед в «Про» ≈ темп «Вылета»)
+  add('Объекты базы', 60 * (ev.avObj || 0)); add('Перехват оружия', 25 * (ev.avInt || 0)); // «Авиа бой», «Смешанные» (Mark 2026-12-06): объекты базы и перехват крылатых / дронов / планирующих бомб; ЗРК - «Комплексы ПВО» (ev.sams)
   add('Волны', (ev.waves || []).reduce((s, w) => s + 35 * w, 0));
   add('Удар: разрушено', 10 * (ev.mwObj || 0)); add('Удар: комплексы', 80 * (ev.mwSam || 0)); add('Перехват ударов', 3 * (ev.mwInt || 0));
   if (o.online && ev.win) add('Победа команды', 200);

@@ -1,0 +1,17 @@
+{
+ "закрыта рельефом": "vom Gelände verdeckt",
+ "ТВ: нет цели впереди": "TV: kein Ziel voraus",
+ "ТВ: {0}": "TV: {0}",
+ "ТВ: идёт захват": "TV: Aufschaltung läuft",
+ "далеко - ближе {0}": "zu weit (≤ {0})",
+ "ТВ: ЗАХВАТ": "TV: AUFGESCHALTET",
+ "ТВ: захват…": "TV: Aufschaltung…",
+ "{0}: нет цели впереди": "{0}: kein Ziel voraus",
+ "{0}: нет излучающего ЗРК впереди": "{0}: kein strahlendes SAM voraus",
+ "Цель закрыта корпусом": "Ziel vom Rumpf verdeckt",
+ "Захват {0} км": "Aufschaltung {0} km",
+ "поиск {0} км": "Suche {0} km",
+ "обзор": "Überblick",
+ "ЗАХВАТ - пуск, сброс": "AUFGESCHALTET - feuern, abwerfen",
+ "нет цели впереди - «Захват»: следующая": "kein Ziel voraus - „Aufschaltung“: nächstes"
+}

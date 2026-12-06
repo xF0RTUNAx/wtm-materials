@@ -2,8 +2,8 @@
 // отлетевшая консоль или хвост прячутся на самолёте и падают отдельным обломком (кувыркаются, дымят), из повреждённых зон
 // тянется след: серый дым (повреждено), чёрный (сильно), огонь (горит двигатель или бак). Один объект на модель самолёта.
 /* global THREE */
-import { splitPlane } from './plane-zones.js?v=20261204c';
-import { mergeLocal } from './merge.js?v=20261204c';
+import { splitPlane } from './plane-zones.js?v=20261206a';
+import { mergeLocal } from './merge.js?v=20261206a';
 const W = new THREE.Vector3(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3();
 const debris = []; // общие для всех самолётов обломки: { g, v, w, t }
 const SAMPS = new Map(); // точки обшивки по зонам - по ключу модели (зависят только от геометрии)
@@ -23,7 +23,9 @@ float dn3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   return mix(mix(mix(dh3(i), dh3(i + vec3(1, 0, 0)), f.x), mix(dh3(i + vec3(0, 1, 0)), dh3(i + vec3(1, 1, 0)), f.x), f.y),
              mix(mix(dh3(i + vec3(0, 0, 1)), dh3(i + vec3(1, 0, 1)), f.x), mix(dh3(i + vec3(0, 1, 1)), dh3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
 `;
-function dmgMaterial(src, U, toRoot, zid) {
+const DMG_SRC = new WeakMap(); // материал с дырами → исходный: новый вылет на той же модели (окно вылета «Смешанных») оборачивает исходный, иначе код дыр вставлялся дважды («uToRoot: redefinition»)
+function dmgMaterial(src0, U, toRoot, zid) {
+  const src = DMG_SRC.get(src0) || src0;
   const m = src.clone(), prev = src.onBeforeCompile, prevKey = src.customProgramCacheKey ? src.customProgramCacheKey() : ''; if (src.defines) m.defines = { ...src.defines }; /* clone() не копирует defines: без них терялась карта блеска своих самолётов */ m.side = THREE.DoubleSide; // изнанка - для глубины в пробоине (в шейдере - только рядом с дырой)
   m.onBeforeCompile = (sh, r) => {
     if (prev) prev(sh, r);
@@ -50,6 +52,7 @@ function dmgMaterial(src, U, toRoot, zid) {
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.24, 0.22, 0.2), hot * 0.55);
     if (inHole) diffuseColor.rgb = vec3(0.05, 0.045, 0.04); } // изнанка обшивки у пробоины - тёмное нутро`);
   };
+  DMG_SRC.set(m, src);
   m.customProgramCacheKey = () => prevKey + 'dmgholes'; // ключ исходного материала: у всех материалов с краской один и тот же текст onBeforeCompile, по нему камуфляж и обычные части получали один шейдер
   return m;
 }

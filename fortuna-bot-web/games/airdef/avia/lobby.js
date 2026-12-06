@@ -5,21 +5,22 @@
 // создателя - «бот», «убрать», «перевести», «заполнить ботами»; «Готов» - большой кнопкой. Сервер начал бой (start) - переход на страницу
 // боя avia.html?room=<код>: она входит в комнату тем же аккаунтом с resume (место держит сервер), без второго лобби. После боя «В комнату» -
 // меню с ?avroom=<код>: снова в лобби этой комнаты. Связь и протокол - avia/net.js, сервер - game-server/avia-rooms.js.
-import { tr, trIf, L10N } from '../i18n.js?v=20261204c';
-import { createAviaNet, aviaAccount, aviaTicket } from './net.js?v=20261204c';
-import * as O from './online.js?v=20261204c';
-import { AV_PLANE, AV_RANK_NAME, avPlaneAr } from './avia-data.js?v=20261204c';
-import { MODES } from '../sim/strike.js?v=20261204c';
-import { ico } from '../icons.js?v=20261204c';
-import { createMM } from '../mm.js?v=20261204c';
-import { siteAcc } from '../account.js?v=20261204c';
+import { tr, trIf, L10N } from '../i18n.js?v=20261206a';
+import { createAviaNet, aviaAccount, aviaTicket } from './net.js?v=20261206a';
+import * as O from './online.js?v=20261206a';
+import { AV_PLANE, AV_RANK_NAME, avPlaneAr } from './avia-data.js?v=20261206a';
+import { MODES } from '../sim/strike.js?v=20261206a';
+import { ico } from '../icons.js?v=20261206a';
+import { createMM } from '../mm.js?v=20261206a';
+import { siteAcc } from '../account.js?v=20261206a';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const BOT = '<svg class="ic" viewBox="0 0 24 24"><path fill="currentColor" d="M11 2h2v3h4a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3h4zM8.5 10a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM8 15v2h8v-2zM1 10h2v5H1zm20 0h2v5h-2z"/></svg>';
 const thumb = (k) => `airdef/thumbs/air_${k}.webp?v=20261202x`;
 
 // h - помощники меню (menu.js renderAvia): render(), stars { east, west }, ok(k, kind) - самолёт готов (модель, шасси, ракеты) и в «Про» куплен
-// вместе с подвеской kind ('base' | 'modern'), kinds(k) - подвески самолёта по порядку
+// вместе с подвеской kind ('base' | 'modern'), kinds(k) - подвески самолёта по порядку; wset() - набор 2+2+2 меню («Прикрытие + Штурмовка + ПВО»:
+// { cover, strike, sam }, выбор - вкладками меню menu.js awPanel)
 export function createAviaLobby(C, h) {
   const { setup, ls, snd } = C;
   const save = () => C.saveSetup();
@@ -52,13 +53,19 @@ export function createAviaLobby(C, h) {
     L.slot = Math.min(L.slot, setup.avSet.length - 1); [setup.avPlane, setup.avLoad] = setup.avSet[L.slot];
   }
   const wire = () => (setup.avSet || []).map(([k, kd]) => [k, kd === 'modern' ? 1 : 0]);
+  // «Прикрытие + Штурмовка + ПВО» (AVIA_DESIGN.md §2): в комнате - как решил её создатель, до комнаты - переключатель режима (setup.avMode)
+  L.war = () => { const r = room(); return r ? !!r.war : setup.avMode === 'war'; };
+  const wset = () => { const w = h.wset(); return { cover: w.cover, strike: w.strike, sam: w.sam }; };
   // перерисовка меню в онлайне (menu.js renderAvia, до разметки): выбор ленты и подвески - в выбранное место звена; в комнате звено и сторона - серверу
   L.post = () => { if (!L.on) return; fix(); save(); sync(); };
   L.pickSlot = (i) => { const q = (setup.avSet || [])[i]; if (!q) return; L.slot = i; setup.avPlane = q[0]; setup.avLoad = q[1]; save(); };
   function sync() { // комната в лобби: сторона и звено - серверу, если поменялись
     const r = room(), p = me(); if (!r || !p || (r.state !== 'lobby' && r.state !== 'end')) return;
     const side = O.SIDES[p.team];
-    if (side !== setup.avSide && L.want !== setup.avSide) { L.want = setup.avSide; L.N.side(setup.avSide); return; } // ответ - room; там отправим звено
+    if (side !== setup.avSide && L.want !== setup.avSide) { L.want = setup.avSide; L.sentW = ''; L.N.side(setup.avSide); return; } // ответ - room; там отправим звено
+    // набор 2+2+2: уходит серверу, только если полный и отличается от последнего отправленного (отказ - deny с причиной, повтора нет, пока набор тот же)
+    if (r.war) { const W = wset(), full = W.cover.length === 2 && W.strike.length === 2 && W.sam.length === 2 && [...W.cover, ...W.strike].every((q) => q && q[0]) && W.sam.every(Boolean), w = JSON.stringify(W);
+      if (!full || w === L.sentW) return; L.sentW = w; L.N.wset(W); return; }
     const w = JSON.stringify(wire()); if (w === L.sent && p.plane === setup.avSet[0][0]) return;
     L.sent = w; L.N.plane(setup.avSet[0][0], setup.avSet[0][1] === 'modern', wire());
   }
@@ -76,6 +83,7 @@ export function createAviaLobby(C, h) {
       if (!r.quick) { mmHide(); L.found = null; }
       if (L.fillOff && r.host === n.me.id) { L.fillOff = false; n.fill(false); } // своя комната без ботов
       const side = O.SIDES[p.team]; L.want = null;
+      if (L.rc !== r.code || L.rt !== p.team) { L.rc = r.code; L.rt = p.team; L.sentW = ''; } // другая комната или сторона: сервер набор сбросил - пошлём заново
       if (side !== setup.avSide) { const q = (setup.avSet || []).find((x) => sideOf(x[0]) === side); setup.avSide = side; setup.avPlane = q ? q[0] : null; L.slot = 0; } // создатель перевёл или мест на стороне не было
       if (p.plane !== ((setup.avSet || [])[0] || [])[0] || !p.set) L.sent = '';
       if (setup.game === 'avia' && setup.avPlane) { fix(); sync(); }
@@ -93,7 +101,8 @@ export function createAviaLobby(C, h) {
     n.connect().catch(() => rerender());
     rerender();
   }
-  const joinOpts = () => ({ side: setup.avSide, plane: setup.avSet[0][0], modern: setup.avSet[0][1] === 'modern', set: wire() });
+  const joinOpts = () => { if (L.war()) { const w = wset(); return { side: setup.avSide, plane: w.cover[0][0], war: 1, wset: w }; } /* комната или поиск «Прикрытие + Штурмовка + ПВО» */
+    return { side: setup.avSide, plane: setup.avSet[0][0], modern: setup.avSet[0][1] === 'modern', set: wire() }; };
   // бой начался: страница боя (avia.html?room=…) - вход с resume; погода и режим - от сервера
   function toBattle(m) {
     const r = room(), p = me(); if (!r || !p) return;
@@ -120,7 +129,10 @@ export function createAviaLobby(C, h) {
   // ═════════════ Панель ═════════════
   const seg = (id, cur, items) => `<div class="seg" data-avseg="${id}">${items.map(([v, l]) => `<button data-v="${v}" class="${String(v) === String(cur) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   const head = (t, back) => `<div class="rhead"><button class="rback" data-ava="${back}">‹</button><b>${t}</b></div>`;
+  const sideSeg = () => `<div class="seg" data-seg="avSide">${['east', 'west'].map((v) => `<button data-v="${v}" class="${setup.avSide === v ? 'on' : ''}" title="${v === 'east' ? tr('Восток') : tr('Запад')}">${h.stars[v]}</button>`).join('')}</div>`;
+  const kindSeg = () => seg('kind', L.war() ? 'war' : 'fight', [['fight', tr('Истребители')], ['war', tr('Смешанные')]]);
   function setHtml() {
+    if (L.war()) return `<div class="rlbl avSetH">${tr('Сторона')}${sideSeg()}</div>`; /* набор 2+2+2 - вкладками ниже (menu.js awPanel) */
     return `<div class="rlbl avSetH">${tr('Звено на бой')}<div class="seg" data-seg="avSide">${['east', 'west'].map((v) => `<button data-v="${v}" class="${setup.avSide === v ? 'on' : ''}" title="${v === 'east' ? tr('Восток') : tr('Запад')}">${h.stars[v]}</button>`).join('')}</div></div><div class="avSet">${(setup.avSet || []).map(([k, kd], i) => `<button class="avSl${i === L.slot ? ' on' : ''}" data-avsl="${i}"><img src="${thumb(k)}" alt="" onerror="this.style.visibility='hidden'"><b>${esc(trIf(AV_PLANE[k].name))}</b><i>${tr('АР')} ${AV_RANK_NAME[avPlaneAr(k)]}${kd === 'modern' ? ' · ' + tr('совр.') : ''}</i></button>`).join('')}</div>`;
   }
   // HTML правой панели (вместо одиночных настроек режима); cards - карточки подвесок самолёта выбранного места (menu.js)
@@ -137,7 +149,7 @@ export function createAviaLobby(C, h) {
     if (L.sub === 'room') return `${head(tr('Своя комната'), 'sub')}<div class="rplate"><div class="rlbl">${tr('Игроков на сторону')}</div><div class="seg rgrid avSz" data-avseg="size">${O.SIZES.map((v) => `<button data-v="${v}" class="${v === L.size ? 'on' : ''}"><b>${v}×${v}</b></button>`).join('')}</div></div>
       <div class="rbox">${seg('mode', setup.diff, O.ONLINE_MODES.map((k) => [k, trIf(MODES[k].name)]))}<div class="seg rsw" data-avseg="fill"><button data-v="${L.fill ? 0 : 1}" class="${L.fill ? 'on' : ''}">${tr('боты')}<i></i></button></div></div>${setHtml()}`;
     if (L.sub === 'code') return `${head(tr('По коду'), 'sub')}<div class="rplate"><div class="rlbl">${tr('Код комнаты')}</div><div class="prow"><input id="avCode" maxlength="4" placeholder="${tr('Код')}" value="${esc(L.code)}" style="text-transform:uppercase;width:110px"></div></div>${setHtml()}`;
-    return `${top}${setHtml()}${cards}<div class="oq"><div class="cat-h">${tr('Быстрый бой')} <span class="dim">${tr('· 6 на 6, рейтинг - в «Про»')}</span></div>${seg('mode', setup.diff, O.ONLINE_MODES.map((k) => [k, trIf(MODES[k].name)]))}</div>
+    return `${top}<div class="rbox">${kindSeg()}</div>${setHtml()}${cards}<div class="oq"><div class="cat-h">${tr('Быстрый бой')} <span class="dim">${tr('· 6 на 6, рейтинг - в «Про»')}</span></div>${seg('mode', setup.diff, O.ONLINE_MODES.map((k) => [k, trIf(MODES[k].name)]))}</div>
       <div class="ofoot"><button class="btn alt" data-ava="sub" data-t="room">${ico('players')} ${tr('Своя комната')}</button><button class="btn alt" data-ava="sub" data-t="code">${ico('key')} ${tr('По коду')}</button></div>`;
   };
   function lobby(r, cards) {
@@ -146,7 +158,7 @@ export function createAviaLobby(C, h) {
     const team = (t) => { const side = O.SIDES[t], ps = r.players.filter((q) => q.team === t), free = Math.max(0, r.size - ps.length), mine = p && p.team === t;
       const empty = end ? '' : host ? `<button class="rseat empty" data-avbot="${side}"><span class="rava">+</span><em>${tr('бот')}</em></button>` : !mine ? `<button class="rseat empty" data-avside="${side}"><span class="rava">↔</span><em>${tr('сюда')}</em></button>` : '';
       return `<div class="rteam t-${side}${mine ? ' on' : ''}"><div class="hd"><span class="avSt">${h.stars[side]}</span><b>${side === 'east' ? tr('Восток') : tr('Запад')}</b><i>${ps.length}/${r.size}</i></div><div class="rseats">${ps.map(seat).join('')}${free ? empty : ''}</div></div>`; };
-    const sum = `${trIf(MODES[r.mode].name)} · ${r.size}×${r.size}${r.quick ? ' · ' + tr('быстрый бой') : ''}${r.ar ? ` · ${tr('АР')} ${AV_RANK_NAME[r.ar]} ±1` : ''}`;
+    const sum = `${trIf(MODES[r.mode].name)}${r.war ? ' · ' + tr('Смешанные') : ''} · ${r.size}×${r.size}${r.quick ? ' · ' + tr('быстрый бой') : ''}${r.ar ? ` · ${tr('АР')} ${AV_RANK_NAME[r.ar]} ±1` : ''}`;
     return `<div class="rcode avCode"><span class="rlabel">${esc(r.code)}</span><button class="rbtn" data-ava="copy">${ico('send')} ${tr('Скопировать')}</button><button class="rbtn" data-ava="leave">${tr('Выйти')}</button></div>
       <div class="rsum">${sum}</div>${[0, 1].sort((a, b) => (a === (p && p.team) ? -1 : b === (p && p.team) ? 1 : a - b)).map(team).join('')}
       ${host && !end ? `<div class="rbox"><span class="avFill">${tr('Пустые места при старте')}</span><div class="seg rsw" data-avseg="rfill"><button data-v="${r.fill === false ? 1 : 0}" class="${r.fill === false ? '' : 'on'}">${tr('заполнить ботами')}<i></i></button></div></div>` : ''}
@@ -176,7 +188,7 @@ export function createAviaLobby(C, h) {
     const sg = e.target.closest('[data-avseg] [data-v]');
     if (sg) {
       const k = sg.parentNode.dataset.avseg, v = sg.dataset.v; snd.click();
-      if (k === 'size') { L.size = +v; ls.set('fortuna_av_size', v); } else if (k === 'fill') { L.fill = v === '1'; ls.set('fortuna_av_fill', L.fill ? '1' : '0'); } else if (k === 'mode') setup.diff = v; else if (k === 'rfill') L.N.fill(v === '1');
+      if (k === 'size') { L.size = +v; ls.set('fortuna_av_size', v); } else if (k === 'fill') { L.fill = v === '1'; ls.set('fortuna_av_fill', L.fill ? '1' : '0'); } else if (k === 'mode') setup.diff = v; else if (k === 'kind') setup.avMode = v === 'war' ? 'war' : 'fight'; else if (k === 'rfill') L.N.fill(v === '1');
       save(); h.render(); return true;
     }
     const sl = e.target.closest('[data-avsl]'); if (sl) { snd.click(); L.pickSlot(+sl.dataset.avsl); h.render(); return true; }
@@ -191,13 +203,13 @@ export function createAviaLobby(C, h) {
       case 'sub': L.sub = L.sub === a.dataset.t ? null : a.dataset.t; break;
       case 'retry': L.N = null; connect(); break;
       case 'acc': if (C.account) C.account.open(siteAcc() ? 'reg' : 'login'); break;
-      case 'leave': L.N.leave(); L.N.room = null; L.sent = ''; break;
+      case 'leave': L.N.leave(); L.N.room = null; L.sent = ''; L.sentW = ''; L.rc = null; break;
       case 'copy': { const code = room() && room().code; try { navigator.clipboard.writeText(code).then(() => C.say(tr('Код {0} скопирован', [code]), 2), () => C.say(tr('Код комнаты: {0}', [code]), 3)); } catch (_) { C.say(tr('Код комнаты: {0}', [code]), 3); } break; }
     }
     h.render(); return true;
   };
   L.open = () => { L.on = true; L.sub = null; L.slot = 0; fix(); save(); connect(); };
-  L.close = () => { const n = L.N; if (n && n.conn === 'on') { if (room()) n.leave(); if (L.queued) n.unqueue(); n.close(); } L.N = null; L.on = false; L.queued = null; L.found = null; L.sent = ''; mmHide(); };
+  L.close = () => { const n = L.N; if (n && n.conn === 'on') { if (room()) n.leave(); if (L.queued) n.unqueue(); n.close(); } L.N = null; L.on = false; L.queued = null; L.found = null; L.sent = ''; L.sentW = ''; L.rc = null; mmHide(); };
   // ушли из режима «Авиа бой» в меню - из комнаты и поиска выходим
   L.touch = () => { if (setup.game !== 'avia' && L.on) L.close(); };
   if (inv) { setup.game = 'avia'; L.on = true; } // ?avroom= - вернулись из боя «В комнату»: экран онлайна, вход в комнату по коду (или сервер сам вернёт в неё)

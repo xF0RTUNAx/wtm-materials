@@ -1,0 +1,17 @@
+{
+ "закрыта рельефом": "masquée par le relief",
+ "ТВ: нет цели впереди": "TV : aucune cible devant",
+ "ТВ: {0}": "TV : {0}",
+ "ТВ: идёт захват": "TV : verrouillage en cours",
+ "далеко - ближе {0}": "trop loin - à moins de {0}",
+ "ТВ: ЗАХВАТ": "TV : VERROUILLÉ",
+ "ТВ: захват…": "TV : verrouillage…",
+ "{0}: нет цели впереди": "{0} : aucune cible devant",
+ "{0}: нет излучающего ЗРК впереди": "{0} : aucun SAM qui émet devant",
+ "Цель закрыта корпусом": "Cible masquée par le fuselage",
+ "Захват {0} км": "Verrouillé {0} km",
+ "поиск {0} км": "recherche {0} km",
+ "обзор": "vue",
+ "ЗАХВАТ - пуск, сброс": "VERROUILLÉ - tirez ou larguez",
+ "нет цели впереди - «Захват»: следующая": "aucune cible devant - « Verrouillage » : suivante"
+}

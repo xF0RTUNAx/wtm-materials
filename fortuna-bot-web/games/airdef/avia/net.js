@@ -5,8 +5,8 @@
 // снимка вперёд по скорости. Обрыв в бою (keep) - переподключение с resume (место на сервере держится 60 с), не вышло - событие lost.
 // События сервера (start, ml, mx, hurt, kill, spawn …) - через on(t, fn); лобби - avia/lobby.js (меню), бой - combat.js (net), сцена - stand.js.
 /* global CONFIG */
-import { packState, SNAP_HZ } from './online.js?v=20261204c';
-import { activeAcc, ensureSession, authBody, refreshSession } from '../account.js?v=20261204c';
+import { packState, SNAP_HZ } from './online.js?v=20261206a';
+import { activeAcc, ensureSession, authBody, refreshSession } from '../account.js?v=20261206a';
 
 const PORT = 8787; // как у онлайна основной игры (airdef/net.js adServerUrl)
 export function avServerUrl() {
@@ -112,6 +112,12 @@ export function createAviaNet({ name, pid, ticket = null, resume = false, keep =
   N.repair = () => N.send({ t: 'repair' });
   N.self = (why) => N.send({ t: 'self', why });
   N.back = (n) => N.send({ t: 'back', n });
+  // «Прикрытие + Штурмовка + ПВО»: набор 2+2+2 в лобби, окно вылета (борт, подвеска, «На полосу»), ударное оружие (цель - ЗРК или точка), перестановка своего ЗРК
+  N.wset = (wset) => N.send({ t: 'wset', wset });
+  N.sortie = (role, i, v) => N.send({ t: 'sortie', role, i, ...(v !== undefined ? { v } : {}) });
+  N.go = () => N.send({ t: 'go' });
+  N.ag = (k, aim, tu, dir, c) => N.send({ t: 'ag', k, aim: aim || null, tu: tu || 0, dir: dir || null, s: c ? packState(c) : undefined });
+  N.reloc = (id, spot) => N.send({ t: 'reloc', id, spot });
   // своё состояние - SNAP_HZ раз в секунду (вызывать каждый кадр; c - аппарат с pos, yaw, pitch, roll, speed, thr, ab, gear, ground, brake, fuel, hp)
   let stT = 0;
   N.tickState = (dt, c) => { stT -= dt; if (stT > 0) return; stT = Math.max(0, stT + 1 / SNAP_HZ); if (stT > 1 / SNAP_HZ) stT = 0; N.send({ t: 'st', s: packState(c) }); };
@@ -128,6 +134,7 @@ export function createAviaNet({ name, pid, ticket = null, resume = false, keep =
     const P = new Map(), M = new Map(); for (const r of m.P) P.set(r[0], r); for (const r of m.M) M.set(r[0], r);
     snaps.push({ T: m.T, P, M, S: m.S }); N.T = m.T; N.score = m.S;
     while (snaps.length > 2 && snaps[0].T < m.T - KEEP) snaps.shift();
+    if (m.G || m.Wp) emit('gsnap', m); // наземная война: ракеты ЗРК и оружие в полёте (ground.js createGroundMirror.snap)
   }
   // строка игрока в снимке: [id, флаги, корпус, x, y, z, yaw, pitch, roll, скорость, газ, флаги состояния, топливо, корпус у клиента, захват]
   // planes(out) - Map id → { id, pf, hp, x, y, z, yaw, pitch, roll, speed, thr, fl, lock, fresh } на время «сервер - DELAY»; fresh - новый вылет (скачок - без сглаживания)

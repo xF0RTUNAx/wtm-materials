@@ -2,15 +2,16 @@
 // между вылетами (сбит - один из трёх самолётов звена на следующий вылет, таймер до вылета; AVIA_DESIGN.md §1 и §3), итоги онлайн-боя в окне
 // одиночного (#endScr: победа / поражение, счёт сторон, таблица игроков) и награда за бой (подписанный итог сервера → airdef-claim, avia-progress.js).
 // Связь - avia/net.js, сам бой - combat.js; самолёт сменился - страница боя перезагружается с ним (stand.js onPlane), место ждёт на сервере (resume).
-import { tr, trIf } from '../i18n.js?v=20261204c';
-import { AV_PLANE, AV_AAM, AV_RANK_NAME, avPlaneAr, avLoadOf, avCount } from './avia-data.js?v=20261204c';
-import { claimAvia } from './avia-progress.js?v=20261204c';
-import { endView } from './endview.js?v=20261204c'; // окно итогов в стиле основной игры (endscr.js «Табло команд»)
+import { tr, trIf } from '../i18n.js?v=20261206a';
+import { AV_PLANE, AV_AAM, AV_RANK_NAME, avPlaneAr, avLoadOf, avCount } from './avia-data.js?v=20261206a';
+import { claimAvia } from './avia-progress.js?v=20261206a';
+import { endView } from './endview.js?v=20261206a'; // окно итогов в стиле основной игры (endscr.js «Табло команд»)
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const $ = (id) => document.getElementById(id);
-// net - avia/net.js; plane() - ключ самолёта на этой странице; onPlane(key, modern) - сменить самолёт (перезагрузка страницы); onMenu() - в ангар
-export function createNetUI({ net, plane, onPlane, onMenu }) {
+// net - avia/net.js; plane() - ключ самолёта на этой странице; onPlane(key, modern) - сменить самолёт (перезагрузка страницы); onMenu() - в ангар;
+// war - «Прикрытие + Штурмовка + ПВО»: между вылетами - окно вылета набора (sortie.js), здесь только обрыв связи и итоги
+export function createNetUI({ net, plane, onPlane, onMenu, war = false }) {
   const myId = () => (net.me ? net.me.id : 0), mine = () => (net.room ? net.room.players.find((p) => p.id === myId()) : null);
   // ── обрыв связи: полоса сверху, пока net.js пробует вернуться (resume) ──
   const bar = document.createElement('div'); bar.id = 'avNet'; document.body.appendChild(bar);
@@ -42,7 +43,7 @@ export function createNetUI({ net, plane, onPlane, onMenu }) {
   // сервер принял смену (комната: мой самолёт другой) - страница боя перезагружается с ним; отказ - причина в сообщении боя
   net.on('room', () => { const p = mine(); if (!p) return; if (dead && p.plane !== plane()) { busy = null; onPlane(p.plane, !!p.modern); } else if (dead) draw(); });
   net.on('deny', (m) => { if (m.what === 'plane') { busy = null; draw(); } });
-  const down = (respawn, isOut) => { dead = true; out = !!isOut; at = performance.now() / 1000 + (respawn || 0); clearInterval(tick); tick = setInterval(draw, 250); draw(); };
+  const down = (respawn, isOut) => { if (war && !isOut) return; /* набор: между вылетами - окно sortie.js; «Вылеты кончились» - здесь */ dead = true; out = !!isOut; at = performance.now() / 1000 + (respawn || 0); clearInterval(tick); tick = setInterval(draw, 250); draw(); };
   const up = () => { dead = false; busy = null; clearInterval(tick); draw(); };
   net.on('kill', (m) => { if (m.victim === myId()) down(m.respawn, m.out); });
   net.on('spawn', (m) => { if (m.id === myId()) up(); });

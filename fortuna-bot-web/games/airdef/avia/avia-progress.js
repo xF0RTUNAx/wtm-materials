@@ -1,19 +1,20 @@
 // «Авиа бой»: опыт и серебро за бой (Mark 2026-12-01: «как у других» - одиночный бой даёт опыт и серебро, «Про» больше; в рейтинг - только онлайн).
 // Тот же путь, что у «Вылета» (progress-net.js runStart / runClaim): номер боя на сервере перед боем (airdef-solo start, game 'avia', era - АР самолёта),
-// итог после (claim): ev.akills - воздушные победы, ev.back - ни разу не сбит; used - на чём играли (в «Про» всё должно быть куплено, иначе - как «Аркада»).
+// итог после (claim): ev.akills - воздушные победы, ev.back - ни разу не сбит, «Смешанные» - avObj / sams / avInt (объекты базы, ЗРК, перехват); used - на чём играли (в «Про» всё должно быть куплено, иначе - как «Аркада»).
 // Самолёт АР I - стартовый набор режима (avia-data.js avPlaneFree): в used не идёт. Без аккаунта игры - строка «войдите», как в основной игре.
 /* global CONFIG */
-import { activeAcc, callFn, authBody, siteNoProgress } from '../account.js?v=20261204c';
-import { ico } from '../icons.js?v=20261204c';
-import { tr, trIf, LOCALE } from '../i18n.js?v=20261204c';
-import { avPlaneAr, avLoadOf, avPlaneFree } from './avia-data.js?v=20261204c';
+import { activeAcc, callFn, authBody, siteNoProgress } from '../account.js?v=20261206a';
+import { ico } from '../icons.js?v=20261206a';
+import { tr, trIf, LOCALE } from '../i18n.js?v=20261206a';
+import { avPlaneAr, avLoadOf, avPlaneFree } from './avia-data.js?v=20261206a';
 
 const n2 = (v) => Math.round(v).toLocaleString(LOCALE);
 // опыт и серебро - экрану итогов (endview.js): счётчики сверху «Разбора» и в плашке онлайна
 const sendReward = (d) => { try { document.dispatchEvent(new CustomEvent('avia-reward', { detail: { xp: d.xp, silver: d.silver, prem: d.prem || 0 } })); } catch (_) { /* без страницы (проверки) */ } };
-export function createAviaRun({ plane, modern = false, mode = 'arcade' }) {
+// usedOf - свой список узлов (набор 2+2+2: все слетавшие борта с их подвесками, stand.js), иначе - самолёт и его ракеты
+export function createAviaRun({ plane, modern = false, mode = 'arcade', usedOf = null }) {
   let run = null;
-  const used = () => [...(avPlaneFree(plane) ? [] : ['air:' + plane]), ...[...new Set(avLoadOf(plane, modern))].map((m) => 'avia:' + m)];
+  const used = () => (usedOf ? usedOf() : [...(avPlaneFree(plane) ? [] : ['air:' + plane]), ...[...new Set(avLoadOf(plane, modern))].map((m) => 'avia:' + m)]);
   return {
     start() {
       run = null; const acc = activeAcc(); if (!acc) return;
@@ -28,7 +29,7 @@ export function createAviaRun({ plane, modern = false, mode = 'arcade' }) {
       show(`<span class="dim">${tr('Начисляем опыт…')}</span>`);
       try {
         await r.p; if (!r.id) throw new Error(r.need ? tr('Создайте аккаунт игры') : r.err || tr('Бой не зарегистрирован'));
-        const d = await callFn('airdef-solo', { player_id: activeAcc().id, action: 'claim', run_id: r.id, ev: { akills: o.kills | 0, back: !o.deaths, win: false }, used: used() });
+        const d = await callFn('airdef-solo', { player_id: activeAcc().id, action: 'claim', run_id: r.id, ev: { akills: o.kills | 0, back: !o.deaths, win: false, avObj: o.avObj | 0, sams: o.sams | 0, avInt: o.avInt | 0 }, used: used() });
         if (!d || !d.xp) { show(`<span class="dim">${tr('За этот бой опыта нет.')}</span>`); return; }
         const tl = (t) => { const m = /^Время в бою \((\d+) мин\)$/.exec(t); return m ? tr('Время в бою ({0} мин)', [m[1]]) : trIf(t); };
         const lines = (d.lines || []).map(([t, v]) => `<span>${tl(t)}</span><b>+${n2(v)}</b>`).join('') + (d.mult || []).map(([t, k]) => `<span>${trIf(t)}</span><b>×${String(k).replace('.', ',')}</b>`).join('');

@@ -5,10 +5,10 @@
 // createAviaUI({ sens, snd, hasAb, onPause, onExit, onAgain, onFire, onLock, onWeapon(i), onCm(down), onCam }) → { state, update, hud, rwr, over, setPaused, reset, setActive }
 //   state() → { rx, ry, rz, thr (0…1, абсолютный), ab, brake, gear }: gear - одноразовый запрос (читается один раз); update(dt, { ground, gear }) - каждый кадр;
 //   hud(data) - «Табло», строка сообщения и предупреждение (10 раз в секунду); rwr(list, mws) - СПО; over(info, h) - итоги боя; reset(air) - новый вылет.
-import { ico } from '../icons.js?v=20261204c';
-import { tr, L10N } from '../i18n.js?v=20261204c';
-import { useLayoutSet, openLayoutEditor } from '../layout.js?v=20261204c';
-import { endView } from './endview.js?v=20261204c'; // экран итогов боя - в стиле основной игры (endscr.js)
+import { ico } from '../icons.js?v=20261206a';
+import { tr, L10N } from '../i18n.js?v=20261206a';
+import { useLayoutSet, openLayoutEditor } from '../layout.js?v=20261206a';
+import { endView } from './endview.js?v=20261206a'; // экран итогов боя - в стиле основной игры (endscr.js)
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const $ = (id) => document.getElementById(id);

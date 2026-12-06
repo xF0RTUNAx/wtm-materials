@@ -5,8 +5,8 @@
 //   'sead'  - «Подавление ПВО»: 2 ПРР + «воздух-воздух» без двух ракет самого многочисленного типа;
 //   'mixed' - «Смешанная»: ПРР + 2 ударных + «воздух-воздух» так же без двух.
 // Ключи «воздух-воздух» - как в avia-data.js (без av_), ударные - ключи AG.
-import { AG, LOADOUTS } from '../arsenal.js?v=20261204c';
-import { AV_PLANE, AV_STRIKE, avLoadOf, avPlaneAr } from './avia-data.js?v=20261204c';
+import { AG, LOADOUTS } from '../arsenal.js?v=20261206a';
+import { AV_PLANE, AV_STRIKE, avLoadOf, avPlaneAr, avPlaneFree } from './avia-data.js?v=20261206a';
 
 // оружие, которое игрок сбрасывает и пускает сам (без РЭБ-контейнеров и ложных целей)
 const AG_OK = new Set(['bomb', 'lgb', 'tvb', 'agm', 'gps', 'arm', 'cruise', 'rocket']);
@@ -44,4 +44,9 @@ export function sortieLoad(plane, role, v, modern = false) {
   if (v === 'sead') return { aam: trim2(aam), ag: [[ARM_BY[sd][ar], 2]], name: COVER_NAME.sead };
   if (v === 'mixed') return { aam: trim2(aam), ag: [[ARM_BY[sd][ar], 1], [MIX_AG[sd][ar], 2]], name: COVER_NAME.mixed };
   return { aam, ag: [], name: COVER_NAME.int };
+}
+// узлы прогресса вылета (used в итоге боя, проверка «Про» в меню): самолёт (кроме стартовых АР I), ракеты «Авиа боя», ударное оружие основной игры
+export function sortieIds(plane, role, v, modern = false) {
+  const L = sortieLoad(plane, role, v, modern);
+  return [...new Set([...(avPlaneFree(plane) ? [] : ['air:' + plane]), ...L.aam.map((m) => 'avia:' + m), ...L.ag.map(([a]) => 'wpn:' + a)])];
 }

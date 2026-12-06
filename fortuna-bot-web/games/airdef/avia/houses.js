@@ -8,10 +8,10 @@
 // Штукатурка и ставни - перекраска по палитре экземпляра (паспорт сборщика), кровля ×0,9-1,1. Свет - как у леса: солнце, небо, тень облаков,
 // воздушная перспектива. Уровни LOD0 / 1 / 2 - ближайшие дома с бюджетом по пресету графики.
 /* global THREE */
-import { ATMO_GLSL } from './atmo.js?v=20261204c';
-import { CLOUD_GLSL, cloudShadowJS } from './clouds.js?v=20261204c';
-import { ktxLoadUrl } from '../ktx.js?v=20261204c';
-import { assetsBase } from '../offline.js?v=20261204c';
+import { ATMO_GLSL } from './atmo.js?v=20261206a';
+import { CLOUD_GLSL, cloudShadowJS } from './clouds.js?v=20261206a';
+import { ktxLoadUrl } from '../ktx.js?v=20261206a';
+import { assetsBase } from '../offline.js?v=20261206a';
 
 const vnz = (x, z) => { const i = Math.floor(x / 90), j = Math.floor(z / 90), u = x / 90 - i, v = z / 90 - j, f = (a, b) => h2(a * 90, b * 90, 7); return (f(i, j) * (1 - u) + f(i + 1, j) * u) * (1 - v) + (f(i, j + 1) * (1 - u) + f(i + 1, j + 1) * u) * v; };
 const h2 = (x, z, s) => { let h = (Math.round(x * 1.3) * 374761393 + Math.round(z * 1.3) * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };

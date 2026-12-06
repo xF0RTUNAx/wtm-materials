@@ -2,12 +2,12 @@
 // Перед первым вылетом и после потери: внизу - карточки бортов как лента ангара (по ролям), над выбранной - подвески; сверху - таймер
 // и силуэты вылетов; справа - плашка «НА ПОЛОСУ». Состояния - картинкой: «ВЫЛЕТАЛ», замок и полоски штурмовиков, лампа и боезапас ЗРК.
 // Данные - combat.sortieInfo(), выбор - combat.sortiePick(role, i, v), вылет - combat.sortieGo(). Иконки - icons.js (game-icons.net, CC BY 3.0).
-import { ico } from '../icons.js?v=20261204c';
-import { tr, trIf } from '../i18n.js?v=20261204c';
-import { SAM } from '../arsenal.js?v=20261204c';
-import { avAnyPlane, avPlaneAr, avCount, AV_RANK_NAME } from './avia-data.js?v=20261204c';
-import { COVER_KINDS, strikeLoads, sortieLoad } from './strike-data.js?v=20261204c';
-import { loadTile, lotCss } from './lo-tile.js?v=20261204c';
+import { ico } from '../icons.js?v=20261206a';
+import { tr, trIf } from '../i18n.js?v=20261206a';
+import { SAM } from '../arsenal.js?v=20261206a';
+import { avAnyPlane, avPlaneAr, avCount, AV_RANK_NAME } from './avia-data.js?v=20261206a';
+import { COVER_KINDS, strikeLoads, sortieLoad } from './strike-data.js?v=20261206a';
+import { loadTile, lotCss } from './lo-tile.js?v=20261206a';
 
 const TV = '?v=20261202x';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -40,7 +40,7 @@ export function createSortieUI({ combat, modern = false, onMap = null }) {
   const tiles = (I) => {
     const c = I.cur; if (!c || I.flown.includes(c.role + c.i)) return '';
     const [k, v] = I.set[c.role][c.i], vs = c.role === 'cover' ? COVER_KINDS : strikeLoads(k).map((_, j) => j);
-    return vs.length > 1 ? `<div class="los">${vs.map((q) => loadTile(k, c.role, q, { on: q === v, attrs: `data-lo="${q}"`, modern })).join('')}</div>` : '';
+    return vs.length > 1 ? `<div class="los">${vs.map((q) => { const ok = I.loOk(c.role, c.i, q); return loadTile(k, c.role, q, { on: q === v, lock: !ok, attrs: ok ? `data-lo="${q}"` : '', modern }); }).join('')}</div>` : '';
   };
   const bars = (I) => `<u>${Array.from({ length: I.strikeMax }, (_, i) => `<i class="${i < I.strikeAir ? '' : 'off'}"></i>`).join('')}</u>`;
   const clock = (w) => `${Math.floor(w / 60)}:${String(w % 60).padStart(2, '0')}`;

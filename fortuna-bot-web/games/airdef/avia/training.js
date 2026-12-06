@@ -7,10 +7,10 @@
 // Учебные боты: мишени и нападающий летят прямо (combat.trainBot / trainShoot / trainLock / trainFlares), противники с ИИ боя - combat.trainFoes.
 // Пройденный урок - localStorage fortuna_airdef_stats.lessons[id] = 1 (как menu.js lessonDone): в меню у урока галочка.
 /* global THREE */
-import { tr, LANG, L10N } from '../i18n.js?v=20261204c';
-import { ico, iconize } from '../icons.js?v=20261204c';
-import { dmgBrief } from '../sim/damage.js?v=20261204c';
-import { AVIA_LESSONS, aviaLessonQuery } from './lessons.js?v=20261204c';
+import { tr, LANG, L10N } from '../i18n.js?v=20261206a';
+import { ico, iconize } from '../icons.js?v=20261206a';
+import { dmgBrief } from '../sim/damage.js?v=20261206a';
+import { AVIA_LESSONS, aviaLessonQuery } from './lessons.js?v=20261206a';
 
 const STATS = 'fortuna_airdef_stats';
 const DEC = LANG === 'en' ? '.' : ',';
@@ -19,17 +19,20 @@ const K = (k) => `<b>${k}</b>`;
 const wrapPI = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const li = (a) => a.map((t) => `<li>${t}</li>`).join('');
 // карточка урока - как card() основного учебника
-const card = (title, how, errs) => ({ title, body: `<h4>${tr('Как это работает в игре')}</h4><ul>${li(how)}</ul><h4>${tr('Типичные ошибки')}</h4><ul>${li(errs)}</ul>` });
+// карточка урока (Mark 2026-12-06: «более понятным, не таким перегруженным, с выделением основной задачи»): задача урока крупно, шаги плашками,
+// три главных пункта; остальное и типичные ошибки - под «Подробнее»
+const card = (title, how, errs) => ({ title, how, errs });
 
-const CSS = `#trn{position:fixed;z-index:14;top:var(--top,10px);left:max(304px,calc(50% - 215px));width:430px;max-width:calc(100vw - 304px - 110px);box-sizing:border-box;padding:6px 10px 8px;background:rgba(9,12,9,.88);border:1px solid rgba(120,132,104,.9);color:#fff;font:500 13px/1.38 'Golos Text',-apple-system,system-ui,sans-serif;pointer-events:auto;user-select:none;-webkit-user-select:none}
+const CSS = `#trn{position:fixed;z-index:21;top:var(--top,10px);left:max(304px,calc(50% - 215px));width:430px;max-width:calc(100vw - 304px - 110px);box-sizing:border-box;padding:6px 10px 8px;background:rgba(9,12,9,.88);border:1px solid rgba(120,132,104,.9);color:#fff;font:500 13px/1.38 'Golos Text',-apple-system,system-ui,sans-serif;pointer-events:none;user-select:none;-webkit-user-select:none}
 #trn.ok{border-color:#86efac}
+body.podOn #trn{max-width:calc(100vw - 304px - min(30vw,380px) - max(14px,var(--sa-r,0px)) - 10px)}body.coarse.podOn #trn{max-width:calc(100vw - 304px - min(27vw,230px) - max(14px,var(--sa-r,0px)) - 10px)}
 #trn .tdots{display:flex;gap:3px;margin:0 0 5px}#trn .tdots i{flex:1;height:3px;background:rgba(233,230,220,.2)}#trn .tdots i.d{background:#86efac}#trn .tdots i.c{background:#e8b04a}
 #trn .trow{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #trn .tn{font:500 10.5px 'Oswald',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#e8b04a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#trn .thelp{flex:none;width:26px;height:22px;padding:0;border:1px solid #e8b04a;background:rgba(232,176,74,.22);color:#f3c96f;font:600 14px/1 'Oswald',sans-serif;cursor:pointer}
-#trn .ttl{display:block;font:500 17px/1.2 'Oswald',sans-serif;letter-spacing:.03em;margin:2px 0}
+#trn .thelp{pointer-events:auto;flex:none;width:26px;height:22px;padding:0;border:1px solid #e8b04a;background:rgba(232,176,74,.22);color:#f3c96f;font:600 14px/1 'Oswald',sans-serif;cursor:pointer}
+#trn .ttl{display:block;font:500 18px/1.2 'Oswald',sans-serif;letter-spacing:.03em;margin:3px 0 3px;padding-left:8px;border-left:3px solid #e8b04a;color:#fff}#trn.ok .ttl{border-left-color:#86efac}
 #trn .ttl .ii{width:1em;height:1em;vertical-align:-.15em;margin-right:5px;color:#86efac}
-#trn .thn{color:#dfe3d3}#trn .thn b{color:#f3c96f;font-weight:700}
+#trn .thn{color:#c9cdbd;font-size:12.5px}#trn .thn b{color:#f3c96f;font-weight:700}
 #trn .tlv{color:#a9d2ff;font-weight:600}
 body.coarse #trn{top:calc(max(4px,var(--sa-t,0px)) + 96px);left:max(232px,calc(50% - 190px));width:380px;max-width:calc(100vw - 244px - var(--sa-r,0px));padding:4px 8px 5px;font-size:11.5px;line-height:1.3}
 body.coarse #trn .ttl{font-size:14px}body.coarse #trn .tn{font-size:9.5px}body.coarse #trn .thelp{width:24px;height:20px;font-size:13px}
@@ -37,6 +40,16 @@ body.train.coarse #warn{top:52%}body.train.coarse #msg{top:60%}
 #lesson .card{position:relative}
 #lessonBody{max-height:calc(100vh - 170px);max-height:calc(100dvh - 170px);overflow-y:auto;overscroll-behavior:contain}body.coarse #lessonBody{max-height:calc(100vh - 130px);max-height:calc(100dvh - 130px)}
 #lessonBody{text-align:left;font-size:13px;line-height:1.55}
+#lessonBody .lgoal{border-left:3px solid #e8b04a;background:rgba(232,176,74,.12);padding:7px 10px 8px;margin:2px 0 8px}
+#lessonBody .lgoal i{display:block;font:500 10.5px 'Oswald',sans-serif;font-style:normal;letter-spacing:.14em;text-transform:uppercase;color:#e8b04a}
+#lessonBody .lgoal b{display:block;font:500 18px/1.25 'Oswald',sans-serif;letter-spacing:.02em;color:#fff}
+#lessonBody ol.lsteps{display:flex;flex-wrap:wrap;gap:4px;list-style:none;padding:0;margin:0 0 9px;counter-reset:s}
+#lessonBody ol.lsteps li{counter-increment:s;margin:0;padding:2px 8px 2px 3px;border:1px solid rgba(120,132,104,.7);font-size:12px;line-height:18px;color:#dfe3d3;display:flex;gap:5px;align-items:center}
+#lessonBody ol.lsteps li::before{content:counter(s);display:inline-grid;place-items:center;width:16px;height:16px;background:rgba(233,230,220,.14);font:600 11px 'Oswald',sans-serif}
+#lessonBody ol.lsteps li.d{border-color:rgba(134,239,172,.7);color:#86efac}#lessonBody ol.lsteps li.d::before{background:rgba(134,239,172,.25)}
+#lessonBody ol.lsteps li.c{border-color:#e8b04a;color:#fff}#lessonBody ol.lsteps li.c::before{background:#e8b04a;color:#17190f}
+#lessonBody details{margin:2px 0 6px}#lessonBody summary{cursor:pointer;font:500 12px 'Oswald',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#e8b04a;list-style:none}#lessonBody summary::before{content:'+ '}#lessonBody details[open] summary::before{content:'− '}
+#lessonBody .dim{color:#9aa08f;font-size:12px}
 #lessonBody h4{margin:10px 0 3px;font:500 12.5px 'Oswald',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#e8b04a}
 #lessonBody p{margin:0 0 6px}#lessonBody ul{margin:0 0 6px;padding-left:20px}#lessonBody li{margin-bottom:4px}#lessonBody b{color:#f3c96f;font-weight:600}
 #lesson .lbtns{position:sticky;bottom:-1px;display:flex;gap:8px;flex-wrap:wrap;padding:10px 0 2px;background:inherit}
@@ -47,7 +60,7 @@ body.coarse #lesson .lbtns .btn{padding:9px 10px;flex-basis:110px}`; /* карт
 // combat - createCombat (combat.js, train: true); plane - createPlane; ground(x, z) - высота земли; home - площадка своего аэродрома { x, z, w, d, a };
 // runway - старт на полосе { x, z, hdg }; touch - сенсорные подписи; sens - настройки управления основной игры; lesson - id урока (avia/lessons.js);
 // hold(on) - пауза без окна паузы (карточка); view() → { look, cam } - обзор камерой; onExit - выход в меню
-export function createTraining({ combat, plane, ground, home = null, runway, touch = false, sens = {}, lesson = null, onExit = null, hold = () => {}, view = () => ({ look: 0, cam: 0 }) }) {
+export function createTraining({ combat, plane, ground, home = null, runway, touch = false, sens = {}, lesson = null, onExit = null, hold = () => {}, view = () => ({ look: 0, cam: 0 }), map = () => null }) {
   const P = plane.craft, V = new THREE.Vector3(), V2 = new THREE.Vector3();
   const css = document.createElement('style'); css.textContent = CSS; document.head.appendChild(css); document.body.classList.add('train');
   const el = document.createElement('div'); el.id = 'trn';
@@ -90,7 +103,17 @@ export function createTraining({ combat, plane, ground, home = null, runway, tou
     thr0 = { x: o.sx, z: o.sz };
     return { x: o.sx - o.fx * dist, z: o.sz - o.fz * dist, hdg: o.hdg, air: agl * 0.5, y: gR + agl, kmh, thr };
   }
-  const startOf = (s) => (s === 'runway' ? runway : s === 'approach' ? approach(6000, 450, 420, 0.6) : s === 'damage' ? approach(12000, 700, 560, 0.8) : airStart(s.alt || 2500, s.kmh || 700, s.thr));
+  // «Смешанные»: в воздухе на d метров перед целью противника (s.foe: 'obj' - объект базы, 'sam' - его ЗРК), со стороны своего аэродрома, носом на неё
+  const G = combat.ground, foeS = P.side === 'west' ? 'east' : 'west';
+  function foeStart(s) {
+    const L = s.foe === 'sam' ? G.def[foeS].units.filter((u) => !u.dead).map((u) => u.pos) : G.def[foeS].objects.filter((o) => !o.dead).map((o) => ({ x: o.x, z: o.z }));
+    const hx = home ? home.x : runway.x, hz = home ? home.z : runway.z, t = L.sort((a, b) => Math.hypot(a.x - hx, a.z - hz) - Math.hypot(b.x - hx, b.z - hz))[0];
+    if (!t) return airStart(s.alt || 2500, s.kmh || 750, s.thr);
+    const dl = Math.hypot(hx - t.x, hz - t.z) || 1, dx = (hx - t.x) / dl, dz = (hz - t.z) / dl, x = t.x + dx * s.d, z = t.z + dz * s.d;
+    let hi = 0; for (let k = 0; k <= Math.ceil(s.d / 1000); k++) hi = Math.max(hi, ground(x - dx * k * 1000, z - dz * k * 1000));
+    return { x, z, hdg: -Math.atan2(dx, dz) * 180 / Math.PI, air: 300, y: hi + (s.alt || 2500), kmh: s.kmh || 750, thr: s.thr ?? 0.8 };
+  }
+  const startOf = (s) => (s === 'runway' ? runway : s === 'approach' ? approach(6000, 450, 420, 0.6) : s === 'damage' ? approach(12000, 700, 560, 0.8) : s.foe && G ? foeStart(s) : airStart(s.alt || 2500, s.kmh || 700, s.thr));
   const onPad = () => { if (!home) return true; const ca = Math.cos(home.a || 0), sa = Math.sin(home.a || 0), dx = P.pos.x - home.x, dz = P.pos.z - home.z; return Math.abs(dx * ca - dz * sa) < home.w / 2 && Math.abs(dx * sa + dz * ca) < home.d / 2; }; /* на своём аэродроме (как combat.js) */
   const offPad = (i) => i.ground && !onPad() ? tr('Вы сели не на аэродроме - взлетите и сядьте на полосу.') : '';
   const rwDist = () => Math.hypot(thr0.x - P.pos.x, thr0.z - P.pos.z); /* до начала полосы захода */
@@ -319,7 +342,7 @@ export function createTraining({ combat, plane, ground, home = null, runway, tou
         tr('Всё вместе: взлёт, набор высоты и бой с парой противников.'),
         tr('Противники - ведущий и ведомый с настоящим ИИ - появятся, когда вы наберёте 1000 м.'),
         tr('Радиолокационные - издалека по захвату, тепловые - вблизи и в хвост; от их ракет - ловушки и манёвр.'),
-        tr('Самолёт неуязвим, ракеты пополняются: урок пройден, когда оба противника сбиты.')],
+        tr('Урок пройден, когда оба противника сбиты.')],
         [tr('В лоб на пару - пока бьёте ведущего, ведомый заходит сбоку.'), tr('Без скорости в ближнем бою - энергия важнее манёвра.')]),
       steps: [
         { t: tr('Взлёт'), ok: (i) => !i.ground && i.agl > 20,
@@ -331,7 +354,86 @@ export function createTraining({ combat, plane, ground, home = null, runway, tou
             return [tr('Пара противников впереди. Захват, пуск в зоне, ловушки и манёвр от их ракет.'), tr('Сбито: {0} из 2{1}', [2 - al.length, e ? ' · ' + tr('ближайший: {0}', [where(e.pos, e.pos.distanceTo(P.pos))]) : ''])]; } },
       ],
       res: () => tr('Контрольный бой пройден: вы готовы к «Авиа бою».') },
+
+    // ═══ «Смешанные»: наземная война (страница урока - с ?war=1, avia/lessons.js q) ═══
+    av_sortie: { start: 'runway',
+      intro: () => card(tr('Окно вылета'), [
+        tr('В «Смешанных» у вас набор из четырёх бортов: два прикрытия (истребители) и два штурмовика, плюс два своих ЗРК на земле.'),
+        tr('Каждый борт вылетает один раз. Перед первым вылетом и после каждой потери - окно вылета: выбираете борт и его подвеску.'),
+        tr('Штурмовиков в воздухе - не больше половины команды: если места заняты, карточка под замком.'),
+        tr('Задача стороны - уничтожить базу противника (склады, РЛС, парк техники) или выбить у него все вылеты.')],
+        [tr('Сразу штурмовиком без прикрытия - истребители противника встретят его первыми.'), tr('Подвеска «против ЗРК» без цели-РЛС - противорадиолокационным ракетам нужен излучающий ЗРК.')]),
+      steps: [
+        { t: tr('Штурмовик'), ok: () => { const I = combat.sortieInfo(); return !!I && !!I.cur && I.cur.role === 'strike'; },
+          h: () => [tr('Внизу - карточки бортов по ролям. Выберите штурмовик.'), ''] },
+        { t: tr('Подвеска'), enter: () => { const I = combat.sortieInfo(); S.v0 = I && I.cur ? I.set[I.cur.role][I.cur.i][1] : null; S.c0 = I && I.cur ? I.cur.i : -1; },
+          ok: () => { const I = combat.sortieInfo(); return !!I && !!I.cur && I.cur.role === 'strike' && (I.cur.i !== S.c0 || I.set.strike[I.cur.i][1] !== S.v0); },
+          h: () => [tr('Над карточкой - подвески этого борта: выберите другую. Значки - что на пилонах.'), ''] },
+        { t: tr('«НА ПОЛОСУ»'), ok: () => { const I = combat.sortieInfo(); return !!I && !I.open; },
+          h: () => [tr('Борт и подвеска выбраны - справа «НА ПОЛОСУ». Окно закроется, самолёт на полосе.'), ''] },
+        { t: tr('Взлёт'), ok: (i) => !i.ground && i.agl > 20,
+          h: (i) => [pc(tr('Закрылки ({0}), газ 100 % ({1}), на {2} км/ч - ручку на себя.', [K('Z'), K('W'), Math.round(i.vs * 1.12)]), tr('«Закрылки», газ 100 %, на {0} км/ч - ручку вверх.', [Math.round(i.vs * 1.12)])), tr('Скорость: {0} км/ч', [Math.round(i.v)])] },
+      ],
+      res: () => tr('Этот борт уже вылетал: после его потери в окне - следующий. Вылеты кончились у стороны - она проиграла.') },
+
+    av_strike: { start: { foe: 'obj', d: 16000, alt: 2200, kmh: 750 },
+      intro: () => card(tr('Удар по земле: ТВ и бомбы'), [
+        tr('Управляемое ударное (ТВ- и лазерные бомбы, ракеты «воздух-земля», по координатам, крылатые) наводит прицельный контейнер: окно «ТВ» справа вверху открыто, пока выбрано такое оружие.'),
+        pc(tr('Контейнер сам берёт ближайшую цель впереди. {0} - следующая цель. Тап или колесо по окну - увеличение.', [K('R')]), tr('Контейнер сам берёт ближайшую цель впереди. «Захват» - следующая цель. Тап по окну - увеличение.')),
+        tr('Захват - через секунду, если цель видна: не дальше 25 км и не ближе 1 км, вы выше 400 м, цель не за корпусом и не за рельефом. Желтое перекрестие - захват есть, пуск.'),
+        tr('Обычная бомба - без контейнера: на земле круг точки падения. Ведите самолёт так, чтобы круг лёг на цель, и сбрасывайте.'),
+        tr('Противорадиолокационная ракета - по излучающему ЗРК впереди, без контейнера. Объект базы обычно выдерживает несколько попаданий.')],
+        [tr('Пуск без захвата - лазерная и ТВ-оружие не сойдут с пилона.'), tr('Пикировать ниже 400 м - контейнер теряет цель, а ЗРК видят вас лучше.'), tr('Бомба с большой высоты и далеко - круга точки падения нет: снижайтесь и подходите ближе.')]),
+      steps: [
+        { t: tr('Ударное оружие'), ok: () => combat.pod.show,
+          h: () => [pc(tr('Выберите Х-29Т: {0} или клик по строке оружия в «Табло».', [K('Q')]), tr('Выберите Х-29Т: тап по строке оружия в «Табло».')), ''] },
+        { t: tr('Окно ТВ: захват'), ok: () => !!combat.pod.lock && combat.pod.show,
+          h: () => [tr('Справа вверху - окно «ТВ»: контейнер взял ближайшую цель. Летите на неё - захват через секунду.'), podLine()] },
+        { t: tr('Смена цели'), enter: () => { D.sw = 0; }, ok: () => D.sw > 0 && !!combat.pod.lock,
+          h: () => [pc(tr('{0} - следующая цель контейнера. Выберите другую и дождитесь захвата.', [K('R')]), tr('«Захват» - следующая цель контейнера. Выберите другую и дождитесь захвата.')), podLine()] },
+        { t: tr('Пуск по захвату'), enter: () => { D.hitG = 0; }, ok: () => D.hitG > 0,
+          h: () => [pc(tr('Захват есть - пуск ({0}). Ракета идёт в захваченную точку.', [K('Space')]), tr('Захват есть - «Пуск». Ракета идёт в захваченную точку.')), combat.agFlying() ? tr('Ракета в полёте…') : podLine()] },
+        { t: tr('Бомба'), enter: () => { D.hitB = 0; D.missB = 0; }, ok: () => D.hitB > 0,
+          h: () => [pc(tr('Выберите ФАБ-500 ({0}): круг точки падения на земле. Положите его на объект и сбросьте ({1}).', [K('Q'), K('Space')]), tr('Выберите ФАБ-500: круг точки падения на земле. Положите его на объект и «Пуск».')), D.missB ? tr('Мимо: {0} · снижайтесь до 1-2 км и подходите ближе', [D.missB]) : ''] },
+      ],
+      res: () => tr('ТВ, захват и бомбы освоены. В бою объект выдерживает несколько попаданий - бейте по одному до конца.') },
+
+    av_pvo: { start: { foe: 'sam', d: 42000, alt: 3500, kmh: 750 },
+      intro: () => card(tr('ПВО: свои и чужие'), [
+        tr('Свои ЗРК стоят у базы. Карта (кнопка вверху или M) показывает их зоны; там же их можно переставить.'),
+        tr('Перестановка: нажмите на свой ЗРК, затем на свободную позицию. Переезд - минута и больше, ещё 45 с развёртывания: в это время ЗРК не стреляет. Снова - через 3 минуты.'),
+        tr('Нельзя: позиция в зоне вражеского самолёта, ЗРК ведёт цель или по нему летит оружие.'),
+        tr('ЗРК противника скрыт, пока не выстрелит: тогда он появляется на экране и на карте. Облучение его РЛС - на СПО.'),
+        tr('От ракеты ЗРК: диполи и ловушки, разворот поперёк ракеты, вниз - за рельеф.')],
+        [tr('Перестановка под самый фронт - зона огня не должна заходить за середину карты.'), tr('Лететь прямо на ЗРК противника на средней высоте - именно там он сильнее всего.')]),
+      steps: [
+        { t: tr('Карта'), ok: () => { const m = map(); return !!m && m.on; },
+          h: () => [pc(tr('Откройте карту: {0} или кнопка вверху справа.', [K('M')]), tr('Откройте карту: кнопка вверху справа.')), ''] },
+        { t: tr('Перестановка ЗРК'), enter: () => { D.mv = 0; }, ok: () => D.mv > 0,
+          h: () => [tr('На карте - ваш ЗРК (синий, с зоной). Нажмите на него, затем на свободную позицию. Закройте карту, когда он двинется.'), ''] },
+        { t: tr('Облучение'), enter: () => { D.rw = 0; }, tick: (i, dt) => { D.rw = G && G.rwr(P).length ? D.rw + dt : 0; }, ok: () => D.rw > 1.5,
+          h: () => [tr('Летите прямо: впереди ЗРК противника. Его РЛС увидит вас - на СПО появится облучение.'), ''] },
+        { t: tr('Ракета ЗРК'), enter: () => { D.sr = null; }, ok: () => !!D.sr,
+          h: () => [pc(tr('Ждите пуска. Ракета ЗРК - диполи ({0}), разворот поперёк, вниз.', [K('X')]), tr('Ждите пуска. Ракета ЗРК - «Ловушки», разворот поперёк, вниз.')), ''],
+          done: () => (D.sr === 'hit' ? tr('Попадание: в бою это был бы потерянный борт.') : tr('Ракета ЗРК ушла мимо.')) },
+      ],
+      res: () => tr('Свои ЗРК прикрывают базу, чужие - видно по СПО и после первого пуска.') },
+
+    av_mixed: { start: { foe: 'obj', d: 22000, alt: 3000, kmh: 780 },
+      intro: () => card(tr('Смешанный бой'), [
+        tr('Всё вместе: вы - штурмовик, впереди база противника под его ЗРК, рядом пара истребителей с настоящим ИИ.'),
+        tr('Задача - два попадания по объектам базы: Х-29Т или КАБ-500Кр через окно «ТВ».')],
+        [tr('Долго кружить над базой - ЗРК и истребители успевают зайти.'), tr('Пуск без захвата - оружие не сойдёт с пилона.')]),
+      steps: [
+        { t: tr('Цель в ТВ'), enter: () => { combat.clearTrain(); D.foes = combat.trainFoes(2, 25000); }, ok: () => !!combat.pod.lock,
+          h: () => [tr('Выберите ударное и возьмите объект базы в окне «ТВ».'), podLine()] },
+        { t: tr('Удар'), enter: () => { D.hitG = 0; }, ok: () => D.hitG >= 2,
+          h: () => [tr('Пуск по захвату. Истребители противника рядом - не задерживайтесь над базой.'), tr('Попаданий: {0} из 2', [D.hitG])] },
+      ],
+      res: () => tr('Смешанный бой пройден: прикрытие, штурмовка и ПВО - в одном бою.') },
   };
+  // строка состояния контейнера «ТВ» для подсказки
+  const podLine = () => { const q = combat.pod; return !q.show ? tr('выберите управляемое ударное') : q.lock ? tr('ТВ: ЗАХВАТ · {0}', [q.tgt ? q.tgt.name : '']) : q.why || (q.tgt ? tr('ТВ: {0} · захват…', [q.tgt.name]) : tr('ТВ: целей впереди нет')); };
 
   let L = null, meta = null, li0 = 0;
   const STEPS = () => L.steps;
@@ -343,6 +445,13 @@ export function createTraining({ combat, plane, ground, home = null, runway, tou
   combat.on('repaired', () => { S.rep = true; });
   combat.on('fire', () => { const m = lastMsl(); S.fired = true; if (meta && meta.id === 'av_ir' && !D.m1) D.m1 = m; }); /* первая тепловая урока - её уведут ловушки цели */
   combat.on('lost', () => { lostT = 4; });
+  combat.on('podTarget', () => { D.sw = (D.sw || 0) + 1; });
+  combat.on('gw', (k, d) => { // наземная война («Смешанные»)
+    if (k === 'samMove' && d.side === P.side) D.mv = (D.mv || 0) + 1;
+    if (k === 'samEnd' && d.m && d.m.target === P && !D.sr) D.sr = d.hit ? 'hit' : 'miss';
+    if (k === 'wpnEnd' && d.w && d.w.owner === P) { const hit = !!d.res && ((d.res.objects && d.res.objects.length) || (d.res.units && d.res.units.length));
+      if (d.w.W.kind === 'bomb') { if (hit) D.hitB = (D.hitB || 0) + 1; else D.missB = (D.missB || 0) + 1; } else if (hit) D.hitG = (D.hitG || 0) + 1; }
+  });
 
   // ── панель шага ──
   const put = (e, k, v, prop = 'innerHTML') => { if (e['_' + k] !== v) { e['_' + k] = v; e[prop] = prop === 'innerHTML' ? iconize(v) : v; } }; /* названия кнопок в «…» - со значком кнопки (icons.js iconize) */
@@ -361,6 +470,20 @@ export function createTraining({ combat, plane, ground, home = null, runway, tou
   function pass() { const s = STEPS()[idx]; flash = s.done ? s.done() : ''; okT = 1.3; el.classList.add('ok'); }
   function finish() { finished = true; idx = STEPS().length - 1; el.classList.remove('ok'); markDone(meta.id); paint(plane.info()); showCard('done'); }
 
+  // задача урока - одной строкой, крупно (Mark 2026-12-06: «с выделением основной задачи этапа»)
+  const GOAL = { av_ctl: tr('Газ, крен и разворот креном'), av_take: tr('Взлететь и убрать шасси и закрылки'), av_land: tr('Сесть на свой аэродром и отремонтироваться'),
+    av_radar: tr('Захватить цель радаром и выйти в зону пуска'), av_mrm: tr('Сбить цель ракетой средней дальности'), av_ir: tr('Сбить цель тепловой ракетой'),
+    av_rwr: tr('Уйти от ракеты: ловушки и манёвр'), av_dmg: tr('С повреждениями дойти до аэродрома и отремонтироваться'), av_rules: tr('Сбить противника с настоящим ИИ'),
+    av_final: tr('Взлететь и сбить пару противников'), av_sortie: tr('Выбрать штурмовик и подвеску и взлететь'), av_strike: tr('Поразить базу через окно «ТВ» и бомбой'),
+    av_pvo: tr('Переставить свой ЗРК и уйти от ракеты чужого'), av_mixed: tr('Дважды поразить базу противника') };
+  // тело карточки: задача, шаги плашками (на «?» - текущий выделен, пройденные зелёные), три главных пункта, остальное - под «Подробнее»
+  function cardBody(c, mode) {
+    const st = STEPS().map((q, k) => `<li class="${mode === 'help' && k < idx ? 'd' : mode === 'help' && k === idx ? 'c' : ''}">${q.t}</li>`).join('');
+    const more = c.how.slice(3), errs = c.errs || [];
+    return `<div class="lgoal"><i>${tr('Задача')}</i><b>${GOAL[meta.id] || c.title}</b></div><ol class="lsteps">${st}</ol><ul>${li(c.how.slice(0, 3))}</ul>`
+      + (more.length || errs.length ? `<details><summary>${tr('Подробнее и ошибки')}</summary>${more.length ? `<ul>${li(more)}</ul>` : ''}${errs.length ? `<h4>${tr('Типичные ошибки')}</h4><ul>${li(errs)}</ul>` : ''}</details>` : '')
+      + `<p class="dim">${tr('Самолёт неуязвим, оружие пополняется. «?» - снова эта карточка.')}</p>`;
+  }
   // ── окно урока: 'intro' - перед уроком, 'help' - по «?», 'done' - урок пройден ──
   let cardMode = '';
   function showCard(mode) {
@@ -372,7 +495,7 @@ export function createTraining({ combat, plane, ground, home = null, runway, tou
       $s('lessonBody').innerHTML = iconize(`<p>${L.res()} ${nx ? tr('Следующий урок - <b>{0}</b>: {1}.', [nx.name, nx.desc]) : tr('Это был последний урок «Авиа боя». Теперь - в настоящий бой.')}</p>`);
       goEl.textContent = nx ? tr('Следующий урок') : tr('В меню'); againEl.textContent = tr('Ещё раз'); menuEl.textContent = tr('В меню'); againEl.hidden = false; menuEl.hidden = !nx;
     } else {
-      $s('lessonTitle').textContent = c.title; $s('lessonBody').innerHTML = iconize(c.body + `<p class="dim">${tr('Проиграть нельзя: самолёт неуязвим, ракеты пополняются. Подсказки шагов - в панели сверху, «?» - снова эта карточка.')}</p>`);
+      $s('lessonTitle').textContent = c.title; $s('lessonBody').innerHTML = iconize(cardBody(c, mode));
       goEl.textContent = mode === 'intro' ? tr('Начать') : tr('Продолжить'); againEl.textContent = tr('Начать урок заново'); menuEl.textContent = tr('В меню'); againEl.hidden = mode === 'intro'; menuEl.hidden = false;
     }
     scr.classList.add('on'); scr.querySelector('.card').scrollTop = 0;
@@ -385,6 +508,8 @@ export function createTraining({ combat, plane, ground, home = null, runway, tou
 
   // ── урок: место старта, панель с первого шага, карточка (сразу, если самолёт уже загружен; иначе - как только загрузится) ──
   function load(k) {
+    const nx = AVIA_LESSONS[Math.max(0, Math.min(AVIA_LESSONS.length - 1, k))];
+    if (meta && (nx.war || meta.war)) { location.replace(new URL(aviaLessonQuery(nx.id), location.href).href); return; } /* «Смешанные»: другой самолёт, набор, наземная война - страница заново */
     li0 = Math.max(0, Math.min(AVIA_LESSONS.length - 1, k)); meta = AVIA_LESSONS[li0]; L = LS[meta.id];
     combat.clearTrain(); for (const m of combat.battle.missiles) if (m.owner === P) m.dead = true;
     tgt = null; killed = false; finished = false; idx = 0; okT = 0; lostT = 0; D = {}; S = { cd: 0 }; el.classList.remove('ok');
@@ -406,12 +531,13 @@ export function createTraining({ combat, plane, ground, home = null, runway, tou
         if (lostT > 0) { if ((lostT -= dt) <= 0) lostT = 0; }
         else if (okT > 0) { if ((okT -= dt) <= 0) next(); }
         else { const s = STEPS()[idx]; if (s.tick) s.tick(i, dt); if (!finished && STEPS()[idx] === s && s.ok(i)) pass(); }
-        if (!combat.ammo('radar') && !combat.ammo('ir') && !myMsl() && (D.amT = (D.amT || 0) + dt) > 2) { D.amT = 0; combat.refill(); combat.say(tr('Боезапас пополнен'), 2.5); } /* подвеска пуста - пополнить */
+        if (combat.aamMax > 0 && !combat.ammo('radar') && !combat.ammo('ir') && !myMsl() && (D.amT = (D.amT || 0) + dt) > 2) { D.amT = 0; combat.refill(); combat.say(tr('Боезапас пополнен'), 2.5); } /* подвеска пуста - пополнить */
+        if (meta.war && G && !combat.hold && !combat.agLeft() && !combat.agFlying() && (D.agT = (D.agT || 0) + dt) > 2) { D.agT = 0; combat.refill(true); combat.say(tr('Ударное оружие пополнено'), 2.5); } /* «Смешанные»: ударное кончилось */
       }
       if ((paintT -= dt) <= 0) { paintT = 0.15; paint(i); }
     },
     // самолёт возвращён на место старта (гибель): урок - с первого шага, без карточки
-    reset() { if (loading || pending) return; combat.clearTrain(); tgt = null; killed = false; if (finished) return; D = {}; idx = 0; okT = 0; lostT = 1.5; el.classList.remove('ok'); enter(); },
+    reset() { if (loading || pending || combat.hold) return; /* окно вылета: выбор борта меняет самолёт - это не гибель */ combat.clearTrain(); tgt = null; killed = false; if (finished) return; D = {}; idx = 0; okT = 0; lostT = 1.5; el.classList.remove('ok'); enter(); },
     skip() { if (!finished && !carding) { okT = 0; next(); } }, /* проверки: следующий шаг */
     get dbg() { return { pad: onPad(), flared: !!D.flared, m1: D.m1 ? { why: D.m1.why || null, dead: D.m1.dead, hit: !!D.m1.hit } : null, miss: D.miss || 0 }; }, /* проверки: ловушки цели, промахи */
     get step() { return idx; }, get finished() { return finished; }, get carding() { return carding; }, get lesson() { return meta.id; }, load: (id) => load(AVIA_LESSONS.findIndex((l) => l.id === id)),

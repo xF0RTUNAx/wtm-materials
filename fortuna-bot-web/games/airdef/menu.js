@@ -1,29 +1,29 @@
 // Главное меню: слева - режимы, справа - «папка задания» (настройки режима и старт), Арсенал / Справка / Настройки /
 // Об игре - панель поверх. Фон - готовые кадры (menubg.js), пока их нет - живой бой (director.js).
-import { LANG, LANGS, LOCALE, L10N, setLang, tr, trIf, trDom } from './i18n.js?v=20261204c';
-import { CITY, ZONE } from './city.js?v=20261204c';
-import { AG, SAM, ERAS, LOADOUTS, DEFENSE, SAM_TYPE, AG_KIND, SAM_COST, PLANES, loadoutsOf, loadoutRole, loadoutTargets, ROLE_NAME, COMBINED, CARRIERS, MULTI, multiBudget, multiItems } from './arsenal.js?v=20261204c';
-import { combinedOk, COMBINED_NAME, levelIn, levelOfSams } from './sim/combined.js?v=20261204c';
-import { MODES } from './sim/strike.js?v=20261204c';
-import { WEATHERS } from '../drone/world.js?v=20261204c';
-import { WINTER_KEYS } from './winter-render.js?v=20261204c';
-import { LESSONS as BASE_LESSONS } from './training.js?v=20261204c';
-import { AVIA_LESSONS } from './avia/lessons.js?v=20261204c';
-import { MODEL_CREDITS, modelUrls, planeMeta, stationsFor, podBuiltIn } from './models.js?v=20261204c';
-import { storageInfo, prefetchAll, prefetchSize, offlineOk } from './offline.js?v=20261204c';
-import { openLayoutEditor } from './layout.js?v=20261204c';
-import { orientGate } from '../orient-warn.js?v=20261204c';
-import { ECO_SELECT, setAudioEcoMode } from '../drone/audio.js?v=20261204c';
-import { photoItems } from './photo.js?v=20261204c';
-import { guideChapters } from './guide.js?v=20261204c';
-import { iconize, ico, capsHtml } from './icons.js?v=20261204c';
-import { NODE, owned, researched, canBuy, canResearch, retiredHidden } from './progress.js?v=20261204c';
-import { AV_PLANE, AV_STRIKE, AV_AAM, AV_RANK_NAME, avLoadOf, avCount, avPlaneAr, avPlaneFree, avAnyPlane } from './avia/avia-data.js?v=20261204c';
-import { strikeLoads, sortieLoad, COVER_KINDS } from './avia/strike-data.js?v=20261204c';
-import { loadTile, lotCss } from './avia/lo-tile.js?v=20261204c';
-import { samsForAr, SAM_POOL, LONG_SAM } from './avia/ground.js?v=20261204c';
-import { loadReady } from './avia/aam.js?v=20261204c';
-import { createAviaLobby } from './avia/lobby.js?v=20261204c';
+import { LANG, LANGS, LOCALE, L10N, setLang, tr, trIf, trDom } from './i18n.js?v=20261206a';
+import { CITY, ZONE } from './city.js?v=20261206a';
+import { AG, SAM, ERAS, LOADOUTS, DEFENSE, SAM_TYPE, AG_KIND, SAM_COST, PLANES, loadoutsOf, loadoutRole, loadoutTargets, ROLE_NAME, COMBINED, CARRIERS, MULTI, multiBudget, multiItems } from './arsenal.js?v=20261206a';
+import { combinedOk, COMBINED_NAME, levelIn, levelOfSams } from './sim/combined.js?v=20261206a';
+import { MODES } from './sim/strike.js?v=20261206a';
+import { WEATHERS } from '../drone/world.js?v=20261206a';
+import { WINTER_KEYS } from './winter-render.js?v=20261206a';
+import { LESSONS as BASE_LESSONS } from './training.js?v=20261206a';
+import { AVIA_LESSONS } from './avia/lessons.js?v=20261206a';
+import { MODEL_CREDITS, modelUrls, planeMeta, stationsFor, podBuiltIn } from './models.js?v=20261206a';
+import { storageInfo, prefetchAll, prefetchSize, offlineOk } from './offline.js?v=20261206a';
+import { openLayoutEditor } from './layout.js?v=20261206a';
+import { orientGate } from '../orient-warn.js?v=20261206a';
+import { ECO_SELECT, setAudioEcoMode } from '../drone/audio.js?v=20261206a';
+import { photoItems } from './photo.js?v=20261206a';
+import { guideChapters } from './guide.js?v=20261206a';
+import { iconize, ico, capsHtml } from './icons.js?v=20261206a';
+import { NODE, owned, researched, canBuy, canResearch, retiredHidden } from './progress.js?v=20261206a';
+import { AV_PLANE, AV_STRIKE, AV_AAM, AV_RANK_NAME, avLoadOf, avCount, avPlaneAr, avPlaneFree, avAnyPlane } from './avia/avia-data.js?v=20261206a';
+import { strikeLoads, sortieLoad, sortieIds, COVER_KINDS } from './avia/strike-data.js?v=20261206a';
+import { loadTile, lotCss } from './avia/lo-tile.js?v=20261206a';
+import { samsForAr, SAM_POOL, LONG_SAM } from './avia/ground.js?v=20261206a';
+import { loadReady } from './avia/aam.js?v=20261206a';
+import { createAviaLobby } from './avia/lobby.js?v=20261206a';
 const loadInBayUi = (L) => { const s = stationsFor(L.plane, L.items.map(([q]) => q)); return s.internal && !s.mixed; }; // весь груз в отсеках (Су-57 - по загрузке)
 
 const LOC = LOCALE; // разделитель тысяч в числах
@@ -641,7 +641,7 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
     : `<div class="prow"><span>${tr('Обучение')}</span><div class="seg"><button data-avtrain="1">${avTrDone() ? ico('ok', 'ii') + ' ' : ''}${tr('Пройти')}</button></div></div>`);
   // онлайн режима (avia/lobby.js): кнопка «Онлайн» рядом с «В бой» - экран онлайна в этой панели (звено, поиск, комнаты), лента ангара - для выбранного места звена
   const avKinds = (k) => (AV_PLANE[k].loadM ? ['base', 'modern'] : ['base']);
-  const avLobby = createAviaLobby(C, { render: () => render(), stars: STAR_SEG, kinds: avKinds, ok: (k, kd) => avReady(k) && avOwnP(k) && loadReady(k, kd === 'modern') && !avMiss(avLoadOf(k, kd === 'modern')).length });
+  const avLobby = createAviaLobby(C, { render: () => render(), stars: STAR_SEG, kinds: avKinds, wset: () => awFix(), ok: (k, kd) => avReady(k) && avOwnP(k) && loadReady(k, kd === 'modern') && !avMiss(avLoadOf(k, kd === 'modern')).length });
   C.avLobby = avLobby;
   $('avOnBtn').onclick = () => orientGate(() => { snd.click(); panel(true); avLobby.open(); render(); });
   // онлайн «Авиа боя» открывается из вкладки «Онлайн» (плитка «Авиа бой», online.js); выход из него - обратно во вкладку «Онлайн»
@@ -649,12 +649,18 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
   function toOnline() { setup.game = 'online'; save(); if (C.ctrl && C.ctrl.modeChanged) C.ctrl.modeChanged(); panel(true); render(); }
   // «Авиа бой», режим «Прикрытие + Штурмовка + ПВО» (AVIA_DESIGN.md §2; Mark 2026-12-06, вариант Б «вкладки»): набор 2 + 2 + 2 своего АР.
   // setup.avWar = { cover: [[ключ, 'int' | 'sead' | 'mixed'] ×2], strike: [[ключ, номер подвески] ×2], sam: [ключ ×2], tab: 'cover' | 'strike' | 'sam', slot: 0 | 1 };
-  // АР набора - АР самолёта cover[0]; остальные самолёты - АР ±1 от него, без повторов; ЗРК - из samsForAr, два разных, дальних не больше одного. В онлайне режима нет.
-  const awOn = () => setup.avMode === 'war' && !avLobby.on;
+  // АР набора - АР самолёта cover[0]; остальные самолёты - АР ±1 от него, без повторов; ЗРК - из samsForAr, два разных, дальних не больше одного.
+  // Онлайн (avia/lobby.js): режим комнаты или переключатель до неё; набор уходит серверу (wset)
+  const awOn = () => (avLobby.on ? avLobby.war() : setup.avMode === 'war');
   const awAr = (a, b) => avPlaneAr(a) - avPlaneAr(b);
   const awSide = (k) => (avAnyPlane(k) || {}).side === setup.avSide;
   const awStrikeAll = (k) => awSide(k) && !!planeMeta(k) && strikeLoads(k).length > 0; // есть модель и ударные подвески
-  const awOwn = (k) => !AV_PLANE[k] || avOwnP(k); // «Про»: куплен самолёт AV_PLANE; у AV_STRIKE пока без проверки покупки
+  const awOwn = (k) => avOwnP(k); // «Про»: самолёт куплен (узел air: основной игры - и у истребителей, и у штурмовиков; АР I - стартовые)
+  // «Про»: подвеска места - всё её оружие куплено (ракеты «Авиа боя» avia:, ударное оружие основной игры wpn:); ЗРК - узел pvo:
+  const awIdOk = (id) => !realLock() || owned(C.progress.P, id);
+  const awLoMiss = (k, role, v) => sortieIds(k, role, v).find((id) => !id.startsWith('air:') && !awIdOk(id)) || null;
+  const awLoVals = (k, role) => (role === 'cover' ? COVER_KINDS : strikeLoads(k).map((_, i) => i));
+  const awLoMask = (k, role) => awLoVals(k, role).reduce((m, v, i) => (awLoMiss(k, role, v) ? m : m | (1 << i)), 0);
   const awCoverOk = (k) => !!AV_PLANE[k] && awSide(k) && avReady(k) && avOwnP(k);
   const awStrikeOk = (k) => awStrikeAll(k) && awOwn(k);
   const awKeys = (ok) => [...new Set([...Object.keys(AV_PLANE), ...Object.keys(AV_STRIKE)])].filter(ok).sort(awAr);
@@ -670,10 +676,11 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
     ar = c0 ? avPlaneAr(c0) : 0;
     const c1 = pick(cov[1] && cov[1][0], cc), s0 = pick(stk[0] && stk[0][0], sc), s1 = pick(stk[1] && stk[1][0], sc);
     const kd = (c, d) => (c && COVER_KINDS.includes(c[1]) ? c[1] : d), ix = (c, k) => (c && c[0] === k && Number.isInteger(c[1]) && c[1] >= 0 && c[1] < strikeLoads(k).length ? c[1] : 0);
-    W.cover = [[c0, kd(cov[0], 'int')], [c1, kd(cov[1], 'sead')]];
-    W.strike = [[s0, ix(stk[0], s0)], [s1, ix(stk[1], s1)]];
-    const sp = ar ? samsForAr(side, ar) : [], defs = sp.slice().reverse(), okS = (k, o) => sp.includes(k) && k !== o && !(LONG_SAM.has(k) && LONG_SAM.has(o));
-    let a = sp.includes(sm[0]) ? sm[0] : null; const b0 = okS(sm[1], a) ? sm[1] : null;
+    const okLo = (k, role, v) => (!k || !awLoMiss(k, role, v) ? v : awLoVals(k, role).find((q) => !awLoMiss(k, role, q)) ?? v); /* «Про»: некупленная подвеска - первая купленная */
+    W.cover = [[c0, okLo(c0, 'cover', kd(cov[0], 'int'))], [c1, okLo(c1, 'cover', kd(cov[1], 'sead'))]];
+    W.strike = [[s0, okLo(s0, 'strike', ix(stk[0], s0))], [s1, okLo(s1, 'strike', ix(stk[1], s1))]];
+    const sp = ar ? samsForAr(side, ar) : [], defs = sp.slice().reverse(), okS = (k, o) => sp.includes(k) && awIdOk('pvo:' + k) && k !== o && !(LONG_SAM.has(k) && LONG_SAM.has(o));
+    let a = sp.includes(sm[0]) && awIdOk('pvo:' + sm[0]) ? sm[0] : null; const b0 = okS(sm[1], a) ? sm[1] : null; /* «Про»: первый ЗРК - тоже только купленный, как второй (okS) */
     if (!a) a = defs.find((k) => okS(k, b0)) || null;
     const b = b0 || defs.find((k) => okS(k, a)) || null;
     W.sam = [a, b];
@@ -681,7 +688,7 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
     return W;
   }
   // что выбрано в «В бой»: адрес страницы боя (main.js C.start('avia')); null - обычный «Авиа бой»
-  C.avWarParams = () => { if (!awOn()) return null; const W = awFix(); return { war: '1', ar: avPlaneAr(W.cover[0][0]), plane: W.cover[0][0], load: 'base', role: 'cover', lo: W.cover[0][1], set: [W.cover.map(([k, v]) => k + ':' + v), W.strike.map(([k, i]) => k + ':' + i), W.sam].map((l) => l.join(',')).join('|') }; };
+  C.avWarParams = () => { if (!awOn()) return null; const W = awFix(); return { war: '1', ar: avPlaneAr(W.cover[0][0]), plane: W.cover[0][0], load: 'base', role: 'cover', lo: W.cover[0][1], set: [W.cover.map(([k, v]) => k + ':' + v), W.strike.map(([k, i]) => k + ':' + i), W.sam].map((l) => l.join(',')).join('|'), ...(realLock() ? { lok: [W.cover.map(([k]) => awLoMask(k, 'cover')), W.strike.map(([k]) => awLoMask(k, 'strike'))].map((l) => l.join(',')).join('|') } : {}) }; }; /* lok - «Про»: какие подвески мест можно выбрать в окне вылета (битовые маски) */
   const AW_IMG = { aam: '?v=20261201a', wpn: '?v=20261202x', air: '?v=20261202x', pvo: '?v=20261202x' };
   const awThumb = (t, k) => `airdef/thumbs/${t}_${k}.webp${AW_IMG[t]}`;
   // подвеска миниатюрами с числом: оружие «воздух-земля» (ПРР, бомбы), затем ракеты «воздух-воздух»
@@ -708,8 +715,8 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
     }).join('');
     let picks = '';
     /* подвески - крупные плитки (avia/lo-tile.js, как в окне вылета): оружие с подписями, тип - в углу */
-    if (t === 'cover') { const [k, v] = W.cover[s]; lotCss(); picks = COVER_KINDS.map((q) => loadTile(k, 'cover', q, { on: q === v, attrs: `data-avlo="${q}"` })).join(''); }
-    else if (t === 'strike') { const [k, v] = W.strike[s]; lotCss(); picks = strikeLoads(k).map((_, i) => loadTile(k, 'strike', i, { on: i === v, attrs: `data-avlo="${i}"` })).join(''); }
+    if (t === 'cover') { const [k, v] = W.cover[s]; lotCss(); picks = COVER_KINDS.map((q) => { const m = awLoMiss(k, 'cover', q); return loadTile(k, 'cover', q, { on: q === v && !m, lock: !!m, attrs: m ? `data-need="${m}"` : `data-avlo="${q}"` }); }).join(''); }
+    else if (t === 'strike') { const [k, v] = W.strike[s]; lotCss(); picks = strikeLoads(k).map((_, i) => { const m = awLoMiss(k, 'strike', i); return loadTile(k, 'strike', i, { on: i === v && !m, lock: !!m, attrs: m ? `data-need="${m}"` : `data-avlo="${i}"` }); }).join(''); }
     const sum = [...W.cover.map(([k], i) => ['cover', i, 'air', k]), ...W.strike.map(([k], i) => ['strike', i, 'air', k]), ...W.sam.map((k, i) => ['sam', i, 'pvo', k])];
     return tabs + cards + (picks ? `<div class="avLos">${picks}</div>` : '') + `<div class="avSum">${sum.map(([tb, i, im, k]) => `<button class="${tb === t && i === s ? 'on' : ''}" data-avgo="${tb}:${i}" title="${awName(k)}">${k ? `<img src="${awThumb(im, k)}" alt="" onerror="this.style.visibility='hidden'">` : ''}</button>`).join('')}</div>`;
   }
@@ -718,8 +725,8 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
     const t = W.tab, s = W.slot, ar = avPlaneAr(W.cover[0][0]);
     if (t === 'sam') {
       const sp = samsForAr(setup.avSide, ar), o = W.sam[1 - s];
-      return SAM_POOL[setup.avSide].filter(([, q]) => SAM[q]).map(([a, q]) => { const off = !sp.includes(q) || (q !== o && LONG_SAM.has(q) && LONG_SAM.has(o));
-        return `<button class="hgc sam${q === W.sam[s] ? ' on' : ''}${off ? ' lock off' : ''}" ${off ? '' : `data-avw="${q}"`}><b>${awName(q)}</b><img src="${awThumb('pvo', q)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span class="hgar">${AV_RANK_NAME[a]}</span>${awSamTag(q)}</button>`; }).join('');
+      return SAM_POOL[setup.avSide].filter(([, q]) => SAM[q]).map(([a, q]) => { const off = !sp.includes(q) || (q !== o && LONG_SAM.has(q) && LONG_SAM.has(o)), lk = !off && !awIdOk('pvo:' + q);
+        return `<button class="hgc sam${q === W.sam[s] ? ' on' : ''}${off ? ' lock off' : lk ? ' lock' : ''}" ${off ? '' : lk ? `data-need="pvo:${q}"` : `data-avw="${q}"`}><b>${lk ? ico('lock') + ' ' : ''}${awName(q)}</b><img src="${awThumb('pvo', q)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span class="hgar">${AV_RANK_NAME[a]}</span>${awSamTag(q)}</button>`; }).join('');
     }
     const cov = t === 'cover', list = cov ? Object.keys(AV_PLANE).filter(awSide).sort(awAr) : awKeys(awStrikeAll), mine = (W[t === 'cover' ? 'strike' : 'cover']).map((c) => c[0]), pair = W[t][1 - s][0];
     return list.map((p) => { const rd = !cov || avReady(p), lk = rd && !awOwn(p), off = rd && !lk && (mine.includes(p) || (!(cov && s === 0) && p !== pair && Math.abs(avPlaneAr(p) - ar) > 1));
@@ -740,23 +747,25 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
     const loadCard = (kd) => { const l = avLoadOf(k, kd === 'modern'), miss = avMiss(l), soon = !loadReady(k, kd === 'modern'), on = setup.avLoad === kd && !miss.length && !soon;
       const why = soon ? `<i class="need">${tr('ракеты ещё собираются')}</i>` : miss.length ? `<i class="need">${ico('lock')} ${tr('нужно: {0}', [miss.map((m) => trIf(AV_AAM[m].short)).join(', ')])}</i>` : `<i>${tr('АР {0}', [AV_RANK_NAME[Math.max(...l.map((m) => AV_AAM[m].ar))]])}</i>`;
       return `<div class="opt hgl ${on ? 'on' : ''} ${miss.length || soon ? 'lock' : ''}" role="button" tabindex="0" ${miss.length ? `data-need="avia:${miss[0]}"` : soon ? '' : `data-avl="${kd}"`}>${on ? '<i class="pin"></i>' : ''}<span class="hgh2"><b>${tr('АР {0}', [AV_RANK_NAME[Math.max(...l.map((m) => AV_AAM[m].ar))]])}</b>${soon || miss.length ? why : ''}</span><span class="hgr">${aamTiles(l)}</span></div>`; };
-    const star = STAR_SEG[setup.avSide] || '', war = awOn(), W = war ? awFix() : null, modeSeg = seg('avMode', war ? 'war' : 'fight', [['fight', tr('Истребители')], ['war', tr('Штурмовка и ПВО')]]);
-    if (war) { C.realBlock = false; C.realNeed = null; } // набор своего АР: в «Про» в ленте только открытые самолёты
+    const star = STAR_SEG[setup.avSide] || '', war = awOn(), W = war ? awFix() : null, modeSeg = seg('avMode', war ? 'war' : 'fight', [['fight', tr('Истребители')], ['war', tr('Смешанные')]]);
+    if (war) { C.realBlock = false; C.realNeed = null; for (const [role, L] of [['cover', W.cover], ['strike', W.strike]]) for (const [k, v] of L) { if (C.realNeed || !k) continue; const m = !awOwn(k) ? 'air:' + k : awLoMiss(k, role, v); if (m) C.realNeed = m; } for (const q of W.sam) if (!C.realNeed && q && !awIdOk('pvo:' + q)) C.realNeed = 'pvo:' + q; C.realBlock = !!C.realNeed; } /* «Про»: что в наборе не куплено - «В бой» ведёт в «Исследования» */
     if (hg) {
       let h = `<button class="hgTop${hgSet ? ' open' : ''}" data-hgset="1"><b class="hgRank">${tr('АР')} ${AV_RANK_NAME[war ? avPlaneAr(W.cover[0][0]) : avPlaneAr(k)]}</b><span class="hgSum hgSf"><i class="hgSt">${star}</i><span class="hgTx">${trIf(MODES[setup.diff].name)} · ${wxName}</span></span></button>`;
       if (hgSet) h += `<div class="dset hgd"><div class="drow">${seg('diff', setup.diff, Object.entries(MODES).map(([m, M]) => [m, trIf(M.name)]))}${seg('avSide', setup.avSide, [['east', STAR_SEG.east], ['west', STAR_SEG.west]])}</div><div class="drow">${seg('avWx', setup.avWx || 'clear', wx)}</div><div class="drow">${modeSeg}</div></div>`;
-      if (avLobby.on) h = C.online.kindRow('avia') + avLobby.panel(kinds.map(loadCard).join('')); else if (war) h += awPanel(W); else h += avTrBtn(true) + kinds.map(loadCard).join('');
+      if (avLobby.on) h = C.online.kindRow('avia') + avLobby.panel(war ? awPanel(W) : kinds.map(loadCard).join('')); else if (war) h += awPanel(W); else h += avTrBtn(true) + kinds.map(loadCard).join('');
       $('hgStrip').innerHTML = war ? awStrip(W) : planes.map((p) => { const rd = avReady(p), lk = rd && !avOwnP(p), off = rd && !lk && !avLobby.allowed(p); /* онлайн: место звена 2-3 - только АР ±1 от первого и не повтор */
         return `<button class="hgc${p === k ? ' on' : ''}${lk ? ' lock' : ''}${off ? ' lock off' : ''}${rd ? '' : ' soon'}" ${lk ? `data-need="air:${p}"` : rd && !off ? `data-avp="${p}"` : ''}><b>${lk ? ico('lock') + ' ' : ''}${trIf(AV_PLANE[p].name)}</b><img src="airdef/thumbs/air_${p}.webp?v=20261202x" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span class="hgar">${AV_RANK_NAME[avPlaneAr(p)]}</span>${rd ? '' : `<span class="hgsoon">${tr('скоро')}</span>`}</button>`; }).join('');
       const sel = $('hgStrip').querySelector && $('hgStrip').querySelector('.hgc.on'); if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       return h;
     }
     // без 3D-ангара (слабое устройство): тот же выбор строками
+    const warPick = () => { const cands = W.tab === 'sam' ? samsForAr(setup.avSide, avPlaneAr(W.cover[0][0])).map((q) => [q, awName(q)]) : (W.tab === 'cover' ? Object.keys(AV_PLANE).filter(awCoverOk).sort(awAr) : awKeys(awStrikeOk)).map((p) => [p, `${awName(p)} · ${AV_RANK_NAME[avPlaneAr(p)]}`]);
+      return `<div class="prow">${seg('avWarPick', W.tab === 'sam' ? W.sam[W.slot] : W[W.tab][W.slot][0], cands)}</div>`; }; // без 3D-ангара: самолёты и ЗРК вместо ленты - переключателем
+    if (avLobby.on && war) return C.online.kindRow('avia') + avLobby.panel(awPanel(W) + warPick());
     if (avLobby.on) return C.online.kindRow('avia') + avLobby.panel(`<div class="prow"><span>${tr('Самолёт')}</span>${seg('avPlane', k, planes.filter((p) => avReady(p) && avLobby.allowed(p)).map((p) => [p, `${trIf(AV_PLANE[p].name)} · ${AV_RANK_NAME[avPlaneAr(p)]}`]))}</div>${kinds.map(loadCard).join('')}`);
     const top = `<div class="prow"><span>${tr('Режим')}</span>${seg('diff', setup.diff, Object.entries(MODES).map(([m, M]) => [m, trIf(M.name)]))}</div>
       <div class="prow"><span>${tr('Сторона')}</span>${seg('avSide', setup.avSide, [['east', tr('Восток')], ['west', tr('Запад')]])}</div><div class="prow"><span>${tr('Бой')}</span>${modeSeg}</div>`;
-    if (war) { const cands = (W.tab === 'sam' ? [] : (W.tab === 'cover' ? Object.keys(AV_PLANE).filter(awCoverOk).sort(awAr) : awKeys(awStrikeOk)).map((p) => [p, `${awName(p)} · ${AV_RANK_NAME[avPlaneAr(p)]}`])); // без 3D-ангара: самолёты вместо ленты - переключателем
-      return top + `<div class="prow"><span>${tr('Погода')}</span>${seg('avWx', setup.avWx || 'clear', wx)}</div>` + awPanel(W) + (cands.length ? `<div class="prow">${seg('avWarPick', W[W.tab][W.slot][0], cands)}</div>` : `<div class="prow">${seg('avWarPick', W.sam[W.slot], samsForAr(setup.avSide, avPlaneAr(W.cover[0][0])).map((q) => [q, awName(q)]))}</div>`); }
+    if (war) return top + `<div class="prow"><span>${tr('Погода')}</span>${seg('avWx', setup.avWx || 'clear', wx)}</div>` + awPanel(W) + warPick();
     return top + `<div class="prow"><span>${tr('Самолёт')}</span>${seg('avPlane', k, planes.filter(avReady).map((p) => [p, `${trIf(AV_PLANE[p].name)} · ${AV_RANK_NAME[avPlaneAr(p)]}`]))}</div>
       <div class="prow"><span>${tr('Погода')}</span>${seg('avWx', setup.avWx || 'clear', wx)}</div>${avTrBtn(false)}${kinds.map(loadCard).join('')}`;
   }

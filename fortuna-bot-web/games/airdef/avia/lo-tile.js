@@ -1,10 +1,11 @@
 // Плитка подвески набора 2+2+2 (Mark 2026-12-06: «у каждой подвески - крупные иконки юнитов этой подвески, подписаны снизу, в углу - тип подвески»).
 // Общая для окна вылета (avia/sortie.js, avia.html) и меню «Авиа боя» (menu.js, airdef.html); стили .lot - в обеих страницах.
 // Тип: прикрытие - «Перехват / Подавление ПВО / Смешанная»; штурмовка - по виду ударного оружия (крылатые > управляемые бомбы > ракеты > НАР > бомбы).
-import { tr, trIf } from '../i18n.js?v=20261204c';
-import { AG } from '../arsenal.js?v=20261204c';
-import { AV_AAM, avCount } from './avia-data.js?v=20261204c';
-import { sortieLoad } from './strike-data.js?v=20261204c';
+import { tr, trIf } from '../i18n.js?v=20261206a';
+import { ico } from '../icons.js?v=20261206a';
+import { AG } from '../arsenal.js?v=20261206a';
+import { AV_AAM, avCount } from './avia-data.js?v=20261206a';
+import { sortieLoad } from './strike-data.js?v=20261206a';
 
 const TV = '?v=20261202x';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -25,9 +26,9 @@ export function loadUnits(plane, role, v, modern = false) {
   return { type: loadType(role, v, L.ag), units: out };
 }
 // attrs - data-атрибуты кнопки (выбор подвески у страницы свой)
-export function loadTile(plane, role, v, { on = false, attrs = '', modern = false } = {}) {
+export function loadTile(plane, role, v, { on = false, lock = false, attrs = '', modern = false } = {}) { /* lock - «Про»: оружие не куплено (замок, серые картинки) */
   const { type, units } = loadUnits(plane, role, v, modern);
-  return `<button class="lot${on ? ' on' : ''}" ${attrs}><em>${esc(type)}</em><span class="u">${units.map((u) => `<span><img src="${u.img}" alt="" onerror="this.style.visibility='hidden'"><i>${esc(u.name)} <u>×${u.n}</u></i></span>`).join('')}</span></button>`;
+  return `<button class="lot${on ? ' on' : ''}${lock ? ' lock' : ''}" ${attrs}><em>${lock ? ico('lock') : ''}${esc(type)}</em><span class="u">${units.map((u) => `<span><img src="${u.img}" alt="" onerror="this.style.visibility='hidden'"><i>${esc(u.name)} <u>×${u.n}</u></i></span>`).join('')}</span></button>`;
 }
 // стили плитки (вставляются страницей один раз): тёмная плашка ленты ангара, тип - золотом в левом верхнем углу, оружие - крупно с подписью снизу
 export const LOT_CSS = `
@@ -39,6 +40,7 @@ export const LOT_CSS = `
 .lot .u img{width:78px;height:36px;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}
 .lot .u i{font:500 12px/1.1 'Oswald',sans-serif;font-style:normal;color:#e8e2cf;white-space:nowrap;margin-top:2px}
 .lot .u u{font-weight:600;text-decoration:none;color:#f3c96f}
+.lot.lock .u{filter:grayscale(1) brightness(.5)}.lot>em .ic{width:1em;height:1em;vertical-align:-.12em;margin-right:3px;fill:currentColor}
 .lot:not(.on) .u img{filter:drop-shadow(0 1px 2px rgba(0,0,0,.7)) saturate(.7) brightness(.85)}
 @media (max-height:500px),(max-width:1100px){
 .lot{padding:3px 5px;gap:2px}.lot>em{font-size:8.5px;letter-spacing:.1em}.lot .u{gap:5px}.lot .u>span{min-width:46px}

@@ -1,7 +1,7 @@
 // «Авиа бой»: список уроков обучения - лёгкий модуль без three.js (меню основной игры menu.js берёт отсюда ветку «Авиа бой» вкладки «Обучение»).
 // Сами уроки (карточка, шаги, проверки) - avia/training.js на странице режима avia.html?lesson=<id>. Прохождение - localStorage
 // fortuna_airdef_stats.lessons[id] = 1, как у уроков основных режимов (menu.js lessonDone / lessonsDone): id с приставкой av_, чтобы не совпасть с ними.
-import { tr } from '../i18n.js?v=20261204c';
+import { tr } from '../i18n.js?v=20261206a';
 
 export const AVIA_LESSONS = [
   { id: 'av_ctl', sec: tr('Основы'), name: tr('Управление'), desc: tr('газ ступенями и форсаж, крен и тангаж, разворот креном, обзор камерой') },
@@ -14,6 +14,15 @@ export const AVIA_LESSONS = [
   { id: 'av_dmg', sec: tr('Выживание'), name: tr('Повреждения'), desc: tr('зоны, пожар и дым, возврат на свой аэродром') },
   { id: 'av_rules', sec: tr('Бой'), name: tr('Правила боя'), desc: tr('вылеты, время, очки, граница зоны, «призрак»; бой с одним ботом') },
   { id: 'av_final', sec: tr('Бой'), name: tr('Контрольный бой'), desc: tr('взлёт и бой против пары ботов - всё вместе') },
+  // «Смешанные» (Mark 2026-12-06: «доработал обучение под новый режим?»): страница урока - с наземной войной (q: ?war=1, набор, самолёт и подвеска вылета)
+  { id: 'av_sortie', sec: tr('Смешанные'), name: tr('Окно вылета'), desc: tr('роли прикрытия и штурмовки, подвеска, вылеты по одному на борт, «НА ПОЛОСУ»'), war: true,
+    q: '&plane=mig29&war=1&allies=0&fs=0&set=mig29:mixed,e_su27:int|e_su34:1,e_su25:0|tor,buk' },
+  { id: 'av_strike', sec: tr('Смешанные'), name: tr('Удар по земле: ТВ и бомбы'), desc: tr('окно «ТВ», захват и смена цели, пуск по захвату, бомба по точке падения'), war: true,
+    q: '&plane=e_mig29k&war=1&role=strike&lo=1&allies=0&fs=0' },
+  { id: 'av_pvo', sec: tr('Смешанные'), name: tr('ПВО: свои и чужие'), desc: tr('свой ЗРК на карте и перестановка, облучение и ракета ЗРК противника'), war: true,
+    q: '&plane=mig29&war=1&role=cover&lo=mixed&allies=0&fs=2' },
+  { id: 'av_mixed', sec: tr('Смешанные'), name: tr('Смешанный бой'), desc: tr('штурмовик против базы под ЗРК и истребителями противника'), war: true,
+    q: '&plane=e_su34&war=1&role=strike&lo=1&allies=0&fs=2' },
 ];
-// адрес урока: МиГ-29, базовая подвеска (Р-27Р + Р-73), ясно, «Аркада» - одинаково для всех
-export const aviaLessonQuery = (id) => `?lesson=${id}&plane=mig29&load=base&atmo=clear&mode=arcade`;
+// адрес урока: МиГ-29, базовая подвеска (Р-27Р + Р-73), ясно, «Аркада» - одинаково для всех; уроки «Смешанных» - свой самолёт, набор и подвеска (q)
+export const aviaLessonQuery = (id) => { const l = AVIA_LESSONS.find((q) => q.id === id); return l && l.q ? `?lesson=${id}${l.q}&load=base&atmo=clear&mode=arcade` : `?lesson=${id}&plane=mig29&load=base&atmo=clear&mode=arcade`; };

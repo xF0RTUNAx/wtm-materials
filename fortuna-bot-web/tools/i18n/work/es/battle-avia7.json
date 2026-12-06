@@ -1,0 +1,17 @@
+{
+ "закрыта рельефом": "tapado por el relieve",
+ "ТВ: нет цели впереди": "TV: no hay objetivo al frente",
+ "ТВ: {0}": "TV: {0}",
+ "ТВ: идёт захват": "TV: fijando",
+ "далеко - ближе {0}": "muy lejos (≤ {0})",
+ "ТВ: ЗАХВАТ": "TV: FIJADO",
+ "ТВ: захват…": "TV: fijando…",
+ "{0}: нет цели впереди": "{0}: no hay objetivo al frente",
+ "{0}: нет излучающего ЗРК впереди": "{0}: no hay SAM emitiendo al frente",
+ "Цель закрыта корпусом": "Objetivo tapado por el fuselaje",
+ "Захват {0} км": "Fijado {0} km",
+ "поиск {0} км": "búsqueda {0} km",
+ "обзор": "vista",
+ "ЗАХВАТ - пуск, сброс": "FIJADO - dispara o suelta",
+ "нет цели впереди - «Захват»: следующая": "sin objetivo al frente - «Fijación»: siguiente"
+}

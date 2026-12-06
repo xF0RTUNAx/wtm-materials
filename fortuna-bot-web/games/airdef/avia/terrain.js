@@ -4,8 +4,8 @@
 // к сетке следующего кольца - щелей нет. Нормаль и цвет - в каждом пикселе по карте высот и карте покрытия (освещение не зависит от густоты сетки).
 // Вода (море, озёра, водохранилище, реки) - те же кольца вторым проходом: вершина на уровне воды из карты воды, где воды нет - отброс.
 /* global THREE */
-import { ATMO_GLSL } from './atmo.js?v=20261204c';
-import { CLOUD_GLSL } from './clouds.js?v=20261204c';
+import { ATMO_GLSL } from './atmo.js?v=20261206a';
+import { CLOUD_GLSL } from './clouds.js?v=20261206a';
 
 // float32 → float16 (биты), для текстур половинной точности
 const F32 = new Float32Array(1), U32 = new Uint32Array(F32.buffer);

@@ -6,19 +6,19 @@
 //   city            - город (city.js): los, raycast, topAt, objects;
 //   mode()          - параметры режима (MODES ниже),
 //   aircraft()      - массив самолётов (у каждого pos, vel, yaw/pitch/roll, speed, ab, ir, r, dead, rcs, side),
-//   hurt(a, dmg, by, from)- урон самолёту (корпус и гибель - логика хозяина; from - точка подрыва, для зон),
+//   hurt(a, dmg, by, from, unit)- урон самолёту (корпус и гибель - логика хозяина; from - точка подрыва, для зон; unit - ЗРК, чья ракета),
 //   laserSpot(a)    - точка подсвета лазером самолёта a (или null),
 //   night           - 0…1 (ТВ-головки ночью не видят, расчёты ПЗРК видят хуже),
 //   rnd             - генератор случайных чисел (по умолчанию Math.random),
 //   fx: { ... }     - хуки (список - в NOOP_FX).
 // }
 /* global THREE */
-import { tr } from '../i18n.js?v=20261204c';
-import { AG, SAM, eqOf, STEALTH, REVEAL_T } from '../arsenal.js?v=20261204c';
-import { LNCH, lnchToWorld, lnchDir, slotOf, trainable, yawGoal, elMaxOf } from '../launchers.js?v=20261204c';
-import { clamp, D2R, G0, rhoAt, angleBetween, seekerHeat, offTailDeg, turnToward } from '../../drone/sim/core.js?v=20261204c';
-import { cmOf, cmKey, cmBoost, cmWorld } from './cm.js?v=20261204c';
-import { partDist, siteBld, bldDie, bldKillMains } from '../city.js?v=20261204c';
+import { tr } from '../i18n.js?v=20261206a';
+import { AG, SAM, eqOf, STEALTH, REVEAL_T } from '../arsenal.js?v=20261206a';
+import { LNCH, lnchToWorld, lnchDir, slotOf, trainable, yawGoal, elMaxOf } from '../launchers.js?v=20261206a';
+import { clamp, D2R, G0, rhoAt, angleBetween, seekerHeat, offTailDeg, turnToward } from '../../drone/sim/core.js?v=20261206a';
+import { cmOf, cmKey, cmBoost, cmWorld } from './cm.js?v=20261206a';
+import { partDist, siteBld, bldDie, bldKillMains } from '../city.js?v=20261206a';
 
 // Режимы: Аркада прощает (медленнее реакция ПВО, меньше урона, больше ловушек и диполей), Про - как есть
 // ind - доля индуктивного сопротивления в лётной модели самолётов (sim/flight.js): в «Аркаде» в вираже скорость теряется вдвое меньше
@@ -617,7 +617,7 @@ export function createStrike(ctx) {
     if (near) for (const a of ctx.aircraft()) {
       if (a.dead || a.immune) continue;
       const d = Math.max(0, a.pos.distanceTo(m.pos) - a.r * 0.5);
-      if (d < m.M.blast) { ctx.hurt(a, m.M.dmg * Math.pow(1 - d / m.M.blast, 0.6), m.S.short, m.pos); hit = true; }
+      if (d < m.M.blast) { ctx.hurt(a, m.M.dmg * Math.pow(1 - d / m.M.blast, 0.6), m.S.short, m.pos, m.unit); hit = true; /* m.unit - чей ЗРК (онлайн «Авиа боя»: очки хозяину) */ }
     }
     fx.samEnd(m, hit);
     fx.explosion(m.pos, m.M.blast, 'air');
