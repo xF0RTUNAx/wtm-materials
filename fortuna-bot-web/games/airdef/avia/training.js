@@ -7,10 +7,10 @@
 // Учебные боты: мишени и нападающий летят прямо (combat.trainBot / trainShoot / trainLock / trainFlares), противники с ИИ боя - combat.trainFoes.
 // Пройденный урок - localStorage fortuna_airdef_stats.lessons[id] = 1 (как menu.js lessonDone): в меню у урока галочка.
 /* global THREE */
-import { tr, LANG, L10N } from '../i18n.js?v=20261206a';
-import { ico, iconize } from '../icons.js?v=20261206a';
-import { dmgBrief } from '../sim/damage.js?v=20261206a';
-import { AVIA_LESSONS, aviaLessonQuery } from './lessons.js?v=20261206a';
+import { tr, LANG, L10N } from '../i18n.js?v=20261206b';
+import { ico, iconize } from '../icons.js?v=20261206b';
+import { dmgBrief } from '../sim/damage.js?v=20261206b';
+import { AVIA_LESSONS, aviaLessonQuery } from './lessons.js?v=20261206b';
 
 const STATS = 'fortuna_airdef_stats';
 const DEC = LANG === 'en' ? '.' : ',';
@@ -25,7 +25,7 @@ const card = (title, how, errs) => ({ title, how, errs });
 
 const CSS = `#trn{position:fixed;z-index:21;top:var(--top,10px);left:max(304px,calc(50% - 215px));width:430px;max-width:calc(100vw - 304px - 110px);box-sizing:border-box;padding:6px 10px 8px;background:rgba(9,12,9,.88);border:1px solid rgba(120,132,104,.9);color:#fff;font:500 13px/1.38 'Golos Text',-apple-system,system-ui,sans-serif;pointer-events:none;user-select:none;-webkit-user-select:none}
 #trn.ok{border-color:#86efac}
-body.podOn #trn{max-width:calc(100vw - 304px - min(30vw,380px) - max(14px,var(--sa-r,0px)) - 10px)}body.coarse.podOn #trn{max-width:calc(100vw - 304px - min(27vw,230px) - max(14px,var(--sa-r,0px)) - 10px)}
+body.podOn #trn{max-width:calc(100vw - 304px - min(30vw,380px) - max(14px,var(--sa-r,0px)) - 10px)}body.coarse.podOn #trn{max-width:calc(100vw - 304px - min(24vw,210px) - max(10px,var(--sa-r,0px)) - 146px)}
 #trn .tdots{display:flex;gap:3px;margin:0 0 5px}#trn .tdots i{flex:1;height:3px;background:rgba(233,230,220,.2)}#trn .tdots i.d{background:#86efac}#trn .tdots i.c{background:#e8b04a}
 #trn .trow{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #trn .tn{font:500 10.5px 'Oswald',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#e8b04a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -380,7 +380,7 @@ export function createTraining({ combat, plane, ground, home = null, runway, tou
       intro: () => card(tr('Удар по земле: ТВ и бомбы'), [
         tr('Управляемое ударное (ТВ- и лазерные бомбы, ракеты «воздух-земля», по координатам, крылатые) наводит прицельный контейнер: окно «ТВ» справа вверху открыто, пока выбрано такое оружие.'),
         pc(tr('Контейнер сам берёт ближайшую цель впереди. {0} - следующая цель. Тап или колесо по окну - увеличение.', [K('R')]), tr('Контейнер сам берёт ближайшую цель впереди. «Захват» - следующая цель. Тап по окну - увеличение.')),
-        tr('Захват - через секунду, если цель видна: не дальше 25 км и не ближе 1 км, вы выше 400 м, цель не за корпусом и не за рельефом. Желтое перекрестие - захват есть, пуск.'),
+        tr('Захват - через секунду, если цель видна: не дальше 45 км и не ближе 1 км, вы выше 400 м, цель не за корпусом и не за рельефом. Желтое перекрестие - захват есть, пуск.'),
         tr('Обычная бомба - без контейнера: на земле круг точки падения. Ведите самолёт так, чтобы круг лёг на цель, и сбрасывайте.'),
         tr('Противорадиолокационная ракета - по излучающему ЗРК впереди, без контейнера. Объект базы обычно выдерживает несколько попаданий.')],
         [tr('Пуск без захвата - лазерная и ТВ-оружие не сойдут с пилона.'), tr('Пикировать ниже 400 м - контейнер теряет цель, а ЗРК видят вас лучше.'), tr('Бомба с большой высоты и далеко - круга точки падения нет: снижайтесь и подходите ближе.')]),

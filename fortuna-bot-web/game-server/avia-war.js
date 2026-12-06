@@ -1,12 +1,13 @@
 // «Авиа бой» онлайн, режим «Прикрытие + Штурмовка + ПВО» (AVIA_DESIGN.md §2): набор 2+2+2 игрока, подвески вылета, упаковка наземной войны для клиента.
 // Сам бой наземной войны - games/airdef/avia/ground-core.js (тот же, что в одиночном бою), его ведёт avia-rooms.js (раздел «Наземная война»).
-import { AVIA_AC, loadReady } from '../games/airdef/avia/aam.js?v=20261206a';
-import { avPlaneAr, AV_STRIKE } from '../games/airdef/avia/avia-data.js?v=20261206a';
-import { COVER_KINDS, strikeLoads, sortieLoad, sortieIds, avRoles } from '../games/airdef/avia/strike-data.js?v=20261206a';
-import { samsForAr, SIDES, LONG_SAM, planFrom } from '../games/airdef/avia/ground-core.js?v=20261206a';
-import { WAR_PLANS } from '../games/airdef/avia/war-plans-data.js?v=20261206a';
-import { AG } from '../games/airdef/arsenal.js?v=20261206a';
-import { SPECS } from '../games/airdef/sim/flight.js?v=20261206a';
+import { AVIA_AC, loadReady } from '../games/airdef/avia/aam.js?v=20261206b';
+import { avPlaneAr, AV_STRIKE } from '../games/airdef/avia/avia-data.js?v=20261206b';
+import { COVER_KINDS, strikeLoads, sortieLoad, sortieIds, avRoles } from '../games/airdef/avia/strike-data.js?v=20261206b';
+import { samsForAr, SIDES, LONG_SAM, planFrom } from '../games/airdef/avia/ground-core.js?v=20261206b';
+import { WAR_PLANS } from '../games/airdef/avia/war-plans-data.js?v=20261206b';
+import { AV_POD_R, AV_CAP, avRange } from '../games/airdef/avia/ranges.js?v=20261206b';
+import { AG } from '../games/airdef/arsenal.js?v=20261206b';
+import { SPECS } from '../games/airdef/sim/flight.js?v=20261206b';
 
 export const WAR_SORTIES = 4;   // вылетов: каждый борт набора - один раз
 export const WAR_RESPAWN_T = 10; // с после потери до нового вылета (как в одиночном бою)
@@ -105,23 +106,27 @@ export const v3 = (p) => [r1(p.x), r1(p.y), r1(p.z)];
 export const d3 = (d) => [Math.round(d.x * 1000) / 1000, Math.round(d.y * 1000) / 1000, Math.round(d.z * 1000) / 1000];
 
 // ── прицельный контейнер «ТВ» на сервере (как у клиента: avia/combat.js POD_*, agRange, losOk) ──
-// лазерным, ТВ-бомбам и ракетам «воздух-земля» нужен захват точки: 1-25 км (захват держится до 30 км), выше 400 м над землёй, точка видна
-// по прямой (шаг 120 м по рельефу, последний шаг у цели не проверяем); по координатам и крылатым - только своя дальность. Небольшой запас - на задержку сети
-export const POD_KINDS = new Set(['lgb', 'tvb', 'agm', 'gps', 'cruise']), POD_R = [1000, 25000], POD_H = 400;
-export const agRange = (W) => W.rmax || (W.kind === 'gps' ? 28000 : W.kind === 'cruise' ? 120000 : 14000);
+// лазерным, ТВ-бомбам и ракетам «воздух-земля» нужен захват точки: 1-45 км (захват держится до 54 км), выше 400 м над землёй, точка видна
+// по прямой (шаг 120 м по рельефу, последний шаг у цели не проверяем); всем управляемым - своя дальность с этой высоты и скорости
+// (avia/ranges.js avRange: таблица полёта, Mark 2026-12-06). Запас +15 % и 500 м - на задержку сети и смену высоты за это время
+export const POD_KINDS = new Set(['lgb', 'tvb', 'agm', 'gps', 'cruise']), POD_R = AV_POD_R, POD_H = 400;
+// дальность пуска (м): key - ключ AG, h - высота над целью, v - скорость; без них - наибольшая (как прежде W.rmax)
+export const agRange = (W, key, h = 1e9, v = 1e9) => (key && (AV_CAP[key] || W.kind === 'cruise') ? avRange(key, W, h, v) : W.rmax || (W.kind === 'gps' ? 28000 : W.kind === 'cruise' ? 120000 : 14000));
 export function losOk(H, a, b) {
   const dx = b.x - a.x, dy = b.y + 2 - a.y, dz = b.z - a.z, L = Math.hypot(dx, dz); if (L < 1) return true;
   const n = Math.ceil(L / 120);
   for (let s = 1; s < n - 1; s++) { const t = s / n; if (a.y + dy * t < H(a.x + dx * t, a.z + dz * t)) return false; }
   return true;
 }
-// отказ сброса { msg, args } (клиент переводит tr(msg, args)) или null; from - место самолёта, aim - точка цели, H(x, z) - земля
-export function podWhy(W, from, aim, H) {
+// отказ сброса { msg, args } (клиент переводит tr(msg, args)) или null; from - место самолёта, aim - точка цели, H(x, z) - земля,
+// key - ключ AG, v - скорость самолёта (м/с)
+export function podWhy(W, from, aim, H, key, v) {
   if (!W || !POD_KINDS.has(W.kind)) return null;
   if (!aim) return { msg: 'ТВ: нет цели впереди' };
-  const d = from.distanceTo(aim);
-  if (W.kind === 'gps' || W.kind === 'cruise') return d > agRange(W) * 1.1 ? { msg: 'далеко - ближе {0} км', args: [Math.round(agRange(W) / 1000)] } : null;
+  const d = from.distanceTo(aim), dh = Math.hypot(aim.x - from.x, aim.z - from.z), R = agRange(W, key, from.y - aim.y, v), far = { msg: 'далеко - ближе {0} км', args: [Math.round(R / 1000)] };
+  if (W.kind === 'gps' || W.kind === 'cruise') return dh > R * 1.15 + 500 ? far : null; /* дальность - по земле (так считает таблица), захват - по прямой */
   if (d > POD_R[1] * 1.2 + 500) return { msg: 'далеко - ближе {0} км', args: [POD_R[1] / 1000] };
+  if (dh > R * 1.15 + 500) return far;
   if (d < POD_R[0] * 0.8) return { msg: 'слишком близко' };
   if (from.y - H(from.x, from.z) < POD_H - 50) return { msg: 'низко - выше {0} м', args: [POD_H] };
   if (!losOk(H, from, aim)) return { msg: 'закрыта рельефом' };

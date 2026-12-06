@@ -13,22 +13,22 @@
 // ремонт, ракеты и полный бак на своей площадке после REPAIR_T стоянки) → итоги → снова лобби. Быстрый поиск - очередь по режиму, подбор по АР ±1.
 // Рельеф Прованса (height.bin) - из папки игры, нет - из хранилища R2 (и сохраняется рядом); пока не прочитан - бой ждёт.
 /* global THREE */
-import { MISSILES } from '../games/drone/missiles.js?v=20261206a';
-import { AC, createBattle } from '../games/drone/sim/battle.js?v=20261206a';
-import { makeCraft, fwdOf, irWhy, setGround, getGround } from '../games/drone/sim/core.js?v=20261206a';
-import { AVIA_AC, loadReady } from '../games/airdef/avia/aam.js?v=20261206a';
-import { aviaFM } from '../games/airdef/avia/hilift.js?v=20261206a';
-import { avPlaneAr, avLoadOf, avPlaneFree } from '../games/airdef/avia/avia-data.js?v=20261206a';
-import { SPECS } from '../games/airdef/sim/flight.js?v=20261206a';
-import { hitZones } from '../games/airdef/sim/damage.js?v=20261206a';
-import { tr, trIf } from '../games/airdef/i18n.js?v=20261206a';
-import * as O from '../games/airdef/avia/online.js?v=20261206a';
-import { createSAMs } from '../games/airdef/avia/sam.js?v=20261206a';
-import { battleParts } from '../games/airdef/rating.js?v=20261206a';
+import { MISSILES } from '../games/drone/missiles.js?v=20261206b';
+import { AC, createBattle } from '../games/drone/sim/battle.js?v=20261206b';
+import { makeCraft, fwdOf, irWhy, setGround, getGround } from '../games/drone/sim/core.js?v=20261206b';
+import { AVIA_AC, loadReady } from '../games/airdef/avia/aam.js?v=20261206b';
+import { aviaFM } from '../games/airdef/avia/hilift.js?v=20261206b';
+import { avPlaneAr, avLoadOf, avPlaneFree } from '../games/airdef/avia/avia-data.js?v=20261206b';
+import { SPECS } from '../games/airdef/sim/flight.js?v=20261206b';
+import { hitZones } from '../games/airdef/sim/damage.js?v=20261206b';
+import { tr, trIf } from '../games/airdef/i18n.js?v=20261206b';
+import * as O from '../games/airdef/avia/online.js?v=20261206b';
+import { createSAMs } from '../games/airdef/avia/sam.js?v=20261206b';
+import { battleParts } from '../games/airdef/rating.js?v=20261206b';
 import { adProgress, realDeny } from './airdef-own.js';
-import { createGroundCore, warGround, SIDES as GS, WAR_PTS, interceptable, strikeMission } from '../games/airdef/avia/ground-core.js?v=20261206a';
-import { bldMask } from '../games/airdef/city.js?v=20261206a';
-import { AG } from '../games/airdef/arsenal.js?v=20261206a';
+import { createGroundCore, warGround, SIDES as GS, WAR_PTS, interceptable, strikeMission, samThreat } from '../games/airdef/avia/ground-core.js?v=20261206b';
+import { bldMask } from '../games/airdef/city.js?v=20261206b';
+import { AG } from '../games/airdef/arsenal.js?v=20261206b';
 import * as WR from './avia-war.js';
 
 // ── карта: world.json и раскладки аэродромов - в git (папка игры есть на ноутбуке), height.bin - нет (≈ 19 МБ, в R2) ──
@@ -67,7 +67,8 @@ const RETARGET_T = 3;         // ИИ перепроверяет ближайш�
 const MSG_MAX = 4096, MSG_RATE = 120, MSG_KILL = 600, ROOMS_MAX = 100;
 const BOT_NAMES = ['Беркут', 'Кречет', 'Сапсан', 'Ястреб', 'Гроза', 'Буран', 'Вихрь', 'Шквал', 'Тайфун', 'Орлан', 'Филин', 'Гранит'];
 const DEF_PLANE = { east: 'mig29', west: 'f16' };
-const SELF_WHY = { ground: 'ЗЕМЛЯ', fuel: 'ТОПЛИВО', zone: 'ВНЕ ЗОНЫ', fire: 'ПОЖАР', crash: 'АВАРИЯ' }; // клиент сообщает о потере самолёта сам
+const SELF_WHY = { ground: 'ЗЕМЛЯ', fuel: 'ТОПЛИВО', zone: 'ВНЕ ЗОНЫ', fire: 'ПОЖАР', crash: 'АВАРИЯ', leave: 'ПОКИНУТ' }; // клиент сообщает о потере самолёта сам; leave - «Покинуть технику» (abandon; клиент combat.js LEAVE_BY - не в ленту)
+const HELP_CD = 30;           // «Нужна помощь»: не чаще раза в столько секунд (Mark 2026-12-06)
 const clock = () => performance.now() / 1000;
 const r1 = (v) => Math.round(v * 10) / 10;
 const km1 = (v) => Math.round(v / 100) / 10;
@@ -122,13 +123,14 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
     left: r.state === 'play' ? Math.max(0, Math.round(T.match - r.t)) : null, score: r.score,
     players: [...r.players.values()].map((p) => ({ id: p.id, name: p.name, team: p.team, side: sideOf(p), ready: p.ready ? 1 : 0, plane: p.plane, modern: p.modern ? 1 : 0,
       bot: p.bot ? 1 : 0, away: !p.bot && !p.ws ? 1 : 0, ai: p.ai && !p.bot ? 1 : 0, alive: p.alive ? 1 : 0, sorties: p.sorties, out: p.out ? 1 : 0, k: p.k, d: p.d, score: p.score, set: p.team === team ? p.set || null : null,
+      ...(r.war ? { obj: p.avObj || 0, sam: p.avSam || 0, int: p.avInt || 0 } : {}), /* «Смешанные»: таблица боя (Tab) - объекты, ЗРК, перехваты */
       wset: r.war && !p.bot ? (p.team === team ? p.wset || null : null) : undefined, role: r.war ? (p.team === team ? p.role || null : null) : undefined })),
   });
   const pushRoom = (r) => {
     const S = {};
     for (const p of r.players.values()) if (p.ws) { const s = S[p.team] || (S[p.team] = JSON.stringify(roomView(r, p.team))); try { if (p.ws.readyState === 1) p.ws.send(s); } catch (_) { /* закрылся */ } }
   };
-  const addScore = (r, p, pts, why) => { p.score += pts; r.score[p.team] += pts; send(p, { t: 'score', pts, why, score: p.score }); };
+  const addScore = (r, p, pts, why, x) => { p.score += pts; r.score[p.team] += pts; send(p, { t: 'score', pts, why, score: p.score, ...(x || {}) }); }; // x - для ленты: v (номер поражённого), wk (оружие)
   // наземная война, скрытность ЗРК: сообщение только игрокам, для которых ok(сторона получателя)
   const sendIf = (r, ok, msg) => { const s = JSON.stringify(msg); for (const p of r.players.values()) if (p.ws && ok(sideOf(p))) try { if (p.ws.readyState === 1) p.ws.send(s); } catch (_) { /* закрылся */ } };
 
@@ -323,7 +325,7 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
   }
   function dropCraft(r, p) {
     const o = p.craft; if (!o) return;
-    o.dead = true; if (o.radar) o.radar.lock = null;
+    o.dead = true; o.laserSpot = null; if (o.radar) o.radar.lock = null; /* сбит - подсвет пропал: лазерные в полёте падают без пятна */
     const side = r.sides[o.team], i = side ? side.indexOf(o) : -1; if (i >= 0) side.splice(i, 1);
     p.craft = null;
   }
@@ -404,6 +406,7 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
       opponents: (o) => (r.ghosts ? r.sides[1 - o.team].concat(r.ghosts[1 - o.team]) : r.sides[1 - o.team]), /* наземная война: и летящее оружие противника (перехват) */
       targetable: (t) => r.state === 'play' && !t.dead && (t.mun ? true : !ghostOf(r, t) && !baseOf(r, t)),
       mission: (e) => (r.G && r.state === 'play' ? strikeMission(r.G, e, r.gH || groundAt) : false), /* штурмовик-бот */
+      tactics: true, threat: (e) => (r.G ? samThreat(r.G, e) : null), /* ИИ с тактикой (как одиночный бой), уход и от ракет ЗРК наземной войны */
       canAct: () => r.state === 'play',
       // урон (уже × dmgTaken режима) по человеку или ИИ; сбитие - хозяину ракеты. ИИ: повреждённый летит хуже (зоны - как у ботов combat.js)
       hurt: (t, amount, by, msl, src) => {
@@ -426,7 +429,7 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
         missileResult(m, hit) {
           J(r, 'missile_end', { id: m.id, key: m.key, who: nm(ownerOf(r, m.owner)), hit: hit ? 1 : 0, why: m.why || (hit ? '' : 'промах'), flown: km1(m.flown || 0), sec: r1(m.t) });
           broadcast(r, { t: 'mx', id: m.id, hit: hit ? 1 : 0, p: [r1(m.pos.x), r1(m.pos.y), r1(m.pos.z)] });
-          const w = hit && !m.munHit && ownerOf(r, m.owner); if (w && r.state === 'play') { w.hits++; addScore(r, w, O.RULES.hit, 'hit'); } // попадание +20 (как в одиночном бою); перехват оружия - только +40 (munDown)
+          const w = hit && !m.munHit && ownerOf(r, m.owner); if (w && r.state === 'play') { w.hits++; const vp = ownerOf(r, m.target); addScore(r, w, O.RULES.hit, 'hit', { v: vp && vp.id, wk: m.M && m.M.short }); } // попадание +20 (как в одиночном бою); перехват оружия - только +40 (munDown)
         },
         cmDrop(o, type) { broadcast(r, { t: 'cm', id: o.cid, type }, o.cid); },
         aiCM(o, type) { broadcast(r, { t: 'cm', id: o.cid, type }); },
@@ -569,17 +572,20 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
       case 'unitGone': sendIf(r, known(d.u), { t: 'gg', id: d.u.id }); break;
       case 'samSpare': case 'samReady': sendIf(r, known(d.u), { t: 'gr', id: d.u.id, k: k === 'samSpare' ? 'spare' : 'ready' }); break;
       case 'unitDead': { const p = ownerOf(r, d.owner); revealFoe(r, d.u); broadcast(r, { t: 'gx', id: d.u.id, by: p ? p.id : 0 });
-        if (p && p.team !== teamOfSide(d.side) && r.state === 'play') { p.gk = (p.gk || 0) + 1; p.avSam = (p.avSam || 0) + 1; addScore(r, p, WAR_PTS.sam, 'sam'); }
+        if (p && p.team !== teamOfSide(d.side) && r.state === 'play') { p.gk = (p.gk || 0) + 1; p.avSam = (p.avSam || 0) + 1; addScore(r, p, WAR_PTS.sam, 'sam'); pushRoom(r); } /* pushRoom - таблица боя */
         J(r, 'sam_dead', { key: d.u.key, side: d.side, owner: nm(r.players.get(d.u.owner)), by: nm(p) }); break; }
       case 'bld': broadcast(r, { t: 'go', id: d.o.id, m: bldMask(d.o) }); break; /* постройки; гибель объекта - отдельным go с d и автором (objDead) */
       case 'objDead': { const p = ownerOf(r, d.owner); broadcast(r, { t: 'go', id: d.o.id, d: 1, m: bldMask(d.o), by: p ? p.id : 0 });
-        if (p && p.team !== teamOfSide(d.side) && r.state === 'play') { p.gk = (p.gk || 0) + 1; p.avObj = (p.avObj || 0) + 1; addScore(r, p, d.o.value || 100, 'obj'); }
+        if (p && p.team !== teamOfSide(d.side) && r.state === 'play') { p.gk = (p.gk || 0) + 1; p.avObj = (p.avObj || 0) + 1; addScore(r, p, d.o.value || 100, 'obj'); pushRoom(r); }
         J(r, 'obj_dead', { obj: d.o.key, side: d.side, by: nm(p) });
         if (r.G && r.G.baseDead(d.side) && r.state === 'play') endMatch(r, 1 - teamOfSide(d.side), 'base'); break; }
       case 'samLaunch': { const m = d.m; revealFoe(r, m.unit); broadcast(r, { t: 'gl', id: m.gid, u: m.unit.id, p: V(m.pos), d: WR.d3(m.dir), v: Math.round(m.speed), tb: r1(m.tb || 0), tg: m.target && m.target.cid > 0 ? m.target.cid : 0 }); break; }
       case 'samEnd': broadcast(r, { t: 'ge', id: d.m.gid, hit: d.hit ? 1 : 0, p: V(d.m.pos) }); break;
       case 'wpnRelease': { const w = d.w; broadcast(r, { t: 'wl', id: w.gid, s: teamOfSide(d.side), k: w.key, p: V(w.pos), d: WR.d3(w.dir), v: Math.round(w.speed), o: w.owner && w.owner.cid > 0 ? w.owner.cid : 0 }); break; }
-      case 'wpnEnd': broadcast(r, { t: 'we', id: d.w.gid, p: V(d.w.pos), i: d.res && d.res.intercepted ? 1 : 0 }); break;
+      case 'wpnEnd': { broadcast(r, { t: 'we', id: d.w.gid, p: V(d.w.pos), i: d.res && d.res.intercepted ? 1 : 0 });
+        const op = ownerOf(r, d.w.owner), R = d.res; /* лента стрелка (Mark 2026-12-06: «попадание юнита - сбоку 2 с»): задетые, но целые объекты и ЗРК */
+        if (op && R) { const n = [...(R.objects || []).filter((o) => !o.dead).map((o) => o.name), ...(R.units || []).filter((u) => !u.dead).map((u) => u.S.short || u.S.name)].slice(0, 3); if (n.length) send(op, { t: 'ghit', wk: d.w.W.short, n }); }
+        break; }
       case 'boom': broadcast(r, { t: 'gb', p: V(d.p), R: r1(d.R), a: d.air ? 1 : 0, k: d.kind || undefined }); break;
     }
   }
@@ -601,7 +607,7 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
     const w = g.mun; g.dead = true; if (msl) msl.munHit = true; if (w.dead) return;
     w.dead = true; w.intercepted = true;
     broadcast(r, { t: 'we', id: w.gid, i: 1, p: WR.v3(w.pos) }); broadcast(r, { t: 'gb', p: WR.v3(w.pos), R: 8, a: 1 });
-    const k = msl && ownerOf(r, msl.owner); if (k && k.team !== g.team && r.state === 'play') { k.gk = (k.gk || 0) + 1; k.avInt = (k.avInt || 0) + 1; addScore(r, k, WAR_PTS.intercept, 'intercept'); }
+    const k = msl && ownerOf(r, msl.owner); if (k && k.team !== g.team && r.state === 'play') { k.gk = (k.gk || 0) + 1; k.avInt = (k.avInt || 0) + 1; addScore(r, k, WAR_PTS.intercept, 'intercept'); pushRoom(r); }
     J(r, 'intercept', { key: w.key, by: nm(k) });
   }
   // снимок: ракеты ЗРК и оружие в полёте; раз в 0,5 с - состояние ЗРК, переезды и СПО (каждому своё), окно вылета тем, у кого оно открыто
@@ -765,9 +771,9 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
       const u = m.tu ? r.G.unitById(m.tu | 0) : null, target = u && !u.dead && u.side !== sideOf(c) ? u : null;
       if (target && !target.shown) return deny(trIf('ТВ: нет цели впереди')); /* чужой ЗРК - целью только после его первого пуска (скрытность) */
       // прицельный контейнер: захват точки (лазерные, ТВ, «воздух-земля») или своя дальность (по координатам, крылатые) - avia-war.js podWhy
-      const pw = WR.podWhy(AG[key], o.pos, aim, r.gH || groundAt); if (pw) return send(c, { t: 'deny', what: 'ag', k: key, msg: pw.msg, args: pw.args });
+      const pw = WR.podWhy(AG[key], o.pos, aim, r.gH || groundAt, key, o.speed || (o.vel && o.vel.length())); if (pw) return send(c, { t: 'deny', what: 'ag', k: key, msg: pw.msg, args: pw.args });
       // дальность сброса от самолёта: до дальности оружия + 20 % (бомбы без дальности - 30 км, баллистические - без предела, у них своя трасса)
-      if (aim) { const W = AG[key], lim = W.rmax ? W.rmax * 1.2 : W.kind === 'bomb' ? 30000 : W.kind === 'tbm' ? 1e7 : 30000; if (aim.distanceTo(o.pos) > lim) return deny(trIf('Цель слишком далеко'));
+      if (aim) { const W = AG[key], lim = W.rmax ? Math.max(W.rmax, WR.agRange(W, key)) * 1.2 : W.kind === 'bomb' ? 30000 : W.kind === 'tbm' ? 1e7 : 30000; if (aim.distanceTo(o.pos) > lim) return deny(trIf('Цель слишком далеко'));
         if (W.kind === 'lgb' || W.kind === 'agm') { o.laserSpot = aim.clone(); o.laserUntil = r.G.now + 60; } } /* подсвет - свой контейнер; прежняя точка не остаётся: новая на каждый пуск, через 60 с гаснет */
       c.ag[i] = null; /* как у клиента (agLoad): место на подвеске пустое - список той же длины (start.ag после перезагрузки, ремонт) */
       r.G.release(o, key, { aim, target, dir });
@@ -892,7 +898,22 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
     },
     self(c, m) { // самолёт потерян у клиента: удар о землю, топливо, вне зоны, сгорел
       const r = c.room; if (!r || r.state !== 'play' || !c.alive || c.ai) return;
-      lose(r, c, SELF_WHY[m.why] || SELF_WHY.crash);
+      lose(r, c, SELF_WHY[m.why === 'leave' ? 'crash' : m.why] || SELF_WHY.crash);
+    },
+    // «Покинуть технику» (пауза, Mark 2026-12-06): самолёт уничтожен, вылет засчитан, очков противнику нет (последний попавший не в счёт)
+    abandon(c) {
+      const r = c.room; if (!r || r.state !== 'play' || !c.alive || c.ai) return;
+      J(r, 'abandon', { who: nm(c) }); /* подбитый не уходит от сбития: попадание за последние LAST_HIT_T с - сбитие стрелку (lose → как при аварии) */
+      lose(r, c, SELF_WHY.leave);
+    },
+    // «Нужна помощь» (Mark 2026-12-06, как 'help' основной игры): не чаще раза в HELP_CD с; союзные боты комнаты летят к игроку (battle.callHelp), союзникам - метка
+    help(c) {
+      const r = c.room; if (!r || r.state !== 'play' || !c.alive || !c.craft) return;
+      const now = clock(); if (now - (c.helpT ?? -1e9) < HELP_CD - 0.5) return; c.helpT = now;
+      const p = c.craft.pos; if (r.battle && typeof r.battle.callHelp === 'function') r.battle.callHelp(c.team, p.x, p.z, HELP_CD);
+      const msg = { t: 'help', id: c.id, name: c.name, p: [Math.round(p.x), Math.round(p.z)] };
+      for (const q of r.players.values()) if (q.team === c.team) send(q, msg);
+      J(r, 'help', { who: nm(c) });
     },
   };
 

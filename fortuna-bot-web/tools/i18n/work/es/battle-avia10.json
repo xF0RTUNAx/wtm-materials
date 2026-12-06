@@ -1,0 +1,10 @@
+{
+ "Сообщить об ошибке": "Informar de un error",
+ "Покинуть технику": "Abandonar el avión",
+ "Техника покинута": "Avión abandonado",
+ "{0}: нужна помощь": "{0}: necesita ayuda",
+ "Сбито": "Derribos",
+ "Потери": "Pérdidas",
+ "<b>Tab</b> (держать) - таблица боя · <b>N</b> - бинокль · <b>H</b> - нужна помощь · <b>T</b> - ТВ": "<b>Tab</b> (mantener) - marcador · <b>N</b> - prismáticos · <b>H</b> - necesito ayuda · <b>T</b> - cámara TV",
+ "<b>Пробел / F</b> - пуск · <b>Q</b> - оружие · <b>R</b> - захват, следующая цель · <b>X / C</b> (держать) - ловушки · <b>V</b> - камера · <b>Esc / P</b> - пауза": "<b>Espacio / F</b> - lanzar · <b>Q</b> - arma · <b>R</b> - fijar, siguiente objetivo · <b>X / C</b> (mantener) - contramedidas · <b>V</b> - cámara · <b>Esc / P</b> - pausa"
+}

@@ -473,6 +473,7 @@ export default {
   'УР': 'AGM',
   'ПРР': 'ARM',
   'КР': 'CRUISE',
+  'ЛАЗ': 'LASER',
   'Оружие': 'Weapons',
   'Самолёт': 'Aircraft',
   'Нет целей в обзоре': 'No targets in view',
@@ -1051,4 +1052,13 @@ export default {
   "Цель слишком далеко": "Target too far",
   "Сначала «На полосу»": "Press \"To runway\" first",
   "Борт можно сменить только на полосе": "You can only switch aircraft on the runway",
+  // ── «Авиа бой»: таблица боя, лента, бинокль, помощь, «Покинуть технику» (Mark 2026-12-06) ──
+  "Сообщить об ошибке": "Report a bug",
+  "Покинуть технику": "Abandon aircraft",
+  "Техника покинута": "Aircraft abandoned",
+  "{0}: нужна помощь": "{0}: needs help",
+  "Сбито": "Shot down",
+  "Потери": "Losses",
+  "<b>Tab</b> (держать) - таблица боя · <b>N</b> - бинокль · <b>H</b> - нужна помощь · <b>T</b> - ТВ": "<b>Tab</b> (hold) - scoreboard · <b>N</b> - binoculars · <b>H</b> - need help · <b>T</b> - TV camera",
+  "<b>Пробел / F</b> - пуск · <b>Q</b> - оружие · <b>R</b> - захват, следующая цель · <b>X / C</b> (держать) - ловушки · <b>V</b> - камера · <b>Esc / P</b> - пауза": "<b>Space / F</b> - launch · <b>Q</b> - weapon · <b>R</b> - lock-on, next target · <b>X / C</b> (hold) - countermeasures · <b>V</b> - camera · <b>Esc / P</b> - pause",
 };

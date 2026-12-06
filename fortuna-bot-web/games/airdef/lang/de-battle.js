@@ -1082,4 +1082,12 @@ export default {
   "Цель слишком далеко": "Ziel zu weit entfernt",
   "Сначала «На полосу»": "Erst „Zur Piste“ drücken",
   "Борт можно сменить только на полосе": "Flugzeugwechsel nur auf der Piste",
+  "Сообщить об ошибке": "Fehler melden",
+  "Покинуть технику": "Maschine aufgeben",
+  "Техника покинута": "Maschine aufgegeben",
+  "{0}: нужна помощь": "{0}: braucht Hilfe",
+  "Сбито": "Abschüsse",
+  "Потери": "Verluste",
+  "<b>Tab</b> (держать) - таблица боя · <b>N</b> - бинокль · <b>H</b> - нужна помощь · <b>T</b> - ТВ": "<b>Tab</b> (halten) - Punktetabelle · <b>N</b> - Fernglas · <b>H</b> - Hilfe nötig · <b>T</b> - TV-Kamera",
+  "<b>Пробел / F</b> - пуск · <b>Q</b> - оружие · <b>R</b> - захват, следующая цель · <b>X / C</b> (держать) - ловушки · <b>V</b> - камера · <b>Esc / P</b> - пауза": "<b>Leertaste / F</b> - Start · <b>Q</b> - Waffe · <b>R</b> - Aufschaltung, nächstes Ziel · <b>X / C</b> (halten) - Täuschkörper · <b>V</b> - Kamera · <b>Esc / P</b> - Pause",
 };

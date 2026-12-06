@@ -55,16 +55,17 @@ function pilot(c) {
 
 let A, B, Q1, Q2, pB, C, pC, J, D, E, pD;
 try {
-  // ── прицельный контейнер (чистая проверка avia-war.js podWhy - как у клиента combat.js): 1-25 км, выше 400 м, точка видна; gps / крылатые - дальность ──
+  // ── прицельный контейнер (чистая проверка avia-war.js podWhy - как у клиента combat.js): 1-45 км, выше 400 м, точка видна; всем - дальность с высоты (avia/ranges.js) ──
   {
     const V = (x, y, z) => new THREE.Vector3(x, y, z), flat = () => 0, hill = (x) => (x > 2000 && x < 2600 ? 900 : 0), lgb = AG.gbu12;
-    const gps = Object.values(AG).find((w) => w.kind === 'gps'), why = (W, a, b, H = flat) => (WR.podWhy(W, a, b, H) || {}).msg || null;
+    const gps = Object.values(AG).find((w) => w.kind === 'gps'), why = (W, a, b, H = flat) => (WR.podWhy(W, a, b, H, Object.keys(AG).find((k) => AG[k] === W), 250) || {}).msg || null;
     check('контейнер: лазерная бомба с 5 км и 1 км высоты - можно', why(lgb, V(0, 1000, 0), V(5000, 0, 0)) === null);
     check('контейнер: прямо над целью (700 м) - «слишком близко»', why(lgb, V(0, 700, 0), V(0, 0, 0)) === 'слишком близко');
     check('контейнер: 300 м над землёй - «низко»', why(lgb, V(0, 300, 0), V(5000, 0, 0)) === 'низко - выше {0} м');
-    check('контейнер: дальше 30 км - «далеко»', why(lgb, V(0, 2000, 0), V(32000, 0, 0)) === 'далеко - ближе {0} км');
+    check('контейнер: дальше 54 км - «далеко»', why(lgb, V(0, 9000, 0), V(56000, 0, 0)) === 'далеко - ближе {0} км');
+    check('дальность с высоты: GBU-12 с 1,5 км на 16 км - «далеко», с 9 км - можно', why(lgb, V(0, 1500, 0), V(16000, 0, 0)) === 'далеко - ближе {0} км' && why(lgb, V(0, 9000, 0), V(16000, 0, 0)) === null);
     check('контейнер: точка за холмом - «закрыта рельефом»', why(lgb, V(0, 600, 0), V(5000, 0, 0), hill) === 'закрыта рельефом');
-    check('контейнер: по координатам - только дальность (низко можно, дальше своей - нет)', gps && why(gps, V(0, 100, 0), V(5000, 0, 0)) === null && why(gps, V(0, 3000, 0), V(WR.agRange(gps) * 1.2, 0, 0)) !== null, gps && gps.short);
+    check('контейнер: по координатам - только дальность (низко можно, дальше своей - нет)', gps && why(gps, V(0, 100, 0), V(5000, 0, 0)) === null && why(gps, V(0, 3000, 0), V(WR.agRange(gps, Object.keys(AG).find((k) => AG[k] === gps)) * 1.2 + 1000, 0, 0)) !== null, gps && gps.short);
     check('контейнер: бомбы и НАР не проверяются', WR.podWhy(AG.mk82, V(0, 50, 0), V(0, 0, 0), flat) === null);
   }
   // ── задача штурмовика под ИИ (чистая проверка strikeMission): тот же массив, что подвеска игрока; нераскрытый ЗРК - не цель ──
@@ -225,6 +226,14 @@ try {
   await sleep(3300); const mN2 = B.mark(); B.send({ t: 'go' });
   const sp2 = await B.wait((m) => m.t === 'spawn' && m.id === idB, 4000, mN2);
   check('после ожидания - новый вылет вторым истребителем', sp2 && sp2.role === 'cover' && sp2.plane === setW.cover[1][0], sp2 && `${sp2.plane}, вылетов ${sp2.sorties}`);
+  // ── «Покинуть технику» (Mark 2026-12-06): потеря без стрелка и без очков противнику, окно вылета открыто - вылет засчитан ──
+  await sleep(300); const mLv = B.mark(), mLvA = A.mark(); B.send({ t: 'abandon' });
+  const kLv = await B.wait((m) => m.t === 'kill' && m.victim === idB, 3000, mLv), swLv = await B.wait((m) => m.t === 'sw' && m.open, 3000, mLv);
+  check('покинуть технику: потеря без стрелка, вылет засчитан, окно вылета открыто', kLv && !kLv.killer && kLv.by === 'ПОКИНУТ' && kLv.sorties === sp2.sorties - 1 && swLv, kLv && `${kLv.by}, вылетов ${kLv.sorties}, окно ${swLv ? 'открыто' : 'нет'}`);
+  check('покинуть технику: противнику очков нет', !A.msgs.slice(mLvA).some((m) => m.t === 'score' && m.why === 'kill'));
+  // ── таблица боя (Tab): в комнате «Смешанных» у игроков - объекты, ЗРК и перехваты (вместе со сбитиями, потерями и очками) ──
+  const rTb = B.last.room, pTb = rTb && rTb.players.find((q) => q.id === idB);
+  check('таблица боя: в комнате объекты, ЗРК, перехваты, сбития, потери, очки', pTb && ['obj', 'sam', 'int', 'k', 'd', 'score'].every((k) => typeof pTb[k] === 'number') && pTb.d >= 2, pTb && `obj ${pTb.obj} sam ${pTb.sam} int ${pTb.int} d ${pTb.d}`);
 
   // ── счётчики итога (ev: avObj / sams / avInt) = очкам за объекты, ЗРК и перехват; восток ушёл - конец боя ──
   const mE = B.mark(); A.send({ t: 'leave' });

@@ -3,10 +3,11 @@
 // Логика контейнера (цель, захват, «закрыта корпусом / рельефом») - combat.js pod; окно открыто, пока выбрано управляемое ударное (pod.show).
 // createPodView({ renderer, scene, hide }) → { update(pod, craft, name), render(pod) }; hide() → вернуть видимость (свой самолёт на время кадра окна скрыт)
 /* global THREE */
-import { tr } from '../i18n.js?v=20261206a';
+import { tr } from '../i18n.js?v=20261206b';
+import { ico } from '../icons.js?v=20261206b';
 
 export const POD_ZOOMS = [24, 10, 4, 1.6];
-const TOUCH = matchMedia('(pointer: coarse)').matches;
+const TOUCH = new URLSearchParams(location.search).get('touch') === '1' || matchMedia('(pointer: coarse)').matches; // ?touch=1 - как телефон (как avia-ui.js IS_TOUCH: кнопки и окно - одной раскладки)
 const CSS = `#podBox{position:fixed;z-index:12;display:none;right:max(14px,var(--sa-r,0px));top:calc(var(--top,10px) + 46px);width:min(30vw,380px);aspect-ratio:4/3;pointer-events:auto;border:1.5px solid rgba(232,176,74,.55);border-radius:0;overflow:hidden;cursor:crosshair;touch-action:none;box-sizing:border-box}
 body.coarse #podBox{width:min(27vw,230px);top:calc(var(--top,10px) + 44px)}
 #podBox .x{position:absolute;left:50%;top:50%;width:46px;height:46px;transform:translate(-50%,-50%);border:1.5px solid rgba(255,255,255,.85)}
@@ -19,13 +20,30 @@ body.coarse #podBox{width:min(27vw,230px);top:calc(var(--top,10px) + 44px)}
 #podBox .zoom{position:absolute;right:4px;top:3px;font:700 12px ui-monospace,Menlo,monospace;color:#fff;padding:2px 6px;border:1px solid rgba(255,255,255,.5);border-radius:5px}
 #podBox .mask{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.75);font-weight:800;color:#fca5a5;text-align:center;padding:0 8px}
 body.coarse #podBox .info,body.coarse #podBox .info2{font-size:9.5px}body.coarse #podBox .zoom{font-size:10.5px;padding:1px 4px}body.coarse #podBox .x{width:34px;height:34px}
-body.endOn #podBox{display:none!important}`;
+body.endOn #podBox{display:none!important}
+#podBox .min{position:absolute;right:3px;bottom:3px;width:22px;height:22px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(232,176,74,.7);background:rgba(0,0,0,.45);color:#f3c96f;cursor:pointer}
+#podBox .min .ic{width:14px;height:14px}#podBox .info2{right:30px}#podBox .info2.go{color:#86efac}
+#podBtn{position:fixed;z-index:12;display:none;width:36px;height:36px;padding:0;border:1.5px solid rgba(232,176,74,.8);background:rgba(232,176,74,.2);color:#f3c96f;cursor:pointer;align-items:center;justify-content:center}
+#podBtn .ic{width:22px;height:22px}body.endOn #podBtn{display:none!important}
+body.coarse #podBox{width:min(24vw,210px)}`;
 
 export function createPodView({ renderer, scene, hide = () => () => {}, click = () => {} }) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const box = document.createElement('div'); box.id = 'podBox';
-  box.innerHTML = `<div class="x"></div><div class="info"></div><div class="info2"></div><div class="zoom">×1</div><div class="mask">${tr('Цель закрыта корпусом')}</div>`;
+  box.innerHTML = `<div class="x"></div><div class="info"></div><div class="info2"></div><div class="zoom">×1</div><div class="mask">${tr('Цель закрыта корпусом')}</div><div class="min" role="button" aria-label="${tr('ТВ')}">${ico('close')}</div>`;
   document.body.appendChild(box);
+  // Mark 2026-12-06: окно «ТВ» закрывается и открывается (кнопка в углу окна, значок на месте окна, клавиша T); выбор держится весь бой.
+  // На телефоне окно - левее верхних кнопок (карта, звук, пауза), над колонками кнопок: не перекрывает управление
+  const btn = document.createElement('button'); btn.id = 'podBtn'; btn.setAttribute('aria-label', tr('ТВ')); btn.innerHTML = ico('target'); document.body.appendChild(btn);
+  let hidden = false; const setHidden = (v) => { hidden = v; shown = null; click(); };
+  box.querySelector('.min').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); setHidden(true); });
+  btn.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); setHidden(false); });
+  addEventListener('keydown', (e) => { if (e.code !== 'KeyT' || !P || !P.show || e.repeat) return; const a = document.activeElement; if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return; /* набор текста («Сообщить об ошибке») */ setHidden(!hidden); });
+  const place = () => { /* на телефоне - вплотную слева от верхних кнопок; на ПК - как было (CSS) */
+    const mb = document.getElementById('mapBtn'), r = mb && mb.getBoundingClientRect(); if (!TOUCH || !r || !r.width) { box.style.right = box.style.top = btn.style.right = btn.style.top = ''; btn.style.right = 'max(14px,var(--sa-r,0px))'; btn.style.top = 'calc(var(--top,10px) + 46px)'; return; }
+    let L = r.left; const tb = document.getElementById('tabBtn'), q = tb && tb.getBoundingClientRect(); if (q && q.width && Math.abs(q.top - r.top) < 4) L = Math.min(L, q.left); /* «Игроки» в том же ряду (окно скрыто) - значок левее него */
+    const R = Math.round(innerWidth - L + 8) + 'px', T = Math.round(r.top) + 'px'; box.style.right = R; box.style.top = T; btn.style.right = R; btn.style.top = T; };
+  addEventListener('resize', () => { if (shown) place(); });
   const $ = (c) => box.querySelector(c), infoEl = $('.info'), info2El = $('.info2'), zoomEl = $('.zoom'), maskEl = $('.mask');
   let P = null; // pod из combat.js
   box.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); if (P) { P.zi = (P.zi + 1) % POD_ZOOMS.length; click(); } });
@@ -69,17 +87,21 @@ export function createPodView({ renderer, scene, hide = () => () => {}, click = 
   const outS = quad(outMat), LA = new THREE.Vector3();
 
   // подписи окна (10 раз в секунду - из combat hud не нужно: окно своё); craft - свой самолёт, name - ТВ / ИК
-  let shown = false, lastI = '', lastI2 = '', lastZ = '';
+  let shown = false, btnOn = false, lastI = '', lastI2 = '', lastZ = '', lastGo = false;
   function update(pod) {
-    P = pod; const on = !!pod && pod.show; if (on !== shown) { shown = on; box.style.display = on ? 'block' : 'none'; document.body.classList.toggle('podOn', on); n = 0; } /* podOn - панель урока не наезжает на окно (training.js) */ if (!on) return;
+    P = pod; const want = !!pod && pod.show, on = want && !hidden; if (on !== shown) { shown = on; box.style.display = on ? 'block' : 'none'; document.body.classList.toggle('podOn', on); n = 0; if (on) place(); } /* podOn - панель урока не наезжает на окно (training.js) */
+    const b = want && hidden; if (b !== btnOn) { btnOn = b; btn.style.display = b ? 'flex' : 'none'; if (b) place(); } if (!on) return;
     box.classList.toggle('locked', !!pod.lock);
     const z = `×${Math.round(POD_ZOOMS[0] / POD_ZOOMS[pod.zi] * 10) / 10}`; if (z !== lastZ) { lastZ = z; zoomEl.textContent = z; }
     maskEl.style.display = pod.masked && !pod.lock ? 'flex' : 'none';
     const d = pod.tgt ? pod.pos.distanceTo(pod.lock || pod.tgt.pos) : 0, km = (d / 1000).toFixed(1);
     const i1 = `${tr('ТВ')}  ${pod.lock ? tr('Захват {0} км', [km]) : pod.tgt ? tr('поиск {0} км', [km]) : tr('обзор')}\n${pod.tgt ? pod.tgt.name : ''}`;
     if (i1 !== lastI) { lastI = i1; infoEl.textContent = i1; }
-    const i2 = pod.lock ? tr('ТВ: ЗАХВАТ') : pod.why || (pod.tgt ? tr('захват…') : tr('ТВ: нет цели впереди')); /* только состояние, без пояснений (Mark 2026-12-06) */
+    // зона пуска с этой высоты и скорости (combat.js pod.zone - avia/ranges.js): вне неё - «далеко»/«близко» вместо «ЗАХВАТ»; в ней - зелёным
+    const zf = pod.tgt && pod.zone === 'far' ? tr('далеко - ближе {0} км', [Math.max(1, Math.floor(pod.R / 1000))]) : pod.tgt && pod.zone === 'near' ? tr('слишком близко') : '';
+    const i2 = (pod.lock || pod.coord) && zf ? zf : pod.lock ? tr('ТВ: ЗАХВАТ') : pod.why || zf || (pod.tgt ? tr('захват…') : tr('ТВ: нет цели впереди')); /* только состояние, без пояснений (Mark 2026-12-06) */
     if (i2 !== lastI2) { lastI2 = i2; info2El.textContent = i2; }
+    const go = !!pod.tgt && pod.zone === 'ok' && (pod.lock || pod.coord); if (go !== lastGo) { lastGo = go; info2El.classList.toggle('go', go); }
   }
   // кадр окна: поверх основного кадра, в прямоугольник #podBox
   function render(pod) {

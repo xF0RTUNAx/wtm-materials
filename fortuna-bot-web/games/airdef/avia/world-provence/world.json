@@ -103,5 +103,6 @@
   "Рельеф: SRTM (NASA/USGS, общественное достояние) через AWS Terrain Tiles (Mapzen); в Европе частично EU-DEM (Copernicus)",
   "Классы покрытия: ESA WorldCover 10 m 2021 v200, © ESA WorldCover project / Contains modified Copernicus Sentinel data (2021), CC BY 4.0",
   "Цвет: Contains modified Copernicus Sentinel data (2023-2024), Sentinel-2 L2A через Earth Search (Element 84)"
- ]
+ ],
+ "bv": "de5c0ecd11"
 }

@@ -6,11 +6,12 @@
 // половины (cover.bin: луг, поле, кустарник, песок), зона огня не заходит за середину карты (запас 10 %).
 // Расстановка по паре аэродромов - заранее (tools/avia/war-plans.js → world-provence/war_plans.json): одна и та же у клиента и сервера.
 /* global THREE */
-import { createStrike, MODES, predictBomb } from '../sim/strike.js?v=20261206a';
-import { siteParts, OBJ_HP } from '../city.js?v=20261206a';
-import { SAM, AG } from '../arsenal.js?v=20261206a';
-import { fwdOf, angleBetween, D2R } from '../../drone/sim/core.js?v=20261206a';
-import { tr } from '../i18n.js?v=20261206a';
+import { createStrike, MODES, predictBomb } from '../sim/strike.js?v=20261206b';
+import { AV_GLIDE, AV_CAP, avRange } from './ranges.js?v=20261206b';
+import { siteParts, OBJ_HP } from '../city.js?v=20261206b';
+import { SAM, AG } from '../arsenal.js?v=20261206b';
+import { fwdOf, angleBetween, D2R } from '../../drone/sim/core.js?v=20261206b';
+import { tr } from '../i18n.js?v=20261206b';
 
 export const SIDES = ['east', 'west'];
 export const other = (s) => (s === 'east' ? 'west' : 'east');
@@ -185,8 +186,8 @@ export function createGroundCore({ H, coverAt = null, airs = null, plan = null, 
         call('unitDestroyed', u); onEvent('unitDead', { side, u, owner });
       },
     };
-    def[side] = createStrike({ city: cityOf(objects), mode: () => MODES[mode] || MODES.arcade, aircraft: () => aircraftFor(side), game: 'air',
-      hurt: (a, dmg, by, from, unit) => damage(a, dmg, by, from, unit || null), laserSpot: (a) => (a.laserUntil === undefined || a.laserUntil > now ? a.laserSpot : null) || null, /* laserUntil - сервер онлайна: подсвет гаснет через 60 с после последнего пуска */ night: 0, rnd, fx });
+    def[side] = createStrike({ glide: AV_GLIDE, city: cityOf(objects), mode: () => MODES[mode] || MODES.arcade, aircraft: () => aircraftFor(side), game: 'air',
+      hurt: (a, dmg, by, from, unit) => damage(a, dmg, by, from, unit || null), laserSpot: (a) => (a.dead ? (a.laserSpot = null) : (a.laserUntil === undefined || a.laserUntil > now ? a.laserSpot : null) || null), /* сбит - подсвета нет: лазерные теряют пятно (Mark 2026-12-06: «Да, отключать») */ /* laserUntil - сервер онлайна: подсвет гаснет через 60 с после последнего пуска */ night: 0, rnd, fx });
   }
   // ЗРК: на свободную позицию (лицом к середине карты); owner - хозяин (игрок онлайна), id - номер с сервера (зеркало)
   // init - поля до события unitAdd (переезд: скрыт, без боезапаса, ждёт развёртывания - сервер шлёт unitAdd уже с ними)
@@ -267,20 +268,63 @@ export function createGroundCore({ H, coverAt = null, airs = null, plan = null, 
 
 // штурмовик-бот (одиночный бой и сервер): к цели на высоте задачи; бомбы - по точке падения (CCIP), управляемое - с дальности 0,8 от предельной
 // при цели под носом, крылатые - сразу с 60 км; всё сбросил - домой (battle.js: ракет нет - e.home). Зовёт battle.js ctx.mission 4 раза в секунду.
-// e.mission { phase 'in' | 'out', ag [ключи AG], t (цель), cd, alt }; ground(x, z) - высота земли
+// e.mission { phase 'in' | 'out', ag [ключи AG], t (цель), cd, alt, outT }; ground(x, z) - высота земли.
+// Раскрытые ЗРК противника (после их первого пуска - как у игрока; скрытых бот не знает): путь до цели режет зону - обход по касательной
+// (если цель не внутри зоны); рядом дальний ЗРК (потолок выше 6 км) - подход на малой высоте за рельефом и «горка» перед сбросом, только
+// ближние - выше их потолка. После последнего сброса - 20 с уход от цели (на малой, если рядом ЗРК), потом - как истребитель / домой
 const MT = new THREE.Vector3(), MB = new THREE.Vector3(), MV = new THREE.Vector3();
+const LOW = 280, POP = 1600; // м над землёй: подход на малой и высота сброса после «горки»
+const samR = (u) => (SAM[u.key] && SAM[u.key].rmax) || 10000;
 export function strikeMission(G, e, ground, rnd = Math.random) {
-  const M = e.mission; if (!G || !M || M.phase !== 'in') return false;
+  const M = e.mission; if (!G || !M) return false;
+  const foeS = (e.side || (e.team === 0 ? 'east' : 'west')) === 'east' ? 'west' : 'east';
+  const known = (G.def && G.def[foeS] ? G.def[foeS].units : []).filter((u) => !u.dead && !u.gone && u.shown);
+  if (M.phase === 'out') { // уход после сброса
+    if (!(M.outT > 0) || !M.from) return false;
+    M.outT -= 0.25; MT.copy(e.pos).sub(M.from); const hd = Math.hypot(MT.x, MT.z) || 1, g = ground(e.pos.x, e.pos.z);
+    const low = known.some((u) => Math.hypot(u.pos.x - e.pos.x, u.pos.z - e.pos.z) < samR(u) * 1.4);
+    e.want.set(MT.x / hd, Math.max(-0.25, Math.min(0.15, (g + (low ? LOW : M.alt) - e.pos.y) / 3000)), MT.z / hd); e.wantAB = true; e.lowFly = low; e.stt = false; e.state = 'egress';
+    return true;
+  }
+  if (M.phase !== 'in') return false;
   const k = M.ag.find((x) => x); if (!k) { M.phase = 'out'; return false; }
-  const W = AG[k], foeS = (e.side || (e.team === 0 ? 'east' : 'west')) === 'east' ? 'west' : 'east', gone = (t) => !t || (t.u ? t.u.dead || t.u.gone : t.o.dead);
+  const W = AG[k], gone = (t) => !t || (t.u ? t.u.dead || t.u.gone : t.o.dead);
   const tg = (arm) => G.targets(foeS, arm).filter((t) => t.kind === 'obj' || t.u.shown); /* чужой ЗРК - целью после его первого пуска (как у игрока: сервер отказывает) */
   if (gone(M.t)) { let L = tg(W.kind === 'arm'); if (!L.length) L = tg(false); M.t = L.length ? L[Math.floor(rnd() * L.length)] : null; if (!M.t) { M.phase = 'out'; return false; } }
-  const tp = M.t.pos; MT.copy(tp).sub(e.pos); const hd = Math.hypot(MT.x, MT.z) || 1, alt = Math.max(ground(e.pos.x, e.pos.z), tp.y) + M.alt;
-  e.want.set(MT.x / hd, Math.max(-0.2, Math.min(0.2, (alt - e.pos.y) / 4000)), MT.z / hd).normalize(); e.wantAB = false; e.stt = false; e.state = 'strike';
+  const tp = M.t.pos; MT.copy(tp).sub(e.pos); const hd = Math.hypot(MT.x, MT.z) || 1, g = ground(e.pos.x, e.pos.z);
+  // ── ЗРК на пути: обход, малая высота или выше потолка ──
+  let wx = tp.x, wz = tp.z, low = false, over = 0; const cruise = W.kind === 'cruise', R = cruise ? 60000 : AV_CAP[k] ? avRange(k, W, Math.max(e.pos.y - tp.y, 400), e.speed || 250) * 0.85 : Math.min(W.rmax || 14000, 20000) * 0.8; /* управляемое - дальность с высоты сброса (avia/ranges.js), как у игрока */
+  if (!cruise) for (const u of known) {
+    if (M.t.u === u) continue;
+    const Ru = samR(u), ux = u.pos.x - e.pos.x, uz = u.pos.z - e.pos.z, s = Math.max(0, Math.min(hd, (ux * MT.x + uz * MT.z) / hd)); // ближайшая к ЗРК точка пути
+    const cx = e.pos.x + MT.x / hd * s - u.pos.x, cz = e.pos.z + MT.z / hd * s - u.pos.z, dc = Math.hypot(cx, cz), du = Math.hypot(ux, uz);
+    const tIn = Math.hypot(tp.x - u.pos.x, tp.z - u.pos.z) < Ru, near = dc < Ru * 1.3 || du < Ru * 1.3;
+    if (!near) continue;
+    if ((SAM[u.key].hmax || 10000) > 6000) low = true; else over = Math.max(over, Math.min(7000, (SAM[u.key].hmax || 3000) + 700));
+    if (!tIn && du > Ru * 0.9 && dc < Ru + 1500 && s > 0) { // путь режет зону - точка сбоку на касательной (с той стороны, где уже идём)
+      const n = dc > 1 ? 1 / dc : 0, px = dc > 1 ? cx * n : -MT.z / hd, pz = dc > 1 ? cz * n : MT.x / hd;
+      wx = u.pos.x + px * (Ru + 2500); wz = u.pos.z + pz * (Ru + 2500);
+    }
+  }
+  if (wx !== tp.x || wz !== tp.z) { MV.set(wx - e.pos.x, 0, wz - e.pos.z); const l = Math.hypot(MV.x, MV.z) || 1; e.want.set(MV.x / l, 0, MV.z / l); }
+  else e.want.set(MT.x / hd, 0, MT.z / hd);
+  // «горка» на малой: бомбы - за 9 км, управляемое - за 4 км до дальности пуска; поднимаемся на высоту сброса
+  const pop = low && !cruise && hd < (W.kind === 'bomb' ? 9000 : R + 4000);
+  const alt = pop ? Math.max(g, tp.y) + POP : low ? g + LOW : Math.max(Math.max(g, tp.y) + M.alt, over ? g + over : 0);
+  e.want.y = Math.max(-0.2, Math.min(pop ? 0.45 : 0.2, (alt - e.pos.y) / (pop ? 1500 : 4000))); e.want.normalize();
+  e.wantAB = pop || low; e.lowFly = low && !pop; e.stt = false; e.state = 'strike';
   if ((M.cd -= 0.25) > 0) return true;
   let go = false, opts = {};
   if (W.kind === 'bomb') { const r = G.bombPoint(e, W, MB); go = r > 0 && Math.hypot(MB.x - tp.x, MB.z - tp.z) < 150; }
-  else { const R = W.kind === 'cruise' ? 60000 : Math.min(W.rmax || 14000, 20000) * 0.8; fwdOf(e, MV); go = hd < R && (W.kind === 'cruise' || angleBetween(MV, MT) < 25 * D2R); opts = { aim: tp.clone(), target: M.t.u || null }; if (W.kind === 'lgb' || W.kind === 'agm') e.laserSpot = tp.clone(); }
-  if (go) { G.release(e, k, opts); M.ag[M.ag.indexOf(k)] = null; M.cd = W.kind === 'bomb' ? 0.25 : 1.5; if (!M.ag.some(Boolean)) M.phase = 'out'; }
+  else { fwdOf(e, MV); go = hd < R && (cruise || angleBetween(MV, MT) < 25 * D2R) && (!low || e.pos.y - g > 400); opts = { aim: tp.clone(), target: M.t.u || null }; if (W.kind === 'lgb' || W.kind === 'agm') e.laserSpot = tp.clone(); }
+  if (go) { G.release(e, k, opts); M.ag[M.ag.indexOf(k)] = null; M.cd = W.kind === 'bomb' ? 0.25 : 1.5; if (!M.ag.some(Boolean)) { M.phase = 'out'; M.outT = 20; M.from = tp.clone(); } }
   return true;
+}
+// ракета ЗРК наземной войны, летящая в самолёт e (ближайшая), - для ухода ботов (battle.js ctx.threat): ext - вид ГСН ('ir' | 'rad'), extD - до неё, м
+export function samThreat(G, e) {
+  const D = G && G.def && G.def[(e.side || (e.team === 0 ? 'east' : 'west')) === 'east' ? 'west' : 'east']; if (!D) return null;
+  let best = null, bd = 1e9;
+  for (const m of D.sams) { if (m.dead || m.lost || m.decoy || m.target !== e) continue; const d = m.pos.distanceTo(e.pos); if (d < bd) { bd = d; best = m; } }
+  if (best) { best.ext = best.S.type === 'ir' ? 'ir' : 'rad'; best.extD = bd; }
+  return best;
 }

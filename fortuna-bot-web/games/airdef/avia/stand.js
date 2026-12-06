@@ -2,38 +2,38 @@
 // ПК: мышь - обзор (зажать), WASD - полёт, R/F - вверх/вниз, Shift - быстрее, колесо - скорость. Телефон: облёт сам, касание с протяжкой - обзор.
 // Параметры: ?auto=1 облёт, ?pr=1.5 плотность пикселей, ?aa=0 без MSAA, ?lv=9 колец, ?G=64 клеток, ?s0=16 шаг, ?spd=250 м/с.
 /* global THREE */
-import { worldTextures, createTerrain, heightFn, setDetail, setWaves, setSat } from './terrain.js?v=20261206a';
-import { ktxInit, ktxLoad, ktxLoadUrl } from '../ktx.js?v=20261206a';
-import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261206a';
-import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261206a';
-import { createForest } from './forest.js?v=20261206a';
-import { createFlora } from './flora.js?v=20261206a';
-import { createHouses } from './houses.js?v=20261206a';
-import { createAirbase } from './airbase.js?v=20261206a';
-import { createPlane } from './plane.js?v=20261206a';
-import { loadFlameAtlas } from './flame.js?v=20261206a';
-import { createAviaRun } from './avia-progress.js?v=20261206a';
-import { createWeather } from './weather.js?v=20261206a';
-import { createCombat } from './combat.js?v=20261206a';
-import { createAviaNet, aviaAccount, aviaTicket } from './net.js?v=20261206a';
-import { createNetUI } from './netui.js?v=20261206a';
-import { createTraining } from './training.js?v=20261206a';
-import { createAviaUI } from './avia-ui.js?v=20261206a';
-import { tr, trDom } from '../i18n.js?v=20261206a';
-import { assetsBase } from '../offline.js?v=20261206a';
-import { createSound } from '../sound.js?v=20261206a';
-import { GTILES_S } from '../ground-tiles-scan.js?v=20261206a';
-import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261206a';
-import { GTILES_AV } from '../ground-tiles-avia.js?v=20261206a';
-import { createAviaMap } from './avmap.js?v=20261206a';
-import { AV_PLANE, avAnyPlane, avPlaneAr } from './avia-data.js?v=20261206a';
-import { airsFor } from './online.js?v=20261206a';
-import { pickSams, samsForAr, planGround, flattenPlan, planFrom } from './ground.js?v=20261206a';
-import { WAR_PLANS } from './war-plans-data.js?v=20261206a';
-import { createSortieUI } from './sortie.js?v=20261206a';
-import { createPodView } from './pod.js?v=20261206a';
-import { avRoles, sortieLoad, sortieIds } from './strike-data.js?v=20261206a';
-import { ico } from '../icons.js?v=20261206a';
+import { worldTextures, createTerrain, heightFn, setDetail, setWaves, setSat } from './terrain.js?v=20261206b';
+import { ktxInit, ktxLoad, ktxLoadUrl } from '../ktx.js?v=20261206b';
+import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261206b';
+import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261206b';
+import { createForest } from './forest.js?v=20261206b';
+import { createFlora } from './flora.js?v=20261206b';
+import { createHouses } from './houses.js?v=20261206b';
+import { createAirbase } from './airbase.js?v=20261206b';
+import { createPlane } from './plane.js?v=20261206b';
+import { loadFlameAtlas } from './flame.js?v=20261206b';
+import { createAviaRun } from './avia-progress.js?v=20261206b';
+import { createWeather } from './weather.js?v=20261206b';
+import { createCombat } from './combat.js?v=20261206b';
+import { createAviaNet, aviaAccount, aviaTicket } from './net.js?v=20261206b';
+import { createNetUI } from './netui.js?v=20261206b';
+import { createTraining } from './training.js?v=20261206b';
+import { createAviaUI } from './avia-ui.js?v=20261206b';
+import { tr, trDom } from '../i18n.js?v=20261206b';
+import { assetsBase } from '../offline.js?v=20261206b';
+import { createSound } from '../sound.js?v=20261206b';
+import { GTILES_S } from '../ground-tiles-scan.js?v=20261206b';
+import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261206b';
+import { GTILES_AV } from '../ground-tiles-avia.js?v=20261206b';
+import { createAviaMap } from './avmap.js?v=20261206b';
+import { AV_PLANE, avAnyPlane, avPlaneAr } from './avia-data.js?v=20261206b';
+import { airsFor } from './online.js?v=20261206b';
+import { pickSams, samsForAr, planGround, flattenPlan, planFrom } from './ground.js?v=20261206b';
+import { WAR_PLANS } from './war-plans-data.js?v=20261206b';
+import { createSortieUI } from './sortie.js?v=20261206b';
+import { createPodView } from './pod.js?v=20261206b';
+import { avRoles, sortieLoad, sortieIds } from './strike-data.js?v=20261206b';
+import { ico } from '../icons.js?v=20261206b';
 
 const Q = new URLSearchParams(location.search), num = (k, d) => (Q.has(k) ? +Q.get(k) : d);
 const TOUCH = matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).get('touch') === '1'; /* ?touch=1 - телефонные лимиты на ПК (замеры) */
@@ -62,11 +62,11 @@ const LW = TRAIN && num('war', 0) > 0; /* урок раздела «Смешан
 const ROOM = GAME && !TRAIN && Q.has('room'), NET = GAME && !TRAIN && (ROOM || Q.has('net')); let net = null, netFail = false;
 const netReady = NET ? (ROOM ? netResume() : netLobby()) : null;
 const WD = (new URLSearchParams(location.search).get('world') || (GAME ? 'provence' : '')) === 'provence' ? assetsBase() + 'avia/world-provence/' : new URL('world/', import.meta.url).href; /* Прованс - на сайте из хранилища R2 (в git только world.json), локально - из папки */ /* от модуля, не от страницы: игра лежит в games/, стенд - в games/airdef/avia/ */ /* ?world=provence - реальная местность (tools/avia/world-real.py) */
-const W = await (await fetch(WD + 'world.json')).json();
+const W = await (await fetch(WD + 'world.json?v=20261206b')).json(); const WB = W.bv ? '?b=' + W.bv : ''; /* файлы мира - с версией: R2 отдаёт их с кэшем на сутки, телефон держал прежний height.bin (аэродромы «проваливались»); bv - tools/avia/world-ver.py */
 const prog = { h: 0, w: 0, c: 0 }, total = W.n * W.n * 5;
 const show = () => { hud.textContent = `загрузка мира… ${Math.round((prog.h + prog.w + prog.c) / total * 100)} %`; };
 const [hb, wb, cb] = await Promise.all([
-  load(WD + 'height.bin', (g) => { prog.h = g; show(); }), load(WD + 'water.bin', (g) => { prog.w = g; show(); }), load(WD + 'cover.bin', (g) => { prog.c = g; show(); })]);
+  load(WD + 'height.bin' + WB, (g) => { prog.h = g; show(); }), load(WD + 'water.bin' + WB, (g) => { prog.w = g; show(); }), load(WD + 'cover.bin' + WB, (g) => { prog.c = g; show(); })]);
 const tLoad = performance.now() - t0;
 // файлы с заголовком? world-bake пишет ровно n² значений (возможен небольшой заголовок - берём хвост)
 const hU16 = new Uint16Array(hb, hb.byteLength - W.n * W.n * 2), wU16 = new Uint16Array(wb, wb.byteLength - W.n * W.n * 2), cU8 = new Uint8Array(cb, cb.byteLength - W.n * W.n);
@@ -227,12 +227,25 @@ function aimRingDraw(pi) {
 }
 let paused = false, camMode = 0, avRun = null, avClaimed = false; const CAM_D = [1.35, 2.4, 0.75]; /* камера (V): обычная, дальняя, ближняя - в длинах самолёта (plane.js camera) */
 let ui = null, sens = {};
+// «Сообщить об ошибке» из паузы: окно «Поддержка» основной игры (support-ui.js) с кадром боя; модуль - по первому нажатию
+let support = null;
+function openSupport() {
+  import('../support-ui.js?v=20261206b').then(({ createSupport }) => {
+    if (!support) support = createSupport({ renderer, scene, camera, snd, state: 'avia', MAP: (W && W.name) || 'provence', setup: { game: 'avia', side: (avAnyPlane(planeName) || {}).side || '' },
+      netc: net ? { get room() { return net.room; }, battle: { mode: 'avia-' + ((net.start && net.start.mode) || '') } } : null });
+    support.open({ battle: true });
+  }).catch((e) => console.warn('поддержка:', e.message));
+}
 if (GAME) {
   try { sens = JSON.parse(localStorage.getItem('fortuna_airdef_sens') || '{}'); } catch (_) { /* нет хранилища */ }
   const togglePause = () => { if (!flying || (combat && combat.over) || (training && training.carding)) return; paused = !paused; ui.setPaused(paused); }; /* онлайн: окно паузы есть, а бой и самолёт не стоят (управление - нейтрально) */ /* карточка урока открыта - пауза уже стоит */
   ui = createAviaUI({ sens, snd, onMsg: (t) => { if (combat) combat.say(t, 1.6); }, onLookFrom: () => { camera.getWorldDirection(SV); return { yaw: Math.atan2(-SV.x, -SV.z), pitch: Math.asin(Math.max(-1, Math.min(1, SV.y))) }; }, hasAb: () => !(plane && plane.craft.fm && !(plane.craft.fm.s.ab > 0)), onPause: togglePause, onExit: () => { if (net) { net.leave(); net.close(); } leaveToMenu(); },
     onAgain: () => { if (ROOM) { toRoom(); return; } if (net) { const u = new URL(location.href); u.searchParams.set('net', net.room ? net.room.code : 'new'); location.replace(u.href); return; } /* онлайн: «В комнату» - лобби комнаты в меню; ?net - снова в ту же комнату */ if (combat) combat.restart(); if (avRun) { avRun.start(); avClaimed = false; } }, onEnd: () => { if (paused) togglePause(); if (ROOM) document.getElementById('againBtn').style.display = 'none'; /* онлайн: вышли из боя сами - в комнату не возвращаемся */ if (combat) combat.finish(tr('Бой завершён досрочно')); },
-    onFire: () => { if (combat) combat.fire(); }, onLock: () => { if (combat) combat.lock(); }, onWeapon: (i) => { if (combat) combat.selectWeapon(i); }, onCm: (d) => { if (combat) combat.cmHold(d); }, onCam: () => { camMode = (camMode + 1) % CAM_D.length; } });
+    onFire: () => { if (combat) combat.fire(); }, onLock: () => { if (combat) combat.lock(); }, onWeapon: (i) => { if (combat) combat.selectWeapon(i); }, onCm: (d) => { if (combat) combat.cmHold(d); }, onCam: () => { camMode = (camMode + 1) % CAM_D.length; },
+    // Mark 2026-12-06: «Бинокль» (за последним своим оружием), «Нужна помощь», таблица боя (Tab), «Покинуть технику» и «Сообщить об ошибке» из паузы
+    onBino: () => { if (combat) combat.binoToggle(); }, onHelp: () => { if (combat) combat.askHelp(); }, tab: () => (combat ? combat.table() : null),
+    extra: () => (combat ? { bino: combat.binoState(), help: combat.helpLeft(), helpOff: TRAIN, helpHide: !combat.canLeave(), leave: combat.canLeave() } : null),
+    onLeave: () => { if (!combat || !combat.canLeave()) return; if (paused) togglePause(); combat.abandon(); }, onSupport: openSupport });
   if (ROOM) document.getElementById('againBtn').textContent = tr('В комнату'); /* итоги онлайн-боя: «В комнату» - лобби этой комнаты в меню */
 }
 const sndCands = [], SV = new THREE.Vector3(), SF = new THREE.Vector3();
@@ -378,7 +391,7 @@ if (NET) netReady.then(async () => { /* кадр и створки идут, п�
   await flameReady; startPlane(); });
 else if (Q.has('plane')) { await flameReady; startPlane(); }
 // игра: страница начинается с закрытых створок (меню закрыло их и перешло сюда) - расходятся, когда самолёт загружен
-if (GAME) import('../doors.js?v=20261206a').then(({ createDoors }) => { doors = createDoors(); doors.gate = () => !!(plane && plane.ready) || netFail; doors.release(true); }).catch((e) => console.warn('створки:', e.message));
+if (GAME) import('../doors.js?v=20261206b').then(({ createDoors }) => { doors = createDoors(); doors.gate = () => !!(plane && plane.ready) || netFail; doors.release(true); }).catch((e) => console.warn('створки:', e.message));
 
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), tmp = new THREE.Vector3(), tan = new THREE.Vector3();
 let tBuild = 0;
@@ -436,7 +449,7 @@ function frame(now) {
     ctl.thrUp = k('ShiftLeft') || k('ShiftRight'); ctl.thrDn = k('ControlLeft') || k('ControlRight'); ctl.brake = k('KeyB') || brkHold; ctl.ab = abOn; ctl.gear = gearReq; gearReq = false; ctl.turb = weather.turbAt(plane.craft.pos.y);
     if (thrTouch !== null) { plane.craft.thr = thrTouch; } thrBar.style.height = `${Math.round(plane.craft.thr * 100)}%`; }
     const run = !paused || NET; if (combat && combat.hold) { ctl.thr = 0; ctl.ab = false; ctl.brake = true; } /* онлайн: отсчёт до боя - на тормозах */
-    if (run) plane.step(dt, ctl); if (!(combat && combat.deathCam(camera, run ? dt : 0))) plane.camera(camera, run ? dt : 0, lookYaw, lookPitch, CAM_D[camMode], ui && ui.free.on ? ui.free : ui && ui.aimOn() && !pi0.ground ? ui.aim : null); aimRingDraw(pi0); pos.copy(camera.position); if (combat && run) { combat.update(dt); combat.fxScale(renderer.getPixelRatio() * innerHeight / (2 * Math.tan(camera.fov * Math.PI / 360))); if (training) training.update(dt); } if (avRun && !avClaimed && combat && combat.over) { avClaimed = true; avRun.claim(combat.over, document.getElementById('endNote')); }
+    if (run) plane.step(dt, ctl); if (!(combat && (combat.deathCam(camera, run ? dt : 0) || combat.binoCam(camera, run ? dt : 0)))) plane.camera(camera, run ? dt : 0, lookYaw, lookPitch, CAM_D[camMode], ui && ui.free.on ? ui.free : ui && ui.aimOn() && !pi0.ground ? ui.aim : null); aimRingDraw(pi0); pos.copy(camera.position); if (combat && run) { combat.update(dt); combat.fxScale(renderer.getPixelRatio() * innerHeight / (2 * Math.tan(camera.fov * Math.PI / 360))); if (training) training.update(dt); } if (avRun && !avClaimed && combat && combat.over) { avClaimed = true; avRun.claim(combat.over, document.getElementById('endNote')); }
     { const c = plane.craft, pi = plane.info(); camera.getWorldDirection(SV); SF.set(-Math.sin(c.yaw) * Math.cos(c.pitch), Math.sin(c.pitch), -Math.cos(c.yaw) * Math.cos(c.pitch));
       snd.frame(dt, { on: pi.ready && !pi.crash && run, rpmTarget: c.ab ? 1 : 0.45 + 0.55 * c.thr, ab: c.ab, speed: c.speed, mach: c.speed / 330, sup: c.speed > 340, n: c.n || 1, rear: Math.min(1, Math.max(0, (SF.dot(SV) + 1) / 2)), tprop: false, agl: pi.agl, rain: weather.rainAt ? weather.rainAt(c.pos ? c.pos.y : camera.position.y) : AU.uOvc.value > 0 ? 1 : 0 }); /* дождь - под слоем грозы (запись по фонарю, sound.js) */
       sndCands.length = 0; if (combat && run) combat.voices(sndCands); snd.spatial(dt, camera, c.vel, sndCands, true); }
@@ -458,7 +471,7 @@ function frame(now) {
   }
   if (!(flying && plane)) { camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); } tR = performance.now();
   AU.uCT.value = now / 1000 + num('ct', 0); // время поля облаков (жизнь и снос ветром); ?ct=секунды - сдвиг для проверки
-  sky.position.copy(pos); sky.material.uniforms.uCamY.value = pos.y; terr.update(camera, now / 1000); if (avMap && avMap.on) avMap.draw(dt, { me: plane && plane.craft, foes: combat ? combat.enemies : [], allies: combat ? combat.allies : [], sams: combat && combat.samInfo ? combat.samInfo() : [], war: combat && combat.warMap ? combat.warMap() : null, samMsl: combat && combat.samMissiles ? combat.samMissiles() : [] }); const gs = gndOf(camera.position); if (gs !== gndSite) { gndSite = gs; if (forest && forest.setGround) forest.setGround(!!gs); } if (forest) forest.update(camera); if (flora) flora.update(camera, now / 1000, gs); if (houses) houses.update(camera, now / 1000, gs); if (clouds) clouds.update(camera); for (const ab of airbases) ab.update(camera); weather.update(camera, paused ? 0 : dt); { const r = AU.uOvc.value > 0 ? 1 : 0; const UW = terr.uniforms.uWet; if (wetInit < 0) { wetInit = r; UW.value = r; } UW.value += (r - UW.value) * Math.min(1, dt / (r ? 25 : 90)); } /* земля мокнет за ~25 с, сохнет за ~1,5 мин; бой, начатый в дождь, - сразу мокрый */
+  sky.position.copy(pos); sky.material.uniforms.uCamY.value = pos.y; terr.update(camera, now / 1000); if (avMap && avMap.on) avMap.draw(dt, { me: plane && plane.craft, foes: combat ? combat.enemies : [], allies: combat ? combat.allies : [], helps: combat && combat.helps ? combat.helps() : [], sams: combat && combat.samInfo ? combat.samInfo() : [], war: combat && combat.warMap ? combat.warMap() : null, samMsl: combat && combat.samMissiles ? combat.samMissiles() : [] }); const gs = gndOf(camera.position); if (gs !== gndSite) { gndSite = gs; if (forest && forest.setGround) forest.setGround(!!gs); } if (forest) forest.update(camera); if (flora) flora.update(camera, now / 1000, gs); if (houses) houses.update(camera, now / 1000, gs); if (clouds) clouds.update(camera); for (const ab of airbases) ab.update(camera); weather.update(camera, paused ? 0 : dt); { const r = AU.uOvc.value > 0 ? 1 : 0; const UW = terr.uniforms.uWet; if (wetInit < 0) { wetInit = r; UW.value = r; } UW.value += (r - UW.value) * Math.min(1, dt / (r ? 25 : 90)); } /* земля мокнет за ~25 с, сохнет за ~1,5 мин; бой, начатый в дождь, - сразу мокрый */
   if (LOFX) drawLoFx(); else {
   renderer.state.buffers.stencil.setMask(0xff); // кольца земли пишут в трафарет свой бит: без полной маски очистка перед кадром снимает только последний бит - следующий кадр земли не видно
   renderer.render(scene, camera); }

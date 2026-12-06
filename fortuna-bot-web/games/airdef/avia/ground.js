@@ -3,15 +3,15 @@
 // машины ЗРК, ракеты и оружие в полёте, готовые взрывы, воронки и пожары основной игры (units-render.js createFx).
 // createGround - одиночный бой (свой расчёт); createGroundMirror - онлайн: расчёт на сервере, здесь - его события и снимки (avia-rooms.js «Наземная война»).
 /* global THREE */
-import { createGroundCore, SIDES, BASE_OBJS, other, interceptable } from './ground-core.js?v=20261206a';
-import { predictBomb } from '../sim/strike.js?v=20261206a';
-import { siteParts, siteBld, bldFromMask } from '../city.js?v=20261206a';
-import { SAM, AG } from '../arsenal.js?v=20261206a';
-import { LNCH } from '../launchers.js?v=20261206a';
-import { wantModel, anyModel, unitModelGlb, wantUnit, wantWeapon, weaponMesh, unitMissileGlb } from '../models.js?v=20261206a';
-import { weaponGeo, samMissileMesh } from '../units-render.js?v=20261206a';
-import { tr } from '../i18n.js?v=20261206a';
-export { SIDES, BASE_OBJS, SAM_POOL, LONG_SAM, samsForAr, pickSams, planGround, flattenPlan, planFrom, WAR_PTS, interceptable, strikeMission } from './ground-core.js?v=20261206a';
+import { createGroundCore, SIDES, BASE_OBJS, other, interceptable } from './ground-core.js?v=20261206b';
+import { predictBomb } from '../sim/strike.js?v=20261206b';
+import { siteParts, siteBld, bldFromMask } from '../city.js?v=20261206b';
+import { SAM, AG } from '../arsenal.js?v=20261206b';
+import { LNCH } from '../launchers.js?v=20261206b';
+import { wantModel, anyModel, unitModelGlb, wantUnit, wantWeapon, weaponMesh, unitMissileGlb } from '../models.js?v=20261206b';
+import { weaponGeo, samMissileMesh } from '../units-render.js?v=20261206b';
+import { tr } from '../i18n.js?v=20261206b';
+export { SIDES, BASE_OBJS, SAM_POOL, LONG_SAM, samsForAr, pickSams, planGround, flattenPlan, planFrom, WAR_PTS, interceptable, strikeMission } from './ground-core.js?v=20261206b';
 
 // ── вид: сцены базы, машины ЗРК, ракеты и оружие в полёте ──
 function groundVis({ scene, FX, H, rnd = Math.random }) {

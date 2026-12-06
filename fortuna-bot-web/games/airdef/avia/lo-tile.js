@@ -1,11 +1,11 @@
 // Плитка подвески набора 2+2+2 (Mark 2026-12-06: «у каждой подвески - крупные иконки юнитов этой подвески, подписаны снизу, в углу - тип подвески»).
 // Общая для окна вылета (avia/sortie.js, avia.html) и меню «Авиа боя» (menu.js, airdef.html); стили .lot - в обеих страницах.
 // Тип: прикрытие - «Перехват / Подавление ПВО / Смешанная»; штурмовка - по виду ударного оружия (крылатые > управляемые бомбы > ракеты > НАР > бомбы).
-import { tr, trIf } from '../i18n.js?v=20261206a';
-import { ico } from '../icons.js?v=20261206a';
-import { AG } from '../arsenal.js?v=20261206a';
-import { AV_AAM, avCount } from './avia-data.js?v=20261206a';
-import { sortieLoad } from './strike-data.js?v=20261206a';
+import { tr, trIf } from '../i18n.js?v=20261206b';
+import { ico } from '../icons.js?v=20261206b';
+import { AG } from '../arsenal.js?v=20261206b';
+import { AV_AAM, avCount } from './avia-data.js?v=20261206b';
+import { sortieLoad } from './strike-data.js?v=20261206b';
 
 const TV = '?v=20261202x';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

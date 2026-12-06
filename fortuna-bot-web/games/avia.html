@@ -37,11 +37,11 @@
   #hud, #btn { display: none !important; }
 
   /* ── кнопки поверх игры: пауза, звук (airdef.html 231-235) ── */
-  #mute, #pause, #mapBtn { position: fixed; top: var(--top); width: 36px; height: 36px; border-radius: 0; border: 1px solid var(--th-line); background: var(--th-bg2); color: var(--th-tx);
+  #mute, #pause, #mapBtn, #tabBtn { position: fixed; top: var(--top); width: 36px; height: 36px; border-radius: 0; border: 1px solid var(--th-line); background: var(--th-bg2); color: var(--th-tx);
     display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 25; padding: 0; -webkit-tap-highlight-color: transparent; }
-  #pause { right: max(10px, var(--sa-r)); } #mute { right: calc(max(10px, var(--sa-r)) + 44px); } #mapBtn { right: calc(max(10px, var(--sa-r)) + 88px); }
+  #pause { right: max(10px, var(--sa-r)); } #mute { right: calc(max(10px, var(--sa-r)) + 44px); } #mapBtn { right: calc(max(10px, var(--sa-r)) + 88px); } #tabBtn { right: calc(max(10px, var(--sa-r)) + 132px); }
   #avMap { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 20; display: none; border: 1px solid var(--th-line); box-shadow: 0 6px 40px rgba(0,0,0,.6); pointer-events: none; } /* карта (avmap.js) */
-  #mute .ic, #pause .ic, #mapBtn .ic { width: 20px; height: 20px; }
+  #mute .ic, #pause .ic, #mapBtn .ic, #tabBtn .ic { width: 20px; height: 20px; }
 
   /* ── «Табло» слева вверху (airdef.html 274-305): приборы ячейками, оружие, строка прицела, ловушки и счётчики ── */
   #wpn { position: fixed; left: max(12px, var(--sa-l)); top: var(--top); width: 280px; font-size: 12.5px; line-height: 1.35; pointer-events: auto; cursor: pointer; z-index: 11;
@@ -214,7 +214,7 @@
   @supports (width: 1cqw) { #endScr .endv { --u: min(1cqw, 1.7778cqh); } } /* iOS 15 и старше: единиц контейнера нет - окно целиком */
   #endView { position: absolute; inset: 0; overflow: hidden; }
   /* пока открыт итог - «Табло», СПО, кнопки боя, метки целей не поверх него */
-  body.endOn #wpn, body.endOn #rwr, body.endOn #warn, body.endOn #msg, body.endOn #svc, body.endOn #pause, body.endOn #mute, body.endOn #mapBtn, body.endOn #touch, body.endOn #avMap, body.endOn #aimRing, body.endOn > div[style*="inset:0;pointer-events:none"] { display: none !important; }
+  body.endOn #wpn, body.endOn #rwr, body.endOn #warn, body.endOn #msg, body.endOn #svc, body.endOn #pause, body.endOn #mute, body.endOn #mapBtn, body.endOn #touch, body.endOn #tabBtn, body.endOn #avFeed, body.endOn #avTab, body.endOn #tBino, body.endOn #tHelp, body.endOn #avMap, body.endOn #aimRing, body.endOn > div[style*="inset:0;pointer-events:none"] { display: none !important; }
   #endScr .num { font-family: 'Oswald', 'Golos Text', sans-serif; font-variant-numeric: tabular-nums; }
   #endScr .ic { width: 1em; height: 1em; fill: currentColor; display: inline-block; vertical-align: -0.14em; flex: none; }
   #endScr #endBtns { position: absolute; display: flex; gap: calc(var(--u) * 1.2); z-index: 3; }
@@ -259,9 +259,45 @@
   #endScr .rate .txt { font-size: max(11px, calc(var(--u) * 1.35)); color: #cfd3c3; min-width: 0; } #endScr .avRat { font-size: max(12px, calc(var(--u) * 1.6)); color: #cfd3c3; } #endScr .avRat b { font-family: 'Oswald', 'Golos Text', sans-serif; font-weight: 600; font-size: 1.25em; color: #f3c96f; }
   @media (max-height: 500px) { #avPick .card { padding: 10px 12px; } #avPick h1 { font-size: 19px; } .avc img { aspect-ratio: 2 / 1; } }
   #pauseEnd { margin-top: 10px; } #pauseIcons { display: none; } body.coarse #pauseIcons { display: grid; grid-template-columns: repeat(2, auto); gap: 6px 18px; justify-content: center; margin-top: 12px; font-size: 12px; opacity: .85; text-align: left; } #pauseIcons span { display: flex; align-items: center; gap: 7px; } #pauseIcons .ic { width: 20px; height: 20px; flex: none; }
+  /* ── таблица боя, лента справа, бинокль и помощь, «Покинуть технику» (Mark 2026-12-06) ── */
+  #tabBtn.on { background: rgba(232,176,74,.42); border-color: var(--th-ac); }
+  body.coarse.podOn #tabBtn { top: calc(var(--top) + 44px); right: max(10px, var(--sa-r)); } /* телефон: окно «ТВ» встаёт левее карты - кнопка под паузу */
+  /* круглые кнопки: телефон - левее «Кам.» (с ползунком газа - левее него), ПК - левее СПО; бинокль - только пока летит своё оружие */
+  .tb.rnd { width: 46px; height: 46px; z-index: 10; border-radius: 50% !important; padding: 0; }
+  #tBino, #tHelp { border-radius: 50% !important; } .tb.rnd .ic { width: 26px; height: 26px; }
+  #tBino { display: none; right: calc(242px + var(--sa-r)); bottom: 18px; } #tBino.show { display: flex; } #tBino.on { background: rgba(232,176,74,.42); border-color: var(--th-ac); }
+  #tHelp { right: calc(242px + var(--sa-r)); bottom: 74px; border-color: rgba(232,176,74,.7);
+    background: radial-gradient(closest-side, rgba(16,20,15,.72) 80%, transparent 82%), conic-gradient(rgba(232,176,74,.95) var(--hb, 360deg), rgba(233,230,220,.16) 0); }
+  #tHelp.cd { border-color: rgba(233,230,220,.26); } #tHelp.cd .ic { opacity: .45; } #tHelp.off { display: none; }
+  body.thrSlider #tBino, body.thrSlider #tHelp { right: calc(296px + var(--sa-r)); }
+  .tb.rnd .key { display: none; position: absolute; right: -3px; bottom: -3px; min-width: 15px; height: 15px; line-height: 15px; border-radius: 3px; background: #1c2318; border: 1px solid var(--th-line); font: 600 10px 'Oswald', sans-serif; color: var(--th-dim); }
+  body:not(.coarse) .tb.rnd .key { display: block; }
+  body:not(.coarse) #tBino { right: calc(176px + var(--sa-r)); bottom: 74px; } body:not(.coarse) #tHelp { right: calc(176px + var(--sa-r)); bottom: 18px; }
+  body:not(.coarse):not(.fly) #tBino, body:not(.coarse):not(.fly) #tHelp { display: none; }
+  body.sortieOn .tb.rnd, body.layoutEdit.sortieOn .tb.rnd { display: none !important; } /* окно вылета: карточки и «НА ПОЛОСУ» на их месте */
+  #avFeed { position: fixed; top: 54px; right: 10px; z-index: 11; pointer-events: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; max-width: 330px; }
+  #avFeed .fr { display: flex; align-items: center; gap: 6px; max-width: 100%; height: 18px; padding: 0 8px; box-sizing: border-box; background: var(--th-bg2); border-right: 2px solid var(--th-line); font: 600 12px/18px 'Golos Text', sans-serif; white-space: nowrap; }
+  #avFeed b { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; } #avFeed .t0 { color: #8fb6ec; } #avFeed .t1 { color: #f08a7c; } #avFeed .tn { color: #d5d8c8; }
+  #avFeed b.me { color: #f3c96f; } #avFeed .fr > .ic { flex: none; width: 12px; height: 12px; fill: #f3c96f; } #avFeed .fr.hit { font-weight: 500; opacity: .85; border-right-color: rgba(233,230,220,.25); } #avFeed i { flex: none; font: 500 10.5px/14px 'Oswald', sans-serif; font-style: normal; letter-spacing: .04em; color: #e9e6dc; padding: 0 5px; border: 1px solid rgba(233,230,220,.28); }
+  #avFeed u { flex: none; text-decoration: none; font: 600 12px 'Oswald', sans-serif; color: #f3c96f; } #avFeed .hp { border-right-color: #e8b04a; } #avFeed .hp b { color: #fde68a; } #avFeed .hp .ic { width: 14px; height: 14px; flex: none; color: #fde68a; }
+  body.coarse #avFeed { gap: 1px; } body.coarse #avFeed .fr { height: 16px; font-size: 10.5px; line-height: 16px; padding: 0 6px; gap: 4px; } body.coarse #avFeed i { font-size: 9.5px; line-height: 12px; padding: 0 3px; } body.coarse #avFeed u { font-size: 10.5px; }
+  #avTab { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 22; display: none; width: min(94vw, 640px); max-height: calc(100% - 2 * var(--top) - 8px); overflow: auto; box-sizing: border-box; padding: 8px 10px 10px;
+    background: rgba(10,12,9,.9); border: 1px solid var(--th-line); box-shadow: 0 8px 30px rgba(0,0,0,.5); color: var(--th-tx); font: 500 12.5px 'Golos Text', sans-serif; }
+  #avTab.on { display: block; } #avTab .tm + .tm { margin-top: 8px; }
+  #avTab h4 { margin: 0 0 2px; display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 3px; border-bottom: 2px solid; font: 500 15px 'Oswald', sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+  #avTab h4 u { text-decoration: none; font-variant-numeric: tabular-nums; } #avTab .t0 h4 { color: #8fb6ec; } #avTab .t1 h4 { color: #f08a7c; }
+  #avTab .tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 8.5em) repeat(var(--nc, 2), 2.7em) 3.8em; gap: 6px; align-items: center; padding: 2px 5px; border-bottom: 1px solid rgba(255,255,255,.06); }
+  #avTab .tr > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #avTab .tr > span { text-align: right; font: 500 13px 'Oswald', sans-serif; font-variant-numeric: tabular-nums; }
+  #avTab .tr .pl { text-align: left; font: 400 12px 'Golos Text', sans-serif; color: var(--th-dim); } #avTab .tr .sc { color: #f3c96f; } #avTab .tr b { font-weight: 600; }
+  #avTab .th { border-bottom: 0; padding-top: 3px; color: var(--th-dim); } #avTab .th .ic { width: 14px; height: 14px; display: inline-block; vertical-align: -2px; }
+  #avTab .tr.me { background: rgba(232,176,74,.2); } #avTab .tr.out { opacity: .5; }
+  body.coarse #avTab { font-size: 11px; padding: 6px 8px 8px; } body.coarse #avTab .tr { padding: 1px 4px; gap: 4px; grid-template-columns: minmax(0, 1fr) minmax(0, 7em) repeat(var(--nc, 2), 2.3em) 3.2em; }
+  body.coarse #avTab .tr > span { font-size: 11.5px; } body.coarse #avTab .tr .pl { font-size: 10.5px; } body.coarse #avTab h4 { font-size: 13px; }
+  #pauseLeave.arm { background: #8f2f24; border-color: #d65a4a; color: #fff4ec; } #pauseLeave .ic { display: inline-block; width: 16px; height: 16px; vertical-align: -3px; margin-right: 6px; }
+  .pauseBtns + .pauseBtns { margin-top: 8px; } body.coarse #pauseIcons { grid-template-columns: repeat(3, auto); }
   /* боевые кнопки чуть скруглены (Mark 2026-12-02: «во всех режимах чуть-чуть скруглёнными»), как в основной игре */
   .tb, #tPad i, #tThrS { border-radius: 6px !important; } #tPad.pad { border-radius: 0 !important; }
-  #mute, #pause, #mapBtn { border-radius: 5px !important; }
+  #mute, #pause, #mapBtn, #tabBtn { border-radius: 5px !important; }
   /* редактор раскладки кнопок (layout.js, Mark 2026-12-02: своя раскладка «Авиа боя»; стили - как в airdef.html) */
   body.layoutEdit .screen.on { visibility: hidden; } body.layoutEdit .tb:not(#tWpn) { display: flex !important; } body.layoutEdit #tPad { display: grid !important; }
   body.layoutEdit .tb { cursor: grab; }
@@ -298,7 +334,8 @@
 <div id="warn"></div><div id="msg"></div>
 <div id="svc"><svg viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="27"/><circle class="pg" cx="32" cy="32" r="27"/></svg><b></b><em></em></div>
 <button id="pause" aria-label="Пауза"></button>
-<button id="mute" aria-label="Звук"></button><button id="mapBtn" aria-label="Карта"></button>
+<button id="mute" aria-label="Звук"></button><button id="mapBtn" aria-label="Карта"></button><button id="tabBtn" aria-label="Игроки"></button>
+<div class="tb cb rnd" id="tBino"></div><div class="tb cb rnd" id="tHelp"></div> <!-- бинокль и помощь (Mark 2026-12-06): вне #touch - видны и на ПК (там - у СПО) -->
 
 <div id="touch">
   <div id="aimRing"></div><div id="stickZone"></div><div id="stickKnob"></div>
@@ -314,6 +351,7 @@
   <div class="card">
     <h1>Пауза</h1>
     <div class="pauseBtns"><button class="btn" id="resumeBtn">Продолжить</button><button class="btn alt" id="pauseExit">В ангар</button></div>
+    <div class="pauseBtns"><button class="btn alt" id="pauseLeave">Покинуть технику</button><button class="btn alt" id="pauseSupport">Сообщить об ошибке</button></div>
     <button class="btn alt sm" id="pauseLayout">Расположение кнопок</button><button class="btn alt sm" id="pauseEnd">Завершить бой</button>
     <div id="pauseIcons"></div> <!-- телефон: что значат кнопки (avia-ui.js) -->
     <div id="pauseHelp"></div> <!-- клавиши - avia-ui.js (tr: словарь языка) -->
@@ -324,8 +362,8 @@
 </div>
 
 <script>window.AVIA_GAME = 1;</script>
-<script src="../config.js?v=20261206a"></script> <!-- адрес функций Supabase: опыт и серебро за бой (airdef-solo) -->
-<script src="airdef/vendor/three.r128.min.js?v=20261206a"></script>
-<script type="module" src="airdef/avia/stand.js?v=20261206a"></script>
+<script src="../config.js?v=20261206b"></script> <!-- адрес функций Supabase: опыт и серебро за бой (airdef-solo) -->
+<script src="airdef/vendor/three.r128.min.js?v=20261206b"></script>
+<script type="module" src="airdef/avia/stand.js?v=20261206b"></script>
 </body>
 </html>

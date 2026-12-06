@@ -2,19 +2,23 @@
 // кнопки пауза / звук, сенсорные кнопки (ручка, крестовина, газ ступенями или ползунком, пуск, ловушки), клавиши ПК. Разметка и CSS - в games/avia.html.
 // Отличия от «Вылета»: нет бомб, контейнеров и целей на земле; есть шасси, тормоз, вылеты / время / очки, «призрак», перезарядка ×1, статус РЛС / ИК-ГСН.
 // Смена наборов (Mark 2026-11-30): на земле и ~4 с после отрыва - взлётный (тормоз, форсаж), потом плавно боевой (пуск, ловушки, захват, оружие, камера); посадка - обратно.
-// createAviaUI({ sens, snd, hasAb, onPause, onExit, onAgain, onFire, onLock, onWeapon(i), onCm(down), onCam }) → { state, update, hud, rwr, over, setPaused, reset, setActive }
+// createAviaUI({ sens, snd, hasAb, onPause, onExit, onAgain, onFire, onLock, onWeapon(i), onCm(down), onCam, onBino, onHelp, onLeave, onSupport, tab, extra }) → { state, update, hud, rwr, over, setPaused, reset, setActive, feed, myName }
+//   tab() - таблица боя (combat.js table), extra() - { bino: { can, on }, help (с до новой помощи), helpOff, leave } (Mark 2026-12-06: бинокль, помощь, «Покинуть технику»)
 //   state() → { rx, ry, rz, thr (0…1, абсолютный), ab, brake, gear }: gear - одноразовый запрос (читается один раз); update(dt, { ground, gear }) - каждый кадр;
 //   hud(data) - «Табло», строка сообщения и предупреждение (10 раз в секунду); rwr(list, mws) - СПО; over(info, h) - итоги боя; reset(air) - новый вылет.
-import { ico } from '../icons.js?v=20261206a';
-import { tr, L10N } from '../i18n.js?v=20261206a';
-import { useLayoutSet, openLayoutEditor } from '../layout.js?v=20261206a';
-import { endView } from './endview.js?v=20261206a'; // экран итогов боя - в стиле основной игры (endscr.js)
+import { ico } from '../icons.js?v=20261206b';
+import { tr, L10N } from '../i18n.js?v=20261206b';
+import { useLayoutSet, openLayoutEditor } from '../layout.js?v=20261206b';
+import { endView } from './endview.js?v=20261206b'; // экран итогов боя - в стиле основной игры (endscr.js)
+import { aviaAccount } from './net.js?v=20261206b';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const $ = (id) => document.getElementById(id);
 const TAKE_HOLD = 4; // сколько секунд после отрыва ещё взлётный набор
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const HELP_CD = 30; // «Нужна помощь» - не чаще (combat.js HELP_CD)
 
-export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPause, onExit, onAgain, onEnd, onFire, onLock, onWeapon, onCm, onCam, onMsg = null, onLookFrom = null } = {}) {
+export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPause, onExit, onAgain, onEnd, onFire, onLock, onWeapon, onCm, onCam, onMsg = null, onLookFrom = null, onBino = null, onHelp = null, onLeave = null, onSupport = null, tab = null, extra = null } = {}) {
   const S = Object.assign({ invert: false, pad: true, padRoll: 'hold', padPitch: 'hold', thrSteps: [40, 60, 80, 100], thrMode: 'btn', aim: true, stick: 1 }, sens); /* настройки основной игры (Настройки → «Самолёт»): чувствительность, инверсия, наведение камерой, крестовина */
   const Q = new URLSearchParams(location.search), IS_TOUCH = Q.get('touch') === '1' || matchMedia('(pointer: coarse)').matches, B = document.body;
   B.classList.toggle('coarse', IS_TOUCH); B.classList.toggle('nopad', S.pad === false); B.classList.toggle('thrSlider', IS_TOUCH && S.thrMode === 'slider');
@@ -34,10 +38,14 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
   setIco('tLock', 'target', tr('Захват')); /* без подписи (Mark 2026-12-01) */ $('tWpn').innerHTML = `${ico('rotCw')}<small>${tr('Оружие')}</small>`; $('tCam').innerHTML = ico('camera'); $('tCam').title = tr('Камера'); $('tLook').innerHTML = ico('lookAround'); /* без подписи (Mark 2026-12-02), значок крупнее */ $('tLook').title = tr('Обзор') + ' (L)';
   $('tFlare').innerHTML = ico('flares'); $('tFlare').title = tr('Ловушки'); setIco('tGear', 'wheel', L10N.gear); setIco('tAB', 'afterburn', tr('Форсаж')); setIco('tBrake', 'stop', tr('Тормоз')); setIco('tFlap', 'flaps', tr('Закрылки')); /* иконки вместо текста, как у кнопок «Вылета»; подпись - во всплывающей подсказке (L10N.gear: «Шасси» по словарю вышло бы «Chassis») */
   $('resumeBtn').textContent = tr('Продолжить'); $('pauseExit').textContent = tr('В ангар'); $('pauseEnd').textContent = tr('Завершить бой');
-  $('pauseIcons').innerHTML = [['afterburn', tr('Форсаж')], ['stop', tr('Тормоз')], ['flaps', tr('Закрылки')], ['wheel', L10N.gear], ['target', tr('Захват')], ['flares', tr('Ловушки')], ['camera', tr('Камера')], ['fire', tr('Пуск')]]
+  // таблица боя, «Бинокль», «Нужна помощь» (Mark 2026-12-06): значки, на ПК - буква клавиши в углу; пауза - «Покинуть технику» и «Сообщить об ошибке»
+  setIco('tabBtn', 'players', tr('Игроки') + ' (Tab)'); $('tBino').innerHTML = `${ico('bino')}<small class="key">N</small>`; $('tBino').title = tr('Бинокль') + ' (N)'; $('tHelp').innerHTML = `${ico('help')}<small class="key">H</small>`; $('tHelp').title = tr('Нужна помощь') + ' (H)';
+  $('pauseSupport').textContent = tr('Сообщить об ошибке');
+  $('pauseIcons').innerHTML = [['afterburn', tr('Форсаж')], ['stop', tr('Тормоз')], ['flaps', tr('Закрылки')], ['wheel', L10N.gear], ['target', tr('Захват')], ['flares', tr('Ловушки')], ['camera', tr('Камера')], ['fire', tr('Пуск')], ['bino', tr('Бинокль')], ['help', tr('Нужна помощь')], ['players', tr('Игроки')]]
     .map(([i, t]) => `<span>${ico(i)}${t}</span>`).join('') + `<span style="grid-column:1/-1">${tr('Тап по «Табло» слева вверху - смена ракет')}</span>`;
   $('pauseHelp').innerHTML = tr('<b>Стрелки</b> - тангаж и крен · <b>A / D</b> - крен · <b>W / S</b> - газ по ступеням · <b>Shift</b> - форсаж · <b>B</b> - тормоз · <b>G</b> - шасси') + ' · ' + tr('<b>Z</b> - закрылки') + '<br>'
-    + tr('<b>Пробел / F</b> - пуск · <b>Q / Tab</b> - оружие · <b>R</b> - захват, следующая цель · <b>X / C</b> (держать) - ловушки · <b>V</b> - камера · <b>Esc / P</b> - пауза'); $('tFire').innerHTML = `<span>${ico('fire')}<small></small><em></em></span>`;
+    + tr('<b>Пробел / F</b> - пуск · <b>Q</b> - оружие · <b>R</b> - захват, следующая цель · <b>X / C</b> (держать) - ловушки · <b>V</b> - камера · <b>Esc / P</b> - пауза') + '<br>'
+    + tr('<b>Tab</b> (держать) - таблица боя · <b>N</b> - бинокль · <b>H</b> - нужна помощь · <b>T</b> - ТВ'); $('tFire').innerHTML = `<span>${ico('fire')}<small></small><em></em></span>`;
 
   // ── газ: ступени (Настройки основной игры → «Газ», sens.thrSteps, %) с нулём впереди (на земле газ сбрасывают); форсаж - последняя ступень, только если он у самолёта есть.
   // Кнопка «Газ» листает ступени по кругу; W / S - соседние; Shift - форсаж вкл / выкл. Ползунок (thrMode 'slider'): газ по 1 %, thrFree - значение между ступенями, зона «Ф» сверху ──
@@ -146,26 +154,37 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
   { const b = $('tFlare'); b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (live()) cmSet('btn', true); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => cmSet('btn', false)); }
   { const b = $('tBrake'); b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (live()) { brakeBtn = true; b.classList.add('on'); } }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { brakeBtn = false; b.classList.remove('on'); }); }
   $('wpn').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (!live()) return; const r = e.target.closest('[data-w]'); if (onWeapon) onWeapon(r ? +r.dataset.w : -1); click(); }); // тап по строке оружия - выбрать его, мимо - следующее
+  tap('tBino', () => { if (onBino) onBino(); click(); }); tap('tHelp', () => { if (onHelp) onHelp(); });
+  $('tabBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (!active) return; tabShow(!tabOn); click(); });
+  // «Покинуть технику»: первое нажатие - кнопка становится «Подтвердить» на 3 с, второе - самолёт уничтожен (как потеря); отдельного окна нет
+  let leaveArm = 0; const lvEl = $('pauseLeave');
+  const lvDraw = () => { const a = performance.now() < leaveArm; lvEl.classList.toggle('arm', a); lvEl.innerHTML = a ? `${ico('ok')}${tr('Подтвердить')}` : tr('Покинуть технику'); };
+  lvEl.onclick = () => { click(); if (performance.now() < leaveArm) { leaveArm = 0; lvDraw(); if (onLeave) onLeave(); return; } leaveArm = performance.now() + 3000; lvDraw(); setTimeout(lvDraw, 3050); }; lvDraw();
+  $('pauseSupport').onclick = () => { click(); if (onSupport) onSupport(); };
   $('resumeBtn').onclick = () => { if (onPause) onPause(); }; $('pauseExit').onclick = () => { if (onExit) onExit(); }; $('pauseEnd').onclick = () => { if (onEnd) onEnd(); }; /* «Завершить бой» - итоги сразу (как в «Вылете») */
   // своя раскладка кнопок (Mark 2026-12-02): места, размер и прозрачность - редактор из паузы (layout.js), хранится отдельно от «Вылета»
-  useLayoutSet('fortuna_avia_layout', { avia: { name: tr('Авиа бой'), btns: { tFire: tr('Пуск'), tThr: tr('Газ'), tThrS: tr('Ползунок газа'), tAB: tr('Форсаж'), tFlare: tr('Ловушки'), tLock: tr('Захват'), tCam: tr('Камера'), tLook: tr('Обзор'), tGear: L10N.gear, tFlap: tr('Закрылки'), tBrake: tr('Тормоз'), tPad: tr('Крестовина') } } });
+  useLayoutSet('fortuna_avia_layout', { avia: { name: tr('Авиа бой'), btns: { tBino: tr('Бинокль'), tHelp: tr('Нужна помощь'), tFire: tr('Пуск'), tThr: tr('Газ'), tThrS: tr('Ползунок газа'), tAB: tr('Форсаж'), tFlare: tr('Ловушки'), tLock: tr('Захват'), tCam: tr('Камера'), tLook: tr('Обзор'), tGear: L10N.gear, tFlap: tr('Закрылки'), tBrake: tr('Тормоз'), tPad: tr('Крестовина') } } });
   $('pauseLayout').textContent = tr('Расположение и размер кнопок…'); $('pauseLayout').onclick = () => { click(); openLayoutEditor(() => {}); };
   $('againBtn').onclick = () => { if (onAgain) onAgain(); }; $('endExit').onclick = () => { if (onExit) onExit(); };
 
   // ── клавиши ПК: стрелки - тангаж и крен, A / D - крен, W / S - газ ступенями, Shift - форсаж, B - тормоз (держать), G - шасси, Пробел / F - пуск, Q / Tab - оружие,
-  // R - захват (следующая цель), X / C (держать) - ловушки, V - камера, Esc / P - пауза ──
+  // R - захват (следующая цель), X / C (держать) - ловушки, V - камера, Esc / P - пауза; Tab (держать) - таблица боя, N - бинокль, H - нужна помощь (Mark 2026-12-06) ──
   const keys = new Set(), k = (...c) => c.some((x) => keys.has(x));
   function onKey(e, down) {
     if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
     const c = e.code;
-    if (!down) { keys.delete(c); if (c === 'KeyX' || c === 'KeyC') cmSet(c, false); return; }
+    if (!down) { keys.delete(c); if (c === 'KeyX' || c === 'KeyC') cmSet(c, false); if (c === 'Tab') tabShow(false); return; }
+    if (supOpen()) return; // окно «Поддержка» поверх паузы: Esc закрывает его (support-ui.js), клавиши боя - не нужны
     if (c === 'Escape' || c === 'KeyP') { if (!e.repeat && onPause) onPause(); return; }
     if (!live()) return;
     if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(c)) e.preventDefault();
     if (e.repeat) return; keys.add(c);
     switch (c) {
       case 'Space': case 'KeyF': if (onFire) onFire(); break;
-      case 'KeyQ': case 'Tab': if (onWeapon) onWeapon(-1); break;
+      case 'KeyQ': if (onWeapon) onWeapon(-1); break;
+      case 'Tab': tabShow(true); break;
+      case 'KeyN': if (onBino) onBino(); break;
+      case 'KeyH': if (onHelp) onHelp(); break;
       case 'KeyR': if (onLock) onLock(); break;
       case 'KeyW': thrKey(1); break; case 'KeyS': thrKey(-1); break;
       case 'ShiftLeft': case 'ShiftRight': abToggle(); break;
@@ -177,7 +196,63 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
     }
   }
   addEventListener('keydown', (e) => onKey(e, true)); addEventListener('keyup', (e) => onKey(e, false));
-  addEventListener('blur', () => { keys.clear(); cmSrc.clear(); if (onCm) onCm(false); brakeBtn = false; }); // окно потеряло фокус - keyup мог не прийти
+  addEventListener('blur', () => { keys.clear(); cmSrc.clear(); if (onCm) onCm(false); brakeBtn = false; if (IS_TOUCH === false) tabShow(false); }); // окно потеряло фокус - keyup мог не прийти
+
+  // ── лента справа (Mark 2026-12-06: «все сбития - в правую свободную сторону ... на небольшой срок кто что сбил и чем»): «кто [чем] кого», цвет -
+  // по команде (своя - синий, противник - красный), до 6 строк, каждая гаснет за ~6 с. Место - под верхними кнопками (или окном «ТВ»), не ниже кнопок справа ──
+  const MY = (() => { try { const a = aviaAccount(); return (a && (a.nick || a.login)) || ''; } catch (_) { return ''; } })();
+  const feedEl = document.createElement('div'); feedEl.id = 'avFeed'; document.body.appendChild(feedEl);
+  const FEED_T = 6000; let feedRows = [], feedAt = 0, feedMax = 6;
+  function feed(f) {
+    const nm = (t, team) => (t ? `<b class="t${team < 0 ? 'n' : team}${t === (MY || tr('Вы')) ? ' me' : ''}">${esc(t)}</b>` : '');
+    const el = document.createElement('div'); el.className = 'fr' + (f.help ? ' hp' : '');
+    if (f.hit) el.className += ' hit'; /* попадание без уничтожения: тусклее и на 2 с; уничтожение - значок цели */
+    el.innerHTML = f.help ? `${ico('help')}<b>${esc(f.s)}</b>` : `${nm(f.a, f.at)}${f.w ? `<i>${esc(f.w)}</i>` : ''}${nm(f.v, f.vt)}${f.hit ? '' : ico('target')}${f.pts ? `<u>+${f.pts}</u>` : ''}`;
+    feedEl.appendChild(el); feedRows.push({ el, t: performance.now(), a: 1, T: f.hit ? 2000 : FEED_T }); while (feedRows.length > feedMax) feedRows.shift().el.remove();
+  }
+  const rectOf = (id) => { const e = $(id), r = e && e.getBoundingClientRect(); return r && r.width > 0 ? r : null; };
+  function feedPlace() { // верх - под кнопками справа сверху и окном «ТВ» (если оно на пути); низ - над кнопками и СПО справа: сколько строк влезает
+    const W = innerWidth, pr = rectOf('pause'), right = pr ? Math.round(W - pr.right) : 10, xr = W - right, line = IS_TOUCH ? 17 : 20;
+    let top = 0, maxW = Math.round(Math.min(IS_TOUCH ? 250 : 330, W * 0.36));
+    for (const id of ['pause', 'mute', 'mapBtn', 'tabBtn']) { const r = rectOf(id); if (r && r.left > W * 0.5) top = Math.max(top, r.bottom); }
+    const pod = rectOf('podBox'); if (pod && pod.right > xr - maxW && pod.top < top + 40) { const room = xr - pod.right - 8; if (room >= 130) maxW = room; else top = Math.max(top, pod.bottom); } /* «ТВ»: сбоку, если хватает места, иначе под ним */
+    top = Math.round(top + 6); let bottom = innerHeight - 8;
+    for (const e of document.querySelectorAll('.tb, #rwr, #svc')) { const r = e.getBoundingClientRect(); if (r.width > 0 && r.bottom > top && r.right > xr - maxW && r.left < xr) bottom = Math.min(bottom, r.top - 6); }
+    feedMax = Math.max(1, Math.min(6, Math.floor((bottom - top) / line)));
+    feedEl.style.top = top + 'px'; feedEl.style.right = right + 'px'; feedEl.style.maxWidth = maxW + 'px';
+    while (feedRows.length > feedMax) feedRows.shift().el.remove();
+  }
+  function feedTick() {
+    const now = performance.now();
+    for (let i = feedRows.length - 1; i >= 0; i--) if (now - feedRows[i].t > feedRows[i].T) { feedRows[i].el.remove(); feedRows.splice(i, 1); } /* у строки свой срок: попадание 2 с, сбитие 6 с */
+    for (const r of feedRows) { const a = Math.round(Math.min(1, (r.T - (now - r.t)) / (r.T < FEED_T ? 400 : 800)) * 20) / 20; if (r.a !== a) { r.a = a; r.el.style.opacity = String(a); } }
+    if (now - feedAt > 500) { feedAt = now; feedPlace(); }
+  }
+  // ── таблица боя (Mark 2026-12-06: «условный Таб боя ... даже в оффлайне»): держать Tab на ПК, кнопка «Игроки» на телефоне; две команды, свой ряд выделен ──
+  const tabEl = document.createElement('div'); tabEl.id = 'avTab'; document.body.appendChild(tabEl);
+  tabEl.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (IS_TOUCH) tabShow(false); });
+  let tabOn = false, tabAt = 0;
+  function tabShow(on) { on = !!on && !!tab; if (on === tabOn) return; tabOn = on; tabEl.classList.toggle('on', on); $('tabBtn').classList.toggle('on', on); if (on) tabDraw(); }
+  function tabDraw() {
+    tabAt = performance.now(); const T = tab && tab(); if (!T) { tabEl.innerHTML = ''; return; }
+    const cols = [['k', 'jet', tr('Сбито')], ...(T.war ? [['obj', 'target', tr('Объекты базы')], ['sam', 'samLauncher', tr('ЗРК')], ['int', 'capCruise', tr('Перехваты')]] : []), ['d', 'close', tr('Потери')]];
+    const head = `<div class="tr th"><span></span><span></span>${cols.map(([, i, t]) => `<span title="${t}">${ico(i)}</span>`).join('')}<span title="${tr('Очки')}">${ico('star')}</span></div>`;
+    const team = (t) => `<div class="tm t${t}"><h4><b>${esc(T.sides[t])}</b><u>${T.score[t]}</u></h4>${head}${T.rows.filter((r) => r.team === t).sort((a, b) => b.score - a.score || b.k - a.k)
+      .map((r) => `<div class="tr${r.me ? ' me' : ''}${r.out ? ' out' : ''}"><b>${esc(r.name)}</b><span class="pl">${esc(r.plane)}</span>${cols.map(([k]) => `<span>${r[k] || 0}</span>`).join('')}<span class="sc">${r.score}</span></div>`).join('')}</div>`;
+    tabEl.style.setProperty('--nc', cols.length); tabEl.innerHTML = team(0) + team(1);
+  }
+  function supOpen() { const w = $('supWin'); return !!(w && w.classList.contains('on')); }
+  // кнопки «Бинокль» (видна, пока летит своё оружие) и «Нужна помощь» (кольцо - отсчёт до новой помощи), «Покинуть технику» в паузе - по extra()
+  let lvOk = true;
+  function extraTick() {
+    const x = extra && extra(); if (!x) return;
+    const bb = $('tBino'), bs = x.bino || {}; if (bb._c !== !!bs.can) { bb._c = !!bs.can; bb.classList.toggle('show', bb._c); } if (bb._o !== !!bs.on) { bb._o = !!bs.on; bb.classList.toggle('on', bb._o); }
+    const hb = $('tHelp'), hl = x.helpOff ? HELP_CD : x.help || 0, hk = `${!!x.helpOff}|${Math.round(hl * 4)}`;
+    if (hb._k !== hk) { hb._k = hk; hb.classList.toggle('off', !!x.helpOff); hb.classList.toggle('cd', hl > 0); hb.style.setProperty('--hb', `${Math.round((1 - hl / HELP_CD) * 360)}deg`); }
+    if (hb._h !== !!x.helpHide) { hb._h = !!x.helpHide; hb.style.visibility = hb._h ? 'hidden' : ''; } /* сбит / бой окончен - кнопки нет */
+    lvOk = x.leave !== false;
+  }
+  if (onSupport === null) $('pauseSupport').style.display = 'none';
 
   // ── «Табло» (как air.js hudPart): каждая часть - свой блок, переписывается, только когда изменилась ──
   const hudEl = {}; $('wpn').textContent = '';
@@ -191,6 +266,7 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
   let lastSort = 0, lastSortMax = 0;
   function hud(d) {
     lastSort = d.sorties; lastSortMax = d.sortiesMax || 0;
+    feedTick(); extraTick(); if (tabOn && performance.now() - tabAt > 500) tabDraw(); /* лента, таблица, бинокль и помощь (Mark 2026-12-06) */
     hudPart('a', `<div class="c"><s>${tr('Скорость')}</s><b>${Math.round(d.v)}</b>${d.ab ? `<span class="ab">${tr('Ф')}</span>` : ''}</div><div class="c"><s>${tr('Высота')}</s><b>${Math.round(d.h)}</b></div><div class="c"><s>${tr('Газ')}</s><b>${Math.round(d.thrPct)}<small>%</small></b></div>`, 'g3');
     hudPart('b', `<div class="c"><s>${tr('Время')}</s><b>${mmss(d.time)}</b></div><div class="c"><s>${tr('Очки')}</s><b>${d.score}</b></div><div class="c"><s>${tr('Вылеты')}</s><b>${d.sorties}<small>/${d.sortiesMax || 3}</small></b></div>`, 'g3');
     hudPart('ws', d.weapons.map((w, i) => `<span class="w${w.sel ? ' sel' : ''}${w.count > 0 ? '' : ' out'}" data-w="${i}">${w.key ? `<img src="${w.img || `airdef/thumbs/aam_${w.key}.webp?v=20261201a`}" alt="" onerror="this.remove()">` : ''}<b>${w.name}</b>${!(w.count > 0) && d.rearmT > 0 ? `<span class="rs">${ico('rotCw', 'ii')}${Math.ceil(d.rearmT)}</span>` : ''}<u>${w.count}</u></span>`).join(''), 'ws');
@@ -248,10 +324,10 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
       thrBtn(); slDraw(); if (info.gear !== lastGear) { lastGear = info.gear; $('tGear').classList.toggle('on', !!info.gear); $('tGear').title = info.gear ? tr('Шасси выпущены') : tr('Шасси убраны'); }
       if (!!info.flaps !== lastFlap) { lastFlap = !!info.flaps; $('tFlap').classList.toggle('on', lastFlap); $('tFlap').title = lastFlap ? tr('Закрылки выпущены') : tr('Закрылки убраны'); }
     },
-    hud, rwr, click,
+    hud, rwr, click, feed, myName: MY, /* лента справа: combat.js feedOut; имя игрока - аккаунт */
     // итоги боя: info - { why, score, kills, deaths } или null (скрыть); h - не нужен, кнопки заданы при создании
-    over(info) { endView.single(info && { ...info, sorties: lastSort, sortiesMax: lastSortMax }); }, // вылеты - из последнего кадра «Табло» (combat.js отдаёт их в hud)
-    setPaused(p, quiet = false) { paused = !!p; $('pauseScr').classList.toggle('on', paused && !quiet); if (paused) { /* quiet - пауза без окна (карточка урока «Обучения» поверх) */ keys.clear(); cmSrc.clear(); if (onCm) onCm(false); brakeBtn = false; stick.id = null; stick.x = stick.y = 0; knob.style.display = 'none'; padReset(); } },
+    over(info) { if (info) tabShow(false); endView.single(info && { sorties: lastSort, sortiesMax: lastSortMax, ...info }); }, // вылеты - из последнего кадра «Табло» (combat.js отдаёт их в hud)
+    setPaused(p, quiet = false) { paused = !!p; $('pauseScr').classList.toggle('on', paused && !quiet); if (paused) { extraTick(); leaveArm = 0; lvDraw(); lvEl.style.display = lvOk ? '' : 'none'; tabShow(false); /* «Покинуть технику» - только когда есть что покидать */ /* quiet - пауза без окна (карточка урока «Обучения» поверх) */ keys.clear(); cmSrc.clear(); if (onCm) onCm(false); brakeBtn = false; stick.id = null; stick.x = stick.y = 0; knob.style.display = 'none'; padReset(); } },
     get paused() { return paused; },
     setActive(v) { active = !!v; },
     // новый вылет (самолёт возвращён на полосу): газ на ноль, шасси выпущены, взлётный набор; air - старт в воздухе (урок «Обучения»): газ - ближайшая ступень к air (0…1), боевой набор

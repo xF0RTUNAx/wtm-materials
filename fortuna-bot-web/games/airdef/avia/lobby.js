@@ -5,14 +5,14 @@
 // создателя - «бот», «убрать», «перевести», «заполнить ботами»; «Готов» - большой кнопкой. Сервер начал бой (start) - переход на страницу
 // боя avia.html?room=<код>: она входит в комнату тем же аккаунтом с resume (место держит сервер), без второго лобби. После боя «В комнату» -
 // меню с ?avroom=<код>: снова в лобби этой комнаты. Связь и протокол - avia/net.js, сервер - game-server/avia-rooms.js.
-import { tr, trIf, L10N } from '../i18n.js?v=20261206a';
-import { createAviaNet, aviaAccount, aviaTicket } from './net.js?v=20261206a';
-import * as O from './online.js?v=20261206a';
-import { AV_PLANE, AV_RANK_NAME, avPlaneAr } from './avia-data.js?v=20261206a';
-import { MODES } from '../sim/strike.js?v=20261206a';
-import { ico } from '../icons.js?v=20261206a';
-import { createMM } from '../mm.js?v=20261206a';
-import { siteAcc } from '../account.js?v=20261206a';
+import { tr, trIf, L10N } from '../i18n.js?v=20261206b';
+import { createAviaNet, aviaAccount, aviaTicket } from './net.js?v=20261206b';
+import * as O from './online.js?v=20261206b';
+import { AV_PLANE, AV_RANK_NAME, avPlaneAr } from './avia-data.js?v=20261206b';
+import { MODES } from '../sim/strike.js?v=20261206b';
+import { ico } from '../icons.js?v=20261206b';
+import { createMM } from '../mm.js?v=20261206b';
+import { siteAcc } from '../account.js?v=20261206b';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const BOT = '<svg class="ic" viewBox="0 0 24 24"><path fill="currentColor" d="M11 2h2v3h4a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3h4zM8.5 10a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM8 15v2h8v-2zM1 10h2v5H1zm20 0h2v5h-2z"/></svg>';

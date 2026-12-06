@@ -210,6 +210,24 @@ try {
   check('вернул подбитый самолёт: +20', rp && rp.saved === 1 && sv && sv.pts === 20);
   pB.hp = 100;
 
+  // ── «Нужна помощь» (Mark 2026-12-06): метка - только своей команде, не чаще раза в 30 с ──
+  const mH = B.mark(), mHA = A.mark(); B.send({ t: 'help' }); await sleep(300); B.send({ t: 'help' });
+  await sleep(700); const hB = B.msgs.slice(mH).filter((m) => m.t === 'help'), hA = A.msgs.slice(mHA).filter((m) => m.t === 'help');
+  check('помощь: метка своей команде с местом, противнику - нет', hB.length >= 1 && hB[0].id === idB && Array.isArray(hB[0].p) && hB[0].p.length === 2 && !hA.length, hB[0] && JSON.stringify(hB[0].p));
+  check('помощь: не чаще раза в 30 с (повтор через 0,3 с не прошёл)', hB.length === 1, `меток ${hB.length}`);
+  // ── таблица боя: в комнате у каждого - сбития, потери, очки ──
+  const rT = B.last.room, rTp = rT && rT.players.find((q) => q.id === idA);
+  check('таблица боя: в комнате сбития, потери и очки игроков', rTp && rTp.k === 1 && typeof rTp.d === 'number' && rTp.score >= 100, rTp && `k ${rTp.k} d ${rTp.d} очки ${rTp.score}`);
+  // ── «Покинуть технику»: потеря засчитана (вылет -1), сбития и очков противнику нет, новый вылет по правилам режима ──
+  const mL = B.mark(), mLA = A.mark(); B.send({ t: 'abandon' });
+  const kL = await B.wait((m) => m.t === 'kill' && m.victim === idB, 3000, mL);
+  check('покинуть технику: потеря засчитана, вылетов 2 → 1, без стрелка', kL && !kL.killer && kL.by === 'ПОКИНУТ' && kL.sorties === 1 && !kL.out, kL && `${kL.by}, вылетов ${kL.sorties}`);
+  check('покинуть технику: новый вылет будет (возрождение по правилам)', kL && kL.respawn > 0, kL && `через ${kL.respawn} с`);
+  await sleep(400); check('покинуть технику: противнику очков нет', !A.msgs.slice(mLA).some((m) => m.t === 'score'));
+  B.send({ t: 'abandon' }); await sleep(300); check('покинуть технику: второй раз по уже потерянному - не считается', B.msgs.slice(mL).filter((m) => m.t === 'kill' && m.victim === idB).length === 1);
+  const spL = await B.wait((m) => m.t === 'spawn' && m.id === idB, 5000, mL); check('после «покинуть» - новый вылет', !!spL, spL && `вылетов ${spL.sorties}`);
+  if (spL) { pB.place({ x: spL.s[0], y: spL.s[1], z: spL.s[2], yaw: spL.s[3] }); pB.on = true; }
+
   // ── обрыв связи востока: самолёт ведёт ИИ ──
   const mD = B.mark(); pA.on = false; clearInterval(pA.timer); A.ws.close();
   const rAI = await B.wait((m) => m.t === 'room' && m.players.find((q) => q.id === idA && q.ai && q.away), 5000, mD);
@@ -238,7 +256,7 @@ try {
   const crash = B.msgs.filter((m) => m.t === 'kill' && bots.some((b) => b.id === m.victim));
   check('боты за весь бой не разбились (взлёт с аэродрома, рельеф)', !crash.length, crash.map((m) => m.by).join(','));
   const pe = end && end.players.find((q) => q.id === idA);
-  check('в итогах - сбития, потери и очки игроков', pe && pe.k === 1 && pe.score >= 120 && end.players.find((q) => q.id === idB).d === 1);
+  check('в итогах - сбития, потери и очки игроков', pe && pe.k === 1 && pe.score >= 120 && end.players.find((q) => q.id === idB).d === 2); /* запад: сбит + «покинуть технику» */
   // во время итогов: вошедший по коду («В комнату» после боя) ждёт лобби в комнате
   const E = await client('Итоги', 'pid-e'); await E.wait((m) => m.t === 'welcome');
   E.send({ t: 'join', code: room0.code, side: 'east', plane: 'mig29' });

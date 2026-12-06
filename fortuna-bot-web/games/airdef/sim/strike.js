@@ -13,12 +13,12 @@
 //   fx: { ... }     - хуки (список - в NOOP_FX).
 // }
 /* global THREE */
-import { tr } from '../i18n.js?v=20261206a';
-import { AG, SAM, eqOf, STEALTH, REVEAL_T } from '../arsenal.js?v=20261206a';
-import { LNCH, lnchToWorld, lnchDir, slotOf, trainable, yawGoal, elMaxOf } from '../launchers.js?v=20261206a';
-import { clamp, D2R, G0, rhoAt, angleBetween, seekerHeat, offTailDeg, turnToward } from '../../drone/sim/core.js?v=20261206a';
-import { cmOf, cmKey, cmBoost, cmWorld } from './cm.js?v=20261206a';
-import { partDist, siteBld, bldDie, bldKillMains } from '../city.js?v=20261206a';
+import { tr } from '../i18n.js?v=20261206b';
+import { AG, SAM, eqOf, STEALTH, REVEAL_T } from '../arsenal.js?v=20261206b';
+import { LNCH, lnchToWorld, lnchDir, slotOf, trainable, yawGoal, elMaxOf } from '../launchers.js?v=20261206b';
+import { clamp, D2R, G0, rhoAt, angleBetween, seekerHeat, offTailDeg, turnToward } from '../../drone/sim/core.js?v=20261206b';
+import { cmOf, cmKey, cmBoost, cmWorld } from './cm.js?v=20261206b';
+import { partDist, siteBld, bldDie, bldKillMains } from '../city.js?v=20261206b';
 
 // Режимы: Аркада прощает (медленнее реакция ПВО, меньше урона, больше ловушек и диполей), Про - как есть
 // ind - доля индуктивного сопротивления в лётной модели самолётов (sim/flight.js): в «Аркаде» в вираже скорость теряется вдвое меньше
@@ -67,6 +67,7 @@ export function createStrike(ctx) {
   const fx = { ...NOOP_FX, ...(ctx.fx || {}) };
   const rnd = ctx.rnd || Math.random;
   const city = ctx.city;
+  const GL = { ...GLIDE0, ...(ctx.glide || {}) }; // планирующие бомбы (SDB, УМПК): GLIDE0; «Авиа бой» - свои (avia/ranges.js AV_GLIDE)
   const units = [], sams = [], wpns = [], flares = [];
   const objects = city.objects.map((o) => ({ ...o, hpMax: o.hp, dead: false, dmgTaken: 0, ...(o.site ? { bld: siteBld(o, o.hp) } : {}) })); // bld - постройки объекта-сцены (city.js SITES)
   // перезарядка ПВО по игре: ctx.game 'air' (вылеты) / 'multi' («Мульти-волна») - быстрее по режиму (MODES.reloadK), до 5 с
@@ -801,7 +802,7 @@ export function createStrike(ctx) {
       // бомба: баллистика + рули (у управляемых) - поворот вектора скорости не больше располагаемой перегрузки
       const v = w.vel.length(), rho = rhoAt(w.pos.y);
       // планирующие (SDB, УМПК) держатся в воздухе крылом, пока далеко до цели
-      w.vel.y -= G0 * dt * (W.glide && w.aim && w.pos.distanceTo(w.aim) > 2500 ? 0.3 : 1);
+      w.vel.y -= G0 * dt * glideG(W, w.pos, w.aim, GL);
       w.vel.multiplyScalar(Math.max(0, 1 - W.kd * 1e-4 * rho * v * dt));
       let aim = null;
       if (W.kind === 'lgb') {
@@ -871,7 +872,7 @@ export function createStrike(ctx) {
         if (TMP2.distanceTo(aim) < R) { w.pos.copy(TMP2); wpnDetonate(w); return; }
       }
     }
-    if (w.pos.y <= Math.max(city.topAt(w.pos.x, w.pos.z), -4) || w.t > (W.life || 150)) { toSurface(w, PREV); wpnDetonate(w); }
+    if (w.pos.y <= Math.max(city.topAt(w.pos.x, w.pos.z), -4) || w.t > (W.life || 150) * (W.glide ? GL.life : W.kind === 'agm' || W.kind === 'arm' ? GL.mlife : 1)) { toSurface(w, PREV); wpnDetonate(w); }
   }
   // крылатая ракета: маршевый двигатель держит скорость, полёт на малой высоте с облётом крыш (смотрит вперёд),
   // за 1,8 км до цели - пикирование в точку (на конце - оптическая/тепловизионная ГСН). w.route - точки маршрута
@@ -1086,12 +1087,19 @@ function guideGps(D, P, aim, sp, W, dt, st) {
   if (D.y > 0 && D.y > y0) { const ny = Math.max(y0, 0), h = Math.hypot(D.x, D.z), k = h > 1e-6 ? Math.sqrt(1 - ny * ny) / h : 0; D.set(D.x * k, ny, D.z * k); }
   return true;
 }
-export function predictBomb(city, W, p, v, aim, out) {
+// планирующее крыло: пока до цели больше 2,5 км и бомба не выше линии планирования (slope - высота к дальности), тяжесть - доля k;
+// выше линии - полная (иначе бомба приходит к цели слишком высоко и не успевает спикировать). GLIDE0 - как всегда было в основной игре
+export const GLIDE0 = { k: 0.3, life: 1, slope: Infinity, mlife: 1 }; // mlife - множитель времени полёта ракет «воздух-земля» и ПРР
+function glideG(W, p, aim, gl) {
+  if (!W.glide || !aim) return 1; const dx = aim.x - p.x, dz = aim.z - p.z, h = Math.hypot(dx, dz);
+  return Math.hypot(h, p.y - aim.y) > 2500 && (gl.slope === Infinity || p.y - aim.y < gl.slope * h) ? gl.k : 1;
+}
+export function predictBomb(city, W, p, v, aim, out, gl = GLIDE0) {
   PP.copy(p); PV.copy(v);
-  const dt = 0.1, st = {};
-  for (let t = 0; t < 120; t += dt) {
+  const dt = 0.1, st = {}, life = gl === GLIDE0 ? 120 : Math.max(120, (W.life || 0) * (W.glide ? gl.life : 1)); // основная игра - как всегда, 120 с
+  for (let t = 0; t < life; t += dt) {
     const sp = PV.length(), rho = rhoAt(PP.y);
-    PV.y -= G0 * dt * (W.glide && aim && PP.distanceTo(aim) > 2500 ? 0.3 : 1); PV.multiplyScalar(Math.max(0, 1 - W.kd * 1e-4 * rho * sp * dt));
+    PV.y -= G0 * dt * glideG(W, PP, aim, gl); PV.multiplyScalar(Math.max(0, 1 - W.kd * 1e-4 * rho * sp * dt));
     if (aim && W.kind !== 'bomb' && t > 0.6 && !st.miss) {
       const s2 = PV.length(); PD.copy(PV).divideScalar(s2 || 1);
       if (W.kind === 'gps') { if (!guideGps(PD, PP, aim, s2, W, dt, st)) st.miss = true; } // как в полёте (updateWpn)

@@ -5,8 +5,8 @@
 // снимка вперёд по скорости. Обрыв в бою (keep) - переподключение с resume (место на сервере держится 60 с), не вышло - событие lost.
 // События сервера (start, ml, mx, hurt, kill, spawn …) - через on(t, fn); лобби - avia/lobby.js (меню), бой - combat.js (net), сцена - stand.js.
 /* global CONFIG */
-import { packState, SNAP_HZ } from './online.js?v=20261206a';
-import { activeAcc, ensureSession, authBody, refreshSession } from '../account.js?v=20261206a';
+import { packState, SNAP_HZ } from './online.js?v=20261206b';
+import { activeAcc, ensureSession, authBody, refreshSession } from '../account.js?v=20261206b';
 
 const PORT = 8787; // как у онлайна основной игры (airdef/net.js adServerUrl)
 export function avServerUrl() {
@@ -112,6 +112,9 @@ export function createAviaNet({ name, pid, ticket = null, resume = false, keep =
   N.repair = () => N.send({ t: 'repair' });
   N.self = (why) => N.send({ t: 'self', why });
   N.back = (n) => N.send({ t: 'back', n });
+  // пауза: «Покинуть технику» - потеря без очков противнику; «Нужна помощь» - p [x, z], сервер не чаще раза в 30 с зовёт союзных ботов и шлёт метку союзникам (Mark 2026-12-06)
+  N.abandon = () => N.send({ t: 'abandon' });
+  N.help = (p) => N.send({ t: 'help', p });
   // «Прикрытие + Штурмовка + ПВО»: набор 2+2+2 в лобби, окно вылета (борт, подвеска, «На полосу»), ударное оружие (цель - ЗРК или точка), перестановка своего ЗРК
   N.wset = (wset) => N.send({ t: 'wset', wset });
   N.sortie = (role, i, v) => N.send({ t: 'sortie', role, i, ...(v !== undefined ? { v } : {}) });

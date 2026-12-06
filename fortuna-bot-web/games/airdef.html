@@ -671,7 +671,7 @@
   .hgt em { display: flex; justify-content: space-between; gap: 4px; margin-top: 3px; overflow: hidden; font: 500 13.5px/1.15 'Oswald', sans-serif; font-style: normal; letter-spacing: .04em; color: #f0ecdf; text-shadow: 0 1px 1px rgba(0,0,0,.7); white-space: nowrap; } .hgt em u { text-decoration: none; color: #f3c96f; font-weight: 600; }
   /* «Операция» в ангаре (Mark 2026-11-17, макет «Таблички + лента»): номер вылета, роль цветом, первая плитка - самолёт; в ленте - подвески выбранного вылета */
   .hgop .opn { font: 600 17px/1 'Oswald', sans-serif; font-style: normal; letter-spacing: 0; color: #f3c96f; } .hgop:not(.on) .hgh2 b.sead { color: #f0a493; } .hgop:not(.on) .hgh2 b.strike { color: #f0c47a; }
-  .hgt .im { position: relative; } .gk { position: absolute; left: 2px; top: 2px; padding: 1px 3px 0; border-radius: 2px; font: 600 9.5px/1.1 'Oswald', sans-serif; font-style: normal; letter-spacing: .05em; color: #11140d; pointer-events: none; } .gk.ir { background: #e89a4a; } .gk.sarh { background: #7fb2ea; } .gk.arh { background: #c39cf0; } /* тип ГСН ракеты на плитке подвески (Mark 2026-12-03) */
+  .hgt .im { position: relative; } .gk { position: absolute; left: 2px; top: 2px; padding: 1px 3px 0; border-radius: 2px; font: 600 9.5px/1.1 'Oswald', sans-serif; font-style: normal; letter-spacing: .05em; color: #11140d; pointer-events: none; } .gk.ir { background: #e89a4a; } .gk.sarh { background: #7fb2ea; } .gk.arh { background: #c39cf0; } .gk.arm { background: #f0a493; } .gk.cru { background: #e8d36a; } .gk.gps { background: #8fd6a4; } .gk.tv { background: #9fd3e0; } .gk.las { background: #f07a7a; } .gk.nar { background: #c9c3ae; } /* ударное оружие «Смешанных»: метка по виду наведения */ /* тип ГСН ракеты на плитке подвески (Mark 2026-12-03) */
   #research .wi .gk { left: 1px; top: 1px; font-size: 8.5px; }
   .hgt.hgpl { flex: 1.5 1 110px; max-width: 150px; } .hgt.hgpl img { object-fit: contain; }
   .hgc.op { flex-basis: 150px; } .hgc.op > img { bottom: 16px; width: 104px; height: 54px; } .hgc .hgw { position: absolute; left: 7px; right: 7px; bottom: 4px; display: flex; gap: 6px; z-index: 1; }
@@ -818,13 +818,20 @@
   #menu .seg.rgrid.avTabs { margin: 0 0 6px; } #menu .seg.rgrid.avTabs button { height: 40px; } #menu .seg.rgrid.avTabs button b { font-size: 14px; letter-spacing: .02em; } #menu .seg.rgrid.avTabs button em { font: 500 11px 'Oswald', sans-serif; color: #e8b04a; }
   .hgc.avBig { display: block; flex: none; width: 100%; height: 96px; margin: 0 0 5px; box-sizing: border-box; } .hgc.avBig b { left: 11px; top: 8px; font-size: 15px; } .hgc.avBig > img { right: 6px; top: 9px; bottom: auto; width: 54%; height: 58px; } .hgc.avBig .hgar { left: 11px; right: auto; top: 28px; font-size: 12px; }
   .hgc.avBig .hgw { left: 11px; right: 11px; bottom: 8px; gap: 8px; } .hgc.avBig .hgw span { width: 40px; height: 20px; } .hgc.avBig .dft { left: 11px; right: 11px; bottom: 8px; justify-content: flex-start; gap: 8px; } .hgc.avBig .dft u { font-size: 14px; }
-  .avLos { display: flex; flex-direction: column; gap: 4px; margin: 0 0 5px; } .avLos .lot { width: 100%; box-sizing: border-box; } .avLos .lot .u { flex-wrap: wrap; } .hgc.avLo { display: flex; align-items: center; gap: 8px; flex: none; width: 100%; height: auto; min-height: 44px; padding: 4px 12px; box-sizing: border-box; } .hgc.avLo b { position: static; flex: 0 1 42%; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: normal; font-size: 13px; line-height: 1.1; }
+  .avLos { display: flex; flex-direction: column; gap: 0; margin: 0 0 5px; } .avLos .hgr { flex-wrap: nowrap; } .avLos .hgt { flex: 1 1 0; } /* подвеска «Смешанных» - в один ряд, как у «Истребителей» */ .avLos .lot { width: 100%; box-sizing: border-box; } .avLos .lot .u { flex-wrap: wrap; } .hgc.avLo { display: flex; align-items: center; gap: 8px; flex: none; width: 100%; height: auto; min-height: 44px; padding: 4px 12px; box-sizing: border-box; } .hgc.avLo b { position: static; flex: 0 1 42%; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: normal; font-size: 13px; line-height: 1.1; }
   .hgc.avLo .hgw { position: static; flex: 1; min-width: 0; justify-content: flex-end; gap: 7px; } .hgc.avLo .hgw span { width: 34px; height: 17px; }
   .avSum { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin: 6px 0 0; } .avSum button { position: relative; height: 34px; padding: 0; background: none; border: 0; border-image: url(airdef/ui/hangar/b_cell.webp) 24 fill / 6px stretch; cursor: pointer; } .avSum button.on { border-image-source: url(airdef/ui/hangar/b_card_on.webp); border-image-slice: 30; }
   .avSum img { position: absolute; left: 3px; top: 2px; width: calc(100% - 6px); height: calc(100% - 4px); object-fit: contain; }
   @media (max-height: 500px) { #menu .seg.rgrid.avTabs button { height: 30px; gap: 0; } #menu .seg.rgrid.avTabs button b { font-size: 12px; } #menu .seg.rgrid.avTabs button em { font-size: 9.5px; }
     .hgc.avBig { height: 60px; margin-bottom: 4px; } .hgc.avBig b { left: 8px; top: 4px; font-size: 12px; } .hgc.avBig > img { right: 4px; top: 4px; width: 52%; height: 36px; } .hgc.avBig .hgar { left: 8px; top: 18px; font-size: 10px; } .hgc.avBig .hgw { left: 8px; right: 8px; bottom: 5px; gap: 5px; } .hgc.avBig .hgw span { width: 26px; height: 13px; } .hgc.avBig .dft { left: 8px; bottom: 5px; } .hgc.avBig .dft u { font-size: 11px; }
     .hgc.avLo { min-height: 28px; padding: 3px 8px; gap: 5px; } .hgc.avLo b { font-size: 10px; line-height: 1.1; flex-basis: 46%; } .hgc.avLo .hgw { gap: 4px; } .hgc.avLo .hgw span { width: 22px; height: 11px; } .hgc.avLo .hgw u { font-size: 9.5px; right: -4px; bottom: -3px; } .avLos { gap: 3px; margin-bottom: 4px; } .avSum { margin-top: 4px; } .avSum button { height: 26px; } }
+  /* «Авиа бой»: ряд АР I-VI (Mark 2026-12-06, menu.js avArRow) - выбранный - плашка ранга, закрытый - замок в углу; в ангаре - плашки набора Б */
+  #menu .seg.avArs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; flex: 1; min-width: 0; margin: 0 0 6px; } #menu .prow > .seg.avArs { margin: 0; max-width: 260px; }
+  #menu .seg.avArs button { position: relative; min-width: 0; height: 30px; padding: 0; font: 600 14px 'Oswald', sans-serif; letter-spacing: .08em; } #menu .seg.avArs button.lock { color: #7c8270; } #menu .seg.avArs button.off { opacity: .4; cursor: default; }
+  #menu .seg.avArs button .ic { position: absolute; right: 3px; top: 3px; width: 9px; height: 9px; }
+  body.hgOn #menu .seg.avArs button { border: 0; border-image: url(airdef/ui/hangar/b_cell.webp) 24 fill / 7px stretch; background: none; color: #f0d27a; text-shadow: 0 0 3px #000; } body.hgOn #menu .seg.avArs button:not(.on):not(.off):hover { filter: brightness(1.15); }
+  body.hgOn #menu .seg.avArs button.on { border-image: url(airdef/ui/hangar/b_rank.webp) 36 fill / 12px stretch; color: #1b1a14; text-shadow: 0 1px 0 rgba(255,236,170,.45); } body.hgOn #menu .seg.avArs button.lock { color: #868b78; filter: brightness(.8); }
+  @media (max-height: 500px) { #menu .seg.avArs { gap: 2px; margin-bottom: 5px; } #menu .seg.avArs button { height: 24px; font-size: 12px; } #menu .seg.avArs button .ic { right: 2px; top: 2px; width: 7px; height: 7px; } body.hgOn #menu .seg.avArs button { border-image-width: 5px; } body.hgOn #menu .seg.avArs button.on { border-image-width: 9px; } }
   #mmScr .avAcc { margin-top: .8cqw; padding: .6cqw 3cqw; min-height: 34px; background: #e8b04a; border: 0; color: #1b1a14; font: 600 1.6cqw 'Oswald', sans-serif; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; } #mmScr .avAcc:hover { background: #f3c96f; }
   @media (max-height: 500px) { body.hgOn #menu #avOnBtn { width: 116px; height: 28px; font-size: 12px; bottom: calc(60px + var(--sa-b)); } .avSl { height: 46px; } .avSl b { font-size: 10.5px; } .avSl i { font-size: 9px; } .avCode .rlabel { height: 30px; font-size: 19px; padding: 0 10px; } .rava.pl { width: 38px; } }
   .msheet { position: absolute; z-index: 3; top: calc(12px + var(--sa-t) + var(--tg-t)); bottom: max(12px, var(--sa-b)); left: calc(188px + var(--sa-l)); right: max(12px, var(--sa-r));
@@ -1096,6 +1103,17 @@
   body.playing #exit, body.playing #mute, body.playing #pause, body.playing #plBtn, body.playing #lsnBtn, body.playing #evBtn, body.playing #mnFit,
   body.playing #wBar button, body.playing #wBar .wb, body.playing #rwrAck, body.playing #ask button, body.playing #podBox .zoom,
   body.playing #dside .btn.mini, body.playing #dside .btn.mini2, body.playing #evPanel .btn.mini2 { border-radius: 5px !important; }
+  /* лента попаданий и уничтожений справа (sidefeed.js, Mark 2026-12-06) - как #avFeed «Авиа боя»: «кто [чем] кого»; уничтожение - плотнее, с крестиком,
+     полоса справа - цветом стрелявших; попадание - прозрачнее, тонкая полоса; выше карты обороны (#tmap 12), ниже её панели (#dside 14) */
+  #sdFeed { position: fixed; top: 54px; right: 10px; z-index: 13; pointer-events: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; max-width: 330px; }
+  #sdFeed .sf { display: flex; align-items: center; gap: 6px; max-width: 100%; height: 18px; padding: 0 8px; box-sizing: border-box; background: var(--th-bg2); border-right: 2px solid var(--th-line); color: #e9e6dc; font: 500 12px/18px 'Golos Text', sans-serif; white-space: nowrap; text-shadow: 0 1px 1px rgba(0,0,0,.6); }
+  #sdFeed b { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; } #sdFeed .t0 { color: #8fb6ec; } #sdFeed .t1 { color: #f08a7c; } #sdFeed .tm { color: #f3c96f; }
+  #sdFeed i { flex: none; font: 500 10.5px/14px 'Oswald', sans-serif; font-style: normal; letter-spacing: .04em; color: #e9e6dc; padding: 0 5px; border: 1px solid rgba(233,230,220,.28); }
+  #sdFeed s { flex: none; width: 0; height: 0; border: 4px solid transparent; border-left: 6px solid rgba(233,230,220,.55); border-right-width: 0; text-decoration: none; }
+  #sdFeed .hit { background: rgba(16,20,15,.5); } #sdFeed .hit b { opacity: .8; } #sdFeed .hit i { opacity: .75; }
+  #sdFeed .kill { background: rgba(16,20,15,.74); border-right-width: 3px; } #sdFeed .kill b { font-weight: 600; } #sdFeed .kill.s0 { border-right-color: #8fb6ec; } #sdFeed .kill.s1 { border-right-color: #f08a7c; }
+  #sdFeed .kill i { background: rgba(233,230,220,.14); border-color: rgba(233,230,220,.5); } #sdFeed .kill .ic { flex: none; width: 11px; height: 11px; margin-left: -2px; color: #f3c96f; }
+  body.coarse #sdFeed { gap: 1px; } body.coarse #sdFeed .sf { height: 16px; font-size: 10.5px; line-height: 16px; padding: 0 6px; gap: 4px; } body.coarse #sdFeed i { font-size: 9.5px; line-height: 12px; padding: 0 3px; } body.coarse #sdFeed .kill .ic { width: 10px; height: 10px; }
 </style>
 <style>
   /* шрифты (Mark 2026-10-25, набор «Б»): Oswald - заголовки, Golos Text - текст, JetBrains Mono - цифры; свои файлы (OFL, кириллица + латиница,
@@ -1366,11 +1384,11 @@ body.lsnOpen.playing.training #lsnBtn { background-image: var(--tr-q-on); color:
   <div class="endv"><div id="endView"></div><div id="endBtns"><button class="btn" id="againBtn">Ещё раз</button><button class="btn alt" id="closeBtn">В меню</button></div></div>
 </div>
 <script src="https://telegram.org/js/telegram-web-app.js"></script> <!-- Telegram Mini App (вне Telegram - пустой объект) -->
-<script src="airdef/vendor/three.r128.min.js?v=20261206a"></script>
-<script src="../config.js?v=20261206a"></script> <!-- адрес функции mp-ticket и ключ Supabase (билет онлайна) -->
+<script src="airdef/vendor/three.r128.min.js?v=20261206b"></script>
+<script src="../config.js?v=20261206b"></script> <!-- адрес функции mp-ticket и ключ Supabase (билет онлайна) -->
 <script> // сервис-воркер: файлы игры - в кэше устройства (games/airdef-sw.js, airdef/offline.js); только на сайте или с ?sw=1. Версия - как у модулей: поднимается при деплое
-  if ('serviceWorker' in navigator && (/fortunawtm\.com$/.test(location.hostname) || /[?&]sw=1/.test(location.search))) navigator.serviceWorker.register('airdef-sw.js?v=20261206a', { scope: './airdef' }).catch(() => {});
+  if ('serviceWorker' in navigator && (/fortunawtm\.com$/.test(location.hostname) || /[?&]sw=1/.test(location.search))) navigator.serviceWorker.register('airdef-sw.js?v=20261206b', { scope: './airdef' }).catch(() => {});
 </script>
-<script type="module" src="airdef/main.js?v=20261206a"></script>
+<script type="module" src="airdef/main.js?v=20261206b"></script>
 </body>
 </html>

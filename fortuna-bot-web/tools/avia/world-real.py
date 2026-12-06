@@ -269,3 +269,5 @@ if __name__ == '__main__':
         colour(int(sys.argv[2]) if len(sys.argv) > 2 else 4096)
     if what in ('shore', 'colour', 'all'):
         shore(int(sys.argv[2]) if len(sys.argv) > 2 else 4096)
+    # версия файлов мира (bv в world.json, tools/avia/world-ver.py): без неё телефоны сутки держат прежние height/water/cover.bin из кэша R2
+    import subprocess, os; subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'world-ver.py')], check=False)
