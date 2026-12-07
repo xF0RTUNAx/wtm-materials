@@ -84,13 +84,13 @@ def openings(f):
         # нижние «подбородочные» окна (под ноги)
         cn = V((0, 0.6, -0.8)); cv = V((0, 0.8, 0.6)); Oc = V((s * 0.42, 2.78, 0.70))
         cut.append(box(f'cut_chin_{s}', Oc, (0.46, 0.44, 0.50), 0.0, 'skin', rot=rotx(36.9)))
-        glass.append(patch(f'chin_glass_{s}', T, Oc, X, cv, 0.50, 0.48, 0.08, cn, 0.004, 'glass'))
-        frames.append(outline(f'chin_fr_{s}', T, Oc, X, cv, 0.50, 0.48, 0.08, cn, 0.004, 0.014, 'dark'))
+        glass.append(patch(f'chin_glass_{s}', T, Oc, X, cv, 0.48, 0.46, 0.08, cn, 0.004, 'glass'))
+        frames.append(outline(f'chin_fr_{s}', T, Oc, X, cv, 0.48, 0.46, 0.08, cn, 0.006, 0.022, 'dark'))
         # окна в крыше кабины
         Or = V((s * 0.36, 1.62, 2.20))
         cut.append(box(f'cut_roof_{s}', Or, (0.40, 0.50, 0.50), 0.0, 'skin'))
-        glass.append(patch(f'roof_glass_{s}', T, Or, X, Y, 0.44, 0.54, 0.06, Z, 0.004, 'glass'))
-        frames.append(outline(f'roof_fr_{s}', T, Or, X, Y, 0.44, 0.54, 0.06, Z, 0.004, 0.014, 'dark'))
+        glass.append(patch(f'roof_glass_{s}', T, Or, X, Y, 0.42, 0.52, 0.06, Z, 0.004, 'glass'))
+        frames.append(outline(f'roof_fr_{s}', T, Or, X, Y, 0.42, 0.52, 0.06, Z, 0.006, 0.022, 'dark'))
     # бортовые окна: дверь лётчика (верх, низ), передняя откидная панель кабины
     WIN = [(1.46, 1.58, 0.72, 0.70, 0.10), (1.46, 0.80, 0.50, 0.36, 0.06), (0.70, 1.52, 0.34, 0.54, 0.06)]
     for s in (1, -1):
@@ -98,12 +98,17 @@ def openings(f):
         for k, (y, z, w, h, r) in enumerate(WIN):
             O = V((s * 1.2, y, z))
             cut.append(box(f'cut_w{k}_{s}', O, (0.60, w - 0.04, h - 0.04), 0.0, 'skin'))
-            glass.append(patch(f'win{k}_glass_{s}', T, O, Y, Z, w, h, r, n, 0.004, 'glass'))
-            frames.append(outline(f'win{k}_fr_{s}', T, O, Y, Z, w, h, r, n, 0.002, 0.011, 'dark'))
+            glass.append(patch(f'win{k}_glass_{s}', T, O, Y, Z, w - 0.02, h - 0.02, r, n, 0.004, 'glass'))      # кромка стекла под рамкой
+            frames.append(outline(f'win{k}_fr_{s}', T, O, Y, Z, w - 0.02, h - 0.02, r, n, 0.006, 0.021, 'dark'))   # рамка закрывает срез обшивки и кромку стекла
         cut.append(box(f'cut_door_{s}', V((s * 1.2, -0.30, 1.25)), (0.60, 1.46, 1.22), 0.0, 'skin'))
     cut_apply(f, cut)
     inner = [flip(loft_keys('liner', keyset(-2.0, 3.3, 0.05), step=0.2, ne=2, na=3, mat='cock'))]
-    inner.append(box('floor', (0, 0.25, 0.53), (2.0, 4.1, 0.05), 0.0, 'cock'))
+    fl = box('floor', (0, 0.25, 0.53), (2.0, 4.1, 0.05), 0.0, 'cock')      # пол кабины по внутреннему контуру корпуса (раньше торчал полкой под днищем)
+    clip = loft_keys('floor_clip', keyset(-2.0, 3.3, 0.03), step=0.2, ne=2, na=3, mat='cock')
+    m = fl.modifiers.new('B', 'BOOLEAN'); m.object = clip; m.operation = 'INTERSECT'; m.solver = 'EXACT'
+    bpy.context.view_layer.objects.active = fl
+    bpy.ops.object.modifier_apply(modifier=m.name); bpy.data.objects.remove(clip)
+    inner.append(fl)
     for s in (1, -1):
         x = s * 0.52
         inner.append(box(f'seat_pan_{s}', (x, 1.45, 0.82), (0.50, 0.50, 0.10), 0.03, 'cock'))
@@ -128,10 +133,15 @@ def doors(T):
     Y = V((0, 1, 0)); Z = V((0, 0, 1))
     for s in (1, -1):
         n = V((s, 0, 0)); O = V((s * 1.2, -0.30, 1.25))
-        d = [patch(f'door_skin_{s}', T, O, Y, Z, 1.52, 1.30, 0.06, n, 0.065, 'skin', thick=0.025, rings=(1.0, 0.86, 0.72, 0.58, 0.44, 0.30, 0.16))]
+        ds = patch(f'door_skin_{s}', T, O, Y, Z, 1.52, 1.30, 0.06, n, 0.065, 'skin', thick=0.025, rings=(1.0, 0.86, 0.72, 0.58, 0.44, 0.30, 0.16))
         Ow = V((s * 1.2, -0.30, 1.48))
-        d.append(patch(f'door_glass_{s}', T, Ow, Y, Z, 0.62, 0.56, 0.06, n, 0.070, 'glass'))
-        d.append(outline(f'door_wfr_{s}', T, Ow, Y, Z, 0.62, 0.56, 0.06, n, 0.068, 0.014, 'dark'))
+        cw = box(f'cut_dwin_{s}', Ow, (0.80, 0.58, 0.52), 0.0, 'skin')          # проём окна в листе двери
+        m = ds.modifiers.new('B', 'BOOLEAN'); m.object = cw; m.operation = 'DIFFERENCE'; m.solver = 'EXACT'
+        bpy.context.view_layer.objects.active = ds
+        bpy.ops.object.modifier_apply(modifier=m.name); bpy.data.objects.remove(cw)
+        d = [ds]
+        d.append(patch(f'door_glass_{s}', T, Ow, Y, Z, 0.60, 0.54, 0.06, n, 0.052, 'glass'))
+        d.append(outline(f'door_wfr_{s}', T, Ow, Y, Z, 0.60, 0.54, 0.06, n, 0.066, 0.021, 'dark'))
         q, nn = surf(T, V((s * 1.2, 0.30, 1.20)), n)
         d.append(box(f'door_handle_{s}', q + nn * 0.085, (0.03, 0.16, 0.04), 0.01, 'metal'))
         dr = join(d, 'door_r' if s > 0 else 'door_l'); q, nn = surf(T, O, n); set_origin(dr, q); keep(dr)
@@ -224,7 +234,7 @@ def tail():
             ((0, -8.72, 3.72), (0, -1, 0), (1, 0, 0), 0.46, 0.14)]
     o.append(wing('fin', secs, 12, 'skin', 30.0))
     o.append(revolve('tgb_fair', [(0, 0.0), (0.05, 0.12), (0.18, 0.15), (0.26, 0.10), (0.30, 0.0)], V((0.0, -8.95, 3.45)), (-1, 0, 0), 18, 'skin', 40.0, False, False))
-    o.append(tube('fin_shaft', [(0, -7.80, 2.40), (0, -8.40, 3.10), (0, -8.85, 3.42)], 0.05, 10, 'skin'))
+    o.append(tube('fin_shaft', [(0, -7.80, 2.40), (0, -8.36, 3.10), (0, -8.70, 3.42), (0, -8.85, 3.45)], 0.03, 10, 'skin'))
     o.append(box('fin_light', (0, -8.93, 3.10), (0.04, 0.08, 0.05), 0.01, 'light'))
     o.append(box('stab_mount', (0, -6.00, 1.91), (0.34, 0.30, 0.12), 0.03, 'skin_d'))
     keep(join(o, 'tail'))
@@ -276,12 +286,20 @@ def tail_rotor():
     o = []; h = TR_HUB
     o.append(revolve('tr_hub', [(-0.09, 0.0), (-0.09, 0.09), (0.05, 0.09), (0.09, 0.04), (0.11, 0.0)], h, (-1, 0, 0), 18, 'metal', 40.0, False, False))
     o.append(cyl('tr_shaft', h + V((0.28, 0, 0)), h, 0.045, 12, mat='metal'))
-    o.append(box('tr_yoke', h, (0.07, 0.09, 0.44), 0.02, 'metal'))
+    o.append(box('tr_yoke', h + V((-0.02, 0, 0)), (0.06, 0.46, 0.08), 0.02, 'metal'))       # коромысло вдоль лопастей
+    o.append(cyl('tr_xshaft', h + V((-0.09, 0, 0)), h + V((-0.20, 0, 0)), 0.022, 10, mat='metal'))  # шток управления шагом
+    o.append(box('tr_xhead', h + V((-0.18, 0, 0)), (0.03, 0.045, 0.26), 0.008, 'metal'))          # крестовина
     for k, ang in enumerate((0, 180)):
         a = math.radians(ang); rd = V((0, math.cos(a), math.sin(a))); ld = V((0, -math.sin(a), math.cos(a)))
+        o.append(cyl(f'tr_grip{k}', h + V((-0.02, 0, 0)) + rd * 0.07, h + V((-0.02, 0, 0)) + rd * 0.25, 0.04, 10, mat='metal'))
+        o.append(box(f'tr_horn{k}', h + V((-0.045, 0, 0)) + rd * 0.15 + ld * 0.075, (0.03, 0.045, 0.11), 0.007, 'metal'))   # рычаг поворота лопасти
+        o.append(cyl(f'tr_link{k}', h + V((-0.18, 0, 0)) + ld * 0.115, h + V((-0.058, 0, 0)) + rd * 0.15 + ld * 0.115, 0.011, 6, mat='metal'))
+        for j in (0.19, 0.23):
+            o.append(cyl(f'tr_bolt{k}_{j}', h + V((0.03, 0, 0)) + rd * j, h + V((-0.07, 0, 0)) + rd * j, 0.010, 6, mat='metal'))
+        o.append(box(f'tr_root{k}', h + V((-0.02, 0, 0)) + rd * 0.23 - ld * 0.03, (0.05, 0.12, 0.16), 0.012, 'metal'))       # комель-накладка
         secs = []
         for i in range(6):
-            t = i / 5; r = 0.18 + (R_TAIL - 0.18) * t
+            t = i / 5; r = 0.20 + (R_TAIL - 0.20) * t
             secs.append((h + rd * r + ld * 0.06 + V((-0.02, 0, 0)), -ld, V((1, 0, 0)), 0.21, 0.11))
         o.append(wing(f'tr_blade{k}', secs, 8, 'blade', 30.0))
     r = join(o, 'trotor'); set_origin(r, h); keep(r)

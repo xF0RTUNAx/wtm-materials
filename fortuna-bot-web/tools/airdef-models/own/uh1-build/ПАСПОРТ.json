@@ -2,7 +2,7 @@
  "key": "h_uh1",
  "weapon": "h_uh1",
  "name": "UH-1H Iroquois",
- "rev": 2,
+ "rev": 3,
  "files": {
   "glb": "uh1.glb",
   "blend": "uh1.blend",
