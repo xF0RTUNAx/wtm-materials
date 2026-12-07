@@ -10,6 +10,8 @@ import { ATMO_PRESETS, atmoUniforms, setAtmo } from './avia/atmo.js?v=20261206b'
 import { cloudUniforms } from './avia/clouds.js?v=20261206b';
 import { createForest } from './avia/forest.js?v=20261206b';
 import { createHouses } from './avia/houses.js?v=20261206b';
+import { createCover } from './avia/cover.js?v=20261206b';
+import { createNearTrees } from './avia/neartrees.js?v=20261206b';
 import { ktxInit, ktxLoad, ktxLoadUrl } from './ktx.js?v=20261206b';
 import { GTILES_AV } from './ground-tiles-avia.js?v=20261206b';
 
@@ -35,7 +37,7 @@ export function createNorthScene({ scene, city, P, renderer, W, key, phone }) {
   const AU = Object.assign(atmoUniforms(), cloudUniforms());
   const T = worldTextures(WJ, D.hU16, D.wU16, D.cU8);
   for (const t of [T.tH, T.tW, T.tC, T.tNrm, T.tCC]) t.onUpdate = () => { t.image = { width: t.image.width, height: t.image.height, data: null }; t.mipmaps = []; };
-  const terr = createTerrain(WJ, T, { levels: num('lv', 9), G: num('G', 64), s0: num('s0', 16), atmo: AU, scan: num('wscan', 1) > 0 }) // новая вода основной игры - сразу (Mark 2026-12-08: «пусть в зимнюю карту сразу встраивается новая вода»), ?wscan=0 - прежняя; зимой - холодное дно и забереги (terrain.js uSnw) // было: только ?wscan=1 (на телефоне глянец на суше, Mark 2026-12-07);
+  const terr = createTerrain(WJ, T, { levels: num('lv', 9), G: num('G', 64), s0: num('s0', 16), atmo: AU, scan: num('wscan', 1) > 0, ringPar: num('rpar', 1) > 0 }) // новая вода основной игры - сразу (Mark 2026-12-08: «пусть в зимнюю карту сразу встраивается новая вода»), ?wscan=0 - прежняя; зимой - холодное дно и забереги (terrain.js uSnw) // было: только ?wscan=1 (на телефоне глянец на суше, Mark 2026-12-07);
   const pr = northAtmo(W, key), K = num('rk', (key === 'w_frost' ? 0.36 : key === 'w_snow' ? 0.75 : 0.56) * pr.exp / 0.6 / (((P.post && P.post.exposure) || 1.1) * (W.exposure || 1))); // множитель river подобран под летнюю землю (альбедо 0,1-0,2), снег у него - в пересвет (0,92 против 0,78 у зимней карты); по погодам - по замеру кадров против карты winter
   setAtmo(AU, { ...pr, sunI: pr.sunI * K });
   // отражение неба в воде (uSkyZ / uSkyH / uSkyS) - оттенком неба погоды игры (horizon, zenith), яркость - как посчитала атмосфера: у «Авиа боя» при
@@ -79,16 +81,20 @@ export function createNorthScene({ scene, city, P, renderer, W, key, phone }) {
       }
       tex.needsUpdate = true; U.value.set(x0, z0, WIN, 1);
     }
-    return { tex, U, update(p) { const cx = Math.round(p.x / 512) * 512, cz = Math.round(p.z / 512) * 512; if (cx !== cx0 || cz !== cz0) { cx0 = cx; cz0 = cz; draw(cx, cz); } } };
+    return { tex, U, at(x, z) { const k = Math.floor((x - U.value.x) / PX), j = Math.floor((z - U.value.y) / PX); return U.value.w > 0.5 && k >= 0 && j >= 0 && k < S && j < S && data[j * S + k] > 0; }, update(p) { const cx = Math.round(p.x / 512) * 512, cz = Math.round(p.z / 512) * 512; if (cx !== cx0 || cz !== cz0) { cx0 = cx; cz0 = cz; draw(cx, cz); } } };
   })();
   // лес по снимку - зимний атлас (WINTER_FOREST: породы и роли - опции forest.js sp / conifer / edge)
+  // деревья вблизи - 3D-модели (вид от ЗРК; neartrees.js), карточки forest.js в этом радиусе не ставятся
+  const holes = city.objects.filter((o) => o.site).map((o) => [o.x + (o.rx || 0), o.z + (o.rz || 0), o.w / 2 + 25, o.d / 2 + 25]);
+  const nearT = P.trees > 0 && P.bldNear > 0 && num('ntr', 1) > 0 ? createNearTrees({ scene, AU: terr.uniforms, H: city.groundH, W: WJ, base: WD, phone,
+    block: (x, z) => holes.some((h) => Math.abs(x - h[0]) < h[2] && Math.abs(z - h[1]) < h[3]) || (bm ? bm.at(x, z) : false) }) : null;
   let forest = null;
   if (P.trees > 0 && num('forest', 1) > 0) {
     const sfx = phone ? '_lo' : '';
     Promise.all([ktxLoad(`tr_winter2_a${sfx}`), ktxLoad(`tr_winter2_n${sfx}`)]).then(([tA, tN]) => {
       for (const t of [tA, tN]) { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; }
-      forest = createForest(terr.uniforms, tA, tN, { rings: [[13.5, 90, 1.0, 0], [38, phone ? 64 : 80, 1.95, 607]], trc: [num('trr', 1.3), num('trg', 1.3), num('trb', 1.45)], satTone: num('trs', 0.35), snowEnv: num('tsn', 1), ...WINTER_FOREST, /* snowEnv: ели в снегу среди снега, зелёные - среди леса (Mark) */ // зимний атлас: без синей поправки летнего (river 2,36) - ели лиловели; оттенок по снимку слабее - на снегу кроны белели
-        holes: city.objects.filter((o) => o.site).map((o) => [o.x + (o.rx || 0), o.z + (o.rz || 0), o.w / 2 + 25, o.d / 2 + 25]), bmask: bm });
+      forest = createForest(terr.uniforms, tA, tN, { rings: [[13.5, 90, 1.0, 0], [38, phone ? 64 : 80, 1.95, 607]], trc: [num('trr', 1.3), num('trg', 1.3), num('trb', 1.45)], satTone: num('trs', 0.35), snowEnv: num('tsn', 1), ...WINTER_FOREST, tgrid: num('tgr', 1) > 0 ? [num('s0', 16), num('G', 64), num('lv', 9)] : null, /* основание - по нарисованной земле (не висит) */ /* snowEnv: ели в снегу среди снега, зелёные - среди леса (Mark) */ // зимний атлас: без синей поправки летнего (river 2,36) - ели лиловели; оттенок по снимку слабее - на снегу кроны белели
+        holes, bmask: bm, nearCut: nearT ? nearT.R : 0 });
       scene.add(forest.group);
     }).catch((e) => console.warn('север: лес не загрузился:', e.message));
   }
@@ -107,11 +113,13 @@ export function createNorthScene({ scene, city, P, renderer, W, key, phone }) {
       } });
     }).then((h) => { houses = h; scene.add(h.group); }).catch((e) => console.warn('север: дома Прованса не загрузились:', e.message));
   }
+  // объёмный покров у камеры (вид от ЗРК, Mark 2026-12-07: «около пво не было мыло»): зимние модели основной игры по зимнему фото - cover.js winter
+  const cover = WJ.orthoF && P.bldNear > 0 && num('cover', 1) > 0 ? createCover({ scene, AU: terr.uniforms, H: city.groundH, W: WJ, wU16: D.wU16, base: WD, phone, winter: true }) : null;
   return {
-    terr, AU, ortho, orthoF, cover: null, get houses() { return houses; }, get forest() { return forest; },
+    terr, AU, ortho, orthoF, cover, get houses() { return houses; }, get forest() { return forest; },
     update(camera, t) {
       renderer.state.buffers.stencil.setMask(0xff); // кольца земли пишут в трафарет свой бит (terrain.js)
-      terr.update(camera, t || 0); if (bm) bm.update(camera.position); if (forest) forest.update(camera); if (ortho) ortho.update(camera.position); if (orthoF) orthoF.update(camera.position); if (houses) houses.update(camera, t || 0);
+      terr.update(camera, t || 0); if (bm) bm.update(camera.position); if (forest) forest.update(camera); if (ortho) ortho.update(camera.position); if (orthoF) orthoF.update(camera.position); if (cover) cover.update(camera); if (nearT) nearT.update(camera); if (houses) houses.update(camera, t || 0);
     },
   };
 }

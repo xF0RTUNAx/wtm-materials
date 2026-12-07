@@ -207,7 +207,7 @@ void main() {
   #include <encodings_fragment>
 }`;
 
-export function createTerrain(W, T, { levels = 9, G = 64, s0 = 16, atmo, scan = typeof location !== 'undefined' && /[?&]wscan=1/.test(location.search) /* новая вода - только ?wscan=1: на телефоне ложилась глянцем на сушу (Mark 2026-12-07), до починки - прежняя */ } = {}) { // atmo - atmoUniforms() (atmo.js): общие с небом и самолётами; scan - вода основной игры (WS_MAIN; Mark 2026-12-06 - по умолчанию и в «Авиа бое»), ?wscan=0 / scan: false - прежняя
+export function createTerrain(W, T, { levels = 9, G = 64, s0 = 16, atmo, ringPar = false, scan = typeof location !== 'undefined' && /[?&]wscan=1/.test(location.search) /* новая вода - только ?wscan=1: на телефоне ложилась глянцем на сушу (Mark 2026-12-07), до починки - прежняя */ } = {}) { // atmo - atmoUniforms() (atmo.js): общие с небом и самолётами; scan - вода основной игры (WS_MAIN; Mark 2026-12-06 - по умолчанию и в «Авиа бое»), ?wscan=0 / scan: false - прежняя
   const group = new THREE.Group(), meshes = [], water = [], uniforms = [];
   const U = { tH: { value: T.tH }, tW: { value: T.tW }, tC: { value: T.tC }, tNrm: { value: T.tNrm }, tCC: { value: T.tCC }, tSat: { value: DUMMY() }, uSat: { value: 0 }, tSatN: { value: DUMMY() }, uSatN: { value: 0 }, tOrt: { value: DUMMY() }, uOrt: { value: new THREE.Vector4(0, 0, 0, 0) }, tOrtM: { value: DUMMY() }, uOrtN: { value: 1 }, tOrtF: { value: DUMMY() }, uSnw: { value: new THREE.Vector4(0, 0, 0, 0) }, uFD: { value: +(new URLSearchParams(location.search).get('fd') || 0.25) }, uND: { value: new THREE.Vector2(...(new URLSearchParams(location.search).get('nd') || '40,160').split(',').map(Number)) }, uOrtF: { value: new THREE.Vector4(0, 0, 0, 0) }, uOrtFo: { value: new THREE.Vector2() }, uWet: { value: 0 }, uDK: { value: +(new URLSearchParams(location.search).get('dk') || (matchMedia('(pointer: coarse)').matches ? 11 : 31)) }, /* телефон: без антиповтора и без нормалей дальнего масштаба */ tNoise: { value: T.tNoise }, tCan: { value: T.tCan }, tWN: { value: DUMMY() }, uHalf: { value: W.half }, uN: { value: W.n }, uG: { value: G }, ...atmo, uCam: { value: new THREE.Vector3() }, uTime: { value: 0 },
     tDC0: { value: DUMMY() }, tDN0: { value: DUMMY() }, tDC1: { value: DUMMY() }, tDN1: { value: DUMMY() }, uDet: { value: 0 }, uDM: { value: DET_TILES.map(() => new THREE.Vector3(0.1, 0.1, 0.1)) }, uDMf: { value: DET_TILES.map(() => new THREE.Vector3(0.1, 0.1, 0.1)) }, uTn: { value: DET_TILES.map(() => 8) }, uTf: { value: DET_TILES.map(() => 240) }, uGn: { value: DET_TILES.map(() => 1) }, uGf: { value: DET_TILES.map(() => 1) }, uKn: { value: DET_TILES.map(() => 1) }, uKf: { value: DET_TILES.map(() => 1) } };
@@ -256,6 +256,14 @@ void det(int id, vec2 p, vec2 gx, vec2 gy, float dw, out vec3 r, out vec2 nd) {
     rr = max(1.0 + (L - 1.0) * (k == 0 ? uGn[id] : uGf[id]), 0.05) * (1.0 + (rr / max(L, 1e-3) - 1.0) * (k == 0 ? uKn[id] : uKf[id]));
     r *= mix(vec3(1.0), pow(clamp(rr, 0.3, 2.2), vec3(ct)), w); nd += (nn * 2.0 - 1.0) * w * 0.8 * ct;
   }
+}
+// зима (north): плитка на склоне - с трёх сторон (сверху и сбоку по x и z), вес по нормали: на крутизне фактура не тянется полосами вдоль склона
+void detN(int id, vec2 p, vec3 P, vec3 N, vec2 gx, vec2 gy, vec3 g3x, vec3 g3y, float dw, out vec3 r, out vec2 nd) {
+  vec3 w = pow(abs(N), vec3(6.0)); w *= step(0.02, w / (w.x + w.y + w.z)); w /= max(w.x + w.y + w.z, 1e-4);
+  r = vec3(0.0); nd = vec2(0.0); vec3 rr; vec2 nn;
+  if (w.y > 0.0) { det(id, p, gx, gy, dw, rr, nn); r += rr * w.y; nd += nn * w.y; }
+  if (w.x > 0.0) { det(id, P.zy + vec2(17.0, 0.0), g3x.zy, g3y.zy, dw, rr, nn); r += rr * w.x; nd += vec2(0.0, nn.x) * w.x; }
+  if (w.z > 0.0) { det(id, P.xy + vec2(0.0, 29.0), g3x.xy, g3y.xy, dw, rr, nn); r += rr * w.z; nd += vec2(nn.x, 0.0) * w.z; }
 }
 // класс покрытия → плитка (поля: трава / сухая трава / пашня лоскутами)
 // класс покрытия → две плитки и доля второй: смена плитки внутри класса - плавной полосой по шуму, без шва
@@ -312,7 +320,7 @@ void main() {
     #include <encodings_fragment>
     return; } /* щель у кромки воды на дальних кольцах (сетка воды там не дотягивает): как сама вода издали - толща + отражение неба по углу */ /* глубже 3 м - цвет глубокой воды (там, где край воды вдали не закрыл пиксель) */
   vec2 tn = texture(tNrm, wuv(p)).rg * 2.0 - 1.0; vec3 nrm = vec3(tn.x, sqrt(max(0.0, 1.0 - dot(tn, tn))), tn.y);
-  vec2 gx = dFdx(p), gy = dFdy(p); // производные - до любых ветвлений
+  vec2 gx = dFdx(p), gy = dFdy(p); vec3 g3x = dFdx(vP), g3y = dFdy(vP); // производные - до любых ветвлений
   // вдали (клетка карты меньше ~1,5 пикселя) - цвет из карты дальнего цвета с уменьшенными копиями: без ряби границ; вблизи - 4 клетки классов
   float kFar = smoothstep(0.8, 1.8, max(length(gx), length(gy)) * (uN - 1.0) / (2.0 * uHalf));
   vec4 A = nz(p, 90.0), B = nz(p, 23.0); float n11 = nz(p, 11.0).r, soR = nz(p, 410.0).g; vec3 farC = texture(tCC, wuv(p)).rgb; vec2 sq = (p + uHalf) / (2.0 * uHalf); sq = 1.0 - abs(mod(sq, 2.0) - 1.0); vec4 satA = texture(tSat, sq); vec3 sat = satA.rgb; { vec2 sqN = p / (2.0 * max(uSatN, 1.0)) + 0.5; vec3 satN = texture(tSatN, sqN).rgb; float kN = step(0.5, uSatN) * (1.0 - smoothstep(0.9, 0.985, max(abs(sqN.x - 0.5), abs(sqN.y - 0.5)) * 2.0)); float nT = float(textureSize(tSatN, 0).x), pxT = max(length(dFdx(p)), length(dFdy(p))) * nT / (2.0 * max(uSatN, 1.0)), kCR = (1.0 - smoothstep(0.35, 0.8, pxT)) * step(0.01, kN); if (kCR > 0.0) satN = mix(satN, crS(tSatN, sqN, nT), kCR); sat = mix(sat, satN, kN); }
@@ -333,7 +341,7 @@ void main() {
     if (kFar > 0.001) col = mix(col, farC * (0.9 + 0.2 * n), kFar);
   } else { col = farC * (0.9 + 0.2 * n); c = textureLod(tC, wuv(p), 0.0).r * 255.0; }
   if (uSat > 0.5) col = mix(sat, mix(textureLod(tSat, sq, 3.5).rgb, vec3(0.47, 0.45, 0.31), 0.45) * (0.82 + 0.36 * n) * (0.92 + 0.16 * n11), airM * 0.85); /* на аэродроме - стриженая трава в тон местности, а не снимок (на нём проступала настоящая база) */ /* реальная местность: цвет со спутника (поля, леса, города - как есть), классы - только для плиток вблизи */
-  if (uSnw.w > 0.5) { /* зимний снимок (?map=north, tools/north/snow.py): снег - своим цветом, как у зимней карты (на снимке он светлее и теплее). Вблизи доля снега - по снимку 2 м, размытому до ~8 м, с порогом по шуму трёх масштабов: проталины, кусты и камни - мягкими рваными пятнами, а не квадратами пикселей (у фото 0,25 м - как есть). Под живыми деревьями (forest.js, до ~1,4 км) кроны снимка (тот же признак, что у treeK) - снег: кроны дают сами деревья */
+  float nL = 1.0, tkN = 0.0; if (uSnw.w > 0.5) { /* зимний снимок (?map=north, tools/north/snow.py): снег - своим цветом, как у зимней карты (на снимке он светлее и теплее). Вблизи доля снега - по снимку 2 м, размытому до ~8 м, с порогом по шуму трёх масштабов: проталины, кусты и камни - мягкими рваными пятнами, а не квадратами пикселей (у фото 0,25 м - как есть). Под живыми деревьями (forest.js, до ~1,4 км) кроны снимка (тот же признак, что у treeK) - снег: кроны дают сами деревья */
     vec3 cB = col; if (kOrt > 0.0) cB = mix(cB, texture(tOrt, (p - uOrt.yz) / uOrt.x, 2.0).rgb, kOrt * (1.0 - kF));
     float L = dot(col, vec3(0.3, 0.59, 0.11)), s0 = smoothstep(0.42, 0.82, L), sB = smoothstep(0.42, 0.82, dot(cB, vec3(0.3, 0.59, 0.11))), dC = distance(vP, uCam);
     float nr = (1.0 - smoothstep(300.0, 1400.0, dC)) * (1.0 - kF), e = (nz(p, 1.3).r - 0.5) * 0.5 + (nz(p, 5.0).g - 0.5) * 0.5 + (nz(p, 17.0).b - 0.5) * 0.4;
@@ -344,7 +352,7 @@ void main() {
     float tk = max((1.0 - smoothstep(0.07, 0.13, dot(cl, vec3(0.3, 0.59, 0.11)))) * smoothstep(1.04, 1.15, gT), (1.0 - smoothstep(0.12, 0.3, dot(cb, vec3(0.3, 0.59, 0.11)))) * smoothstep(1.0, 1.08, gB)); /* крона - и в размытом снимке (кроны с крапинами снега) */
     tk *= (1.0 - smoothstep(1100.0, 1450.0, dC)) * step(sdw, -2.0);
     vec3 snC = uSnw.rgb * (0.94 + 0.12 * n) * mix(1.0, clamp(L / 0.8, 0.62, 1.08), 0.85); /* снег со светотенью снимка: межи, колеи, тени домов и деревьев, рельеф - не ровная заливка */
-    col = mix(mix(g, snC, s), snC * mix(0.82, 0.92, nz(p, 3.0).r), tk); }
+    tkN = tk; nL = min(L, dot(cB, vec3(0.3, 0.59, 0.11)) + 0.08); col = mix(mix(g, snC, s), snC * mix(0.82, 0.92, nz(p, 3.0).r), tk); }
   float sl = 1.0 - nrm.y, wr = smoothstep(0.35, 0.6, sl) * step(0.5, c) * (1.0 - step(5.5, c) * step(c, 6.5)) * step(c, 8.5);
   if (uSat < 0.5) col = mix(col, vec3(0.36, 0.33, 0.29) * (0.85 + 0.3 * B.b), wr); // крутые склоны - скалой
   float fcls = step(3.5, c) * (1.0 - step(4.5, c)), clr = fcls * (1.0 - smoothstep(0.25, 0.31, dens + (n11 - 0.5) * 0.06)) * (1.0 - uSat); // поляны в лесу - тот же шум, что у живых деревьев (forest.js), край неровный
@@ -362,8 +370,11 @@ void main() {
   }
   if (uDet > 0.5 && kFar < 0.999) { // детальные текстуры (класс + скала на крутизне); вдали их уже не видно
     vec3 r; vec2 nd;
-    if (wr < 0.99) { int ia, ib; float tb; detPick(c, F310.b, soR, fs, fs2, ia, ib, tb); if (kF > 0.5) photoPick(oFb, ia, ib, tb); det(ia, p, gx, gy, dw, r, nd); if (tb > 0.01 && ib != ia) { vec3 rb; vec2 nb; det(ib, p, gx, gy, dw, rb, nb); r = mix(r, rb, tb); nd = mix(nd, nb, tb); } } else { r = vec3(1.0); nd = vec2(0.0); }
-    if (wr > 0.01) { vec3 r2; vec2 n2; det(12, p, gx, gy, 1.0, r2, n2); r = mix(r, r2, wr); nd = mix(nd, n2, wr); }
+    if (uSnw.w > 0.5) { /* зима (north): вблизи - снег, где снимок светлый, и скала / осыпь, где тёмный (на крутизне - охотнее); плитки с трёх сторон, рельеф нормалей сильнее */
+      detN(15, p, vP, nrm, gx, gy, g3x, g3y, dw, r, nd); float sl0 = 1.0 - nrm.y, rk = (1.0 - smoothstep(0.4, 0.66, nL)) * (0.45 + 0.55 * smoothstep(0.15, 0.4, sl0)) * (1.0 - tkN);
+      if (rk > 0.01) { vec3 r2; vec2 n2; detN(sl0 > 0.25 ? 14 : 10, p, vP, nrm, gx, gy, g3x, g3y, 1.0, r2, n2); r = mix(r, r2, rk); nd = mix(nd, n2, rk); } nd *= 1.5; }
+    else if (wr < 0.99) { int ia, ib; float tb; detPick(c, F310.b, soR, fs, fs2, ia, ib, tb); if (kF > 0.5) photoPick(oFb, ia, ib, tb); det(ia, p, gx, gy, dw, r, nd); if (tb > 0.01 && ib != ia) { vec3 rb; vec2 nb; det(ib, p, gx, gy, dw, rb, nb); r = mix(r, rb, tb); nd = mix(nd, nb, tb); } } else { r = vec3(1.0); nd = vec2(0.0); }
+    if (wr > 0.01 && uSnw.w < 0.5) { vec3 r2; vec2 n2; det(12, p, gx, gy, 1.0, r2, n2); r = mix(r, r2, wr); nd = mix(nd, n2, wr); }
     if (uSatN > 0.5) r = mix(vec3(1.0), mix(vec3(dot(r, vec3(0.3, 0.59, 0.11))), r, 0.2), 1.0 - (mix(0.6, 0.2, uSnw.w) * kOrt + uFD * kF) * smoothstep(uND.x, uND.y, distance(vP, uCam))); /* uFD - доля фактуры плитки, которую гасит фото 0,25 м (?fd=); uND - у камеры (до uND.x м) фактура в полную силу, к uND.y - как дальше (?nd=): фото у ног размыто при любом разрешении, чёткость даёт фактура */ /* реальная местность: плитка даёт фактуру (яркость), оттенок - снимок (у гальки и скал свой цвет давал розовые точки и белёсые разводы) */
     col *= mix(r, vec3(1.0), kFar); nrm = normalize(nrm + vec3(nd.x, 0.0, nd.y) * (1.0 - kFar));
   }
@@ -384,7 +395,8 @@ void main() {
   #include <tonemapping_fragment>
   #include <encodings_fragment>
 }` });
-    stencil(m, 1); const mesh = new THREE.Mesh(geos[l ? 1 : 0], m); mesh.frustumCulled = false; mesh.renderOrder = l; group.add(mesh); meshes.push(mesh);
+    if (ringPar) { const own = l % 2 ? 16 : 1, prev = l % 2 ? 1 : 16; stencil(m, own); m.stencilRef = own | prev; m.stencilFuncMask = prev; } else stencil(m, 1); /* ringPar (north): кольцо не рисует там, где уже нарисовало более мелкое (бит соседнего), а внутри себя - по глубине. С одним битом на все кольца дальний треугольник кольца, нарисованный раньше, запрещал ближний гребень того же кольца: с земли (ПВО) за гребнем «висели» площадки, дома и лес, глядя на север и запад */
+    const mesh = new THREE.Mesh(geos[l ? 1 : 0], m); mesh.frustumCulled = false; mesh.renderOrder = l; group.add(mesh); meshes.push(mesh);
     const wm = new THREE.ShaderMaterial({ uniforms: u, transparent: false, vertexShader: `${COMMON(W)}
 uniform vec3 uCam; varying vec3 vP; varying float vWet, vDry; varying vec3 vAT, vAL, vSunC;
 ${ATMO_GLSL}

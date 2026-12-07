@@ -74,12 +74,17 @@ def keep_summer(paths):
 
 def colour():
     FAR = None
+    HZ, P, _, _, WOOD = zone_masks(); B = 8                  # доля леса BD TOPO в клетке 16 м - в зоне IGN кроны только там
+    WF = WOOD[:WOOD.shape[0] // B * B, :WOOD.shape[1] // B * B].reshape(WOOD.shape[0] // B, B, -1, B).mean((1, 3)).astype(np.float32) / 255
     for name, ext in (('colour_4096.png', half), ('colour_near_4096.png', J['near']['half'])):
         src, = keep_summer([f'{WS}/{name}'])
         im = Image.open(src); a = np.asarray(im).astype(np.float32) / 255; rgb, alpha = a[..., :3], (a[..., 3:] if a.shape[2] == 4 else None)
         S = rgb.shape[0]; px = 2 * ext / S
         l = rgb ** 2.2; tk, L = treek(l)
         c = (np.arange(S) + 0.5) * px - ext; ZZ, XX = np.meshgrid(c, c, indexing='ij')
+        wf = ndimage.map_coordinates(ndimage.uniform_filter(WF, max(1, int(round(px / (P * B))))), [(ZZ + HZ) / (P * B) - 0.5, (XX + HZ) / (P * B) - 0.5], order=1, mode='nearest')
+        inz = sstep(0, 400, np.minimum(HZ - np.abs(XX), HZ - np.abs(ZZ)))
+        tk = tk * (1 - inz + inz * np.clip(wf * 1.6, 0, 1))
         sl = world_at(SLW, XX, ZZ)
         out = winter(l, tk, L, sl, blur_px=max(1.0, 40 / px), wet=np.clip(world_at(WW, XX, ZZ) * 1.5 - 0.25, 0, 1))
         if FAR is None: FAR = (out, S, 2 * ext / S, ext)
@@ -112,6 +117,11 @@ def zone_masks():
         if f['p'].get('nature') == 'Forêt fermée de feuillus' and f['g'] and f['g']['t'] == 'pg':
             for poly in f['g']['c']: sh.append(({'type': 'Polygon', 'coordinates': [[(x, -z) for x, z in r] for r in poly]}, 255))
     DEC = features.rasterize(sh, out_shape=(M, M), transform=TR, fill=0, dtype='uint8')
+    # лес вообще (все леса, рощи, живые изгороди, сады): летние тёмные поля снимка treek принимал за кроны - на снегу выходили тёмные пятна
+    WOODN = ('Haie', 'Bois', 'Forêt ouverte', 'Lande ligneuse', 'Forêt fermée mixte', 'Forêt fermée de conifères', 'Forêt fermée de feuillus', 'Verger', 'Peupleraie')
+    sh = [({'type': 'Polygon', 'coordinates': [[(x, -z) for x, z in r] for r in poly]}, 255)
+          for f in json.load(open(f'{DATA}/zone_de_vegetation.json'))['f'] if f['p'].get('nature') in WOODN and f['g'] and f['g']['t'] == 'pg' for poly in f['g']['c']]
+    WOOD = ndimage.grey_dilation(features.rasterize(sh, out_shape=(M, M), transform=TR, fill=0, dtype='uint8'), size=5)   # +4 м: кроны за кромкой
     RW = {'1': 9.0, '2': 7.5, '3': 6.5, '4': 5.5}
     sh = []
     for f in json.load(open(f'{DATA}/troncon_de_route.json'))['f']:
@@ -120,13 +130,13 @@ def zone_masks():
         w = float(p.get('largeur_de_chaussee') or RW[im])
         for l in g['c']: sh.append(({'type': 'LineString', 'coordinates': [(x, -z) for x, z in l]}, max(1, min(8, int(round(w / P / 2))))))
     RD = features.rasterize(sh, out_shape=(M, M), transform=TR, fill=0, dtype='uint8', all_touched=True)   # полуширина в пикселях
-    log(f'маски зоны {M}²: лиственный лес {(DEC > 0).mean() * 100:.1f} %, дороги {(RD > 0).mean() * 100:.2f} %')
-    return HZ, P, DEC, RD
+    log(f'маски зоны {M}²: лиственный лес {(DEC > 0).mean() * 100:.1f} %, лес всего {(WOOD > 0).mean() * 100:.1f} %, дороги {(RD > 0).mean() * 100:.2f} %')
+    return HZ, P, DEC, RD, WOOD
 
 def ortho(fine=False):
     T = J['orthoF' if fine else 'orthoT']; od = 'ortho-f' if fine else 'ortho'
     files = sorted(glob.glob(f'{WS}/{od}/*.webp')); srcs = keep_summer(files)
-    HZ, P, DEC, RD = zone_masks()
+    HZ, P, DEC, RD, WOOD = zone_masks()
     # дорога - расстояние до оси меньше полуширины (растр полуширины → расширение по ней)
     rdist = ndimage.distance_transform_edt(RD == 0) * P; hw = ndimage.grey_dilation(RD, size=17).astype(np.float32) * P
     ROAD = np.clip((hw + 1.0 - rdist) / 2.0, 0, 1).astype(np.float32)          # мягкая кромка 2 м
@@ -142,7 +152,9 @@ def ortho(fine=False):
         inz = (np.abs(XX) < HZ - 1) & (np.abs(ZZ) < HZ - 1)
         mi, mj = np.clip(((XX + HZ) / P).astype(int), 0, DEC.shape[1] - 1), np.clip(((ZZ + HZ) / P).astype(int), 0, DEC.shape[0] - 1)
         dec = np.where(inz, DEC[mj, mi] / 255.0, 0).astype(np.float32); rd = np.where(inz, ROAD[mj, mi], 0).astype(np.float32)
-        if fine: dec = ndimage.gaussian_filter(dec, 4); rd = ndimage.gaussian_filter(rd, 2)
+        wd = np.where(inz, WOOD[mj, mi] / 255.0, 1).astype(np.float32)
+        if fine: dec = ndimage.gaussian_filter(dec, 4); rd = ndimage.gaussian_filter(rd, 2); wd = ndimage.gaussian_filter(wd, 3)
+        tk = tk * wd
         out = winter(l, tk, L, sl, decid=dec, road=rd, blur_px=(24 if fine else 6), wet=np.clip(world_at(WW, XX, ZZ) * 1.5 - 0.25, 0, 1), cs=0.6)
         if fine:   # тон крупнее ~6 м - как у зимнего снимка 2 м на этом месте: квадраты 0,25 м вокруг целей выходили светлее и площе (видна граница)
             TC = J['orthoT']; ci, cj = int((x0 - TC['x0']) // TC['tile']), int((z0 - TC['z0']) // TC['tile']); cpath = f'{WS}/ortho/{ci}_{cj}.webp'
