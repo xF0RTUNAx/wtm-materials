@@ -1,0 +1,24 @@
+{
+ "key": "h_mi28",
+ "weapon": "h_mi28",
+ "name": "Ми-28Н",
+ "rev": 1,
+ "files": {
+  "glb": "mi28.glb",
+  "blend": "mi28.blend",
+  "build": [
+   "build.py",
+   "m28_geo.py",
+   "m28_det.py",
+   "m28_gear.py",
+   "hcfg.py",
+   "../_вертолёты_восток/hkit.py",
+   "../_вертолёты_восток/uv_h.py",
+   "../_вертолёты_восток/gbuf_h.py",
+   "../_вертолёты_восток/paint_h.py",
+   "../_вертолёты_восток/trial_h.py",
+   "../_вертолёты_восток/deliver_h.py",
+   "../_вертолёты_восток/collide_h.py"
+  ]
+ }
+}

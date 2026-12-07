@@ -200,7 +200,7 @@ const META = {
   // ── вертолёты (2026-10-20): грузятся по запросу (heliModel / wantModel); винты - части rotor, rotor2 (соосный нижний), trotor - крутит spinProps;
   // stations - две точки на борт (внешняя, внутренняя) на консолях, оси модели (нос в −Z); nozzles пусто - пламени нет; в planeModel / PLANE_META не попадают (heli)
   h_mi24: { side: 'east', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-2.84, -0.885, -0.553), V(-1.8, -0.682, -0.58)]) /* своя модель: stations_gltf − сдвиг prepare.js (0; 2,613; 2,25) */, nozzles: [], nr: 0.3, pod: null, matte: true, clearGlass: true /* кабина с экипажем */ }, // // Ми-24В - собственная модель (tools/airdef-models/own/mi24.glb, сборщик вертолётов востока 2026-12-07): кабина с экипажем, 5 лопастей, шасси с клипом уборки - в own/ (в игру не подключено)
-  h_mi28: { side: 'east', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-2.47, -1.35, -2.3), V(-1.78, -1.35, -2.38)]), nozzles: [], nr: 0.3, pod: null, matte: true }, // Ми-28Н - Rukh3D
+  h_mi28: { side: 'east', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-2.4, -1.084, -2.602), V(-1.78, -0.912, -2.602)]), nozzles: [], nr: 0.3, pod: null, matte: true, clearGlass: true }, // Ми-28Н: своя модель (tools/airdef-models/own/mi28, сборщик востока 2026-12-07): 2 пилона на борт (stations_gltf − сдвиг prepare 0/2,575/3,100); шасси неубирающееся, РЛС над втулкой неподвижна
   h_ka52: { side: 'east', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-3.13, -0.63, -1.445), V(-2.64, -0.675, -1.445), V(-1.94, -0.675, -1.445)]), nozzles: [], nr: 0.3, pod: null, matte: true, clearGlass: true }, // Ка-52: своя модель (tools/airdef-models/own/ka52, сборщик востока 2026-12-07): соосные винты rotor / rotor2; станции - 3 пилона на борт (stations_gltf − сдвиг prepare 0/2,110/1,275); нормали 1024 (память телефона)
   h_ah64: { side: 'west', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-2.474, -1.407, -2.24), V(-1.753, -1.407, -2.24)]) /* своя модель: ПАСПОРТ stations_gltf − сдвиг prepare.js (0; 2,469; 2,673) */, nozzles: [], nr: 0.3, pod: null, matte: true, clearGlass: true /* rev 2: кабина с экипажем */ }, // AH-64D Apache Longbow — собственная модель (tools/airdef-models/own/ah64)
   h_ah1: { side: 'west', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-1.35, -0.47, -2.145, 0.3), V(-0.75, -0.47, -2.145, 0.3)]) /* своя модель: stations_gltf − сдвиг prepare.js (0; 1,620; 1,935) */, nozzles: [], nr: 0.3, pod: null, matte: true, clearGlass: true /* rev 2: кабина с экипажем */ }, // AH-1W SuperCobra — собственная модель (tools/airdef-models/own/ah1)
@@ -630,6 +630,7 @@ const GLB_V_OWN = {
   h_mi24: '20261207e', // своя модель (сборщик востока)
   h_rah66: '20261207f',
   h_ka52: '20261207h',
+  h_mi28: '20261207i',
 };
 GLB_V.trees_c = GLB_V.trees_w = GLB_V.trees_a = GLB_V.pr_oldtree = GLB_V.pr_deadtree = '20261125c'; GLB_V.trees_x = '20261125e'; for (const k of ['lo_fall_s', 'lo_fall_m', 'lo_fall_l', 'lo_talus', 'lo_col']) GLB_V[k] = '20261125e'; // деревья ревизии 2
 GLB_V.hg_jack = '20261104b'; // подъёмник, ревизия 2: матовый, с износом

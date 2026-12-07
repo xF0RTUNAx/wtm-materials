@@ -236,15 +236,6 @@ export const CREDITS = [
   ]
  },
  {
-  "title": "Mi-28N Havoc",
-  "author": "Rukh3D",
-  "url": "https://sketchfab.com/3d-models/mi-28n-havoc-3e80c95bbadf46abbafba9d9a08afc68",
-  "license": "CC-BY-4.0",
-  "files": [
-   "h_mi28"
-  ]
- },
- {
   "title": "Ka50",
   "author": "manilov.ap",
   "url": "https://sketchfab.com/3d-models/ka50-71676cdc60b647eaa1ebb2f33a8b0246",
