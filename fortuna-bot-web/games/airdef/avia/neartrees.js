@@ -19,7 +19,7 @@ export function crownK(r, g, b) {
   return (1 - s(0.06, 0.14, L)) * s(0.98, 1.1, gr);
 }
 
-export function createNearTrees({ scene, AU, H, W, base, phone = false, R = phone ? 140 : 220, S = phone ? 8 : 6.5, HMAX = 60, block = null, LV = phone ? [30, 80] : [45, 110] }) { // LV: уровень 0 ближе LV[0] м, 1 - до LV[1], дальше 2 (уровень 0 ~10 тыс. треугольников, 1 ~3 тыс., 2 ~0,4 тыс.)
+export function createNearTrees({ scene, AU, H, W, base, phone = false, R = phone ? 120 : 220, S = phone ? 8.5 : 6.5, HMAX = 60, block = null, LV = phone ? [20, 60] : [45, 110], snow = 0.7 }) { // LV: уровень 0 ближе LV[0] м, 1 - до LV[1], дальше 2 (уровень 0 ~10 тыс. треугольников, 1 ~3 тыс., 2 ~0,4 тыс.)
   const F = W.orthoF, T0 = W.orthoT, tiles = new Map();
   let dirty = false;
   function tileData(dir, o, i, j, px) {
@@ -62,7 +62,7 @@ export function createNearTrees({ scene, AU, H, W, base, phone = false, R = phon
     grp.traverse((c) => {
       if (!c.isMesh) return; const m = /^(w_[a-z0-9_]+)@(\d)\|/.exec(c.name); if (!m) return;
       const k = SP.findIndex((s) => s[0] === m[1]), l = +m[2]; if (k < 0 || l > 2) return;
-      const card = !!c.material.alphaTest || c.material.transparent, mat = coverMat(AU, c.material.map, card, R); mat.uniforms.uCvK.value = card ? 0.75 : 0.9;
+      const card = !!c.material.alphaTest || c.material.transparent, mat = coverMat(AU, c.material.map, card, R, snow); mat.uniforms.uCvK.value = card ? 0.75 : 0.9;
       const st = sets[k][l], im = new THREE.InstancedMesh(c.geometry, mat, st.cap);
       im.instanceMatrix = new THREE.InstancedBufferAttribute(st.arr, 16).setUsage(THREE.DynamicDrawUsage); im.instanceColor = new THREE.InstancedBufferAttribute(st.col, 3).setUsage(THREE.DynamicDrawUsage);
       im.count = 0; im.visible = false; im.frustumCulled = false; im.name = 'neartree_' + m[1] + '@' + l; scene.add(im); st.meshes.push(im);

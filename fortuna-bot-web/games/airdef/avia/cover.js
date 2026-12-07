@@ -11,15 +11,15 @@ import { CLOUD_GLSL } from './clouds.js?v=20261206b';
 
 // материал: свет и дымка - как у земли и леса (atmo.js: солнце по высоте, небо, воздушная перспектива; тень облаков); у травинок нормаль - почти вверх
 // (карточки иначе темнеют и светлеют пятнами), против солнца - просвет; край радиуса - тает штриховкой. uCvK - калибровка атласа под этот свет (?ck=)
-export function coverMat(AU, map, card, R) {
+export function coverMat(AU, map, card, R, snow = 0) { // snow > 0 (neartrees.js, зима): снег на верхних сторонах лап - по нормали до изгиба и рисунку атласа
   const U = { ...AU, map: { value: map }, uR: { value: R }, uCvK: { value: +(new URLSearchParams(location.search).get('ck') || 0.62) } };
-  return new THREE.ShaderMaterial({ uniforms: U, side: card ? THREE.DoubleSide : THREE.FrontSide, defines: card ? { CARD: 1 } : {}, vertexShader: `
-uniform vec3 uCam; uniform float uR; varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vCol, vW; varying float vGF;
+  return new THREE.ShaderMaterial({ uniforms: U, side: card ? THREE.DoubleSide : THREE.FrontSide, defines: { ...(card ? { CARD: 1 } : {}), ...(snow > 0 ? { SNOW: snow.toFixed(2) } : {}) }, vertexShader: `
+uniform vec3 uCam; uniform float uR; varying vec2 vUv; varying vec3 vN, vNo, vAT, vAL, vSunC, vCol, vW; varying float vGF;
 ${ATMO_GLSL}
 ${CLOUD_GLSL}
 void main() {
   vUv = uv; vCol = instanceColor; vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0); vW = wp.xyz;
-  vN = normalize(mat3(modelMatrix * instanceMatrix) * normal);
+  vN = normalize(mat3(modelMatrix * instanceMatrix) * normal); vNo = vN;
   #ifdef CARD
   vN = normalize(mix(vN, vec3(0.0, 1.0, 0.0), 0.75));
   #endif
@@ -27,7 +27,7 @@ void main() {
   atmoVert(wp.xyz, uCam, vAT, vAL); vSunC = sunAt(wp.y) * (1.0 - cloudShadow(wp.xyz, uSun));
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`, fragmentShader: `
-uniform sampler2D map; uniform vec3 uSun, uAmb, uCam; uniform float uCvK; varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vCol, vW; varying float vGF;
+uniform sampler2D map; uniform vec3 uSun, uAmb, uCam; uniform float uCvK; varying vec2 vUv; varying vec3 vN, vNo, vAT, vAL, vSunC, vCol, vW; varying float vGF;
 void main() {
   float hd = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (hd > vGF) discard;
   vec4 c = texture2D(map, vUv);
@@ -39,6 +39,15 @@ void main() {
   alb = mix(vec3(dot(alb, vec3(0.3, 0.59, 0.11))), alb, 0.45); /* насыщенность атласа - вполовину: оттенок даёт фото (vCol), иначе сухая трава рыжая на бледной стерне */
   #endif
   alb *= vCol * uCvK;
+  #ifdef SNOW
+  { float up = (gl_FrontFacing ? vNo.y : -vNo.y), lum = dot(c.rgb, vec3(0.3, 0.59, 0.11));
+    #ifdef CARD
+    float sm = smoothstep(-0.15, 0.55, up) * smoothstep(0.08, 0.32, lum + 0.12 * fract(vW.x * 1.7 + vW.z * 2.3)) * SNOW; /* лапы сверху - под снегом, снизу и в глубине кроны - тёмная хвоя */
+    #else
+    float sm = smoothstep(0.55, 0.9, up) * SNOW * 0.8; /* кора: снег на верхних сторонах сучьев */
+    #endif
+    alb = mix(alb, vec3(0.62, 0.66, 0.72) * (0.8 + 0.4 * lum), sm); }
+  #endif
   #ifdef CARD
   n = vN;
   #endif

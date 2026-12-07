@@ -352,7 +352,8 @@ void main() {
     float tk = max((1.0 - smoothstep(0.07, 0.13, dot(cl, vec3(0.3, 0.59, 0.11)))) * smoothstep(1.04, 1.15, gT), (1.0 - smoothstep(0.12, 0.3, dot(cb, vec3(0.3, 0.59, 0.11)))) * smoothstep(1.0, 1.08, gB)); /* крона - и в размытом снимке (кроны с крапинами снега) */
     tk *= (1.0 - smoothstep(1100.0, 1450.0, dC)) * step(sdw, -2.0);
     vec3 snC = uSnw.rgb * (0.94 + 0.12 * n) * mix(1.0, clamp(L / 0.8, 0.62, 1.08), 0.85); /* снег со светотенью снимка: межи, колеи, тени домов и деревьев, рельеф - не ровная заливка */
-    tkN = tk; nL = min(L, dot(cB, vec3(0.3, 0.59, 0.11)) + 0.08); col = mix(mix(g, snC, s), snC * mix(0.82, 0.92, nz(p, 3.0).r), tk); }
+    tkN = tk; nL = min(L, dot(cB, vec3(0.3, 0.59, 0.11)) + 0.08); col = mix(mix(g, snC, s), snC * mix(0.82, 0.92, nz(p, 3.0).r), tk);
+    { float shd = (1.0 - smoothstep(0.28, 0.55, L)) * smoothstep(0.98, 1.12, cl.b / max(cl.r, 1e-3)) * (1.0 - tk) * (1.0 - smoothstep(250.0, 700.0, dC)); col = mix(col, snC * mix(0.68, 0.78, nz(p, 6.0).g), shd * 0.85); nL = mix(nL, 0.75, shd); } } /* тени деревьев, запечённые в аэрофото (синеватые, на снегу): вблизи - мягкая тень снега, а не тёмное пятно (3D-деревья вблизи стоят по-своему) */
   float sl = 1.0 - nrm.y, wr = smoothstep(0.35, 0.6, sl) * step(0.5, c) * (1.0 - step(5.5, c) * step(c, 6.5)) * step(c, 8.5);
   if (uSat < 0.5) col = mix(col, vec3(0.36, 0.33, 0.29) * (0.85 + 0.3 * B.b), wr); // крутые склоны - скалой
   float fcls = step(3.5, c) * (1.0 - step(4.5, c)), clr = fcls * (1.0 - smoothstep(0.25, 0.31, dens + (n11 - 0.5) * 0.06)) * (1.0 - uSat); // поляны в лесу - тот же шум, что у живых деревьев (forest.js), край неровный
