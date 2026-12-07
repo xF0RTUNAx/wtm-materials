@@ -31,7 +31,7 @@ export function createSortieUI({ combat, modern = false, onMap = null }) {
   };
   const samCard = (s) => {
     const nm = esc(trIf((SAM[s.key] && (SAM[s.key].short || SAM[s.key].name)) || s.key)), live = s.state === 'on' || s.state === 'empty';
-    const n = s.state === 'on' || s.state === 'empty' ? `${s.ammo}/${s.max}` : s.state === 'move' ? tr('марш') : s.state === 'res' ? tr('резерв') : '';
+    const n = s.state === 'on' || s.state === 'empty' ? `${s.ammo}/${s.max}<i>+${s.res || 0}</i>` : s.state === 'move' ? tr('марш') : s.state === 'res' ? tr('резерв') : '';
     return `<div class="c2 sam${s.state === 'res' ? ' res' : s.state === 'dead' ? ' flown' : s.state === 'empty' ? ' empty' : ''}"><b>${live ? '<span class="lamp"></span>' : ''}${nm}</b>`
       + `<img src="airdef/thumbs/pvo_${s.key}.webp${TV}" alt="" onerror="this.style.visibility='hidden'">${n ? `<span class="n">${n}</span>` : ''}`
       + `${s.state === 'dead' ? `<span class="stamp">${tr('ПОТЕРЯН')}</span>` : ''}${live || s.state === 'move' ? `<span class="mapb" data-map="1">${ico('map')}</span>` : ''}</div>`;

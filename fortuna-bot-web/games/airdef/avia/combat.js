@@ -183,7 +183,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     if (!NW && sortieOpen && cur && !slotOk(cur.role, cur.i)) { const f = firstFree(); if (f) cur = f; } /* выбранный уже вылетал или штурмовиков в воздухе предел - первый свободный (онлайн - выбирает сервер) */
     const own = (q) => !NW || q.owner === myId(), D = GW && GW.def[me.side], mv = GW ? GW.movingOf(me.side).filter(own) : []; /* онлайн: ЗРК стороны - и чужие, мои - по хозяину */
     const sams = SET.sam.map((k, i) => { const u = D && D.units.find((q) => q.key === k && !q.dead && own(q)), m = mv.find((q) => q.key === k);
-      return { key: k, state: u ? (u.ammo > 0 ? 'on' : 'empty') : m ? 'move' : i === 0 || (D && D.units.some((q) => q.key === SET.sam[0] && !q.dead)) ? (i === 0 ? 'dead' : 'res') : 'res', ammo: u ? u.ammo : 0, max: u ? u.S.ammo : 0 }; });
+      return { key: k, state: u ? (u.ammo > 0 ? 'on' : 'empty') : m ? 'move' : i === 0 || (D && D.units.some((q) => q.key === SET.sam[0] && !q.dead)) ? (i === 0 ? 'dead' : 'res') : 'res', ammo: u ? u.ammo : 0, max: u ? u.S.ammo : 0, res: u ? u.reserve ?? 0 : 0 }; }); /* res - запас на перезарядки */
     return { set: SET, flown: [...flown], cur, open: sortieOpen, wait: sortieWait(), strikeAir: strikeAir(), strikeMax: strikeMax(), left: sorties, total: RULES.sorties, sams, ok: (r, i) => slotOk(r, i), loOk, go: () => !!cur && slotOk(cur.role, cur.i) && sortieWait() <= 0 };
   }
 
@@ -308,7 +308,18 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
   const toStart = () => { if (!P.dead && !plane.info().crash && !over) { plane.reset(); repairT = -1; repDone = true; } }; /* reset - на место старта, стоит; onReset пополнит то же, что ремонт */
   function lost(why, self = 'crash') { if (NET) { if (netDown) return; netDown = true; plane.crash(why); net.self(self); say(why, 4); return; } /* онлайн: потерю засчитывает сервер (kill) - вылеты и новый вылет оттуда */
     if (train) { plane.crash(why); say(tr('{0} · вылет заново', [why]), 3); emit('lost', why); return; } /* обучение: гибель - новый вылет без счёта вылетов */ deaths++; sorties--; plane.crash(why); if (sorties <= 0) end(tr('вылеты кончились')); else if (SET) { say(why, 4); downAt = performance.now() / 1000; sortieOpen = true; emit('down', why); } else say(tr('{0} · осталось вылетов: {1}', [why, sorties]), 4); } /* набор 2+2+2: обломки лежат (plane.hold), окно вылета (sortie.js) - выбор следующего борта */
-  function end(why) { if (over) return; over = { why, score, kills, deaths, avObj, sams: avSam, avInt, sorties, sortiesMax: RULES.sorties }; /* вылеты - на момент конца (последний кадр «Табло» снят до потери борта) */ if (ui) { ui.over(over); return; } overEl.innerHTML = `<b>Бой окончен</b><br>${why}<br>очки ${score} · сбито ${kills} · потеряно ${deaths}<br>`;
+  // бой с ботами (Mark 2026-12-06: «Бой закончился по времени - все равно ведь кто-то победил? Надо нормальную боевую свободку сделать»): итог как в онлайне -
+  // победа стороны по очкам (у кого больше - тот и победил, поровну - ничья), счёт сторон, таблицы пилотов; в наземной войне - объекты и ЗРК сторон.
+  // Стороны в итогах - как у сервера: 0 восток, 1 запад
+  function teamsEnd(why) {
+    const T = table(); if (!T) return null;
+    const sx = (t) => ((t === 0 ? me.side : foeSide) === 'east' ? 0 : 1), sc = [0, 0];
+    sc[sx(0)] = T.score[0]; sc[sx(1)] = T.score[1];
+    const players = T.rows.map((r, i) => ({ id: r.me ? 'me' : 'b' + i, team: sx(r.team), name: r.name, planeName: r.plane, k: r.k, d: r.d, score: r.score, bot: !!r.bot }));
+    const ground = GW && war ? ['east', 'west'].map((sd) => ({ left: GW.def[sd].objects.filter((o) => !o.dead).length, all: GW.def[sd].objects.length, sam: GW.def[sd].units.filter((u) => u.dead).length })) : null;
+    return { win: sc[0] === sc[1] ? -1 : sc[0] > sc[1] ? 0 : 1, why: 'time', whyText: why, score: sc, players, ground, myTeam: sx(0) };
+  }
+  function end(why) { if (over) return; over = { why, score, kills, deaths, avObj, sams: avSam, avInt, sorties, sortiesMax: RULES.sorties, teams: NET || train ? null : teamsEnd(why) }; /* вылеты - на момент конца (последний кадр «Табло» снят до потери борта) */ if (ui) { ui.over(over); return; } overEl.innerHTML = `<b>Бой окончен</b><br>${why}<br>очки ${score} · сбито ${kills} · потеряно ${deaths}<br>`;
     const b = document.createElement('button'); b.textContent = 'новый бой'; b.style.cssText = 'margin-top:10px;font:inherit;padding:8px 16px;border:0;border-radius:6px;background:#2f6b47;color:#fff;pointer-events:auto;'; b.onclick = restart; overEl.appendChild(b);
     if (onExit) { const x = document.createElement('button'); x.textContent = 'в ангар'; x.style.cssText = b.style.cssText + 'margin-left:8px;background:#4a5563;'; x.onclick = () => onExit(over); overEl.appendChild(x); } /* игра (avia.html): выход в меню через створки */
     overEl.style.display = ''; }
@@ -953,11 +964,18 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     if (o.dead && !bino.endT) bino.endT = t;
     if (bino.endT && t - bino.endT > 2) { binoOff(); return false; }
     if (!o.dead) { // сзади-сбоку и чуть сверху, взгляд - вперёд по траектории (air.js weaponCamera)
-      if (o.vel && o.vel.lengthSq() > 1) BV.copy(o.vel); else BV.copy(o.dir).multiplyScalar(Math.max(1, o.speed || 0)); BV.normalize();
-      const L = (o.W && o.W.vis && o.W.vis.L) || (o.M && o.M.L) || 4, back = L * 3.2 + 10;
-      BP.copy(o.pos).addScaledVector(BV, -back); BP.x += -BV.z * L * 0.9; BP.z += BV.x * L * 0.9; BP.y += L * 0.7 + 2.5; BL.copy(BV).multiplyScalar(50); bino.last.copy(o.pos);
-      if (!bino.init) { bino.init = true; bino.off.copy(BP).sub(o.pos); bino.lk.copy(BL); } else { bino.off.lerp(BP.sub(o.pos), 1 - Math.exp(-dt * 4)); bino.lk.lerp(BL, 1 - Math.exp(-dt * 8)); } /* сдвиги - от оружия: при 1000 м/с отставания нет */
-      cam.position.copy(o.pos).add(bino.off); bino.look.copy(o.pos).add(bino.lk);
+      if (o.vel && o.vel.lengthSq() > 1) BV.copy(o.vel); else BV.copy(o.dir).multiplyScalar(Math.max(1, o.speed || 0)); const spd = BV.length(); BV.normalize();
+      // Mark 2026-12-06: «камера около юнита постоянно дрожит, и слишком далеко от него». Дрожь - от рывков вектора скорости (наведение ракеты каждый шаг
+      // чуть доворачивает) и от шага боя: оружие двигается скачками, камера - с ним. Направление - сглаженное (bino.dir, ~0,4 с), положение - между
+      // шагами боя по скорости (bino.p0 - где оружие было на прошлом шаге, bino.ts - когда оно сдвинулось); камера - ближе (~2 длины сзади)
+      if (!bino.init) { bino.dir = BV.clone(); bino.p0 = o.pos.clone(); bino.ts = t; bino.ip = o.pos.clone(); }
+      else bino.dir.lerp(BV, 1 - Math.exp(-dt * 2.5)).normalize();
+      if (!bino.p0.equals(o.pos)) { bino.p0.copy(o.pos); bino.ts = t; }
+      bino.ip.copy(o.pos).addScaledVector(BV, spd * Math.min(0.1, t - bino.ts)); // где оружие сейчас между шагами боя
+      const D = bino.dir, L = (o.W && o.W.vis && o.W.vis.L) || (o.M && o.M.L) || 4, back = L * 1.8 + 5;
+      BP.copy(D).multiplyScalar(-back); BP.x += -D.z * L * 0.45; BP.z += D.x * L * 0.45; BP.y += L * 0.35 + 1.4; BL.copy(D).multiplyScalar(60); bino.last.copy(o.pos);
+      if (!bino.init) { bino.init = true; bino.off.copy(BP); bino.lk.copy(BL); } else { bino.off.lerp(BP, 1 - Math.exp(-dt * 3)); bino.lk.lerp(BL, 1 - Math.exp(-dt * 3)); }
+      cam.position.copy(bino.ip).add(bino.off); bino.look.copy(bino.ip).add(bino.lk);
     } else bino.look.lerp(bino.last, 1 - Math.exp(-dt * 4)); // разрыв: камера замерла и смотрит на место
     cam.up.set(0, 1, 0); cam.lookAt(bino.look); cam.updateMatrixWorld(); return true;
   }

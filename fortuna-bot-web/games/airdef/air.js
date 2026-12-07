@@ -5,7 +5,7 @@
 import { makeBay } from './bay.js?v=20261206b';
 import { premById, drawWings, wingsW } from './prem.js?v=20261206b';
 import { tr } from './i18n.js?v=20261206b';
-import { CITY, ZONE_NAME, mulberry32, riverX, objAimXZ, objDist } from './city.js?v=20261206b';
+import { CITY, ZONE_NAME, mulberry32, riverX, objAimXZ, objDist, waterTop } from './city.js?v=20261206b';
 import { strikerGeo, attachFlames, jetLight } from './units-render.js?v=20261206b';
 import { createAero } from './aero.js?v=20261206b';
 import { planeModel, classOf, weaponMesh, pylonMesh, seatStores, podModel, weaponHasModel, planeMeta, spinProps, wantWeapon, hiKnown, stOrder, stationsFor, setPose, tipPods } from './models.js?v=20261206b';
@@ -110,7 +110,7 @@ export function createAir(C) {
   function drumMeshes() { if (!shipBay || !shipBay.drum) return; shipBay.drumClear(); for (const m of pylonMeshes) if (m.userData.st !== undefined && !shipOut.has(m.userData.st)) shipBay.drumReg(m); }
   // гибель (Mark 2026-12-03): самолёт разламывается и горит (wreck.js), камера - издали сбоку; итоги - когда обломки падают
   let wreck = null, wreckT = 0, deathEnd = null; const burnt = [];
-  const gTop = (x, z) => Math.max(city.topAt(x, z), CITY.WATER_Y);
+  const gTop = (x, z) => Math.max(city.topAt(x, z), waterTop(city, x, z));
   function breakUp(onGround = false) {
     if (wreck || craft.heli || !shipModel || game.opts.photo) return false;
     ship.position.copy(craft.pos); ship.rotation.set(craft.pitch, craft.yaw, craft.roll, 'YXZ'); ship.updateMatrixWorld(true);
@@ -989,7 +989,7 @@ export function createAir(C) {
   }
   function drawHud() {
     const hx = C.hx, proj = (p) => C.proj(p);
-    hx.font = '600 11px "Golos Text", -apple-system, Segoe UI, sans-serif'; hx.textAlign = 'center'; hx.lineWidth = 1.5;
+    hx.font = '600 11px "Golos Text", -apple-system, Segoe UI, sans-serif'; hx.textAlign = 'center'; hx.lineWidth = 1.5; PLATES.length = 0; plFrame++; { const nm = performance.now(); plDt = Math.min(0.1, (nm - plLast) / 1000); plLast = nm; }
     if (craft.dead) return;
     const fp = proj(LP.copy(craft.pos).addScaledVector(craft.vel, 3));
     if (aimOn()) { const ap = proj(LP.copy(craft.pos).addScaledVector(aimDir(AIMD), 2000)); if (ap) { hx.strokeStyle = 'rgba(255,255,255,.85)'; hx.beginPath(); hx.arc(ap[0], ap[1], 11, 0, 7); hx.moveTo(ap[0] - 3, ap[1]); hx.lineTo(ap[0] + 3, ap[1]); hx.stroke(); } } // куда смотрит камера - туда летит самолёт
@@ -1000,7 +1000,7 @@ export function createAir(C) {
       hx.strokeStyle = o.dead ? 'rgba(200,200,200,.6)' : '#fde047'; hx.fillStyle = hx.strokeStyle;
       hx.beginPath(); hx.moveTo(p[0], p[1] - 9); hx.lineTo(p[0] + 9, p[1]); hx.lineTo(p[0], p[1] + 9); hx.lineTo(p[0] - 9, p[1]); hx.closePath(); hx.stroke();
       if (o.dead) drawIco(hx, 'close', p[0], p[1], 13); // уничтожена - крестик в ромбе
-      hx.fillText(`${o.name} ${(d / 1000).toFixed(1)}`, p[0], p[1] - 13);
+      plateText(hx, `${o.name} ${(d / 1000).toFixed(1)}`, p[0], p[1] - 13, hx.strokeStyle, -1, true, o);
     }
     const M = C.MODE();
     // «Про»: подвеска пуста (или мало ловушек/топлива) - метка точки вылета, где пополняются
@@ -1014,15 +1014,22 @@ export function createAir(C) {
       if (u.dead) continue;
       if (!(M.markers ? (u.S.radar && u.emit) || u.known : u.known && u.S.radar && u.emit) && !game.opts.showUnits) continue;
       const p = proj(u.pos); if (!p) continue;
-      hx.strokeStyle = u.track === craft ? '#ff4d4d' : '#ff9b9b'; hx.fillStyle = hx.strokeStyle;
-      hx.beginPath(); hx.moveTo(p[0], p[1] - 8); hx.lineTo(p[0] + 7, p[1] + 5); hx.lineTo(p[0] - 7, p[1] + 5); hx.closePath(); hx.stroke();
-      hx.fillText(u.S.rwr || u.S.short, p[0], p[1] + 17);
+      hx.beginPath(); hx.moveTo(p[0], p[1] - 8); hx.lineTo(p[0] + 7, p[1] + 5); hx.lineTo(p[0] - 7, p[1] + 5); hx.closePath();
+      // красный - РЛС держит нас на сопровождении; обратно в бледный - только если не держала подряд RWR_HOLD с (Mark 2026-12-07: «чтобы не очень часто меняло цвет»:
+      // сопровождение рвётся и берётся заново от помех, сектора, 1,2 с потери - метка мигала)
+      const nowS = performance.now() / 1000; if (u.track === craft) u._rwrT = nowS;
+      hx.strokeStyle = u._rwrT !== undefined && nowS - u._rwrT < RWR_HOLD ? '#ff4d4d' : '#ff9b9b'; hx.stroke();
+      plateText(hx, u.S.rwr || u.S.short, p[0], p[1] + 17, hx.strokeStyle, 1, false, u); // без подложки (Mark 2026-12-07: «убери подложки для названия пво»)
     }
-    if (M.markers) for (const m of C.S.sams) {
-      if (m.dead || m.target !== craft) continue;
-      const p = proj(m.pos); if (!p) continue;
-      hx.strokeStyle = '#ff3b3b'; hx.beginPath(); hx.arc(p[0], p[1], 6, 0, 7); hx.stroke();
-      hx.fillStyle = '#ff3b3b'; hx.fillText((m.pos.distanceTo(craft.pos) / 1000).toFixed(1), p[0], p[1] - 9);
+    if (M.markers) { const MC = []; // ракеты ЗРК по нам: близкие на экране - одна метка (кружок, ближайшая дальность, ×N); раньше кружки сливались у самолёта, а подписи разъезжались столбиком (Mark 2026-12-07: «не у всех ракет есть этот кружок»)
+      for (const m of C.S.sams) {
+        if (m.dead) continue;
+        if (m.target !== craft) { const dx = craft.pos.x - m.pos.x, dy = craft.pos.y - m.pos.y, dz = craft.pos.z - m.pos.z, dd = Math.hypot(dx, dy, dz); if (!m.dir || dd > 20000 || (dx * m.dir.x + dy * m.dir.y + dz * m.dir.z) < 0.9 * dd) continue; } // летит на нас, а цель - другой экземпляр самолёта (по сети, после перезапуска)
+        const p = proj(m.pos); if (!p) continue; const d = m.pos.distanceTo(craft.pos);
+        const c = MC.find((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 18); if (c) { c[3]++; if (d < c[2]) c[2] = d; } else MC.push([p[0], p[1], d, 1]);
+      }
+      hx.strokeStyle = hx.fillStyle = '#ff3b3b';
+      for (const [x, y, d, n] of MC) { const X = Math.round(x), Y = Math.round(y); hx.beginPath(); hx.arc(X, Y, 6, 0, 7); hx.stroke(); hx.fillText((d / 1000).toFixed(1) + (n > 1 ? ' ×' + n : ''), X, Y - 10); } // подпись всегда у своего кружка
     }
     if (pod.lock) { const p = proj(pod.lock); if (p) { hx.strokeStyle = pod.laser ? '#fb7185' : '#fde047'; hx.strokeRect(p[0] - 10, p[1] - 10, 20, 20); if (pod.laser) { hx.fillStyle = '#fb7185'; hx.fillText('L', p[0] + 16, p[1] - 10); } } }
     const l = curW();
@@ -1054,6 +1061,27 @@ export function createAir(C) {
     const ok = /залп/.test(nar.hint) || nar.hint === tr('в зоне - залп');
     const t = ok ? nar.hint : nar.on ? tr('нос ведёт на цель…') : nar.assist && !nar.slow && nar.hint !== tr('далеко - ближе к цели') ? tr('сбавьте скорость - нос наведётся') : nar.hint;
     hx2Text(t, p[0], p[1] + dy, ok ? '#4ade80' : '#fde68a', 13);
+  }
+  // подпись метки на тёмной подложке (Mark 2026-12-07: «надписи … на темной подложке, чтобы было лучше видно»; контур - нет): шрифт и выравнивание - как задал вызывающий
+  const PLATES = []; // подписи на подложке в этом кадре: следующая, что легла бы поверх (ОСА и КУБ рядом), - строкой ниже / выше
+  // Подписи не прыгают (Mark 2026-12-07: «прямоугольники названий ПВО немного прыгают»): координаты - целые пиксели; сдвиг при перекрытии помнится
+  // по ключу (объект метки): растёт сразу, убывает только если место на шаг ближе свободно с запасом PL_PAD, и плавно (экспонента ~0,12 с).
+  // Порядок вызовов - порядок массивов целей и комплексов (стабилен): кого сдвигают, не меняется от кадра к кадру
+  const PST = new WeakMap(), PL_STEP = 15, PL_PAD = 8, RWR_HOLD = 2.5; let plFrame = 0, plDt = 0.016, plLast = 0;
+  function plateText(hx, t, x, y, col, dir = 1, plate = true, key = null) {
+    x = Math.round(x); y = Math.round(y);
+    const w = hx.measureText(t).width, al = hx.textAlign, x0 = Math.round(al === 'center' ? x - w / 2 : al === 'right' || al === 'end' ? x - w : x), wc = Math.ceil(w);
+    const hit = (k, pad) => { const yy = y + PL_STEP * dir * k; return PLATES.some((q) => x0 - 4 - pad < q[2] && x0 + wc + 4 + pad > q[0] && yy - 11 - pad < q[3] && yy + 3 + pad > q[1]); };
+    let k = 0; while (k < 4 && hit(k, 0)) k++;
+    let off = PL_STEP * dir * k;
+    if (key) {
+      let st = PST.get(key); if (!st || st.f < plFrame - 30) { st = { k, s: off }; PST.set(key, st); } // метки не было несколько кадров - сразу на месте
+      else if (k > st.k) st.k = k; else if (k < st.k && !hit(st.k - 1, PL_PAD)) st.k--;
+      st.f = plFrame; st.s += (PL_STEP * dir * st.k - st.s) * Math.min(1, plDt * 8); off = Math.round(st.s);
+    }
+    y += off;
+    PLATES.push([x0 - 4, y - 11, x0 + wc + 4, y + 3]);
+    if (plate) { hx.fillStyle = 'rgba(14,16,17,.22)'; hx.fillRect(x0 - 4, y - 11, wc + 8, 14); } hx.fillStyle = col; hx.fillText(t, x, y);
   }
   function hx2Text(t, x, y, col, px) {
     const hx = C.hx; hx.font = `700 ${px}px "Golos Text", -apple-system, Segoe UI, sans-serif`; hx.textAlign = 'center';
@@ -1127,6 +1155,7 @@ export function createAir(C) {
     if (mw.length || lk) { wn.textContent = tr('ПУСК РАКЕТЫ{0}', [lk ? ' - ' + (lk.u.S.rwr || lk.u.S.short) : '']); wn.style.display = 'block'; }
     else if (trk) { wn.textContent = craft.heli ? tr('ЗАХВАТ - {0} · вниз, за рельеф!', [trk.u.S.rwr || trk.u.S.short]) : tr('ЗАХВАТ - {0}', [trk.u.S.rwr || trk.u.S.short]); wn.style.display = 'block'; }
     else { const su = seenBy(); if (su) { wn.textContent = tr('ВАС ВИДИТ {0} - снижайтесь за рельеф', [su.S.rwr || su.S.short]); wn.style.display = 'block'; } else wn.style.display = 'none'; }
+    { const wc = Math.floor(performance.now() / 2000) % 2 ? '#ffffff' : '#ff4d4d'; if (wn.style.color !== wc && wn._c !== wc) { wn._c = wc; wn.style.color = wc; } } // пуск / захват: текст раз в 2 с красный - белый (Mark 2026-12-07)
     const b = $('podBox'), bOn = pod.show && hasPod && !game.over && !craft.dead; b.style.display = bOn ? 'block' : 'none';
     const ackTop = bOn && pod.ackTop != null ? pod.ackTop + 'px' : ''; if (ackBtn.style.top !== ackTop) ackBtn.style.top = ackTop; // «ПОНЯЛ» - под окном, пока оно в его ряду
     if (pod.show) {
@@ -1279,7 +1308,7 @@ export function createAir(C) {
     if (C.camera.fov !== 62) C.setFov(62);
     if (free.on && !craft.dead) { // обзор: камера за самолётом по направлению взгляда (назад - перед самолётом, лицом к нему)
       const d = AIMD.set(-Math.sin(free.yaw) * Math.cos(free.pitch), Math.sin(free.pitch), -Math.cos(free.yaw) * Math.cos(free.pitch));
-      camPos.copy(d).multiplyScalar(-42).addScaledVector(UPW, 7);
+      camPos.copy(d).multiplyScalar(-34).addScaledVector(UPW, 6);
       camOff.lerp(camPos, 1 - Math.exp(-dt * 10)); camera.position.copy(craft.pos).add(camOff);
       camera.up.set(0, 1, 0); camera.lookAt(camLook.copy(craft.pos).addScaledVector(d, 150));
     } else if (camMode === 3 && weaponCamera(dt, t)) { /* за оружием */ }
@@ -1289,7 +1318,7 @@ export function createAir(C) {
       // наведение камерой: камера - по взгляду (aim), горизонт ровный; самолёт догоняет взгляд сам
       // вертолёт без наведения камерой - за курсом, горизонт ровный (на скорости нос опущен на ~25°: за носом камера «клюёт»)
       const am = aimOn(), hl = craft.heli && !am, d = am ? aimDir(AIMD) : hl ? AIMD.set(-Math.sin(craft.yaw), -0.18, -Math.cos(craft.yaw)).normalize() : fw;
-      camPos.copy(d).multiplyScalar(-40).addScaledVector(am || hl ? UPW : up, 8.5);
+      camPos.copy(d).multiplyScalar(-32).addScaledVector(am || hl ? UPW : up, 7); // Mark 2026-12-07: «камеру к самолёту немного ближе» (было 40 и 8,5 м)
       if (!camInit || camOff.distanceTo(camPos) > 300) { camOff.copy(camPos); camInit = true; } else camOff.lerp(camPos, 1 - Math.exp(-dt * (am ? 12 : 8)));
       camera.position.copy(craft.pos).add(camOff);
       camera.up.lerp(am || hl ? UPW : up, 1 - Math.exp(-dt * 6)).normalize();
@@ -1383,11 +1412,11 @@ export function createAir(C) {
     }
     const z0 = opts.photo && C.MAP === 'city' ? 9000 : 14000; // «Съёмка» в городе - ближе: с 14 км в кадре край карты
     // вертолёт - ближе к целям (9 км; на «Туманной топи» - наша площадка city.home) и низко: 120 м над землёй, 25 м/с вперёд
-    const hz = city.home ? city.home.z : 9000, hx = city.home ? city.home.x : riverX(hz) + 1500;
+    const hz = city.home ? city.home.z : 9000, hx = city.home ? city.home.x : city.kind === 'river' ? 1500 : riverX(hz) + 1500;
     // самолёт в «Вылете» - одна из 8 точек захода карты (mission.js entrySpawn; Mark 2026-11-01), не та, что в прошлый раз; уроки, «Съёмка», вертолёт - как было
     const ek = 'fortuna_airdef_entry_' + city.kind, ent = !opts.spawn && !craft.heli && !opts.photo && C.lastGame === 'air' ? entrySpawn(city, S, game.targets, rnd, +(C.ls.get(ek) ?? -1)) : null;
     if (ent) C.ls.set(ek, String(ent.i));
-    const sp = opts.spawn || ent || (craft.heli ? { x: hx, y: city.groundH(hx, hz) + 120, z: hz, yaw: 0 } : { x: riverX(z0) + 1500, y: opts.photo && C.MAP === 'city' ? 1800 : 3200, z: z0, yaw: 0 });
+    const sp = opts.spawn || ent || (craft.heli ? { x: hx, y: city.groundH(hx, hz) + 120, z: hz, yaw: 0 } : { x: city.kind === 'river' ? 1500 : riverX(z0) + 1500, y: opts.photo && C.MAP === 'city' ? 1800 : 3200, z: z0, yaw: 0 });
     home.set(sp.x, city.groundH(sp.x, sp.z), sp.z); homeT = 0;
     craft.pos.set(sp.x, sp.y, sp.z); craft.yaw = sp.yaw; craft.pitch = 0; craft.roll = 0; craft.speed = craft.heli ? 25 : startV(240); thrReset(); moreShow(false); craft.ab = false; craft.fuel = 1; fuelWarn = 0;
     craft.q = null; craft.wp = craft.wr = craft.wz = 0; craft.hp = 100; fwdOf(craft, craft.vel).multiplyScalar(craft.speed); aimSync(); aim.id = null;
@@ -1766,7 +1795,7 @@ export function createAir(C) {
     craft.ab = AB_I >= 0 && thrI === AB_I && craft.fuel > 0 && !craft.noAB; // без форсажа (Су-25) ступени Ф нет (AB_I = -1)
     systems(dt);
     pilotStep(craft, rx, ry, dt, craft.pos.y > CITY.CEIL ? 0.3 : 0, 0.8, rz);
-    const top = Math.max(city.topAt(craft.pos.x, craft.pos.z), CITY.WATER_Y);
+    const top = Math.max(city.topAt(craft.pos.x, craft.pos.z), waterTop(city, craft.pos.x, craft.pos.z));
     if (craft.pos.y < top + 1.5) {
       if (game.opts.invuln) { craft.pos.y = top + 150; craft.pitch = 0.2; craft.q = null; say(tr('Учебный вылет: высоту вернули - не прижимайтесь так низко'), 2.5); }
       else if (game.net) { game.net.selfCrash(); netDown(city.bldAt(craft.pos.x, craft.pos.z) > 0 ? tr('Врезались в здание') : tr('Столкновение с землёй')); }
@@ -1816,11 +1845,11 @@ export function createAir(C) {
     const tb = $('tThr'), tt = craft.fuel <= 0 ? tr('двиг.') + ico('close', 'ii') : arc ? (hSpd < -0.01 ? tr('назад') : hSpd < 0.02 ? tr('висение') : tr('{0} км/ч', [Math.round(hSpd * craft.hm.vmax * 3.6 / 10) * 10])) : tr('шаг {0}%', [Math.round((craft.col || 0) * 100)]);
     if (tb._t !== tt) { tb._t = tt; tb.innerHTML = `${ico('throttle')}<small>${tt}</small>`; tb.title = arc ? tr('Скорость: ступени (W/S)') : tr('Шаг винта'); tb.classList.remove('ab'); }
     craft.ab = false; systems(dt);
-    const top = Math.max(city.topAt(craft.pos.x, craft.pos.z), city.waterAt ? city.autumn.WY : CITY.WATER_Y); // болото «Туманной топи» - своя отметка воды
+    const top = Math.max(city.topAt(craft.pos.x, craft.pos.z), waterTop(city, craft.pos.x, craft.pos.z)); // болото «Туманной топи» - своя отметка воды
     const tk = craft.thrK; if (craft.fuel <= 0) craft.thrK = (tk ?? 1) * 0.62; // двигатели встали - авторотация: снижение, у земли - подрыв шага
     // «Аркада»: самая высокая земля на пути за 0,8 / 1,6 / 2,5 с - лётная модель сама наберёт высоту перед склоном (sim/heli.js climb)
     const arcH = !!craft.hm.arcade; let gA;
-    if (arcH) { const wy = city.waterAt ? city.autumn.WY : CITY.WATER_Y; gA = top; for (const t of [0.8, 1.6, 2.5]) { const x = craft.pos.x + craft.vel.x * t, z = craft.pos.z + craft.vel.z * t; gA = Math.max(gA, city.topAt(x, z), wy); } }
+    if (arcH) { gA = top; for (const t of [0.8, 1.6, 2.5]) { const x = craft.pos.x + craft.vel.x * t, z = craft.pos.z + craft.vel.z * t; gA = Math.max(gA, city.topAt(x, z), waterTop(city, x, z)); } }
     const ev = heliStep(craft, craft.hm, HU, dt, { groundY: top, gear: craft.gearH || 2, groundAhead: gA });
     craft.thrK = tk; craft.thr = craft.landed ? 0.3 : craft.col; // винт на земле - малый шаг
     if (ev === 'lift') say(tr('Взлёт'), 1);

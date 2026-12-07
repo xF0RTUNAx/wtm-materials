@@ -84,7 +84,7 @@ export const botMission = (plane, ag) => ({ phase: 'in', ag, t: null, cd: 0, alt
 // ── упаковка для клиента (ground.js createGroundMirror) ──
 const r1 = (v) => Math.round(v * 10) / 10;
 export const unitFlags = (u) => (u.shown ? 1 : 0) | (u.emit ? 2 : 0) | (u.dead ? 4 : 0) | (u.setupT > 0 ? 8 : 0);
-export const packUnit = (u) => [u.id, SIDES.indexOf(u.side), u.key, r1(u.pos.x), r1(u.pos.z), Math.round(u.yaw * 1000) / 1000, u.owner || 0, unitFlags(u), u.ammo];
+export const packUnit = (u) => [u.id, SIDES.indexOf(u.side), u.key, r1(u.pos.x), r1(u.pos.z), Math.round(u.yaw * 1000) / 1000, u.owner || 0, unitFlags(u), u.ammo, u.reserve ?? 0]; /* [9] - запас на перезарядки (Mark 2026-12-06: ограниченный БК) */
 // Скрытность ЗРК (Mark 2026-12-06): комплекс противника виден после первого пуска (u.shown). view - сторона получателя: своей - всё своё,
 // чужой - только раскрытые (без view - всё). Раскрытие - событием gu (avia-rooms.js warEvent), до него клиент противника комплекса не знает;
 // foeSaw - противнику комплекс уже послан (раскрыт пуском или уничтожен скрытым: обломки видны)
@@ -93,7 +93,7 @@ const seen = (u, view) => !view || u.side === view || !!u.shown || !!u.foeSaw;
 // на новой позиции комплекс снова скрыт до первого пуска, у противника он просто пропадает из переездов
 export const packMoving = (G, view) => SIDES.map((sd) => G.movingOf(sd).filter((m) => !view || sd === view || m.shown).map((m) => (!view || sd === view
   ? [m.id, m.key, Math.round(m.x), Math.round(m.z), r1(m.to.x), r1(m.to.z), m.left, m.owner || 0] : [m.id, m.key, Math.round(m.x), Math.round(m.z), null, null, null, m.owner || 0])));
-export const packUnitsLive = (G, view) => SIDES.flatMap((sd) => G.def[sd].units.filter((u) => !u.dead && seen(u, view)).map((u) => [u.id, u.ammo, unitFlags(u), Math.round((u.lyaw || 0) * 100), Math.round((u.lel || 0) * 100)]));
+export const packUnitsLive = (G, view) => SIDES.flatMap((sd) => G.def[sd].units.filter((u) => !u.dead && seen(u, view)).map((u) => [u.id, u.ammo, unitFlags(u), Math.round((u.lyaw || 0) * 100), Math.round((u.lel || 0) * 100), u.reserve ?? 0]));
 // СПО самолёта o (gw.rw): [номер ЗРК, 0 обзор / 1 захват / 2 пуск]; нераскрытый противнику комплекс - ещё пеленг от самолёта (азимут, рад; как
 // bearing у клиента: atan2(-dx, -dz)) и код станции для СПО, без координат: предупреждение - как в одиночном бою, место комплекса не выдаём
 const RS = { search: 0, track: 1, launch: 2 };

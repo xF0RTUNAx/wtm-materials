@@ -95,9 +95,9 @@ export function createGroundMirror({ scene, FX, H, plan, craftOf = () => null, a
   const unitById = (id) => { for (const sd of SIDES) { const u = def[sd].units.find((q) => q.id === id); if (u) return u; } return null; };
   const objById = (id) => { for (const sd of SIDES) { const o = def[sd].objects.find((q) => q.id === id); if (o) return o; } return null; };
   const spotNear = (side, x, z) => spots[side].find((s) => Math.hypot(s.x - x, s.z - z) < 5) || null;
-  function addUnit(d) { // [id, сторона 0/1, ключ, x, z, курс, хозяин, флаги, боезапас]
-    const [id, si, key, x, z, yaw, owner, fl, ammo] = d, side = SIDES[si], S = SAM[key]; if (!S || unitById(id)) return;
-    const u = { id, key, S, side, owner, pos: new THREE.Vector3(x, H(x, z) + 1.5, z), yaw, hp: S.hp, dead: !!(fl & 4), shown: !!(fl & 1), emit: !!(fl & 2), ammo: ammo ?? S.ammo, reloadT: 0, lyaw: 0, lel: 0.35, setupT: fl & 8 ? 1 : 0 };
+  function addUnit(d) { // [id, сторона 0/1, ключ, x, z, курс, хозяин, флаги, боезапас, запас на перезарядки]
+    const [id, si, key, x, z, yaw, owner, fl, ammo, reserve] = d, side = SIDES[si], S = SAM[key]; if (!S || unitById(id)) return;
+    const u = { id, key, S, side, owner, pos: new THREE.Vector3(x, H(x, z) + 1.5, z), yaw, hp: S.hp, dead: !!(fl & 4), shown: !!(fl & 1), emit: !!(fl & 2), ammo: ammo ?? S.ammo, reserve: reserve ?? 0, reloadT: 0, lyaw: 0, lel: 0.35, setupT: fl & 8 ? 1 : 0 };
     const s = spotNear(side, x, z); if (s) { s.unit = u; u.spot = s; }
     def[side].units.push(u); GV.hooks.unitAdd(u); if (u.dead) GV.hooks.unitDestroyed(u);
     return u;
@@ -128,7 +128,7 @@ export function createGroundMirror({ scene, FX, H, plan, craftOf = () => null, a
       case 'we': { for (const sd of SIDES) { const L = def[sd].wpns, i = L.findIndex((q) => q.id === m.id); if (i < 0) continue; const w = L[i]; L.splice(i, 1); w.dead = true; if (m.i) w.intercepted = true; if (m.p) w.pos.fromArray(m.p); GV.hooks.wpnEnd(w); } break; }
       case 'gb': GV.hooks.explosion(V3(m.p), m.R, m.k || (m.a ? 'air' : 'ground')); onEvent('boom', { p: V3(m.p), R: m.R, air: !!m.a }); break;
       case 'gw': { // 2 раза в секунду: состояние комплексов и переезды; rw - СПО этого игрока
-        for (const [id, ammo, fl, ly, le] of m.U || []) { const u = unitById(id); if (!u) continue; u.ammo = ammo; u.shown = !!(fl & 1); u.emit = !!(fl & 2); u.setupT = fl & 8 ? 1 : 0; u.lyaw = ly / 100; u.lel = le / 100; }
+        for (const [id, ammo, fl, ly, le, rs] of m.U || []) { const u = unitById(id); if (!u) continue; u.ammo = ammo; if (rs !== undefined) u.reserve = rs; u.shown = !!(fl & 1); u.emit = !!(fl & 2); u.setupT = fl & 8 ? 1 : 0; u.lyaw = ly / 100; u.lel = le / 100; }
         setMoving(m.MV); rw = m.rw || []; break; }
     }
   }

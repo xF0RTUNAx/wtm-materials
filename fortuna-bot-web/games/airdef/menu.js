@@ -486,7 +486,6 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
       <button class="btn alt" id="sPrefetch">${pfLabel()}</button>
       <div class="ldbar" id="pfBar" style="margin-top:6px;${pf.run || pf.done ? '' : 'display:none'}"><i id="pfFill" style="width:${pf.k * 100}%"></i></div><p class="hint" id="pfTxt">${pf.txt}</p>
       <p class="hint">${tr('Видеочип: {0}', [String(C.gpuName || '-').replace(/[<>&]/g, '').slice(0, 70)])}</p>
-      <div class="cat-h">${tr('Время и погода')}</div>${seg('wx', C.weatherKey, [['random', tr('Случайная')], ...WEATHER_KEYS.map((k) => [k, trIf(WEATHERS[k].name)])])}
       <div class="cat-h">${tr('Управление')}</div>
       <div class="sub">${tr('Экран и кнопки')}</div>
       ${C.IS_TOUCH ? `<button class="btn alt" id="sLayout">${tr('Расположение и размер кнопок…')}</button>` : ''}
@@ -555,7 +554,7 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
   }
   $('tab-set').onclick = (e) => {
     if (e.target.closest && e.target.closest('#sSupport')) { snd.click(); C.support.open(); return; } // окно «Поддержка» (support-ui.js)
-    const g = e.target.closest('[data-gfx]'), w = e.target.closest('[data-seg="wx"] [data-v]');
+    const g = e.target.closest('[data-gfx]');
     const go = e.target.closest('[data-go] [data-v]');
     if (go) { // настройка «Кастомного»: запоминаем, применяется кнопкой «Применить»
       const k = go.closest('[data-go]').dataset.go, v = go.dataset.v, num = +v;
@@ -580,7 +579,6 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
     if (e.target.id === 'sPrefetch') { prefetch(); return; }
     if (g) { ls.set('fortuna_airdef_gfx', g.dataset.gfx); const u = new URL(location.href); u.searchParams.delete('gfx'); C.leave(u.href); }
     if (e.target.id === 'sLayout') openLayoutEditor();
-    if (w) { ls.set('fortuna_airdef_weather', w.dataset.v); const u = new URL(location.href); u.searchParams.delete('weather'); C.leave(u.href); }
   };
   $('tab-set').oninput = (e) => {
     if (e.target.id === 'sEco') setAudioEcoMode(e.target.value);
@@ -902,6 +900,16 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
     for (let j = 0; j < S2; j += st) for (let i = 0; i < S2; i += st) { x.fillStyle = ZC[city.zoneAt(-CITY.HALF + i * step, -CITY.HALF + j * step)]; x.fillRect(i, j, st, st); }
     const k = S2 / (2 * CITY.HALF), B = city.B;
     x.fillStyle = 'rgba(30,30,36,.6)';
+    if (B.r) { // «Речной узел»: 272 тыс. повёрнутых коробок - пачками по 500 (один путь на всё - 8 с, пачками - 80 мс), мелочь (меньше ~пикселя и ниже 18 м) отбрасываем; каждому - не меньше пикселя
+      x.beginPath(); let m = 0;
+      for (let i = 0; i < B.n; i++) {
+        const w = B.w[i] * k, d = B.d[i] * k; if (B.h[i] <= 18 && w < 1) continue;
+        const c = Math.cos(B.r[i]), s = Math.sin(B.r[i]), hw = Math.max(w, 1) / 2, hd = Math.max(d, 1) / 2, cx = (B.x[i] + CITY.HALF) * k, cz = (B.z[i] + CITY.HALF) * k;
+        x.moveTo(cx + c * hw + s * hd, cz + s * hw - c * hd); x.lineTo(cx + c * hw - s * hd, cz + s * hw + c * hd); x.lineTo(cx - c * hw - s * hd, cz - s * hw + c * hd); x.lineTo(cx - c * hw + s * hd, cz - s * hw - c * hd); x.closePath();
+        if (++m >= 500) { x.fill(); x.beginPath(); m = 0; }
+      }
+      x.fill();
+    } else
     for (let i = 0; i < B.n; i++) if (B.h[i] > 18) x.fillRect((B.x[i] - B.w[i] / 2 + CITY.HALF) * k, (B.z[i] - B.d[i] / 2 + CITY.HALF) * k, Math.max(1, B.w[i] * k), Math.max(1, B.d[i] * k));
     return (baseCache[S2] = c);
   }

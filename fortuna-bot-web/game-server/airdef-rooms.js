@@ -14,7 +14,7 @@
 import { buildCity, CITY, bldMask } from '../games/airdef/city.js?v=20261206b';
 import { createStrike, MODES } from '../games/airdef/sim/strike.js?v=20261206b';
 import { createRaid, STRIKERS } from '../games/airdef/sim/raid.js?v=20261206b';
-import { pickTargets, spotNear, freeGround, roofOk, buildingAt } from '../games/airdef/mission.js?v=20261206b';
+import { pickTargets, spotNear, freeGround, roofOk, buildingAt, entrySpawn, ENTRIES } from '../games/airdef/mission.js?v=20261206b';
 import { AG, SAM, LOADOUTS, DEFENSE, loadoutRole, loadInBay } from '../games/airdef/arsenal.js?v=20261206b';
 import { makeCraft, fwdOf, setGround } from '../games/drone/sim/core.js?v=20261206b';
 import * as O from '../games/airdef/sim/online.js?v=20261206b';
@@ -24,6 +24,7 @@ import { adProgress, realDeny, loadoutIds, samIds, quickEra, useOf, useOut } fro
 import { flightModel, loadOf } from '../games/airdef/sim/flight.js?v=20261206b';
 import { initDamage, hitZones, dmgPack, burnRate } from '../games/airdef/sim/damage.js?v=20261206b';
 import { buildWinter } from '../games/airdef/map-winter.js?v=20261206b';
+import { loadRiver, buildRiver } from '../games/airdef/map-river.js?v=20261206b';
 import { battleParts } from '../games/airdef/rating.js?v=20261206b';
 
 const city = buildCity(1); setGround(city.groundH); // город один для всех комнат (как у клиентов: seed 1), только чтение
@@ -32,6 +33,17 @@ const winter = buildWinter(1); // «Мульти-волна» - зимняя г�
 // каждого боя (toLobby) - своя комната видит её в лобби, и клиенты перезагружаются под неё ещё до «Готов» (online.js mapFix); быстрый бой стартует
 // сразу - перезагрузка идёт в расстановке (45 с, место держится как при обрыве). r.city - карта этого боя (сетка высот, постройки, цели)
 const OL_MAPS = { city, winter }, rollMap = () => (Math.random() < 0.5 ? 'city' : 'winter');
+// «Речной узел» на реальной земле (map-river.js, мир avia/world-avignon: 96 км, ~100 МБ) - грузится асинхронно при старте сервера и в случайный
+// выбор rollMap не входит (только по слову Mark): пока не загрузилась (или файлов нет) - комната с map 'river' идёт на городе (startBattle).
+// Файлы - рядом с игрой (папка в git не попадает, на ноутбуке её может не быть), иначе из R2 (assets.fortunawtm.com/avia/world-avignon/)
+const RIVER_LOCAL = new URL('../games/airdef/avia/world-avignon/', import.meta.url), RIVER_R2 = new URL('https://assets.fortunawtm.com/avia/world-avignon/');
+export const adMaps = OL_MAPS;
+export const riverReady = (async () => {
+  let base = RIVER_R2;
+  try { await Deno.stat(new URL('world.json', RIVER_LOCAL)); base = RIVER_LOCAL; } catch (_) { /* локальной папки нет - R2 */ }
+  try { OL_MAPS.river = buildRiver(await loadRiver(base), 1); console.log('ad: «Речной узел» загружен (' + (base === RIVER_LOCAL ? 'локально' : 'R2') + ')'); return true; }
+  catch (e) { console.log('ad: «Речной узел» не загрузился - комнаты с ним идут на городе: ' + (e && e.message || e)); return false; }
+})();
 const mapOf = (r) => (r.city || city);
 const clock = () => performance.now() / 1000;
 const DT = 1 / O.TICK_HZ, SNAP_EVERY = Math.round(O.TICK_HZ / O.SNAP_HZ);
@@ -163,7 +175,7 @@ export function createAdRooms({ log = () => {}, auth, sign = async () => null, s
     Object.assign(r, { quick: false, state: 'lobby', map: rollMap(), city: null, t: 0, phaseT: 0, wave: 0, tick: 0, S: null, raid: null, targets: [], valueK: 0, events: [], zone: null, humanCraft: null, lead: null,
       E: null, round: 0, atk: null, scores: null, last: false, lastRes: null, waveRes: null });
     for (const p of r.players.values()) Object.assign(p, { back: false, ready: !!p.bot, budget: O.BUDGET0[p.team] || 0, choice: null, paid: null, kills: 0, deaths: 0, score: 0, objk: 0, lives: null, craft: null, plane: null,
-      op: null, plan: null, spent: 0, E: null, out: false, units: 0 });
+      op: null, plan: null, spent: 0, E: null, out: false, units: 0, style: null });
     sendRoom(r); J(r, 'lobby', { players: humans(r).map((p) => p.name) });
   }
   // смена игры в лобби: «Вылет и оборона» (авиация / ПВО) ↔ «Мульти-волна» (восток / запад) - команды по порядку
@@ -239,7 +251,11 @@ export function createAdRooms({ log = () => {}, auth, sign = async () => null, s
       p.plane = a; announce(r, a);
       return;
     }
-    humanCraft(r, p, L.plane, L.items.map(([k, n]) => ({ key: k, n })), x, y, z, yaw, 240, O.MAX_HP);
+    // карта с точками захода (mission.js ENTRIES, сейчас river): та же точка, что офлайн - укрыта рельефом от РЛС, у каждого живого лётчика своя (Mark 2026-12-07)
+    const ent = ENTRIES[mapOf(r).kind] ? entrySpawn(mapOf(r), r.S, r.targets.filter((o) => !o.dead), Math.random, -1, new Set(humans(r).filter((q) => q !== p && q.craft && !q.craft.dead && q.entry != null).map((q) => q.entry))) : null;
+    p.entry = ent ? ent.i : null;
+    if (ent) humanCraft(r, p, L.plane, L.items.map(([k, n]) => ({ key: k, n })), ent.x, ent.y, ent.z, ent.yaw, 240, O.MAX_HP);
+    else humanCraft(r, p, L.plane, L.items.map(([k, n]) => ({ key: k, n })), x, y, z, yaw, 240, O.MAX_HP);
     if (L.plane) { const fl = useOf(p).fl; fl[L.plane] = (fl[L.plane] || 0) + 1; } // профиль: вылет на этом самолёте (подхват ИИ-двойника после обрыва - не вылет)
     p.cm = { flare: MODES[r.mode].cm, chaff: MODES[r.mode].cm }; p.stT = r.t;
     p.zFuel = O.ZONE.FUEL; p.zAmmo = O.ZONE.AMMO; p.fuel = 1; p.zT = 0; // зона пополнения: на этот вылет - 1 раз топливо, 2 раза боекомплект
@@ -341,16 +357,32 @@ export function createAdRooms({ log = () => {}, auth, sign = async () => null, s
     const [L, i] = pick || all[0] || LOADOUTS[r.era].map((q, j) => [q, j]).find(([q]) => q.side === r.sideAir && O.netOk(q));
     p.choice = i; p.paid = O.loadoutCostFor(L, r.lead); p.budget = Math.max(0, p.budget - p.paid);
   }
+  // Боты ПВО - разные (Mark 2026-12-07: «генерацию и разнообразие ботов за ПВО… не очень легкие, и не очень сложные»): у каждого бота свой почерк
+  // на весь бой (BOT_STYLES), комплекс в классе - случайный из доступных (не всегда первый по списку), навык расчётов 0,65-0,8 (люди без навыка - 0,75).
+  // Очки - те же, что у человека: сложность не за счёт лишних комплексов, а за счёт разных схем - лётчик не выучит одну расстановку.
+  //   layer    - эшелон: дальний между центром и целями, средние и ближние у целей (как раньше);
+  //   umbrella - зонтик: дальний, средние кольцом вокруг центра - перекрывают подходы, ближние у целей;
+  //   fort     - крепость: без дальнего, средние и много ближних плотно у целей;
+  //   gates    - заслоны: средние и ближние на подходах - 3-6 км от целей в сторону края карты, ближние у целей.
+  const BOT_STYLES = { layer: ['top', 'mid', 'near', 'near', 'mid', 'near'], umbrella: ['top', 'mid', 'mid', 'near', 'mid', 'near'], fort: ['mid', 'near', 'near', 'mid', 'near', 'near'], gates: ['mid', 'near', 'mid', 'near', 'near', 'top'] };
   function botPlan(r, p) {
     if (p.team === 'air') { if (p.choice === null) autoChoice(r, p); return; }
-    const side = opp(r.sideAir), list = (DEFENSE[side][r.era] || []).map(([k]) => k).filter((k) => O.samOk(k, r.era, side));
-    const order = [...list.filter((k) => O.samClass(k) === 'top'), ...list.filter((k) => O.samClass(k) === 'mid'), ...list.filter((k) => O.samClass(k) === 'near')];
-    for (let guard = 0; guard < 12; guard++) {
-      const k = order.find((k) => O.samCostFor(k, r.lead) <= p.budget && canClass(r, p, k)); if (!k) break;
-      const tgt = r.targets[guard % r.targets.length], Sx = SAM[k], man = Sx.type === 'ir' && Sx.hp <= 15;
-      const xz = Sx.rmax >= 15000 ? spotNear(mapOf(r), Math.random, tgt.x * 0.5, tgt.z * 0.5, 600, 2500, false) : spotNear(mapOf(r), Math.random, tgt.x, tgt.z, 250, man ? 1600 : 1400, man);
-      buyUnit(r, p, k, xz[0], xz[1], xz[2], true);
-      if (order.length > 1 && O.samClass(k) === 'top') order.splice(order.indexOf(k), 1);
+    if (!p.style) { const ks = Object.keys(BOT_STYLES), busy = team(r, 'pvo').filter((q) => q.bot && q.style).map((q) => q.style), free = ks.filter((k) => !busy.includes(k)); p.style = (free.length ? free : ks)[Math.floor(Math.random() * (free.length || ks.length))]; p.skill = 0.65 + Math.random() * 0.15; }
+    const side = opp(r.sideAir), list = (DEFENSE[side][r.era] || []).map(([k]) => k).filter((k) => O.samOk(k, r.era, side)), M = mapOf(r), H = CITY.HALF;
+    const pick = (cls) => { const c = list.filter((k) => O.samClass(k) === cls && O.samCostFor(k, r.lead) <= p.budget && canClass(r, p, k)); return c.length ? c[Math.floor(Math.random() * c.length)] : null; };
+    const pat = BOT_STYLES[p.style], tg = r.targets.length ? r.targets : [{ x: 0, z: 0 }], a0 = Math.random() * Math.PI * 2; let nMid = 0, top = false;
+    for (let guard = 0; guard < 14; guard++) {
+      let cls = pat[guard % pat.length]; if (cls === 'top' && top) cls = 'near';
+      const k = pick(cls) || pick('near') || pick('mid'); if (!k) break;
+      const kc = O.samClass(k), tgt = tg[guard % tg.length], Sx = SAM[k], man = Sx.type === 'ir' && Sx.hp <= 15;
+      for (let tr = 0; tr < 4; tr++) { let xz; const wd = 1 + tr * 0.6; // место занято (плотная застройка у цели) - ещё раз и шире
+
+      if (kc === 'top') { top = true; xz = spotNear(M, Math.random, tgt.x * 0.5, tgt.z * 0.5, 600 * wd, 2500 * wd, false); }
+      else if (kc === 'mid' && p.style === 'umbrella') { const a = a0 + nMid * 2.1, R = H * 0.38, c0 = M.centre || { x: 0, z: 0 }; xz = spotNear(M, Math.random, c0.x + Math.sin(a) * R, c0.z + Math.cos(a) * R, 400 * wd, 2000 * wd, false); }
+      else if (p.style === 'gates' && (kc === 'mid' || guard % 3 === 1)) { const L = Math.hypot(tgt.x, tgt.z) || 1, a = Math.atan2(tgt.x, tgt.z) + (Math.random() - 0.5) * 2.4, d = 3000 + Math.random() * 3000; xz = spotNear(M, Math.random, Math.max(-H + 2500, Math.min(H - 2500, tgt.x + Math.sin(a) * d)), Math.max(-H + 2500, Math.min(H - 2500, tgt.z + Math.cos(a) * d)), 300 * wd, 1500 * wd, man); }
+      else if (Sx.rmax >= 15000) xz = spotNear(M, Math.random, tgt.x * 0.6, tgt.z * 0.6, 500 * wd, 2200 * wd, false);
+      else xz = spotNear(M, Math.random, tgt.x, tgt.z, 250, (p.style === 'fort' ? (man ? 1100 : 900) : man ? 1600 : 1400) * wd, man);
+      if (!buyUnit(r, p, k, xz[0], xz[1], xz[2], true, p.skill)) { if (kc === 'mid') nMid++; break; } }
     }
   }
   function canClass(r, p, k) {
@@ -359,7 +391,7 @@ export function createAdRooms({ log = () => {}, auth, sign = async () => null, s
     const have = r.S.units.filter((u) => u.owner === p.id && O.samClass(u.key) === cls).length;
     return have < p.limit[cls];
   }
-  function buyUnit(r, p, k, x, z, roof, quiet) {
+  function buyUnit(r, p, k, x, z, roof, quiet, skill = 0.75) {
     const side = opp(r.sideAir);
     if (!O.samOk(k, r.era, side)) return 'Комплекс недоступен';
     if (O.samCostFor(k, r.lead) > p.budget) return 'Не хватает очков';
@@ -368,7 +400,7 @@ export function createAdRooms({ log = () => {}, auth, sign = async () => null, s
     const Sx = SAM[k], man = Sx.type === 'ir' && Sx.hp <= 15;
     if (roof) { if (!man) return 'На крышу - только ПЗРК'; const bi = buildingAt(mapOf(r), x, z); if (bi < 0 || !roofOk(mapOf(r), bi)) return 'Сюда на крышу нельзя'; }
     else if (!freeGround(mapOf(r), x, z, man ? 3 : 9)) return 'Место занято - нужна свободная земля'; // как у клиента (defense.js placeOk)
-    const u = r.S.addUnit(k, x, z, { roof: !!roof, skill: 0.75, yaw: Math.random() * 6.28 });
+    const u = r.S.addUnit(k, x, z, { roof: !!roof, skill, yaw: Math.random() * 6.28 });
     u.owner = p.id; u.paid = O.samCostFor(k, r.lead); p.budget -= u.paid;
     bcast(r, { t: 'ev', e: [['ua', u.id, k, r1(x), r1(z), roof ? 1 : 0, p.id, Math.round(u.yaw * 1000) / 1000]] });
     if (!quiet) sendRoom(r);

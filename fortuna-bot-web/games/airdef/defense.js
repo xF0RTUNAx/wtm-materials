@@ -65,14 +65,14 @@ export function createDefense(C) {
   function placeAiDef() { const p = st.aiPlace; if (!p) return; st.aiPlace = null; placeDefense(C.S, city, st.rnd, dside(), aiDefLevel(), p.near, p.kn ? p.kn.density : 1, { ...(p.kn || {}), same: !!lesson(), skip: MULTI.samOff }); C.syncUnits(); } // урок - состав эпохи без случайных замен
   const seen = new Map(); // самолёт → время, когда его последний раз видела сеть ПВО
   const tm = $('tmap'), tx = tm.getContext('2d');
-  const view = { cx: 500, cz: -300, k: 0.05 }; // центр карты (м) и масштаб (px на м)
+  const view = { cx: (city.centre || { x: 500 }).x, cz: (city.centre || { z: -300 }).z, k: 0.05 }; // центр карты (м) и масштаб (px на м)
   const say = (t, s = 2.6) => { st.msg = t; st.msgT = s; };
   const on = (k, ...a) => { const f = st.opts.on && st.opts.on[k]; if (f) f(...a); };
 
   // ═════════════ Тактическая карта ═════════════
   const w2s = (x, z) => [C.VW / 2 + (x - view.cx) * view.k, C.VH / 2 + (z - view.cz) * view.k];
   const s2w = (px, py) => [view.cx + (px - C.VW / 2) / view.k, view.cz + (py - C.VH / 2) / view.k];
-  function fit() { if (kistOn()) return kistFit(); view.cx = 500; view.cz = -300; view.k = Math.max(60, Math.min(C.VW - (IS_TOUCH ? 250 : 300), C.VH)) / 22000; } // узкое окно - не меньше 60 px
+  function fit() { if (kistOn()) return kistFit(); view.cx = (city.centre || { x: 500 }).x; view.cz = (city.centre || { z: -300 }).z; view.k = Math.max(60, Math.min(C.VW - (IS_TOUCH ? 250 : 300), C.VH)) / 22000; } // узкое окно - не меньше 60 px
   // присваивание размера очищает холст - только если размер правда другой (иначе динамическое разрешение 3D-кадра «моргало» картой)
   function sizeMap() { const k = Math.min(2, devicePixelRatio || 1), w = Math.round(C.VW * k), h = Math.round(C.VH * k); if (tm.width !== w || tm.height !== h) { tm.width = w; tm.height = h; } }
   // «тень» зоны: на высоте 300 м над землёй по 72 направлениям - докуда антенна (или глаз расчёта) видит без перерыва

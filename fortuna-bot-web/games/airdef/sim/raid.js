@@ -13,7 +13,7 @@ import { cmOf } from './cm.js?v=20261206b';
 import { setGround, makeCraft, flyStep, steerTo, fwdOf, clamp, angleBetween, D2R } from '../../drone/sim/core.js?v=20261206b';
 import { predictBomb, predictRocket } from './strike.js?v=20261206b';
 import { heliModel, heliStep, heliInit, touchVerdict } from './heli.js?v=20261206b';
-import { CITY, objAimXZ } from '../city.js?v=20261206b';
+import { CITY, objAimXZ, waterTop } from '../city.js?v=20261206b';
 
 // Ударные самолёты (обобщённые образы эпохи; без названий конкретных машин): лётные данные для flyStep
 export const STRIKERS = {
@@ -114,7 +114,7 @@ export function createRaid(S, city, rnd, opts = {}) {
     a.vel.set(-Math.sin(a.yaw) * 30, 0, -Math.cos(a.yaw) * 30); a.speed = 30; heliInit(a); a.alt = 30 + rnd() * 15; a.phase = a.delay > 0 ? 'wait' : 'ingress';
     planes.push(a); return a;
   }
-  const groundOf = (x, z) => Math.max(city.topAt(x, z), city.waterAt ? city.autumn.WY : CITY.WATER_Y);
+  const groundOf = (x, z) => Math.max(city.topAt(x, z), waterTop(city, x, z));
   // ИИ вертолёта: заход на 30-45 м над рельефом (смотрит вперёд), у цели - подскок до прямой видимости, висение носом на цель:
   // ПТУР - пуск и подсвет до попадания (как лазерные у самолётов), НАР - нос на прицел, залп, когда точка падения у цели;
   // угроза - ловушки (выше), бросок вниз до 12 м и вбок; без оружия или подбит - уходит низко туда, откуда пришёл

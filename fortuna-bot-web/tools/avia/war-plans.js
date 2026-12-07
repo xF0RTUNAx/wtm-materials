@@ -20,7 +20,7 @@ for (const ids of new Map(Object.values(AIR_PAIRS).map((p) => [p.join('-'), p]))
       j0 = Math.max(0, Math.floor((a.z - r + W.half) / st)), j1 = Math.min(n - 1, Math.ceil((a.z + r + W.half) / st));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const dx = i * st - W.half - a.x, dz = j * st - W.half - a.z; if (Math.abs(dx * ca - dz * sa) <= a.w / 2 && Math.abs(dx * sa + dz * ca) <= a.d / 2) cU8[j * n + i] = 8; } }
   const coverAt = (x, z) => cU8[Math.min(n - 1, Math.max(0, Math.round((z + W.half) / st))) * n + Math.min(n - 1, Math.max(0, Math.round((x + W.half) / st)))];
-  const PL = planGround({ H, coverAt, airs }); if (!PL) { console.log(ids.join('-'), '- нет пары'); continue; }
+  const PL = planGround({ H, coverAt, airs, inPlay: (x, z) => Math.hypot(x - (W.cx || 0), z - (W.cz || 0)) < (W.play || 64000) - 3000 }); /* как stand.js */ if (!PL) { console.log(ids.join('-'), '- нет пары'); continue; }
   const pads = flattenPlan(PL, W, hU16.slice(), null);
   out[ids.join('-')] = planJSON(PL, pads);
   console.log(ids.join('-'), 'база', PL.bases.east.length, '+', PL.bases.west.length, 'позиций ЗРК', PL.spots.east.length, '+', PL.spots.west.length);

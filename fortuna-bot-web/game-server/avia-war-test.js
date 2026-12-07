@@ -15,7 +15,7 @@ const O = await import('../games/airdef/avia/online.js');
 const WR = await import('./avia-war.js');
 const { WAR_PLANS } = await import('../games/airdef/avia/war-plans-data.js');
 const { avPlaneAr } = await import('../games/airdef/avia/avia-data.js');
-const { samsForAr, LONG_SAM, createGroundCore, strikeMission } = await import('../games/airdef/avia/ground-core.js');
+const { samsForAr, LONG_SAM, createGroundCore, strikeMission, samIntercept, interceptable, samReserve, SAM_RESERVE } = await import('../games/airdef/avia/ground-core.js');
 const { AG, SAM } = await import('../games/airdef/arsenal.js');
 
 const PORT = (() => { const l = Deno.listen({ port: 0, hostname: '127.0.0.1' }); const p = l.addr.port; l.close(); return p; })();
@@ -91,6 +91,17 @@ try {
     check('переезд раскрытого: противнику - без цели и срока, своим - с ними', !why && mvF && mvF[4] === null && mvF[5] === null && mvF[6] === null && mvO && mvO[4] !== null && mvO[6] > 0, why || JSON.stringify({ foe: mvF, own: mvO }));
     let nu = null; for (let t = 0; t < 900 && !(nu && nu.setupT <= 0); t += 0.5) { G.step(0.5); nu = G.def.east.units.find((q) => q.id === u.id && !q.dead) || null; }
     check('снялся пустым - развернулся с полным боекомплектом', nu && nu.setupT <= 0 && nu.ammo === SAM[u.key].ammo, nu ? `${nu.key}: ${nu.ammo} / ${SAM[u.key].ammo}` : 'не развернулся');
+    // ограниченный БК (Mark 2026-12-06): перезарядка после переезда - из запаса; запас кончился - пусковая пустая, перезарядки нет
+    check('БК: переезд пустым взял пусковую из запаса', nu && nu.reserve === samReserve(SAM[u.key]) - SAM[u.key].ammo, nu ? `запас ${nu.reserve}` : '');
+    if (nu) {
+      const S0 = SAM[nu.key]; nu.reserve = 1; nu.ammo = 0; nu.reloadT = 0.5; G.step(1);
+      check('БК: перезарядка не больше запаса', nu.ammo === 1 && nu.reserve === 0, `${nu.ammo} + ${nu.reserve}`);
+      check('БК: в упаковке для клиента - запас', WR.packUnit(nu)[9] === 0 && WR.packUnitsLive(G, 'east').find((q) => q[0] === nu.id)[5] === 0);
+      check('БК: у нового ЗРК запас = пусковая × ' + SAM_RESERVE, G.def.west.units[0].reserve === Math.round(SAM[G.def.west.units[0].key].ammo * SAM_RESERVE) && S0.ammo > 0);
+    }
+    { const mk = (kind, extra = {}) => ({ dead: false, W: { kind, ...extra } });
+      check('ЗРК бьют управляемое и ПРР, обычные бомбы и НАР - нет', ['gps', 'lgb', 'tvb', 'agm', 'arm', 'cruise'].every((k) => samIntercept(mk(k))) && !samIntercept(mk('bomb')) && !samIntercept(mk('rocket')) && samIntercept(mk('bomb', { uav: true })));
+      check('истребители перехватывают как раньше (без КАБ и ПРР)', !interceptable(mk('lgb')) && !interceptable(mk('arm')) && interceptable(mk('gps', { glide: true }))); }
     check('после переезда снова скрыт от противника', nu && !WR.packUnitsLive(G, 'west').some((q) => q[0] === nu.id) && WR.packUnitsLive(G, 'east').some((q) => q[0] === nu.id));
     // СПО: нераскрытый ЗРК запада облучает самолёт востока - только пеленг (азимут от самолёта) и код, без координат
     const w = G.def.west.units[0], a = { side: 'east', team: 0, pos: new THREE.Vector3(w.pos.x + 3000, 1500, w.pos.z), dead: false }; w.emit = true;

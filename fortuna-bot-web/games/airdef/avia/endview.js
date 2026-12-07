@@ -92,10 +92,12 @@ function online(m, { myId = 0, team = 0, keep = false } = {}) {
   const keepNote = keep && $('endNote') ? $('endNote').innerHTML : '';
   reset(keep);
   const sc = m.score || [0, 0], win = m.win < 0 ? null : m.win === team, res = m.win < 0 ? tr('Ничья') : win ? tr('Победа') : tr('Поражение');
-  const why = m.why === 'wipe' ? tr('у стороны кончились вылеты') : tr('время вышло'), tot = (sc[0] + sc[1]) || 1;
+  const why = m.whyText || (m.why === 'wipe' ? tr('у стороны кончились вылеты') : tr('время вышло')), tot = (sc[0] + sc[1]) || 1;
+  // наземная война (бой с ботами, Mark 2026-12-06: «нормальную боевую свободку»): по стороне - объекты базы целы / всего, ЗРК потеряно
+  const gr = (t) => { const g = m.ground && m.ground[t]; return g ? `<div class="gnd">${ico('target')}<b class="num">${g.left}/${g.all}</b><span>${tr('объекты целы')}</span>${ico('close')}<b class="num">${g.sam}</b><span>${tr('потеряно ЗРК')}</span></div>` : ''; };
   const nm = (p) => (p.bot ? `<span class="bot">${tr('бот')}</span> ${esc(trIf(String(p.name).replace(/^Бот /, '')))}` : esc(p.name));
-  const row = (p) => `<div class="pr${p.id === myId ? ' me' : ''}"><b>${nm(p)}</b><span>${esc(trIf((AV_PLANE[p.plane] || {}).name || ''))}</span><span class="num">${p.k}</span><span class="num">${p.d}</span><span class="num">${fmt(p.score)}</span></div>`;
-  const side = (t) => `<div class="team ${t ? 'w' : 'e'}" data-team="${t}"><h4><span>${t ? tr('Запад') : tr('Восток')}</span><i>${tr('победа')}</i></h4>
+  const row = (p) => `<div class="pr${p.id === myId ? ' me' : ''}"><b>${nm(p)}</b><span>${esc(trIf((AV_PLANE[p.plane] || {}).name || p.planeName || ''))}</span><span class="num">${p.k}</span><span class="num">${p.d}</span><span class="num">${fmt(p.score)}</span></div>`;
+  const side = (t) => `<div class="team ${t ? 'w' : 'e'}" data-team="${t}"><h4><span>${t ? tr('Запад') : tr('Восток')}</span><i>${tr('победа')}</i></h4>${gr(t)}
     <div class="pr hd"><span></span><span>${tr('Самолёт')}</span><span>${tr('сбито')}</span><span>${tr('потеряно')}</span><span>${tr('очки')}</span></div>${m.players.filter((p) => p.team === t).sort((a, b) => b.score - a.score).map(row).join('')}</div>`;
   open('ol', win, `<div class="verdict">${res}</div><div class="vwhy">${esc(why)}</div>
     <div class="vs"><span class="val l num" data-k="s0">0</span><i class="e" style="width:${(100 * sc[0] / tot).toFixed(1)}%"></i><i class="w" style="width:${(100 * sc[1] / tot).toFixed(1)}%"></i><span class="val r num" data-k="s1">0</span></div>

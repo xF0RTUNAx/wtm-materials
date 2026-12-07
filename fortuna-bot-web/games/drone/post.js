@@ -51,7 +51,11 @@ export function createPipeline(renderer, cfg) {
   const mat = (fs, uniforms) => new THREE.ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader: fs, depthTest: false, depthWrite: false });
 
   const bright = mat(`uniform sampler2D tDiffuse; uniform float threshold; varying vec2 vUv;
-    void main() { vec3 c = texture2D(tDiffuse, vUv).rgb; float l = max(max(c.r, c.g), c.b);
+    void main() { vec3 c = texture2D(tDiffuse, vUv).rgb;
+      #if __VERSION__ >= 300
+      if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0); /* один пиксель NaN / бесконечность размытие свечения растягивало в чёрный квадрат (пасмурно на river, снегопад на north) */
+      #endif
+      c = clamp(c, 0.0, 64.0); float l = max(max(c.r, c.g), c.b);
       gl_FragColor = vec4(c * smoothstep(threshold, threshold + 0.5, l), 1.0); }`,
   { tDiffuse: { value: null }, threshold: { value: cfg.threshold || 0.9 } });
   const blur = mat(`uniform sampler2D tDiffuse; uniform vec2 dir; varying vec2 vUv;

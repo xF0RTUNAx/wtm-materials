@@ -2,11 +2,13 @@
 // ПК: мышь - обзор (зажать), WASD - полёт, R/F - вверх/вниз, Shift - быстрее, колесо - скорость. Телефон: облёт сам, касание с протяжкой - обзор.
 // Параметры: ?auto=1 облёт, ?pr=1.5 плотность пикселей, ?aa=0 без MSAA, ?lv=9 колец, ?G=64 клеток, ?s0=16 шаг, ?spd=250 м/с.
 /* global THREE */
-import { worldTextures, createTerrain, heightFn, setDetail, setWaves, setSat } from './terrain.js?v=20261206b';
+import { worldTextures, createTerrain, heightFn, setDetail, setWaves, setSat, setSatNear } from './terrain.js?v=20261206b';
+import { createOrthoRing } from './ortho-ring.js?v=20261206b';
 import { ktxInit, ktxLoad, ktxLoadUrl } from '../ktx.js?v=20261206b';
 import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261206b';
 import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261206b';
 import { createForest } from './forest.js?v=20261206b';
+import { createCover } from './cover.js?v=20261206b';
 import { createFlora } from './flora.js?v=20261206b';
 import { createHouses } from './houses.js?v=20261206b';
 import { createAirbase } from './airbase.js?v=20261206b';
@@ -61,7 +63,7 @@ const TRAIN = GAME && (Q.has('lesson') || Q.get('train') === '1'); /* ?lesson=<i
 const LW = TRAIN && num('war', 0) > 0; /* урок раздела «Смешанные» (avia/lessons.js war): наземная война, ЗРК, ударное и окно вылета - как в бою */
 const ROOM = GAME && !TRAIN && Q.has('room'), NET = GAME && !TRAIN && (ROOM || Q.has('net')); let net = null, netFail = false;
 const netReady = NET ? (ROOM ? netResume() : netLobby()) : null;
-const WD = (new URLSearchParams(location.search).get('world') || (GAME ? 'provence' : '')) === 'provence' ? assetsBase() + 'avia/world-provence/' : new URL('world/', import.meta.url).href; /* Прованс - на сайте из хранилища R2 (в git только world.json), локально - из папки */ /* от модуля, не от страницы: игра лежит в games/, стенд - в games/airdef/avia/ */ /* ?world=provence - реальная местность (tools/avia/world-real.py) */
+const WQ = new URLSearchParams(location.search).get('world') || (GAME ? 'provence' : ''), WD = WQ === 'provence' ? assetsBase() + 'avia/world-provence/' : /^[a-z]+$/.test(WQ) ? new URL('world-' + WQ + '/', import.meta.url).href : new URL('world/', import.meta.url).href; /* ?world=avignon - проба «Речного узла» на реальной земле (локальная папка world-avignon, tools/avia/world-real.py AV_PLACE=avignon) */ /* Прованс - на сайте из хранилища R2 (в git только world.json), локально - из папки */ /* от модуля, не от страницы: игра лежит в games/, стенд - в games/airdef/avia/ */ /* ?world=provence - реальная местность (tools/avia/world-real.py) */
 const W = await (await fetch(WD + 'world.json?v=20261206b')).json(); const WB = W.bv ? '?b=' + W.bv : ''; /* файлы мира - с версией: R2 отдаёт их с кэшем на сутки, телефон держал прежний height.bin (аэродромы «проваливались»); bv - tools/avia/world-ver.py */
 const prog = { h: 0, w: 0, c: 0 }, total = W.n * W.n * 5;
 const show = () => { hud.textContent = `загрузка мира… ${Math.round((prog.h + prog.w + prog.c) / total * 100)} %`; };
@@ -81,7 +83,7 @@ const ST0 = NET ? (await netReady).start : null; /* онлайн: start серв
 // «Прикрытие + Штурмовка + ПВО» (?war=1): базы и позиции ЗРК по паре аэродромов; земля под ними выровнена, покров - луг (ground.js flattenPlan) - до текстур
 const coverAt = (x, z) => { const st = 2 * W.half / (W.n - 1); return cU8[Math.min(W.n - 1, Math.max(0, Math.round((z + W.half) / st))) * W.n + Math.min(W.n - 1, Math.max(0, Math.round((x + W.half) / st)))]; };
 // онлайн - расстановка пары из war-plans-data.js (та же, что у сервера: tools/avia/war-plans.js); одиночный бой - считается здесь
-const warPlan = TRAIN && !LW ? null : ST0 ? (ST0.war ? planFrom(WAR_PLANS[(ST0.air || []).join('-')] || null) : null) : num('war', 0) > 0 ? planGround({ H: heightFn(W, hU16), coverAt, airs: W.airs }) : null;
+const warPlan = TRAIN && !LW ? null : ST0 ? (ST0.war ? planFrom(WAR_PLANS[(ST0.air || []).join('-')] || null) : null) : num('war', 0) > 0 ? planGround({ H: heightFn(W, hU16), coverAt, airs: W.airs, inPlay: (x, z) => Math.hypot(x - (W.cx || 0), z - (W.cz || 0)) < (W.play || 64000) - 3000 }) : null;
 if (warPlan) flattenPlan(warPlan, W, hU16, cU8);
 
 const renderer = new THREE.WebGLRenderer({ antialias: num('aa', GQ.aa) > 0, /* Mark 2026-11-30: на телефоне ×2 без сглаживания (сглаживание стоило 6 мс кадра) */ stencil: true, powerPreference: 'high-performance' });
@@ -118,7 +120,8 @@ const terr = createTerrain(W, T, { levels: num('lv', 9), G: num('G', 64), s0: nu
 applyAtmo();
 document.getElementById('bAtmo').onclick = () => { const k = Object.keys(ATMO_PRESETS); atmoKey = k[(k.indexOf(atmoKey) + 1) % k.length]; applyAtmo(); };
 scene.add(terr.group); terr.uniforms.uDK.value = num('dk', GQ.dk);
-if (!WD.endsWith('/world/')) { ktxInit(renderer); ktxLoadUrl(WD + `colour_${num('sat', 4096)}.ktx2`).then((t) => { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = num('an', 8); setSat(terr, t); }).catch((e) => console.warn('цвет со спутника не загрузился:', e.message)); } /* реальная местность: цвет со спутника (KTX2, строка 0 - север) */
+let orthoRing = null, orthoFine = null, cover = null;
+if (!WD.endsWith('/world/')) { ktxInit(renderer); ktxLoadUrl(WD + `colour_${num('sat', 4096)}.ktx2`).then((t) => { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = num('an', 8); setSat(terr, t); }).catch((e) => console.warn('цвет со спутника не загрузился:', e.message)); if (W.orthoT && num('ort', TOUCH ? 4 : 8) > 0) orthoRing = createOrthoRing(renderer, terr.uniforms, W.orthoT, WD + 'ortho/', { K: num('ort', TOUCH ? 4 : 8) }); /* аэрофото IGN на всю зону - плитками вокруг камеры */ if (W.orthoF && num('ortf', TOUCH ? 2 : 4) > 0) orthoFine = createOrthoRing(renderer, terr.uniforms, W.orthoF, WD + 'ortho-f/', { K: num('ortf', TOUCH ? 2 : 4), fine: true }); /* ближний слой 0,25 м (вид от ЗРК): ПК 4 × 256 м = 1 км, 4096 пикс. (~90 МБ видеопамяти с мипами); телефон 512 м, 2048 пикс. (~22 МБ) */ if (W.near && num('near', 1) > 0) ktxLoadUrl(WD + `colour_near_${W.near.S}.ktx2`).then((t) => { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = num('an', 8); setSatNear(terr, t, W.near.half); }).catch((e) => console.warn('ближний цвет не загрузился:', e.message)); } /* реальная местность: цвет со спутника (KTX2, строка 0 - север) */
 // детальные текстуры: атласы «Авиа: лето» по CC0-сканам (av_n - вблизи, av_f - с высоты, 16 классов); телефон - 'lo', ПК - 'hi'; ?det=0 - без них
 let tDet = 0;
 if (num('det', 1) > 0) {
@@ -127,7 +130,7 @@ if (num('det', 1) > 0) {
     .then(([C0, N0, C1, N1]) => { setDetail(terr, { C0, N0, C1, N1, n: GTILES_AV.n, f: GTILES_AV.f }); tDet = performance.now() - t1; })
     .catch((e) => console.warn('детальные текстуры не загрузились:', e.message));
 }
-const H = heightFn(W, hU16);
+const H = heightFn(W, hU16); if (W.orthoF && num('cover', 1) > 0) cover = createCover({ scene, AU: terr.uniforms, H, W, wU16, base: WD, phone: TOUCH }); /* объёмный покров у камеры по аэрофото (трава, стерня, камни) - вид от ЗРК; ?cover=0 - выкл. */
 // облака (clouds.js): наши запечённые импосторы (атласы cl_*; телефон - '_lo'), поле общее с землёй (тени); ?clouds=0 - без облаков и теней
 const clouds = CLOUDS ? createClouds(terr.uniforms, { tNoise: T.tNoise, R: num('cr', GQ.cr) }) : null; // uniforms земли: в них и камера (uCam) - даль, растворение вблизи и на краю поля
 if (clouds) {
@@ -154,7 +157,7 @@ if (num('forest', 1) > 0) {
   ktxInit(renderer); const sfx = TOUCH ? '_lo' : '';
   Promise.all([ktxLoad(`tr_city2_a${sfx}`), ktxLoad(`tr_city2_n${sfx}`)]).then(([tA, tN]) => {
     for (const t of [tA, tN]) { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; }
-    forest = createForest(terr.uniforms, tA, tN, { rings: [[13.5, 90, 1.0, 0], [38, GQ.fr, 1.95, 607]] }); scene.add(forest.group);
+    forest = createForest(terr.uniforms, tA, tN, { rings: [[13.5, 90, 1.0, 0], [38, GQ.fr, 1.95, 607]], trc: W.orthoT ? [1.5, 1.4, 2.36] : [1, 1, 1] }); /* мир с аэрофото IGN: кроны были темнее и желтее фото (замер сверху над Бартеласом и садами, 6 итераций) */ scene.add(forest.group);
     if (!WD.endsWith('/world/') && num('flora', 1) > 0) { const fk = num('fl', GQ.fl); createHouses({ AU: terr.uniforms, W, cU8, H, sites: W.airs, phone: TOUCH, k: num('houses', 1) > 0 ? fk : 0 }).catch((e) => { console.warn('дома не загрузились:', e.message); return null; })
       .then((h) => { if (h) { houses = h; scene.add(h.group); } return createFlora({ AU: terr.uniforms, W, cU8, H, sites: W.airs, phone: TOUCH, k: fk, extra: h && h.trees, occ: h && h.occ }); }).then((f) => { flora = f; scene.add(f.group); }).catch((e) => console.warn('растительность не загрузилась:', e.message)); } /* Прованс: свои дома (деревни, масы, виллы) и растительность у аэродромов */ /* Прованс: свои кипарисы, оливы, пинии, гарига у аэродромов; ?flora=0 - без них, ?fl= - доля лимита */
   }).catch((e) => console.warn('лес не загрузился:', e.message));
@@ -193,7 +196,7 @@ let gndSite = null; const GM = num('gm', 1) > 0;
 function gndOf(p) { if (!GM) return null; for (const s of W.airs || []) { const ca = Math.cos(s.a || 0), sa = Math.sin(s.a || 0), dx = p.x - s.x, dz = p.z - s.z; if (Math.abs(dx * ca - dz * sa) < s.w / 2 && Math.abs(dx * sa + dz * ca) < s.d / 2 && p.y - H(p.x, p.z) < (gndSite ? 18 : 12)) return s; } return null; }
 const GT = num('gt', 0) > 0, GTPX = new Uint8Array(4), gts = []; let tR = 0;
 window.__gt = () => { const a = gts.slice().sort((x, y) => x - y); return a.length ? { med: +a[a.length >> 1].toFixed(2), p90: +a[Math.floor(a.length * 0.9)].toFixed(2), n: a.length } : null; };
-window.__stand = { get net() { return net; }, get ui() { return ui; }, look: (y, p) => { lookYaw = y; lookPitch = p; }, get snd() { return snd; }, get combat() { return combat; }, get training() { return training; }, get podView() { return podView; }, weather, scene, tick: (ms) => frame(ms), get plane() { return plane; }, startPlane, airbases, W, renderer, camera, terr, H, AU, get forest() { return forest; }, atmo: (k) => { atmoKey = k; applyAtmo(); }, get pos() { return pos; }, setAuto: (v) => { auto = v; }, view: (x, y, z, yw, pt) => { auto = false; pos.set(x, y, z); yaw = yw; pitch = pt; }, info: () => ({ load: Math.round(tLoad), build: Math.round(tBuild), ...renderer.info.render, mem: renderer.info.memory }) };
+window.__stand = { get cover() { return cover; }, get ortho() { return orthoRing; }, get orthoF() { return orthoFine; }, get net() { return net; }, get ui() { return ui; }, look: (y, p) => { lookYaw = y; lookPitch = p; }, get snd() { return snd; }, get combat() { return combat; }, get training() { return training; }, get podView() { return podView; }, weather, scene, tick: (ms) => frame(ms), get plane() { return plane; }, startPlane, airbases, W, renderer, camera, terr, H, AU, get forest() { return forest; }, atmo: (k) => { atmoKey = k; applyAtmo(); }, get pos() { return pos; }, setAuto: (v) => { auto = v; }, view: (x, y, z, yw, pt) => { auto = false; pos.set(x, y, z); yaw = yw; pitch = pt; }, info: () => ({ load: Math.round(tLoad), build: Math.round(tBuild), ...renderer.info.render, mem: renderer.info.memory }) };
 
 // самолёт (plane.js): ?plane=mig29 (по умолчанию) / f16 / e_su27 …; кнопка «самолёт». Старт - начало северной полосы своего аэродрома, курс 90°.
 // ПК: W/S - нос вверх / вниз, A/D - крен, Q/E - педали, Shift/Ctrl - РУД, Tab - форсаж, B - тормоз, G - шасси, Backspace - заново; мышь - обзор.
@@ -443,7 +446,7 @@ function frame(now) {
     if (ui) { // игра: управление и кнопки - из интерфейса (avia-ui.js); пауза - самолёт и бой стоят, кадр рисуется
       if (paused && NET) { ctl.rx = ctl.ry = ctl.rz = 0; ctl.gear = ctl.flap = false; } /* онлайн на паузе: самолёт летит дальше без ручки */
       if (!paused) { const u = ui.state(); ctl.rx = u.rx; ctl.ry = u.ry; ctl.rz = u.rz;
-        if (ui.aimOn()) { const c = plane.craft; if (pi0.ground || u.manual || pi0.crash || (combat && combat.hold)) aimSync(c); else { const o = aimSteer(c); ctl.rx = o[0]; ctl.ry = o[1]; ctl.rz = o[2]; } } /* наведение камерой: на земле и при ручной правке взгляд - за носом */ ctl.thr = u.thr; ctl.ab = u.ab; ctl.brake = u.brake; ctl.gear = u.gear; ctl.flap = u.flap; ctl.turb = weather.turbAt(plane.craft.pos.y); ui.update(dt, pi0); }
+        if (ui.aimOn()) { const c = plane.craft; if (pi0.ground || pi0.crash || (combat && combat.hold)) aimSync(c); else if (!u.manual) { const o = aimSteer(c); ctl.rx = o[0]; ctl.ry = o[1]; ctl.rz = o[2]; } } /* наведение камерой: на земле взгляд - за носом; ручной крен и тангаж (кнопки, клавиши) камеру не трогают (Mark 2026-12-06) - отпустил, самолёт снова идёт за взглядом */ ctl.thr = u.thr; ctl.ab = u.ab; ctl.brake = u.brake; ctl.gear = u.gear; ctl.flap = u.flap; ctl.turb = weather.turbAt(plane.craft.pos.y); ui.update(dt, pi0); }
     } else {
     ctl.rx = (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0) + stickV[0]; ctl.ry = (k('KeyW') ? 1 : 0) - (k('KeyS') ? 1 : 0) - stickV[1]; /* Mark: вверх - нос вверх, вниз - вниз (без «авиационной» обратной ручки) */ ctl.rz = (k('KeyE') ? 1 : 0) - (k('KeyQ') ? 1 : 0);
     ctl.thrUp = k('ShiftLeft') || k('ShiftRight'); ctl.thrDn = k('ControlLeft') || k('ControlRight'); ctl.brake = k('KeyB') || brkHold; ctl.ab = abOn; ctl.gear = gearReq; gearReq = false; ctl.turb = weather.turbAt(plane.craft.pos.y);
@@ -471,7 +474,7 @@ function frame(now) {
   }
   if (!(flying && plane)) { camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); } tR = performance.now();
   AU.uCT.value = now / 1000 + num('ct', 0); // время поля облаков (жизнь и снос ветром); ?ct=секунды - сдвиг для проверки
-  sky.position.copy(pos); sky.material.uniforms.uCamY.value = pos.y; terr.update(camera, now / 1000); if (avMap && avMap.on) avMap.draw(dt, { me: plane && plane.craft, foes: combat ? combat.enemies : [], allies: combat ? combat.allies : [], helps: combat && combat.helps ? combat.helps() : [], sams: combat && combat.samInfo ? combat.samInfo() : [], war: combat && combat.warMap ? combat.warMap() : null, samMsl: combat && combat.samMissiles ? combat.samMissiles() : [] }); const gs = gndOf(camera.position); if (gs !== gndSite) { gndSite = gs; if (forest && forest.setGround) forest.setGround(!!gs); } if (forest) forest.update(camera); if (flora) flora.update(camera, now / 1000, gs); if (houses) houses.update(camera, now / 1000, gs); if (clouds) clouds.update(camera); for (const ab of airbases) ab.update(camera); weather.update(camera, paused ? 0 : dt); { const r = AU.uOvc.value > 0 ? 1 : 0; const UW = terr.uniforms.uWet; if (wetInit < 0) { wetInit = r; UW.value = r; } UW.value += (r - UW.value) * Math.min(1, dt / (r ? 25 : 90)); } /* земля мокнет за ~25 с, сохнет за ~1,5 мин; бой, начатый в дождь, - сразу мокрый */
+  sky.position.copy(pos); sky.material.uniforms.uCamY.value = pos.y; terr.update(camera, now / 1000); if (orthoRing) orthoRing.update(camera.position); if (orthoFine) orthoFine.update(camera.position); if (cover) cover.update(camera); if (avMap && avMap.on) avMap.draw(dt, { me: plane && plane.craft, foes: combat ? combat.enemies : [], allies: combat ? combat.allies : [], helps: combat && combat.helps ? combat.helps() : [], sams: combat && combat.samInfo ? combat.samInfo() : [], war: combat && combat.warMap ? combat.warMap() : null, samMsl: combat && combat.samMissiles ? combat.samMissiles() : [] }); const gs = gndOf(camera.position); if (gs !== gndSite) { gndSite = gs; if (forest && forest.setGround) forest.setGround(!!gs); } if (forest) forest.update(camera); if (flora) flora.update(camera, now / 1000, gs); if (houses) houses.update(camera, now / 1000, gs); if (clouds) clouds.update(camera); for (const ab of airbases) ab.update(camera); weather.update(camera, paused ? 0 : dt); { const r = AU.uOvc.value > 0 ? 1 : 0; const UW = terr.uniforms.uWet; if (wetInit < 0) { wetInit = r; UW.value = r; } UW.value += (r - UW.value) * Math.min(1, dt / (r ? 25 : 90)); } /* земля мокнет за ~25 с, сохнет за ~1,5 мин; бой, начатый в дождь, - сразу мокрый */
   if (LOFX) drawLoFx(); else {
   renderer.state.buffers.stencil.setMask(0xff); // кольца земли пишут в трафарет свой бит: без полной маски очистка перед кадром снимает только последний бит - следующий кадр земли не видно
   renderer.render(scene, camera); }

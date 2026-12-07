@@ -16,6 +16,7 @@ import { fwdOf } from '../drone/sim/core.js?v=20261206b';
 import { placeDefense, pickTargets } from './mission.js?v=20261206b';
 import { LNCH, trainable } from './launchers.js?v=20261206b';
 import { tr, trIf } from './i18n.js?v=20261206b';
+const PANEL = new WeakMap(); // «Речной узел»: список панельных домов карты для камеры «Город вблизи» (cityShot)
 
 export function createDirector(C) {
   const { camera, city } = C;
@@ -169,10 +170,14 @@ export function createDirector(C) {
   // улица города: камера медленно едет вдоль панельного дома на высоте 3-4 этажа
   function cityShot() {
     const B = city.B;
+    // «Речной узел»: 272 тыс. домов, панельных - доли процента: из 60 случайных не попасть. Берём из списка (один раз на карту): панельные, от 12 м, длиннее 20 м
+    let pan = null; if (B.r) { pan = PANEL.get(B); if (!pan) { pan = []; for (let i = 0; i < B.n; i++) if (B.k[i] === 1 && B.y0[i] === 0 && B.h[i] >= 12 && B.w[i] >= 20) pan.push(i); PANEL.set(B, pan); } }
     for (let k = 0; k < 60; k++) {
-      const i = Math.floor(rnd() * B.n); if (B.k[i] !== 1 || B.y0[i] > 0) continue;
+      const i = pan ? pan[Math.floor(rnd() * pan.length)] : Math.floor(rnd() * B.n); if (i === undefined || B.k[i] !== 1 || B.y0[i] > 0) continue;
       const lx = B.w[i] > B.d[i], L = Math.max(B.w[i], B.d[i]), S = Math.min(B.w[i], B.d[i]), sd = rnd() < 0.5 ? 1 : -1, h = B.h[i];
-      const ax = lx ? 1 : 0, az = lx ? 0 : 1, off = S / 2 + 24, x0 = B.x[i] + (lx ? 0 : off * sd), z0 = B.z[i] + (lx ? off * sd : 0);
+      // повёрнутый дом (B.r): вдоль своей оси w = (cos r, sin r), сторона - по оси d = (-sin r, cos r); осевой - как был
+      const ax = B.r ? Math.cos(B.r[i]) : lx ? 1 : 0, az = B.r ? Math.sin(B.r[i]) : lx ? 0 : 1, off = S / 2 + 24;
+      const x0 = B.x[i] + (B.r ? -az * off * sd : lx ? 0 : off * sd), z0 = B.z[i] + (B.r ? ax * off * sd : lx ? off * sd : 0);
       if (city.bldAt(x0, z0) > 0) continue;
       return { kind: 'city', dur: 9, near: 1, cap: tr('Город вблизи'),
         cam(dt, t) { const s = -L * 0.6 + t * 7, gy = groundAt(x0, z0); camPos.set(x0 + ax * s, gy + 11, z0 + az * s); look.set(B.x[i] + ax * (s + 40), gy + h * 0.45, B.z[i] + az * (s + 40)); return true; } };

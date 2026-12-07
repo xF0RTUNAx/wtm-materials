@@ -14,10 +14,15 @@ from rasterio.transform import Affine
 from rasterio.crs import CRS
 
 LAT0, LON0, HALF, PLAY, N = 43.65, 5.45, 96000.0, 64000.0, 3073
+# AV_PLACE=avignon - проба «Речного узла» на реальной земле (Mark 2026-12-06: «да, делай пробу»): слияние Роны и Дюранса у Авиньона,
+# квадрат 96 км (шаг 31,25 м - рельеф SRTM 30 м), зона боя ±28 км; те же источники и кэш, что у Прованса
+PLACE = os.environ.get('AV_PLACE', 'provence')
+if PLACE == 'avignon': LAT0, LON0, HALF, PLAY, N = 43.92, 4.82, 48000.0, 28000.0, 3073  # край 48 км - за дымкой, файлы того же размера, что у Прованса
 ST = 2 * HALF / (N - 1)
+CK = (62.5 / ST) ** 2  # пороги в клетках ниже заданы для шага 62,5 м
 CRS_W = CRS.from_proj4(f'+proj=tmerc +lat_0={LAT0} +lon_0={LON0} +k=1 +x_0=0 +y_0=0 +ellps=WGS84 +units=m +no_defs')
 SRC = os.path.expanduser('~/Downloads/Воздушное превосходство/Мир Прованс')
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../games/airdef/avia/world-provence')
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../games/airdef/avia/world-' + PLACE)
 os.makedirs(OUT, exist_ok=True)
 T_NODE = Affine(ST, 0, -HALF - ST / 2, 0, -ST, HALF + ST / 2)  # узлы сетки N × N: строка 0 - север (z = -HALF), столбец 0 - запад
 t0 = time.time()
@@ -35,11 +40,16 @@ RW = {  # id: (сторона, имя, порог 1 (lat, lon), порог 2 (la
     'lfmq': ('east', 'Ле-Кастелле', (43.25648, 5.77811), (43.24847, 5.79275)),
     'lftf': ('east', 'Кюэр-Пьеррефё', (43.2509, 6.1153), (43.2447, 6.13809)),
 }
+if PLACE == 'avignon':  # OurAirports runways.csv: Авиньон-Прованс 17/35 и Оранж-Каритат 15/33
+    RW = {'lfmv': ('east', 'Авиньон-Прованс', (43.9156, 4.89956), (43.8990, 4.90408)), 'lfmo': ('west', 'Оранж-Каритат', (44.1489, 4.85974), (44.1313, 4.87736))}
 AIRS_LL = []
 for _id, (_sd, _nm, _a, _b) in RW.items():
     _la, _lo = (_a[0] + _b[0]) / 2, (_a[1] + _b[1]) / 2
     _h = math.degrees(math.atan2((_b[1] - _a[1]) * math.cos(math.radians(_la)), _b[0] - _a[0])) % 360  # истинный курс порог 1 → порог 2
     AIRS_LL.append({'id': _id, 'side': _sd, 'lon': _lo, 'lat': _la, 'name': _nm, 'hdg': round(_h, 1)})
+
+
+BBOX = [4.2, 42.75, 6.7, 44.55] if PLACE == 'provence' else [4.2, 43.47, 5.44, 44.37]
 
 
 def to_xz(lon, lat):
@@ -97,12 +107,12 @@ def cover(H):
     # море - связная вода, касающаяся края карты или очень большая, с низким дном по медиане (лагуны вроде Берра - целиком морем, уровень 0:
     # шум SRTM над частью лагуны (> 3 м) раньше отрезал её в «пресную» со своим уровнем - на стыке уровней вода рвалась тёмными кусками)
     lab, nl = ndimage.label(water); sea_ids = set(np.unique(lab[-1, :])) | set(np.unique(lab[:, -1])) | set(np.unique(lab[:, 0])); sea_ids.discard(0)
-    big = np.bincount(lab.ravel()); sea_ids |= {i for i in range(1, nl + 1) if big[i] > 20000}
+    big = np.bincount(lab.ravel()); sea_ids |= {i for i in range(1, nl + 1) if big[i] > 20000 * CK}
     medH = ndimage.median(H, lab, index=np.arange(1, nl + 1)) if nl else []
     sea_ids = {i for i in sea_ids if medH[i - 1] < 5.0}
     sea = np.isin(lab, list(sea_ids)) & (H < 6.0)  # Рона связана с морем, но выше по течению - пресная (своя высота)
     # крошечные пресные водоёмы (пруды, бассейны, каналы < 30 клеток по 62 м) - суша: на сетке они дают лужи с неровным уровнем, а на снимке видны и так
-    fl0, nf0 = ndimage.label(water & ~sea); sz0 = np.bincount(fl0.ravel()); tiny = (sz0 < 30); tiny[0] = False; water &= ~tiny[fl0]
+    fl0, nf0 = ndimage.label(water & ~sea); sz0 = np.bincount(fl0.ravel()); tiny = (sz0 < 30 * CK); tiny[0] = False; water &= ~tiny[fl0]
     C = np.full((N, N), 3, np.uint8)
     C[top == 10] = 4; C[top == 20] = 10; C[top == 40] = 11; C[top == 50] = 9; C[top == 90] = 7; C[top == 70] = 6
     C[(top == 60) & (H > 150)] = 5; C[(top == 60) & (H <= 150)] = 2
@@ -118,7 +128,8 @@ def cover(H):
         for i in range(nf):
             if sl[i] is None: continue
             m = np.zeros((N, N), bool); m[sl[i]] = fl[sl[i]] == i + 1
-            Wl[m] = med[i] if sz[i] > 400 else Hs[m]  # большие - ровное зеркало, малые (реки) - по рельефу
+            lake = sz[i] > 400 * CK and (PLACE == 'provence' or float(np.ptp(Hs[m])) < 4.0)  # проба: длинная река с перепадом > 4 м (Рона, Дюранс) - по рельефу, не одним зеркалом
+            Wl[m] = med[i] if lake else Hs[m]  # большие - ровное зеркало, малые (реки) - по рельефу
     Hf = H.copy(); dd = ndimage.distance_transform_edt(sea) * ST; Hf[sea] = -2.0 - 60.0 * np.clip(dd[sea] / 6000, 0, 1) ** 0.7  # дно: плавно от берега до 60 м (шум SRTM над морем - мимо)
     m = water & ~sea; Hf[m] = np.minimum(Hf[m], Wl[m] - 2.5)
     # берег не ниже уровня соседней воды (+0,4 м): иначе вода у кромки заливает сушу или проваливается на дальних кольцах (тёмные пятна)
@@ -166,7 +177,7 @@ def colour(S):
     from scipy import ndimage
     items = []
     url = 'https://earth-search.aws.element84.com/v1/search'
-    body = {'collections': ['sentinel-2-l2a'], 'bbox': [4.2, 42.75, 6.7, 44.55], 'datetime': '2023-06-15T00:00:00Z/2024-09-10T23:59:59Z', 'query': {'eo:cloud_cover': {'lt': 1.5}}, 'limit': 200}
+    body = {'collections': ['sentinel-2-l2a'], 'bbox': BBOX, 'datetime': '2023-06-15T00:00:00Z/2024-09-10T23:59:59Z', 'query': {'eo:cloud_cover': {'lt': 1.5}}, 'limit': 200}
     while True:
         req = urllib.request.Request(url, json.dumps(body).encode(), {'Content-Type': 'application/json'})
         d = json.load(urllib.request.urlopen(req)); items += d['features']
@@ -216,6 +227,58 @@ def colour(S):
     Image.fromarray((srgb * 255 + 0.5).astype(np.uint8)).save(f'{OUT}/colour_{S}.png'); log(f'цвет: colour_{S}.png, покрыто {m.mean() * 100:.1f} %')
 
 
+def colour_near(S=4096):
+    """ближний цвет (Mark 2026-12-06, проба: «отделать ближний вид»): зона боя ±PLAY из полных снимков 10 м (без обзора 20 м) → S × S
+    (≈ 13,7 м у Авиньона); те же снимки и медиана, что у colour(); чтение через WarpedVRT - только нужные блоки, сразу в сетку мира.
+    Лёгкая резкость (нерезкая маска 1,5 пикс.) - снимок TCI мягкий, границы полей и лесополос иначе расплываются. Пишет colour_near_<S>.png"""
+    import urllib.request
+    from PIL import Image
+    from scipy import ndimage
+    from rasterio.vrt import WarpedVRT
+    from rasterio.warp import transform_bounds
+    bb = transform_bounds(CRS_W, CRS.from_epsg(4326), -PLAY, -PLAY, PLAY, PLAY)
+    items, url = [], 'https://earth-search.aws.element84.com/v1/search'
+    body = {'collections': ['sentinel-2-l2a'], 'bbox': list(bb), 'datetime': '2023-06-15T00:00:00Z/2024-09-10T23:59:59Z', 'query': {'eo:cloud_cover': {'lt': 1.5}}, 'limit': 200}
+    while True:
+        d = json.load(urllib.request.urlopen(urllib.request.Request(url, json.dumps(body).encode(), {'Content-Type': 'application/json'}))); items += d['features']
+        nx = [l for l in d.get('links', []) if l.get('rel') == 'next']
+        if not nx or len(d['features']) == 0: break
+        body = nx[0].get('body', body)
+    by = {}
+    for it in items:
+        p = it['properties']; m = int(p['datetime'][5:7]); day = int(p['datetime'][8:10])
+        if not ((m == 6 and day >= 15) or m in (7, 8) or (m == 9 and day <= 10)): continue
+        if p.get('s2:nodata_pixel_percentage', 0) > 40: continue
+        by.setdefault(p['grid:code'] if 'grid:code' in p else it['id'].split('_')[1], []).append(it)
+    log(f'ближний цвет: снимков {len(items)}, клеток MGRS {len(by)}')
+    TS = Affine(2 * PLAY / S, 0, -PLAY, 0, -2 * PLAY / S, PLAY)
+    acc = np.zeros((S, S, 3), np.float32); wsum = np.zeros((S, S), np.float32)
+    env = rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR', CPL_VSIL_CURL_ALLOWED_EXTENSIONS='.tif', GDAL_HTTP_MULTIRANGE='YES', VSI_CACHE='TRUE', GDAL_CACHEMAX=512)
+    with env:
+        for code, its in sorted(by.items()):
+            its = sorted(its, key=lambda x: x['properties']['eo:cloud_cover'])[:4]
+            stack = []
+            for it in its:
+                with rasterio.open(it['assets']['visual']['href']) as s, WarpedVRT(s, crs=CRS_W, transform=TS, width=S, height=S, resampling=Resampling.bilinear, src_nodata=0, nodata=0) as v:
+                    rgb = v.read().astype(np.float32)
+                with rasterio.open(it['assets']['scl']['href']) as s, WarpedVRT(s, crs=CRS_W, transform=TS, width=S, height=S, resampling=Resampling.nearest, src_nodata=0, nodata=0) as v:
+                    sc = v.read(1); ok = (~np.isin(sc, [0, 1, 3, 8, 9, 10])) & (rgb.min(0) > 0)
+                if ok.sum() < 1000: continue
+                rgb[:, ~ok] = np.nan; stack.append(rgb)
+                log(f'  {it["id"]}: пикселей {int(ok.sum())}')
+            if not stack: continue
+            med = np.nanmedian(np.stack(stack), axis=0); have = ~np.isnan(med[0])
+            dist = ndimage.distance_transform_edt(have) * (2 * PLAY / S); w = np.clip(dist / 3000, 0, 1) ** 2 * have
+            for b in range(3): acc[..., b] += np.nan_to_num(med[b]) * w
+            wsum += w; del stack
+            log(f'клетка {code}: готово')
+    m = wsum > 1e-4; col = np.zeros_like(acc); col[m] = acc[m] / wsum[m][:, None]
+    for b in range(3): bl = ndimage.gaussian_filter(col[..., b], 1.5); col[..., b] = col[..., b] + 0.6 * (col[..., b] - bl)  # нерезкая маска
+    srgb = np.clip(col / 255 * 0.2, 0, 1) ** (1 / 2.2); srgb[~m] = (0.3, 0.32, 0.25)
+    Image.fromarray((srgb * 255 + 0.5).astype(np.uint8)).save(f'{OUT}/colour_near_{S}.png'); log(f'ближний цвет: colour_near_{S}.png, покрыто {m.mean() * 100:.1f} %, {2 * PLAY / S:.1f} м/пикс.')
+    J = json.load(open(f'{OUT}/world.json')); J['near'] = {'S': S, 'half': PLAY}; json.dump(J, open(f'{OUT}/world.json', 'w'), ensure_ascii=False, indent=1)  # стенд грузит colour_near_<S>.ktx2 только по этой метке
+
+
 def shore(S=4096):
     """точная береговая линия: маска воды WorldCover 10 м → сетка 2S (≈ 23 м) → знаковое расстояние до берега (м, вода +) → альфа colour_S.png
     (0,5 + d / 240, ±120 м) и KTX2: вода и земля решают кромку по ней (плавная линия вместо ступенек сетки 62,5 м)"""
@@ -248,7 +311,7 @@ def write(H, Wl, C, airs, fr):
     json.dump({'n': N, 'half': HALF, 'play': PLAY, 'step': ST, 'enc': '(h+500)*10 u16', 'water': 'water.bin: (уровень+500)*10 u16, 0 - нет',
                'cover': 'cover.bin u8: 0 море, 1 пресная вода, 2 песок, 3 луг, 4 лес, 5 скалы, 6 снег, 7 болото, 8 аэродром, 9 застройка, 10 кустарник, 11 поле',
                'crop': 'crop.bin u8: доля посевов в клетке ×255', 'colour': 'colour_<S>.png: sRGB-альбедо со спутника, строка 0 - север',
-               'seaY': 0, 'airs': airs, 'place': 'Прованс', 'proj': CRS_W.to_proj4(), 'hmin': float(H.min()), 'hmax': float(H.max()),
+               'seaY': 0, 'airs': airs if PLACE == 'provence' else [{k: v for k, v in a.items() if k != 'id'} for a in airs], 'place': 'Прованс' if PLACE == 'provence' else 'Авиньон (проба)', 'proj': CRS_W.to_proj4(), 'hmin': float(H.min()), 'hmax': float(H.max()),
                'credits': ['Рельеф: SRTM (NASA/USGS, общественное достояние) через AWS Terrain Tiles (Mapzen); в Европе частично EU-DEM (Copernicus)',
                            'Классы покрытия: ESA WorldCover 10 m 2021 v200, © ESA WorldCover project / Contains modified Copernicus Sentinel data (2021), CC BY 4.0',
                            'Цвет: Contains modified Copernicus Sentinel data (2023-2024), Sentinel-2 L2A через Earth Search (Element 84)']},
@@ -267,7 +330,9 @@ if __name__ == '__main__':
         H = dem(); C, Wl, H, fr = cover(H); airs = airfields(H, C, Wl); write(H, Wl, C, airs, fr)
     if what in ('colour', 'all'):
         colour(int(sys.argv[2]) if len(sys.argv) > 2 else 4096)
+    if what == 'near':
+        colour_near(int(sys.argv[2]) if len(sys.argv) > 2 else 4096)
     if what in ('shore', 'colour', 'all'):
         shore(int(sys.argv[2]) if len(sys.argv) > 2 else 4096)
     # версия файлов мира (bv в world.json, tools/avia/world-ver.py): без неё телефоны сутки держат прежние height/water/cover.bin из кэша R2
-    import subprocess, os; subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'world-ver.py')], check=False)
+    import subprocess, os; subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'world-ver.py'), OUT], check=False)

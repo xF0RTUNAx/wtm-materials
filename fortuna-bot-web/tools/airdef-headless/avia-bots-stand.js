@@ -46,7 +46,7 @@ const pick = (L) => L[Math.floor(Math.random() * L.length)];
 
 function run() {
   const sides = [[], []], st = { kills: 0, crash: 0, samKill: 0, launches: 0, hits: 0, rad: [0, 0], ir: [0, 0], range: 0, why: {}, T: 0,
-    rel: 0, obj: 0, sams: 0, stLost: { sam: 0, air: 0, ground: 0 }, figLost: 0, stIn: 0, sk: { lo: [0, 0], mid: [0, 0], hi: [0, 0], loR: [0, 0], midR: [0, 0], hiR: [0, 0] }, lowT: 0, popT: 0, egT: 0, defT: 0 };
+    rel: 0, obj: 0, sams: 0, stLost: { sam: 0, air: 0, ground: 0 }, figLost: 0, stIn: 0, sk: { lo: [0, 0], mid: [0, 0], hi: [0, 0], loR: [0, 0], midR: [0, 0], hiR: [0, 0] }, lowT: 0, popT: 0, egT: 0, defT: 0, samN: 0, samMun: 0, samInt: 0, dry: 0 };
   let G = null;
   const B = createBattle({
     mode: () => O.MODE.arcade, noGuns: true, ground: H, world: AIW, tactics: true,
@@ -85,7 +85,7 @@ function run() {
     for (const sd of O.SIDES) { const k = GC.pickSams(sd, 4, 2); sams[sd] = [k[0]]; reserve[sd] = k[1] ? [k[1]] : []; }
     G = GC.createGroundCore({ H, plan: PL, sams, reserve, ar: 4, mode: 'arcade', crafts: (sd) => sides[O.SIDES.indexOf(sd)].filter((a) => !a.dead),
       damage: (a, amt, by, from, unit) => { if (!a.dead) B.damage(a, amt, by, { pos: from || a.pos, M: { short: by }, sam: true, unit }, null); },
-      onEvent: (k, d) => { if (k === 'wpnRelease' && d.w.owner && d.w.owner.striker) st.rel++; else if (k === 'objDead') st.obj++; else if (k === 'unitDead') st.sams++; } });
+      onEvent: (k, d) => { if (k === 'wpnRelease' && d.w.owner && d.w.owner.striker) st.rel++; else if (k === 'objDead') st.obj++; else if (k === 'unitDead') st.sams++; else if (k === 'samLaunch') { st.samN++; if (d.m.target && d.m.target.isMun) st.samMun++; } else if (k === 'wpnEnd' && d.res && d.res.intercepted) st.samInt++; } });
     for (let team = 0; team < 2; team++) {
       const sd = O.SIDES[team], own = team === 0 ? SE : SW, sg = team === 0 ? 1 : -1, set = WR.autoSet(sd, 4);
       for (let i = 0; i < set.strike.length; i++) {
@@ -110,6 +110,7 @@ function run() {
     if (G && (G.baseDead('east') || G.baseDead('west'))) break;
   }
   st.T = t;
+  if (G) for (const sd of O.SIDES) for (const u of G.def[sd].units) if (!u.dead && u.ammo <= 0 && !(u.reserve > 0) && !(u.reloadT > 0)) st.dry++; /* ЗРК без ракет к концу боя */
   return st;
 }
 
@@ -171,3 +172,4 @@ console.log(`  почему мимо: ${Object.entries(tot.why || {}).sort((a, b
 console.log(`  уклонений по навыку цели: новичок (< 0,35) ${pc(tot.sk.lo[0] - tot.sk.lo[1], tot.sk.lo[0])} из ${tot.sk.lo[0]}, средний ${pc(tot.sk.mid[0] - tot.sk.mid[1], tot.sk.mid[0])} из ${tot.sk.mid[0]}, опытный (≥ 0,6) ${pc(tot.sk.hi[0] - tot.sk.hi[1], tot.sk.hi[0])} из ${tot.sk.hi[0]} (из них РЛ: ${['lo', 'mid', 'hi'].map((q) => pc(tot.sk[q + 'R'][0] - tot.sk[q + 'R'][1], tot.sk[q + 'R'][0])).join(' / ')}); в обороне ${f1(tot.defT)} бото-с / бой`);
 console.log(`  время боя ${(simT / N).toFixed(0)} с; счёт ИИ ${(ms / simT).toFixed(2)} мс на секунду боя`);
 if (MODE === 'mix') console.log(`  штурмовики: сброшено ${f1(tot.rel)} / бой, объектов ${f1(tot.obj)}, ЗРК ${f1(tot.sams)}; потери штурмовиков из ${f1(tot.stIn)}: ЗРК ${f1(tot.stLost.sam)}, истребители ${f1(tot.stLost.air)}, земля ${f1(tot.stLost.ground)}; истребителей потеряно ${f1(tot.figLost)}; на малой ${f1(tot.lowT)} с, «горка» ${f1(tot.popT)} с, уход ${f1(tot.egT)} с (на бой)`);
+if (MODE === 'mix') console.log(`  ЗРК: пусков ${f1(tot.samN)} / бой, из них по оружию ${f1(tot.samMun)}, перехвачено ${f1(tot.samInt)}; пустых к концу боя ${f1(tot.dry)}`);

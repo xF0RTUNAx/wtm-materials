@@ -58,7 +58,7 @@ export async function createFlora({ AU, W, cU8, H, sites, phone = false, k = 1, 
       }
     }
   }
-  if (extra) for (const [key, l] of Object.entries(extra)) if (inst.has(key)) inst.get(key).push(...l);
+  if (extra) for (const [key, l] of Object.entries(extra)) if (inst.has(key)) { const d = inst.get(key); for (let q = 0; q < l.length; q++) d.push(l[q]); } /* без push(...l): у большого города (проба «Речного узла») деревьев у домов больше предела аргументов - растительность не грузилась */
   // кусты гариги внутри ограды аэродрома (сборщик аэродрома, ред. 3: place.shrubs в осях площадки - свои кусты издали читались камнями)
   await Promise.all(sites.map((s) => fetch(assetsBase() + `avia/airbase/av_air_place_${s.side === 'east' ? 'e' : 'w'}.json`).then((r) => r.json()).then((pl) => {
     const ca = Math.cos(s.a || 0), sa = Math.sin(s.a || 0), G = ['pv_garrigue_rosemary', 'pv_garrigue_cistus', 'pv_garrigue_kermes', 'pv_garrigue_juniper'];

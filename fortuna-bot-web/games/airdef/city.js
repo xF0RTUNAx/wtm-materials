@@ -126,6 +126,9 @@ function slopeGrid() {
   return SLG;
 }
 export function slopeAt(x, z) { if (!RELIEF) return 0; const i = Math.floor((x + SL_H) / SL_C), j = Math.floor((z + SL_H) / SL_C); return i < 0 || j < 0 || i >= SL_N || j >= SL_N ? 0 : slopeGrid()[j * SL_N + i]; }
+// отметка воды под точкой - ниже неё не опускаться (земля для столкновений, прицела, подлёта): город - река (CITY.WATER_Y), «Туманная топь» - болото
+// (autumn.WY), «Речной узел» - своя отметка у каждой воды (map-river.js wyAt; суша - −1e9)
+export const waterTop = (city, x, z) => { if (city.wyAt) { const w = city.wyAt(x, z); return w === w ? w : -1e9; } return city.waterAt ? city.autumn.WY : CITY.WATER_Y; };
 export function inWater(x, z) { return Math.abs(x - riverX(z)) < CITY.RIVER_W / 2 - 10; }
 
 export function zoneAt(x, z) {
@@ -562,7 +565,11 @@ export const siteParts = (key, x, z, gH = groundH, y) => {
     ...(SITES[key].solid || []).map(([sx, sz, w, d, h, z0]) => ({ t: 'box', x: x + sx, z: z + sz, w, d, h, solid: true, ...(z0 !== undefined ? lo(sx, sz, z0) : {}) }))]; // solid - препятствие без прочности (скала)
 };
 // точка (x, z) с запасом r - в запретном декоре объекта-сцены (SITES keep): технику туда не ставить (mission.js freeGround - клиент и сервер)
-export const siteKeep = (city, x, z, r = 0) => city.objects.some((o) => o.site && SITES[o.site].keep && SITES[o.site].keep.some(([kx, kz, w, d]) => Math.abs(x - o.x - kx) < w / 2 + r && Math.abs(z - o.z - kz) < d / 2 + r));
+export const siteKeep = (city, x, z, r = 0) => city.objects.some((o) => { // ry - поворот сцены (map-north.js, кратно π/2): точка - в местные оси сцены
+  if (!o.site || !SITES[o.site].keep) return false;
+  const c = Math.cos(o.ry || 0), s = Math.sin(o.ry || 0), dx = x - o.x, dz = z - o.z, lx = dx * c - dz * s, lz = dx * s + dz * c;
+  return SITES[o.site].keep.some(([kx, kz, w, d]) => Math.abs(lx - kx) < w / 2 + r && Math.abs(lz - kz) < d / 2 + r);
+});
 // состояние построек в бою (своё у каждого боя: sim/strike.js); hpMax - прочность объекта
 export const siteBld = (o, hpMax) => Object.fromEntries(Object.entries(SITES[o.site].b).map(([b, q]) => [b, { hp: hpMax * q.share, main: !!q.main, dead: false }]));
 // разбитые постройки битами (порядок - как в SITES; онлайн: снимок объектов) и обратно
@@ -834,23 +841,37 @@ export function buildCity(seed = 1) {
 // сетка высот застройки, грубая сетка максимумов, прямая видимость и луч - по зданиям B, частям объектов и земле gH
 // (город - buildCity, зимняя карта - map-winter.js); waterY - уровень воды для луча (у зимней карты лёд - сама земля)
 // cellMax(x0, z0, x1, z1) - наибольшая высота земли в ячейке грубой сетки (горы: иначе луч «пролетает» вершину); нет - по 5 точкам
-export function mapRuntime(seed, B, objects, gH, waterY = CITY.WATER_Y, cellMax = null) {
+// GHm - полуразмер сетки застройки (город - CITY.GH; «Речной узел» - вся зона ±16 км). B.r - поворот коробки (рад, ось w: (cos, sin) в осях x, z;
+// реальные постройки map-river.js): в сетку - ячейки, центр которых внутри повёрнутого прямоугольника с запасом 6 м, и ячейка центра
+export function mapRuntime(seed, B, objects, gH, waterY = CITY.WATER_Y, cellMax = null, GHm = CITY.GH) {
   const groundH = gH, n = B.n;
   for (const o of objects) if (!o.bridge && !o.aims) objTargets(o, gH); // точки прицела и площадка (выше)
 
   // ── сетка высот застройки (над землёй, м) и грубая сетка максимумов (с землёй) ──
-  const CELL = CITY.CELL, GN = Math.round(2 * CITY.GH / CELL), grid = new Uint16Array(GN * GN);
+  const CELL = CITY.CELL, GN = Math.round(2 * GHm / CELL), grid = new Uint16Array(GN * GN);
   // abs - top - абсолютная высота (часть с y0 - основанием от уровня моря): в ячейку - её превышение над землёй ячейки
   const stamp = (x0, x1, z0, z1, top, abs = false) => {
-    const i0 = clamp(Math.floor((x0 + CITY.GH) / CELL), 0, GN - 1), i1 = clamp(Math.floor((x1 + CITY.GH) / CELL), 0, GN - 1);
-    const j0 = clamp(Math.floor((z0 + CITY.GH) / CELL), 0, GN - 1), j1 = clamp(Math.floor((z1 + CITY.GH) / CELL), 0, GN - 1);
+    const i0 = clamp(Math.floor((x0 + GHm) / CELL), 0, GN - 1), i1 = clamp(Math.floor((x1 + GHm) / CELL), 0, GN - 1);
+    const j0 = clamp(Math.floor((z0 + GHm) / CELL), 0, GN - 1), j1 = clamp(Math.floor((z1 + GHm) / CELL), 0, GN - 1);
     const t0 = Math.min(65535, Math.ceil(top));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const t = abs ? Math.min(65535, Math.ceil(top - groundH(-CITY.GH + (i + 0.5) * CELL, -CITY.GH + (j + 0.5) * CELL))) : t0, q = j * GN + i;
+      const t = abs ? Math.min(65535, Math.ceil(top - groundH(-GHm + (i + 0.5) * CELL, -GHm + (j + 0.5) * CELL))) : t0, q = j * GN + i;
       if (grid[q] < t) grid[q] = t;
     }
   };
-  for (let q = 0; q < n; q++) stamp(B.x[q] - B.w[q] / 2, B.x[q] + B.w[q] / 2, B.z[q] - B.d[q] / 2, B.z[q] + B.d[q] / 2, B.y0[q] + B.h[q]);
+  if (!B.r) for (let q = 0; q < n; q++) stamp(B.x[q] - B.w[q] / 2, B.x[q] + B.w[q] / 2, B.z[q] - B.d[q] / 2, B.z[q] + B.d[q] / 2, B.y0[q] + B.h[q]);
+  else for (let q = 0; q < n; q++) {
+    const c = Math.cos(B.r[q]), s = Math.sin(B.r[q]), hw = B.w[q] / 2 + 6, hd = B.d[q] / 2 + 6, ex = Math.abs(c) * hw + Math.abs(s) * hd, ez = Math.abs(s) * hw + Math.abs(c) * hd;
+    const x = B.x[q], z = B.z[q], t = Math.min(65535, Math.ceil(B.y0[q] + B.h[q]));
+    if (Math.abs(x) >= GHm || Math.abs(z) >= GHm) continue;
+    const i0 = clamp(Math.floor((x - ex + GHm) / CELL), 0, GN - 1), i1 = clamp(Math.floor((x + ex + GHm) / CELL), 0, GN - 1), j0 = clamp(Math.floor((z - ez + GHm) / CELL), 0, GN - 1), j1 = clamp(Math.floor((z + ez + GHm) / CELL), 0, GN - 1);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const dx = -GHm + (i + 0.5) * CELL - x, dz = -GHm + (j + 0.5) * CELL - z;
+      if (Math.abs(dx * c + dz * s) > hw || Math.abs(-dx * s + dz * c) > hd) continue;
+      if (grid[j * GN + i] < t) grid[j * GN + i] = t;
+    }
+    const qc = Math.floor((z + GHm) / CELL) * GN + Math.floor((x + GHm) / CELL); if (grid[qc] < t) grid[qc] = t;
+  }
   // части с y0 (стена ГЭС, стрелы кранов) - по абсолютной высоте: стена плотины (верх 247 м над морем) ложилась в сетку 248 м НАД землёй -
   // невидимая стена до ~440 м: оружие рвалось в ~190 м над плотиной (ГЭС не повредить), самолёты бились о воздух (2026-10-22). Мосты - как были
   // (настил по сетке ниже настоящего: пролёт под мостом не превращать в столкновение)
@@ -866,12 +887,12 @@ export function mapRuntime(seed, B, objects, gH, waterY = CITY.WATER_Y, cellMax 
     if (cellMax) g = cellMax(x - CC / 2, z - CC / 2, x + CC / 2, z + CC / 2);
     else for (const [ox, oz] of [[0, 0], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) g = Math.max(g, groundH(x + ox * CC, z + oz * CC));
     let b = 0;
-    const gi = Math.floor((x - CC / 2 + CITY.GH) / CELL), gj = Math.floor((z - CC / 2 + CITY.GH) / CELL);
+    const gi = Math.floor((x - CC / 2 + GHm) / CELL), gj = Math.floor((z - CC / 2 + GHm) / CELL);
     if (gi >= 0 && gj >= 0 && gi + ratio <= GN && gj + ratio <= GN) for (let jj = 0; jj < ratio; jj++) for (let ii = 0; ii < ratio; ii++) b = Math.max(b, grid[(gj + jj) * GN + gi + ii]);
     coarse[j * CN + i] = g + 12 + b; // +12 м - запас на неровность земли внутри ячейки (с рельефом +8 м местами не хватало)
   }
   const bldAt = (x, z) => {
-    const i = Math.floor((x + CITY.GH) / CELL), j = Math.floor((z + CITY.GH) / CELL);
+    const i = Math.floor((x + GHm) / CELL), j = Math.floor((z + GHm) / CELL);
     return i < 0 || j < 0 || i >= GN || j >= GN ? 0 : grid[j * GN + i];
   };
   // верх препятствия в точке: земля + здание
@@ -915,5 +936,5 @@ export function mapRuntime(seed, B, objects, gH, waterY = CITY.WATER_Y, cellMax 
   }
   // вода (река города; у «Топи» болото - её waterAt): разрыв в воде площадкой объекта не засчитывается (strike.js blast)
   const wetAt = (x, z) => groundH(x, z) < waterY - 0.5;
-  return { seed, B, objects, grid, GN, coarse, CN, bldAt, topAt, los, raycast, groundH, wetAt };
+  return { seed, B, objects, grid, GN, GH: GHm, coarse, CN, bldAt, topAt, los, raycast, groundH, wetAt };
 }

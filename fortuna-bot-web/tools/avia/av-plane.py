@@ -24,6 +24,13 @@ for f in ('ПАСПОРТ_рули.json', 'ПАСПОРТ_уборка.json'):
     if os.path.exists(os.path.join(SRC, f)): shutil.copy(os.path.join(SRC, f), os.path.join(OWN, GB + '-build', f))
 # 2. клип
 run('deno', 'run', '-A', 'tools/airdef-models/gear-anim.js', f'tools/airdef-models/own/{GB}_gear_av.glb', f'{KEY}_gear_av')
+# растворение стоек, которые в нишу целиком не входят (Mark 2026-12-06, Су-7БМК): ПАСПОРТ_уборка.json fade {parts, t} → в таблицу клипа (avia/rig.js)
+PU = os.path.join(SRC, 'ПАСПОРТ_уборка.json'); AJ = os.path.join(WEB, f'games/airdef/models/{KEY}_gear_av.anim.json')
+if os.path.exists(PU):
+    PJ = json.load(open(PU)); fd = PJ.get('fade'); A = json.load(open(AJ))
+    if not fd and PJ.get('растворение'): r = PJ['растворение']; fd = {'parts': r['узлы'], 't': [round(x / A['dur'], 4) for x in r['уборка_с']]}  # запись сборщика: секунды клипа
+    if fd:
+        A['fade'] = fd; json.dump(A, open(AJ, 'w'), separators=(',', ':'), ensure_ascii=False); print(f'  растворение: {fd}')
 # 3. prepare.js
 p = os.path.join(WEB, 'tools/airdef-models/prepare.js'); s = open(p).read()
 for src_key, dst_key, src_file, dst_file, extra in [(KEY, KEY + '_av', f'./own/{GB}.glb', f'./own/{GB}_av.glb', f", groups: surfGroups('{GB}')"),

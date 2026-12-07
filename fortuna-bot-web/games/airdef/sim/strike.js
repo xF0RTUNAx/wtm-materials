@@ -72,6 +72,10 @@ export function createStrike(ctx) {
   const objects = city.objects.map((o) => ({ ...o, hpMax: o.hp, dead: false, dmgTaken: 0, ...(o.site ? { bld: siteBld(o, o.hp) } : {}) })); // bld - постройки объекта-сцены (city.js SITES)
   // перезарядка ПВО по игре: ctx.game 'air' (вылеты) / 'multi' («Мульти-волна») - быстрее по режиму (MODES.reloadK), до 5 с
   const reloadOf = (S) => { const b = S.reload || 60, k = ctx.game && ((ctx.mode() || {}).reloadK || {})[ctx.game]; return k ? Math.max(5, Math.round(b * k / 5) * 5) : b; };
+  // запас на перезарядку u.reserve («Авиа бой», Mark 2026-12-06: ЗРК бьют и управляемое оружие - «нужно ограничить БК»): undefined - без счёта
+  // (основная игра), 0 - перезаряжать нечем, пусковая остаётся пустой. Перезарядка берёт из запаса не больше полной пусковой
+  const canReload = (u) => u.reserve === undefined || u.reserve > 0;
+  function reloadEnd(u) { const n = u.reserve === undefined ? u.S.ammo : Math.min(u.S.ammo, u.reserve); u.ammo = n; if (u.reserve !== undefined) u.reserve -= n; }
   const net = { alertT: 0, last: new THREE.Vector3() }; // общая сеть ПВО: кто-то сопровождает цель - засада включается
   let uid = 1, mid = 1;
 
@@ -169,7 +173,7 @@ export function createStrike(ctx) {
     if (u.dead) return;
     const S = u.S, M = ctx.mode();
     u.cool = Math.max(0, u.cool - dt);
-    if (u.reloadT > 0) { u.reloadT -= dt; if (u.reloadT <= 0) u.ammo = S.ammo; }
+    if (u.reloadT > 0) { u.reloadT -= dt; if (u.reloadT <= 0) reloadEnd(u); }
     if (S.type === 'jammer') return; // станция подавления навигации работает сама (см. updateWpn)
     if (S.antiMun || evOn || u.tgt) targets = targetsFor(u, targets);
     if (u.manual) { manualUnit(u, dt, targets); return; }
@@ -238,7 +242,7 @@ export function createStrike(ctx) {
         if (!launcherReady(u)) return; // пусковая ещё разворачивается
         launchSam(u, tr);
         u.cool = 2.2 + rnd() * 1.5;
-        if (u.ammo <= 0) u.reloadT = u.reload0 = reloadOf(S) * (ctx.reloadK ? ctx.reloadK() : 1); // онлайн: подавленная ПВО перезаряжается дольше
+        if (u.ammo <= 0 && canReload(u)) u.reloadT = u.reload0 = reloadOf(S) * (ctx.reloadK ? ctx.reloadK() : 1); // онлайн: подавленная ПВО перезаряжается дольше
       }
     } else u.reactT = Math.max(0, u.reactT - dt * 0.5);
   }
@@ -371,7 +375,7 @@ export function createStrike(ctx) {
       if (h > S.hmax) return tr('цель выше зоны поражения');
     }
     if (!launcherReady(u)) { const LN = LNCH[u.key]; return LN && LN.erect && !erected(u, LN) ? tr('пакет поднимается - ещё {0} с', [Math.ceil(LN.erect.jk + LN.erect.up - u.dep)]) : tr('пусковая разворачивается'); } // С-300 / С-400: после включения РЛС - ≈ 13 с
-    launchSam(u, t); u.cool = 1.6; if (u.ammo <= 0) u.reloadT = u.reload0 = reloadOf(S) * (ctx.reloadK ? ctx.reloadK() : 1); // онлайн: подавленная ПВО перезаряжается дольше
+    launchSam(u, t); u.cool = 1.6; if (u.ammo <= 0 && canReload(u)) u.reloadT = u.reload0 = reloadOf(S) * (ctx.reloadK ? ctx.reloadK() : 1); // онлайн: подавленная ПВО перезаряжается дольше
     return null;
   }
   // принудительный пуск («Съёмка», кнопка «Пуск»; в бою не вызывается): захват цели t и перезарядка - сразу; пусковая доворачивается с настоящей скоростью
@@ -389,7 +393,7 @@ export function createStrike(ctx) {
     u.force = { t, left: 6 + (E ? E.jk + E.up - u.dep : 0) + (LN && LN.yawLim ? LN.yawLim / LN.slewY : 0) }; u.cool = 99; // своим ходом комплекс не пускает, пока ждёт наводки (иначе - две ракеты)
     return 'pending';
   }
-  function forcedShot(u, t) { const m = launchSam(u, t); u.cool = 1.6; if (u.ammo <= 0) u.reloadT = u.reload0 = reloadOf(u.S) * (ctx.reloadK ? ctx.reloadK() : 1); return m; }
+  function forcedShot(u, t) { const m = launchSam(u, t); u.cool = 1.6; if (u.ammo <= 0 && canReload(u)) u.reloadT = u.reload0 = reloadOf(u.S) * (ctx.reloadK ? ctx.reloadK() : 1); return m; }
   // ожидание наводки принудительного пуска: цель держится, пусковая доворачивается (aimLauncher - каждый шаг), пуск - когда навелась
   // до aimLauncher: цель - принудительная (свой выбор цели комплексом в updateUnit её не сбивает)
   function forceHold(u) { const t = u.force.t; if (!u.dead && !t.dead) { u.track = t; u.lostT = 0; u.seeT = Math.max(u.seeT, 9); } }

@@ -39,9 +39,15 @@ export function pickSams(side, ar, n, rnd = Math.random) {
 export const WAR_PTS = { sam: 60, intercept: 40, ownSam: 50 };
 // оружие, которое перехватывают истребители и ЗРК (Mark 2026-12-06): крылатые ракеты, ударные дроны, планирующие бомбы; обычные бомбы - нет
 export const interceptable = (w) => !w.dead && (w.W.kind === 'cruise' || !!w.W.uav || (w.W.kind === 'gps' && !!w.W.glide));
+// цели ЗРК - шире (Mark 2026-12-06: «да, но нужно ограничить тогда БК для ПВО»): ещё управляемые бомбы (GPS, лазер, ТВ) и ракеты «воздух - земля»
+// с ПРР; обычные бомбы и НАР - нет. Боезапас ЗРК - пусковая и SAM_RESERVE полных перезарядок, дальше пусто (sim/strike.js u.reserve)
+const SAM_MUN = new Set(['gps', 'lgb', 'tvb', 'agm', 'arm']);
+export const samIntercept = (w) => interceptable(w) || (!w.dead && SAM_MUN.has(w.W.kind));
+export const SAM_RESERVE = 2;
+export const samReserve = (S) => Math.round((S.ammo || 0) * SAM_RESERVE);
 
 // расстановка (без сцены): базы и позиции ЗРК по паре аэродромов airs. H(x, z) - высота земли, coverAt(x, z) - класс покрова (world.json cover)
-export function planGround({ H, coverAt, airs }) {
+export function planGround({ H, coverAt, airs, inPlay = () => true }) { // inPlay(x, z) - точка внутри зоны боя (W.play)
   const site = (s) => airs.find((a) => a.side === s);
   const A = site('east'), Bw = site('west'); if (!A || !Bw) return null;
   // середина карты - перпендикуляр к линии аэродромов посередине; расстояние до неё со своей стороны
@@ -58,30 +64,29 @@ export function planGround({ H, coverAt, airs }) {
   function findSpot(cx, cz, R, r, avoid, side) {
     let best = null, bs = 1e9; const N = 10;
     for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) {
-      const x = cx + i * R / N, z = cz + j * R / N; if (Math.hypot(x - cx, z - cz) > R || nearAir(x, z, 2500) || toMid(side, x, z) < 3000) continue;
+      const x = cx + i * R / N, z = cz + j * R / N; if (Math.hypot(x - cx, z - cz) > R || nearAir(x, z, 2500) || toMid(side, x, z) < 3000 || !inPlay(x, z)) continue;
       if (avoid.some(([ax, az, ar_]) => Math.hypot(x - ax, z - az) < ar_ + r)) continue;
       const s = score(x, z, r) + Math.hypot(x - cx, z - cz) / R * 15; if (s < bs) { bs = s; best = [x, z]; }
     }
     return best;
   }
   // ── базы и позиции ЗРК ──
-  const bases = {}, spots = {};
+  // Mark 2026-12-06: «разнести объекты на земле на заметное друг от друга расстояние, чтобы была необходимость играть по флангам, грамотно
+  // выставлять ПВО». Объекты - по трём направлениям: левый фланг, правый фланг, центр (глубже и ближе к фронту); фланги - в стороны от линии
+  // аэродромов на lat (9-18 км), у обеих сторон с одной стороны карты: фланг против фланга. ЗРК - позиции перед каждым объектом, за флангами и в центре
+  const bases = {}, spots = {}, lat = Math.min(18000, Math.max(9000, D * 0.28)), px = -uz, pz = ux;
+  const SLOT = { radar: [0.17, 0], ammo: [0.3, -1], fuel: [0.3, 1], park: [0.38, 0] }; // [доля пути к противнику, фланг -1 / 0 / 1]
   for (const side of SIDES) {
-    const own = site(side), sg = side === 'east' ? 1 : -1, cx = own.x + ux * sg * D * 0.3, cz = own.z + uz * sg * D * 0.3, used = [];
-    bases[side] = [];
-    // место под всю базу (~2,4 × 2,4 км) - ровное в полосе 0,15…0,45 пути к противнику; объекты - вокруг него
-    const anc = findSpot(cx, cz, Math.max(12000, D * 0.22), 1200, [], side) || [cx, cz]; bases[side].anchor = anc;
+    const own = site(side), sg = side === 'east' ? 1 : -1, at = (f, l) => [own.x + ux * sg * D * f + px * l * lat, own.z + uz * sg * D * f + pz * l * lat], used = [];
+    bases[side] = []; bases[side].anchor = at(0.28, 0);
     for (const b of BASE_OBJS) {
-      const p = findSpot(anc[0], anc[1], 3500, b.r, used, side); if (!p) continue;
-      used.push([p[0], p[1], b.r + 500]); bases[side].push({ ...b, x: p[0], z: p[1] });
+      const [f, l] = SLOT[b.key] || [0.3, 0], c = at(f, l), p = findSpot(c[0], c[1], 4500, b.r, used, side) || findSpot(c[0], c[1], 9000, b.r, used, side); if (!p) continue;
+      used.push([p[0], p[1], b.r + 500]); bases[side].push({ ...b, x: p[0], z: p[1], fl: l });
     }
-    // позиции ЗРК: доли пути к середине × сдвиг поперёк
     spots[side] = [];
-    const px = -uz, pz = ux, avoidS = used.map(([x, z, r]) => [x, z, r - 200]);
-    for (const f of [0.1, 0.2, 0.3, 0.4]) for (const l of [-0.16, 0.16]) {
-      const c = [own.x + ux * sg * D * f + px * l * D, own.z + uz * sg * D * f + pz * l * D], p = findSpot(c[0], c[1], 4500, 150, avoidS, side);
-      if (p) { avoidS.push([p[0], p[1], 1500]); spots[side].push({ x: p[0], z: p[1], mid: toMid(side, p[0], p[1]), unit: null }); }
-    }
+    const avoidS = used.map(([x, z, r]) => [x, z, r - 200]), put = (c, R = 3500) => { const p = findSpot(c[0], c[1], R, 150, avoidS, side); if (p) { avoidS.push([p[0], p[1], 1500]); spots[side].push({ x: p[0], z: p[1], mid: toMid(side, p[0], p[1]), unit: null }); } };
+    for (const b of bases[side]) put([b.x + ux * sg * 2800, b.z + uz * sg * 2800], 2500); // перед объектом
+    for (const [f, l] of [[0.2, -1], [0.2, 1], [0.1, 0], [0.45, 0]]) put(at(f, l)); // за флангами, глубоко в центре (дальние), впереди центра
   }
   return { bases, spots, mid: [mx, mz], u: [ux, uz], D, toMid };
 }
@@ -147,7 +152,11 @@ export function createGroundCore({ H, coverAt = null, airs = null, plan = null, 
   function spotFor(side, key) {
     const R = (SAM[key].rmax || 10000) * 0.9, free = spots[side].filter((s) => !s.unit), ok = free.filter((s) => s.mid >= R);
     const L = ok.length ? ok : free; if (!L.length) return null;
-    return L.sort((a, b) => (LONG_SAM.has(key) ? b.mid - a.mid : a.mid - b.mid))[0];
+    if (LONG_SAM.has(key)) return L.sort((a, b) => b.mid - a.mid)[0];
+    // ближние и средние - туда, где больше объектов без прикрытия (флангов несколько: один комплекс всё не закроет), при равенстве - ближе к фронту
+    const r = Math.min(R, 12000), units = def[side] ? def[side].units.filter((u) => !u.dead) : [], bare = bases[side].filter((o) => !units.some((u) => Math.hypot(u.pos.x - o.x, u.pos.z - o.z) < Math.min((u.S.rmax || 10000) * 0.9, 12000)));
+    const cov = (s) => bare.filter((o) => Math.hypot(s.x - o.x, s.z - o.z) < r).length;
+    return L.sort((a, b) => cov(b) - cov(a) || a.mid - b.mid)[0];
   }
 
   // ── город для sim/strike.js поверх рельефа «Авиа боя» ──
@@ -164,7 +173,7 @@ export function createGroundCore({ H, coverAt = null, airs = null, plan = null, 
   // ключ - запасной на любую гибель; { key, after, owner } - только после гибели ЗРК after (того же хозяина, если owner задан): набор 2+2+2 - второй ЗРК игрока - после его первого
   const SPARE_T = 20, spare = { east: [...((reserve && reserve.east) || [])], west: [...((reserve && reserve.west) || [])] }, queue = [];
   // цели ЗРК стороны: самолёты другой стороны и летящее в эту сторону оружие, которое перехватывают
-  const aircraftFor = (side) => { const a = crafts(other(side)), D = def[side]; if (!D) return a; const m = D.wpns.filter(interceptable); return m.length ? a.concat(m) : a; };
+  const aircraftFor = (side) => { const a = crafts(other(side)), D = def[side]; if (!D) return a; const m = D.wpns.filter(samIntercept); return m.length ? a.concat(m) : a; };
   for (const side of SIDES) {
     const objects = bases[side].map((b) => ({ id: oid++, key: b.key, name: tr(b.name), x: b.x, z: b.z, hp: b.hp, value: b.value, site: b.site, side, parts: siteParts(b.site, b.x, b.z, H) }));
     const fx = {
@@ -194,6 +203,7 @@ export function createGroundCore({ H, coverAt = null, airs = null, plan = null, 
   function place(side, key, s, owner = null, id = 0, init = null) {
     const yaw = Math.atan2(-(mx - s.x), -(mz - s.z));
     const u = def[side].addUnit(key, s.x, s.z, { yaw, id: id || uidN++ }); if (id >= uidN) uidN = id + 1; u.side = side; u.spot = s; u.owner = owner; s.unit = u;
+    u.reserve = samReserve(u.S); /* запас на перезарядки (переезд - init.reserve) */
     if (init) Object.assign(u, init);
     call('unitAdd', u); onEvent('unitAdd', { side, u }); return u;
   }
@@ -224,8 +234,10 @@ export function createGroundCore({ H, coverAt = null, airs = null, plan = null, 
     const why = relocWhy(side, u, s, raw); if (why) return why;
     const d = Math.hypot(s.x - u.pos.x, s.z - u.pos.z), T = RELOC.base + RELOC.per5k * d / 5000;
     u.spot.unit = null; s.unit = 'moving'; u.gone = true; def[side].removeUnit(u); call('unitGone', u); onEvent('unitGone', { side, u });
-    // снялся пустым (идёт перезарядка reloadT) - на новой позиции полный боекомплект: переезд дольше перезарядки, а sim/strike.js начинает её только после пуска
-    const m = { id: mvId++, key: u.key, uid: u.id, owner: u.owner, hp: u.hp, ammo: u.ammo > 0 ? u.ammo : u.S.ammo, shown: !!u.shown, from: { x: u.pos.x, z: u.pos.z }, to: s, T, t: 0, relocAt: now, name: tr(u.S.short || u.S.name) };
+    // снялся пустым (идёт перезарядка reloadT) - на новой позиции перезаряжен из запаса: переезд дольше перезарядки, а sim/strike.js начинает её только после пуска;
+    // запаса нет - приедет пустым
+    let ammo = u.ammo, reserve = u.reserve ?? samReserve(u.S); if (ammo <= 0) { ammo = Math.min(u.S.ammo, reserve); reserve -= ammo; }
+    const m = { id: mvId++, key: u.key, uid: u.id, owner: u.owner, hp: u.hp, ammo, reserve, shown: !!u.shown, from: { x: u.pos.x, z: u.pos.z }, to: s, T, t: 0, relocAt: now, name: tr(u.S.short || u.S.name) };
     moving[side].push(m); onEvent('samMove', { side, key: u.key, T, m }); return null;
   }
   function stepMoving(dt) {
@@ -235,7 +247,7 @@ export function createGroundCore({ H, coverAt = null, airs = null, plan = null, 
       for (const u of def[side].units) { if (u.track) u.trkAt = now; if (u.setupT > 0 && (u.setupT -= dt) <= 0) { u.ammo = u.ammoKeep; u.setupT = 0; onEvent('samReady', { side, u }); } }
       const L = moving[side];
       for (let i = L.length - 1; i >= 0; i--) { const m = L[i]; if ((m.t += dt) < m.T) continue; L.splice(i, 1);
-        place(side, m.key, m.to, m.owner, m.uid, { hp: m.hp, relocAt: m.relocAt, shown: false, ammoKeep: m.ammo, ammo: 0, setupT: RELOC.setup }); }
+        place(side, m.key, m.to, m.owner, m.uid, { hp: m.hp, relocAt: m.relocAt, shown: false, ammoKeep: m.ammo, reserve: m.reserve, ammo: 0, setupT: RELOC.setup }); }
     }
   }
   const movingOf = (side) => moving[side].map((m) => { const k = Math.min(1, m.t / m.T); return { x: m.from.x + (m.to.x - m.from.x) * k, z: m.from.z + (m.to.z - m.from.z) * k, to: m.to, left: Math.ceil(m.T - m.t), name: m.name, key: m.key, owner: m.owner, id: m.id, shown: m.shown }; });

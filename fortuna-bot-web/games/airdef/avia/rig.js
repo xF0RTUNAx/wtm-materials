@@ -14,7 +14,7 @@ import { modelAnim } from '../models.js?v=20261206b';
 
 const D2R = Math.PI / 180, c01 = (x) => Math.max(0, Math.min(1, x)), c11 = (x) => Math.max(-1, Math.min(1, x));
 // скорость хода: рули - гидроприводы ~60°/с, механизация ~15°/с, щиток ~30°/с
-const RATE = { ail: 60, flaperon: 60, stab: 50, rud: 60, flap: 15, slat: 20, brake: 30, canard: 50, elevon: 60, sweep: 9, elev: 60, spoiler: 70, levcon: 25 }; // canard - ПГО, elev - руль высоты (Су-25), spoiler - интерцептор (плюс - поднят), levcon - отклоняемый наплыв (Су-57)
+const RATE = { ail: 60, flaperon: 60, stab: 50, rud: 60, flap: 15, slat: 20, brake: 30, canard: 50, elevon: 60, sweep: 9, fence: 9, elev: 60, spoiler: 70, levcon: 25 }; // canard - ПГО, elev - руль высоты (Су-25), spoiler - интерцептор (плюс - поднят), levcon - отклоняемый наплыв (Су-57)
 
 // gear - объект стоек (уже добавлен к модели в 0,0,0, позу ещё не меняли), key - ключ его модели
 export function gearRig(gear, key) {
@@ -26,7 +26,15 @@ export function gearRig(gear, key) {
     const a = ctr.clone().sub(new THREE.Vector3((A.bb[0][0] + A.bb[1][0]) / 2, (A.bb[0][1] + A.bb[1][1]) / 2, (A.bb[0][2] + A.bb[1][2]) / 2)); // сдвиг осей исходника к осям игры (prepare.js центрует)
     const L = []; for (const [n, S] of Object.entries(A.parts)) { const o = gear.getObjectByName(n); if (o) L.push({ o, S }); }
     if (!L.length) return;
-    st.parts = L; st.a = a; st.n = A.n; st.dur = A.dur || 6; st.ready = true; pose();
+    st.parts = L; st.a = a; st.n = A.n; st.dur = A.dur || 6; st.ready = true;
+    // растворение (Mark 2026-12-06, Су-7БМК: «шасси после складывания будут постепенно как будто испаряться, при выпуске - плавно появляться»):
+    // A.fade = { parts: [имена], t: [начало, конец] } - доля клипа, на которой части тают; у таких самолётов стойка в нишу целиком не входит.
+    // Материалы этих частей - свои копии (общие с самолётом не трогаем), прозрачность только во время хода, убрано - части скрыты.
+    if (A.fade && A.fade.parts && A.fade.t) {
+      const F = []; for (const n of A.fade.parts) { const o = gear.getObjectByName(n); if (o) o.traverse((m) => { if (m.isMesh && !F.some((f) => f.m === m)) F.push({ m, base: m.material, fm: null }); }); }
+      if (F.length) st.fade = { F, t0: A.fade.t[0], t1: A.fade.t[1], a: 1 };
+    }
+    pose();
   });
   const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), ra = new THREE.Vector3();
   function pose() {
@@ -39,6 +47,19 @@ export function gearRig(gear, key) {
       ra.copy(st.a).applyQuaternion(q0); // часть: x' = R(x - a) + t + a (поворот и сдвиг из таблицы - в осях исходника)
       o.position.set(p[0] + (r[0] - p[0]) * u + st.a.x - ra.x, p[1] + (r[1] - p[1]) * u + st.a.y - ra.y, p[2] + (r[2] - p[2]) * u + st.a.z - ra.z);
       o.quaternion.copy(q0);
+    }
+    if (st.fade) {
+      const fd = st.fade, x = c01((st.k - fd.t0) / Math.max(1e-3, fd.t1 - fd.t0)), al = 1 - x * x * (3 - 2 * x);
+      if (Math.abs(al - fd.a) > 1e-4 || al === 0 || al === 1) {
+        fd.a = al;
+        for (const f of fd.F) {
+          if (al >= 0.999) { f.m.material = f.base; f.m.visible = true; continue; }
+          if (al <= 0.001) { f.m.visible = false; continue; }
+          if (!f.fm) { const cl = (mt) => { const c = mt.clone(); c.onBeforeCompile = mt.onBeforeCompile; if (mt.customProgramCacheKey) c.customProgramCacheKey = mt.customProgramCacheKey; c.transparent = true; c.depthWrite = false; return c; }; f.fm = Array.isArray(f.base) ? f.base.map(cl) : cl(f.base); }
+          for (const mt of Array.isArray(f.fm) ? f.fm : [f.fm]) mt.opacity = al * (Array.isArray(f.base) ? 1 : f.base.opacity ?? 1);
+          f.m.material = f.fm; f.m.visible = true;
+        }
+      }
     }
   }
   return {
@@ -84,6 +105,7 @@ export function surfRig(model, meta) {
         // крыло изменяемой стреловидности (МиГ-23 / 27, Су-17М4, Су-24М, F-111F): на малой скорости и с выпущенным шасси - вперёд, к ~950 км/ч - назад;
         // в файле сборщика консоли могут стоять разложенными (ход «плюс» - назад) или сложенными (ход «минус» - вперёд) - одна формула для обоих
         case 'sweep': { const k = c.gear ? 0 : c01(((c.kmh || 0) - 500) / 450); d = (s.plus > 0 ? k : 0) - (s.minus > 0 ? 1 - k : 0); break; }
+        case 'fence': d = c.gear ? 0 : c01(((c.kmh || 0) - 500) / 450); break; // Ту-160: корневая часть закрылка встаёт гребнем, когда консоль уходит назад (тот же ход, что у sweep)
         default: d = 0;
       }
       const want = d >= 0 ? d * s.plus : d * s.minus, m = s.rate * dt;

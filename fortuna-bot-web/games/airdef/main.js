@@ -13,7 +13,9 @@ import { localizeTree } from './lang/data.js?v=20261206b'; // язык: назв
 import { TREE, BRANCHES } from './progress.js?v=20261206b';
 import { trDom, tr, trIf, LANG, XL, askLang } from './i18n.js?v=20261206b';
 import { ktxInit, ktxRestore, ktxBusy, ktxTrim } from './ktx.js?v=20261206b';
-import { buildCity, CITY, SITES, bldMask } from './city.js?v=20261206b';
+import { buildCity, CITY, SITES, bldMask, waterTop } from './city.js?v=20261206b';
+import { buildRiver, loadRiver } from './map-river.js?v=20261206b';
+import { buildNorth, loadNorth } from './map-north.js?v=20261206b';
 import { buildWinter } from './map-winter.js?v=20261206b';
 import { WINTER_KEYS } from './winter-render.js?v=20261206b';
 import { buildAutumn } from './map-autumn.js?v=20261206b';
@@ -117,6 +119,8 @@ const GRADE = {
   sunset: { gGain: [1.07, 0.98, 0.88], gLift: [0.003, 0.002, 0.005] },
   overcast: { gGain: [0.97, 1.0, 1.03], gSat: 0.86, gCon: 0.96 },
 };
+// «Речной узел» на реальной земле: аэрофото под кривой основной игры (без / 0,6 у ACES) - плоское и блёклое против «Авиа боя»; насыщенность и контраст - выше (?rsat=, ?rcon=)
+const riverGrade = (g = {}) => ({ gSat: (g.gSat || 1) * +(Q.get('rsat') || 1.2), gCon: (g.gCon || 1) * +(Q.get('rcon') || 1.12) });
 // проба света города (?light=1 / 2, city-render.js LIGHT): контраст и чуть теплее свет - поверх цвета погоды
 const LIGHT_GRADE = { 1: { gCon: 1.08, gSat: 1.05, gGain: [1.03, 1.0, 0.965] }, 2: { gCon: 1.045, gSat: 1.03, gGain: [1.015, 1.0, 0.98] },
   3: { grade: 0.42, gCon: 0.97, gSat: 0.94, gGain: [1.04, 1.0, 0.95], gLift: [0, 0.008, 0.016], vignette: 0.2 } }; // 3 - мягкий «кино»: холодные тени, тёплые света, без жёсткого контраста
@@ -220,7 +224,7 @@ if (Q.get('bldfar') !== null) Object.assign(P, { bldFar: +Q.get('bldfar'), treeF
 // (?map=winter|city - принудительно); у зимы - свои погоды. Карта строится при загрузке: смена - перезагрузкой страницы
 // «Съёмка» - карта на выбор (pmap: 'winter' | 'city', по умолчанию зимняя) и своя погода для каждой карты (pwx: { city, winter })
 // Осенняя «Туманная топь» (Хеллоуин) - ?map=autumn, «Съёмка» (pmap 'autumn') и проверка вертолёта ?heli=…
-const MAPS = ['winter', 'city', 'autumn'];
+const MAPS = ['winter', 'city', 'autumn', 'river', 'north']; // river - «Речной узел» на реальной земле (tools/river/PLAN.md), пока только ?map=river; north - «Северный рубеж» на реальной земле (tools/north/PLAN.md), пока только ?map=north
 // Вылет и оборона (офлайн и онлайн) - карта каждый бой случайная: «Речной узел» или «Северный рубеж» (Mark 2026-10-27: «даже когда игрок жмёт
 // ещё раз - случайным образом выпадает следующая карта»). Следующая выбрана заранее (fortuna_ad_map) и перевыбирается в начале каждого боя
 // (C.start): выпала другая - «Ещё раз» перезагружает страницу сразу в бой (?go=…). Онлайн - карту боя выбирает сервер (комната r.map),
@@ -254,9 +258,10 @@ const HLO = Q.get('hlo') !== null ? +Q.get('hlo') : -1;
 // (ревью 2026-10-28: последний режим «Вылет» → случайная карта вылета ≠ карте комнаты → перезагрузка по кругу)
 const MAP = wantMap(!Q.get('go') && (LIVE || Q.get('mp') === '1' || Q.get('ad')) ? 'online' : SETUP0.game, SETUP0.pmap, SETUP0.era, Q.get('go') === 'air' ? HLO : -1, Q.get('go') === 'defense' && SETUP0.evd, SETUP0.tside);
 // погода: «Съёмка» - выбранная для этой карты; зимняя карта иначе - всегда случайная из своих (общая настройка - только для города)
-const weatherKey = Q.get('weather') || (SETUP0.game === 'photo' ? (SETUP0.pwx && SETUP0.pwx[MAP]) || 'random' : ls.get('fortuna_airdef_weather') || 'random');
+const weatherKey = Q.get('weather') || (SETUP0.game === 'photo' ? (SETUP0.pwx && SETUP0.pwx[MAP]) || 'random' : 'random'); // в боях погода всегда случайная, выбор - только в «Съёмке» (Mark 2026-12-07: «убери из настроек возможность выбирать погоду»)
+try { localStorage.removeItem('fortuna_airdef_weather'); } catch (_) { /* хранилище закрыто */ }
 const RND_KEYS = WEATHER_KEYS.filter((k) => k !== 'night'); // «Случайная» - без ночи; ночь - только по выбору и не в онлайне (?mp=1, приглашение ?ad=)
-const MAP_KEYS = MAP === 'winter' ? WINTER_KEYS : MAP === 'autumn' ? AUTUMN_KEYS : null; // у зимы и осени - свои погоды
+const MAP_KEYS = MAP === 'winter' || MAP === 'north' ? WINTER_KEYS : MAP === 'autumn' ? AUTUMN_KEYS : null; // у зимы и осени - свои погоды
 const W_KEY = MAP_KEYS ? (MAP_KEYS.includes(weatherKey) ? weatherKey : MAP_KEYS[Math.floor(Math.random() * MAP_KEYS.length)])
   : WEATHER_KEYS.includes(weatherKey) && !(weatherKey === 'night' && (Q.get('mp') === '1' || Q.get('ad'))) ? weatherKey : RND_KEYS[Math.floor(Math.random() * RND_KEYS.length)];
 const W = WEATHERS[W_KEY];
@@ -275,7 +280,7 @@ if (!DEFENSE[setup.side]) setup.side = 'east';
 if (!['air', 'defense', 'multi', 'training', 'online', 'photo'].includes(setup.game)) setup.game = 'air';
 
 // ═════════════ Город и рендер ═════════════
-const city = MAP === 'winter' ? buildWinter(1) : MAP === 'autumn' ? buildAutumn(1) : buildCity(1);
+const city = MAP === 'winter' ? buildWinter(1) : MAP === 'autumn' ? buildAutumn(1) : MAP === 'river' ? buildRiver(await loadRiver()) : MAP === 'north' ? buildNorth(await loadNorth()) : buildCity(1);
 const MILLS = city.objects.filter((o) => (o.models || []).some((m) => m.m === 'obj_mill')).map((o) => o.id); // объекты с мельницей - крутить крылья
 setGround(city.groundH);
 const canvas = $('c');
@@ -313,7 +318,7 @@ if (LDR_GRADE) {
 let pipe = null, sceneTM = LDR_GRADE ? THREE.CineonToneMapping : THREE.ACESFilmicToneMapping;
 if (P.post || perf.aa !== 'off' || perf.up !== 'off') {
   const ldr = !P.post;
-  pipe = createPipeline(renderer, { ...(P.post || {}), ...(GRADE[W_KEY] || {}), ...(MAP === 'city' && LIGHT_GRADE[Q.get('light')] && (W_KEY === 'day' || W_KEY === 'morning' || W_KEY === 'evening') ? LIGHT_GRADE[Q.get('light')] : {}), ...(Q.get('look') === '1' && MAP === 'city' ? { gGain: [1.045, 1.0, 0.94], gLift: [0.004, 0.002, 0], gCon: 1.12, gSat: 1.04 } : {}) /* проба «земля и свет» города (city-render.js LOOK) */, ldr, tone: +Q.get('tc') || 0, ...(Q.get('pp') ? JSON.parse(Q.get('pp')) : {}) /* стенды: свои настройки постобработки (?pp={"bloom":0}) */, exposure: renderer.toneMappingExposure, scale: perf.scale, upscaler: perf.up, sharp: perf.sharp || 0.4, aa: perf.aa,
+  pipe = createPipeline(renderer, { ...(P.post || {}), ...(GRADE[W_KEY] || {}), ...(MAP === 'river' ? riverGrade(GRADE[W_KEY]) : {}), ...(MAP === 'city' && LIGHT_GRADE[Q.get('light')] && (W_KEY === 'day' || W_KEY === 'morning' || W_KEY === 'evening') ? LIGHT_GRADE[Q.get('light')] : {}), ...(Q.get('look') === '1' && MAP === 'city' ? { gGain: [1.045, 1.0, 0.94], gLift: [0.004, 0.002, 0], gCon: 1.12, gSat: 1.04 } : {}) /* проба «земля и свет» города (city-render.js LOOK) */, ldr, tone: +Q.get('tc') || 0, ...(Q.get('pp') ? JSON.parse(Q.get('pp')) : {}) /* стенды: свои настройки постобработки (?pp={"bloom":0}) */, exposure: renderer.toneMappingExposure, scale: perf.scale, upscaler: perf.up, sharp: perf.sharp || 0.4, aa: perf.aa,
     bloomQ: !!P.bloomQ, fx: !!P.halfFx, fxU: FXU, fxLayer: FX_LAYER, fxAddLayer: FX_ADD_LAYER, // fx - облака и дым в половине разрешения (слои FX_*)
     samples: CINEMA ? 4 : 2, aaCas1: Q.get('pp1') !== '0' }); // FXAA и резкость CAS - одним проходом (post.js; ?pp1=0 - двумя, как раньше)
   sceneTM = ldr ? (LDR_GRADE ? THREE.CineonToneMapping : THREE.ACESFilmicToneMapping) : THREE.NoToneMapping;
@@ -411,9 +416,10 @@ function sitePlace(o, g) {
   for (const [i, [k, x, z, h, s = 1]] of (SITES[o.site].place || []).entries()) {
     if (done.has(i)) continue;
     const m = anyModel(k); if (!m) { wantModel(k); left++; continue; }
-    m.scale.setScalar(s); m.rotation.y = -h * D2R; m.updateMatrixWorld(true); SITE_BB.setFromObject(m);
+    const rc = Math.cos(o.ry || 0), rs = Math.sin(o.ry || 0), px = x * rc + z * rs, pz = -x * rs + z * rc; // поворот сцены o.ry (map-north.js: кратно π/2, как rotation.y)
+    m.scale.setScalar(s); m.rotation.y = -h * D2R + (o.ry || 0); m.updateMatrixWorld(true); SITE_BB.setFromObject(m);
     // на площадке сцены (y0) или на земле, если она выше (сцена на склоне - РЛС на вершине); s - масштаб (стога карты - 1,4)
-    m.position.set(o.x + x, Math.max(y0, city.groundH(o.x + x, o.z + z)) + 0.1 - SITE_BB.min.y, o.z + z);
+    m.position.set(o.x + px, Math.max(y0, city.groundH(o.x + px, o.z + pz)) + 0.1 - SITE_BB.min.y, o.z + pz);
     m.traverse((c) => { if (c.isMesh) { c.castShadow = !!P.shadows; c.receiveShadow = !!P.shadows; } });
     g.add(m); freezeTree(m); done.add(i); (g.userData.copies = g.userData.copies || []).push(m);
   }
@@ -472,7 +478,7 @@ C.syncUnits = function () {
     if (!g) {
       const md = unitModel(u.key, u.S), gm = unitModelGlb(u.key); g = new THREE.Group();
       const mesh = (geo, parent) => { const m = new THREE.Mesh(geo, unitMat); m.castShadow = !!P.shadows; parent.add(m); return m; };
-      const snow = city.kind === 'winter' && OWN_UNITS.has(u.key); // снег - на своих моделях (стволы горячие - без снега)
+      const snow = (city.kind === 'winter' || city.snow) && OWN_UNITS.has(u.key); // снег - на своих моделях (стволы горячие - без снега)
       const obj = (o, parent) => { if (snow) o.traverse((q) => { if (q.isMesh && !q.userData.glass && !/barrel/.test((q.name || '') + (q.parent ? q.parent.name : ''))) q.material = Array.isArray(q.material) ? q.material.map((x) => unitSnow(x)) : unitSnow(q.material); }); o.traverse((q) => { if (q.isMesh && !q.userData.glass) { q.castShadow = !!P.shadows; q.receiveShadow = !!P.shadows; } }); parent.add(o); return o; };
       // готовая модель (корпус, башня, пакет - РЛС на башне) или процедурная
       if (gm) { if (gm.body) obj(gm.body, g); } else if (md.body) mesh(md.body, g); // у стрелка ПЗРК корпуса нет (только тело на башне)
@@ -1537,7 +1543,7 @@ function frame(now) {
   // плоскость отсечения (иначе склон перед камерой просвечивает). ?camfloor=0 - как было
   if (!view && CAM_FLOOR && C.state === 'play') {
     const cp = camera.position; camera.getWorldDirection(CAM_FW); const ax = cp.x + CAM_FW.x * 4, az = cp.z + CAM_FW.z * 4;
-    let g = Math.max(city.groundH(cp.x, cp.z), city.groundH(ax, az)); if (city.autumn && city.autumn.WY != null) g = Math.max(g, city.autumn.WY);
+    let g = Math.max(city.groundH(cp.x, cp.z), city.groundH(ax, az)); if (city.autumn && city.autumn.WY != null) g = Math.max(g, city.autumn.WY); else if (city.wyAt) g = Math.max(g, waterTop(city, cp.x, cp.z), waterTop(city, ax, az));
     const pad = Math.max(1.6, Math.min(camera.near, 4) * 1.15), floor = g + pad;
     if (cp.y < floor) {
       // камера смотрит на модель (ctrl.focus: свой самолёт, комплекс за пультом) - подъезжает к ней по той же линии, пока не окажется над землёй,
@@ -1548,7 +1554,7 @@ function frame(now) {
       if (f && f !== cp && d > 1 && d < 3000 && (dx * CAM_FW.x + dy * CAM_FW.y + dz * CAM_FW.z) / d > 0.7) {
         for (let i = 1; i <= 24; i++) {
           const k = i / 24, x = cp.x + dx * k, y = cp.y + dy * k, z = cp.z + dz * k;
-          let gk = city.groundH(x, z); if (city.autumn && city.autumn.WY != null) gk = Math.max(gk, city.autumn.WY);
+          let gk = city.groundH(x, z); if (city.autumn && city.autumn.WY != null) gk = Math.max(gk, city.autumn.WY); else if (city.wyAt) gk = Math.max(gk, waterTop(city, x, z));
           if (y >= gk + pad && k < 0.97) { cp.set(x, y, z); camera.lookAt(f.x, f.y, f.z); moved = true; break; }
         }
       }
@@ -1559,7 +1565,8 @@ function frame(now) {
   // ближняя плоскость отсечения растёт с высотой камеры: с 10 км точности глубины иначе не хватает (крыши «мерцают»)
   { let nearW = clamp((camera.position.y - city.groundH(camera.position.x, camera.position.z)) * 0.006, 3, 20);
     if (ctrl && ctrl.near && ctrl.near()) nearW = Math.min(nearW, ctrl.near()); // крупный план у самолёта - ближе
-    if (Math.abs(camera.near - nearW) > camera.near * 0.15) { camera.near = nearW; camera.updateProjectionMatrix(); } }
+    const farW = C.G && C.G.river ? 130000 : 50000; /* реальная земля: кольца рельефа до ~130 км - за 50 км был резкий край карты на горизонте (Mark 2026-12-07), к 130 км земля уже в дымке */
+    if (Math.abs(camera.near - nearW) > camera.near * 0.15 || camera.far !== farW) { camera.near = nearW; camera.far = farW; camera.updateProjectionMatrix(); } }
   const still = STILL_ON && !C.probeOn && C.state === 'play' && (C.endFreeze || (C.paused && !online)); let hold = false; // неподвижный кадр - держим (см. stillMoved)
   // часы сцены (вода, снегопад, антенны ЗРК, дрожание воздуха) на это время стоят - иначе страховочный кадр раз в 2 с прыгал бы (ревью)
   if (still && !stillWas) stillClock = t; stillWas = still; const t3 = still ? stillClock : t;
@@ -1574,7 +1581,7 @@ function frame(now) {
   // рядом, её запаздывание (4 м на 250 м/с) было бы видно. У «Кастомного» - как выбрано (shRate), всегда
   if (draw3D && renderer.shadowMap.enabled) {
     const k = P.shEvery > 1 && (!P.shAuto || camera.position.y - city.groundH(camera.position.x, camera.position.z) > 150) ? P.shEvery : 1;
-    renderer.shadowMap.autoUpdate = k < 2; if (k > 1 && ++shN >= k) { shN = 0; renderer.shadowMap.needsUpdate = true; }
+    renderer.shadowMap.autoUpdate = k < 2; if (k > 1 && (++shN >= k || (C.G && C.G.sunL && C.G.sunL.castShadow && !C.G.sunL.shadow.map))) { shN = 0; renderer.shadowMap.needsUpdate = true; } // карты теней ещё нет (первый кадр боя) - сразу
   }
   if (C.fx && C.fx.setView) C.fx.setView(camera.position.y); // порядок дыма и облаков - по высоте камеры (units-render)
   if (draw3D || (ctrl && ctrl.afterRender)) scene.updateMatrixWorld(); // scene.autoUpdate = false - здесь, раз за кадр (и для окна ТВ в afterRender)
@@ -1664,7 +1671,7 @@ setInterval(() => {
 (async () => {
   await ldStep(tr('Строим улицы, дома и реку…'), 0.15);
   const t0 = performance.now();
-  const tT = performance.now(); P.tin = await loadTin(city.kind === 'winter' ? 'winter' : city.kind === 'autumn' ? 'autumn' : 'city', IS_TOUCH || gfxKey === 'low' || gfxKey === 'medium' ? 'lo' : 'hi'); // земля «по форме» (terrain-tin.js): нет за 6 с - прежняя сетка
+  const tT = performance.now(); P.tin = city.kind === 'river' ? null : await loadTin(city.kind === 'winter' ? 'winter' : city.kind === 'autumn' ? 'autumn' : 'city', IS_TOUCH || gfxKey === 'low' || gfxKey === 'medium' ? 'lo' : 'hi'); // земля «по форме» (terrain-tin.js): нет за 6 с - прежняя сетка
   C.tinMs = Math.round(performance.now() - tT); const tB = performance.now();
   C.G = buildCityScene(scene, city, P, renderer, W_KEY); P.tin = null; C.sceneMs = Math.round(performance.now() - tB); // замеры загрузки (?diag) // форма земли уже в геометрии
   // запечённая земля - после загрузки моделей и текстур и возврата их после потери контекста: в разгар загрузки сжатых текстур графический процесс
@@ -1687,7 +1694,7 @@ setInterval(() => {
   // цвет пыли взрыва - грунт под ним (линейный): снег, торф топи, бетон и асфальт в городе, суглинок (Mark 2026-11-26: взрыв «не взаимодействует с окружением»)
   C.fx.bldAt = (x, z) => (C.city ? C.city.bldAt(x, z) : 0); // клубы остатка облака не ставятся в дома и за стены (cloudpuffs)
   C.fx.groundCol = (p) => { const cy = C.city; if (!cy) return [0.18, 0.15, 0.11];
-    if (cy.kind === 'winter') return cy.iceAt && cy.iceAt(p.x, p.z) ? [0.5, 0.55, 0.6] : [0.62, 0.64, 0.68];
+    if (cy.kind === 'winter' || cy.snow) return cy.iceAt && cy.iceAt(p.x, p.z) ? [0.5, 0.55, 0.6] : [0.62, 0.64, 0.68];
     if (cy.kind === 'autumn') return cy.waterAt && cy.waterAt(p.x, p.z) ? [0.12, 0.11, 0.09] : [0.13, 0.105, 0.075];
     return cy.bldAt(p.x, p.z) > 0 || (cy.onRoad && cy.onRoad(p.x, p.z, 6)) ? [0.3, 0.29, 0.27] : [0.19, 0.16, 0.12]; }; { const ex = C.fx.explosion; C.fx.explosion = (p, R, kind) => { addBlast(p, R, ENV.uTime.value); boomFlash(p, R, kind); if (kind !== 'air' && C.G && C.G.tf) C.G.tf.hit(p, R, ENV.uTime.value); ex(p, R, kind); }; } C.fx.groundH = (x, z) => city.groundH(x, z); // пыль от упавших комьев - по рельефу
   // заранее (2026-10-23, рывки при первом появлении): листы взрывов, огня и вспышек - на видеокарту, как только пришли; новые материалы - компилировать сразу

@@ -185,7 +185,7 @@
   #sortie .c2.sam { width: 112px; cursor: default; } #sortie .c2.sam > img { top: 16px; width: 92px; height: 46px; right: -2px; }
   #sortie .c2 .lamp { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #8bd36a; box-shadow: 0 0 6px #8bd36a; margin-right: 4px; vertical-align: 1px; }
   #sortie .c2.empty .lamp { background: #d0a14a; box-shadow: 0 0 6px #d0a14a; }
-  #sortie .c2.res > img { filter: grayscale(.8) brightness(.5); } #sortie .c2 .n { position: absolute; left: 7px; bottom: 4px; font: 600 12px 'Oswald', sans-serif; color: #f3c96f; z-index: 1; }
+  #sortie .c2.res > img { filter: grayscale(.8) brightness(.5); } #sortie .c2 .n { position: absolute; left: 7px; bottom: 4px; font: 600 12px 'Oswald', sans-serif; color: #f3c96f; z-index: 1; } #sortie .c2 .n i { font-style: normal; margin-left: 4px; color: #b9b2a0; font-weight: 400; }
   #sortie .c2 .mapb { position: absolute; right: 4px; bottom: 4px; width: 24px; height: 22px; display: flex; align-items: center; justify-content: center; background: rgba(232,176,74,.16); border: 1px solid #6b5a2c; z-index: 2; cursor: pointer; } #sortie .c2 .mapb .ic { width: 15px; height: 15px; color: #f3c96f; }
   #sortie .lo { display: flex; gap: 4px; margin-bottom: 2px; }
   #sortie .lo button { padding: 3px 8px; font: 500 12px 'Oswald', sans-serif; background: rgba(14,17,15,.88); border: 1px solid #333d2c; color: #bdb6a0; cursor: pointer; white-space: nowrap; }
@@ -250,6 +250,9 @@
   #endScr .teams { position: absolute; left: calc(var(--sa-l, 0px) + calc(var(--u) * 4)); right: calc(var(--sa-r, 0px) + calc(var(--u) * 4)); top: calc(var(--u) * 19.6); bottom: calc(var(--u) * 11.4); display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 3); overflow: hidden; }
   #endScr .team { min-height: 0; overflow-y: auto; touch-action: pan-y; } #endScr .team h4 { margin: 0 0 calc(var(--u) * .8); font: 500 max(14px, calc(var(--u) * 2)) 'Oswald', 'Arial Narrow', sans-serif; display: flex; justify-content: space-between; align-items: baseline; padding-bottom: calc(var(--u) * .5); border-bottom: calc(var(--u) * .2) solid; }
   #endScr .team.e h4 { color: #f08a7c; } #endScr .team.w h4 { color: #8fb6ec; }
+  #endScr .gnd { display: flex; align-items: center; gap: calc(var(--u) * .6); margin: 0 0 calc(var(--u) * .8); font: 400 max(11px, calc(var(--u) * 1.4)) 'Golos Text', sans-serif; color: #b9c1b0; }
+  #endScr .gnd b { font: 500 max(13px, calc(var(--u) * 1.8)) 'Oswald', 'Arial Narrow', sans-serif; color: #eef2e6; } #endScr .gnd span { margin-right: calc(var(--u) * 1.2); }
+  #endScr .gnd svg { width: max(12px, calc(var(--u) * 1.6)); height: max(12px, calc(var(--u) * 1.6)); opacity: .75; flex: none; } /* наземная война: объекты целы, ЗРК потеряно (бой с ботами) */
   #endScr .team h4 i { display: none; font: normal 600 max(10px, calc(var(--u) * 1.25)) 'Golos Text', sans-serif; color: #15170f; background: #f3c96f; padding: calc(var(--u) * .2) calc(var(--u) * .8); } #endScr .team.won h4 i { display: inline; }
   #endScr .pr { display: grid; grid-template-columns: 1fr calc(var(--u) * 10.5) calc(var(--u) * 5) calc(var(--u) * 7.5) calc(var(--u) * 7); gap: calc(var(--u) * 1); align-items: baseline; font-size: max(11px, calc(var(--u) * 1.45)); padding: calc(var(--u) * .55) calc(var(--u) * .6); border-bottom: calc(var(--u) * .1) solid rgba(255, 255, 255, .07); }
   #endScr .pr b { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #endScr .pr span { text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #endScr .pr .bot { color: #8f9884; font-weight: 400; font-size: .85em; }

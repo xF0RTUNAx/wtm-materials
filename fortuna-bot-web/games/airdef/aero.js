@@ -66,6 +66,7 @@ const CONE_VS = `#include <common>
     vA = uK * smoothstep(1.5, 6.0, -mv.z);   // у самой камеры (вид из кабины) - не заслоняет
     gl_Position = projectionMatrix * mv;
     #include <logdepthbuf_vertex>
+    vec4 mvPosition = mv; // fog_vertex (atmo.js: облачные тени) берёт mvPosition - без неё шейдер «юбки» не собирался
     #include <fog_vertex>
   }`;
 const CONE_FS = `#include <common>

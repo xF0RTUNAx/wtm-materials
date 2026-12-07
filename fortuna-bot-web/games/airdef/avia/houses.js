@@ -16,14 +16,17 @@ import { assetsBase } from '../offline.js?v=20261206b';
 const vnz = (x, z) => { const i = Math.floor(x / 90), j = Math.floor(z / 90), u = x / 90 - i, v = z / 90 - j, f = (a, b) => h2(a * 90, b * 90, 7); return (f(i, j) * (1 - u) + f(i + 1, j) * u) * (1 - v) + (f(i, j + 1) * (1 - u) + f(i + 1, j + 1) * u) * v; };
 const h2 = (x, z, s) => { let h = (Math.round(x * 1.3) * 374761393 + Math.round(z * 1.3) * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const LIMH = (k, phone) => ({ n: [Math.round((phone ? 8 : 120) * k), Math.round((phone ? 50 : 600) * k), Math.round((phone ? 200 : 2200) * k)], d: phone ? [150, 700, 2000] : [350, 1500, 4000] });
+const ST9 = 9; // экземпляр: x, y, z, поворот, штукатурка, ставни, масштаб x, y, z
 export const OC = 10, okey = (x, z) => Math.floor(x / OC) * 100003 + Math.floor(z / OC);
 
-export async function createHouses({ AU, W, cU8, H, sites, phone = false, k = 1, base = assetsBase() + 'avia/flora/' }) {
+// place(add) - свои экземпляры вместо расстановки по площадкам (карта river основной игры: дома Прованса на контурах IGN): add(key, x, y, z, rot, sx, sy, sz);
+// lim - свой бюджет { n: [LOD0, 1, 2], d: [м] }; reach - докуда в этот раз хватило бюджета (дальше - коробки игры)
+export async function createHouses({ AU, W, cU8, H, sites, phone = false, k = 1, base = assetsBase() + 'avia/flora/', place = null, lim = null, bright = 1, snow = 0 }) { // snow 0…1 - снег на том, что смотрит вверх (north-render.js: «Северный рубеж»; 0 - шейдер прежний)
   const group = new THREE.Group(); group.name = 'houses'; const occ = new Set(), trees = {};
   const empty = { group, update() {}, occ, trees, count: 0 };
   if (!(k > 0)) return empty;
   const [J, bin] = await Promise.all([fetch(base + 'ph.json').then((r) => r.json()), fetch(base + 'ph.bin').then((r) => r.arrayBuffer())]);
-  const L = LIMH(k, phone), n = W.n, st = 2 * W.half / (n - 1);
+  const L = lim || LIMH(k, phone), n = W.n, st = 2 * W.half / (n - 1);
   const cls = (x, z) => { const i = Math.round((x + W.half) / st), j = Math.round((z + W.half) / st); return i < 0 || j < 0 || i >= n || j >= n ? 0 : cU8[j * n + i]; };
   const edge = (x, z) => cls(x + st, z) !== 9 || cls(x - st, z) !== 9 || cls(x, z + st) !== 9 || cls(x, z - st) !== 9;
   const core = (x, z) => { let c = 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) if (cls(x + a * st, z + b * st) === 9) c++; return c >= 8; };
@@ -33,7 +36,7 @@ export async function createHouses({ AU, W, cU8, H, sites, phone = false, k = 1,
   const tree = (key, x, z, rot, sc) => { const y = H(x, z); if (y < 0.3) return; (trees[key] || (trees[key] = [])).push(x, y, z, rot, sc, h2(x, z, 91)); };
   const CARS = [[0.92, 0.92, 0.9], [0.5, 0.52, 0.54], [0.12, 0.16, 0.3], [0.55, 0.08, 0.07], [0.68, 0.7, 0.72]]; // кузова: белый, серый, тёмно-синий, красный, серебристый (паспорт)
   const put = (key, x, z, rot, s0, recolor = true) => { const y = Math.min(H(x, z), H(x + Math.sin(rot) * 6, z + Math.cos(rot) * 6)); if (y < 0.3) return false;
-    const car = /car/.test(key); inst.get(key).push(x, y, z, rot, car ? Math.floor(h2(x, z, s0) * CARS.length) : recolor ? Math.floor(h2(x, z, s0) * WALL.length) : -1, Math.floor(h2(x, z, s0 + 1) * SHUT.length)); return true; };
+    const car = /car/.test(key); inst.get(key).push(x, y, z, rot, car ? Math.floor(h2(x, z, s0) * CARS.length) : recolor ? Math.floor(h2(x, z, s0) * WALL.length) : -1, Math.floor(h2(x, z, s0 + 1) * SHUT.length), 1, 1, 1); return true; };
   const wires = []; // провода ЛЭП: отрезки [x1, y1, z1, x2, y2, z2]
   const VK = [['pv_village_2n', 5.2, 22], ['pv_village_2w', 7.6, 22], ['pv_village_3n', 5.2, 22], ['pv_village_3w', 7.6, 18], ['pv_village_4n', 5.2, 8], ['pv_village_4w', 7.6, 8]];
   const pickV = (r) => { let x = r * 100; for (const v of VK) { if ((x -= v[2]) <= 0) return v; } return VK[0]; };
@@ -110,26 +113,36 @@ export async function createHouses({ AU, W, cU8, H, sites, phone = false, k = 1,
         if (prev) for (let w = 0; w < 4; w++) { const A = prev[w], B = pts[w], L2 = Math.hypot(B[0] - A[0], B[2] - A[2]); let q = A; for (let k = 1; k <= 10; k++) { const t = k / 10, sg = 4 * t * (1 - t) * L2 * 0.02, r = [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t - sg, A[2] + (B[2] - A[2]) * t]; wires.push(...q, ...r); q = r; } }
         prev = pts; } }
   });
+  if (place) place((key, x, y, z, rot, sx, sy, sz) => { const l = inst.get(key); if (l) l.push(x, y, z, rot, Math.floor(h2(x, z, 42) * WALL.length), Math.floor(h2(x, z, 43) * SHUT.length), sx, sy, sz); });
   if (wires.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); const ln = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x2b2c2e, transparent: true, opacity: 0.85 })); ln.frustumCulled = true; group.add(ln); }
   // ── геометрия, материал ──
   const texK = { value: null }; ktxLoadUrl(`${base}kit_c${phone ? '_lo' : ''}.ktx2`).then((t) => { t.anisotropy = 4; texK.value = t; }).catch(() => {});
   const tex = { value: null }; ktxLoadUrl(`${base}house_c${phone ? '_lo' : ''}.ktx2`).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; tex.value = t; }).catch(() => {});
-  const mkMat = (kit) => new THREE.ShaderMaterial({ defines: { KIT: kit ? 1 : 0 }, side: kit ? THREE.DoubleSide : THREE.FrontSide, uniforms: { ...AU, map: kit ? texK : tex, uWall: { value: (kit ? [...CARS, ...WALL.slice(0, 1)] : WALL).map((c) => new THREE.Vector3(...c)) }, uShut: { value: SHUT.map((c) => new THREE.Vector3(...c)) } }, vertexShader: `
+  // смена уровней - точками по полосе (как коробки и модели города, city-render.js FD_N): уровень i виден на [D(i-1), D(i)], на полосе bw за
+  // границей уходящий и приходящий дополняют друг друга одним и тем же узором; дальше бюджета - коробка игры (setFade: та же полоса и узор)
+  const BW = L.d.map((d) => d * 0.15), FADE = { uFT: { value: 0 }, uFW: { value: 1 }, uFP: { value: new THREE.Vector3() } };
+  const mkMat = (kit, lod) => new THREE.ShaderMaterial({ defines: { KIT: kit ? 1 : 0 }, side: kit ? THREE.DoubleSide : THREE.FrontSide, uniforms: { ...AU, ...FADE,
+    uBwI: { value: lod > 0 ? BW[lod - 1] : 1 }, uBwO: { value: lod < 2 ? BW[lod] : 1 }, map: kit ? texK : tex, uWall: { value: (kit ? [...CARS, ...WALL.slice(0, 1)] : WALL).map((c) => new THREE.Vector3(...c)) }, uShut: { value: SHUT.map((c) => new THREE.Vector3(...c)) }, uBK: { value: bright } }, vertexShader: `
 uniform vec3 uCam; uniform vec3 uWall[${kit ? CARS.length + 1 : WALL.length}], uShut[${SHUT.length}];
-attribute vec4 aNrm, aCol; attribute float aPart; attribute vec4 aI;
-varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vTint; varying float vDirt, vRoof;
+attribute vec4 aNrm, aCol; attribute float aPart; attribute vec4 aI; attribute vec2 aB; /* aB - полоса экземпляра на этом уровне: [от, до] (−1 / 1e9 - без полосы) */
+uniform float uBwI, uBwO, uFT, uFW; uniform vec3 uFP;
+varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vTint; varying float vDirt, vRoof, vIn, vOut, vBx;${snow > 0 ? ' varying vec3 vWs;' : ''}
 ${ATMO_GLSL}
 ${CLOUD_GLSL}
 void main() {
-  vec3 wp = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz; vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * aNrm.xyz); vUv = uv;
+  vec3 wp = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz; vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * aNrm.xyz); vUv = uv;${snow > 0 ? ' vWs = wp;' : ''}
   vRoof = aPart > 2.5 ? 1.0 : 0.0; vDirt = aCol.a < 0.999 ? aCol.a : 0.0; /* COLOR_0.A - грязь у основания (1 у земли → 0 на 0,7 м); старые файлы - A = 1 везде */
   vTint = aCol.rgb * (aPart < 0.5 ? vec3(1.0) : aPart < 1.5 ? (aI.x < -0.5 ? vec3(1.0) : uWall[int(aI.x + 0.5)]) : aPart < 2.5 ? uShut[int(aI.y + 0.5)] : vec3(0.9 + 0.2 * aI.z)); // штукатурка и ставни - по палитре экземпляра
   atmoVert(wp, uCam, vAT, vAL); vSunC = sunAt(wp.y) * (1.0 - aI.w); /* тень облаков - одно число на дом (update: cloudShadowJS) */
+  vec3 ip = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float di = distance(ip, uCam);
+  vIn = aB.x < 0.0 ? 1.0 : clamp((di - aB.x) / uBwI, 0.0, 1.0); vOut = clamp((di - aB.y) / uBwO, 0.0, 1.0);
+  vBx = uFT > 0.0 ? clamp((distance(ip.xz, uFP.xz) - uFT + uFW) / uFW, 0.0, 1.0) : 0.0;
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`, fragmentShader: `
-uniform sampler2D map; uniform vec3 uSun, uAmb;
-varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vTint; varying float vDirt, vRoof;
+uniform sampler2D map; uniform vec3 uSun, uAmb; uniform float uBK; varying float vIn, vOut, vBx; /* uBK - яркость под экспозицию основной игры (карта river) */
+varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vTint; varying float vDirt, vRoof;${snow > 0 ? ' varying vec3 vWs;' : ''}
 void main() {
+  { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (n >= vIn || n < vOut || n < vBx) discard; } /* смена уровней и с коробкой - точками */
   vec4 tx = texture2D(map, vUv);
   #if KIT
   if (tx.a < 0.5) discard; /* сетка-рабица, решётки - альфой */
@@ -138,13 +151,16 @@ void main() {
   alb *= mix(vec3(1.0), vec3(0.6, 0.54, 0.44), vDirt * 0.8); /* брызги и пыль у цоколя - переход в землю */
   /* цветокор (Mark 2026-12-01: днём дома «плоские и выжженные»): штукатурка и черепица на солнце не в белое - альбедо ниже, черепица -
      чуть приглушённее и темнее (терракота на фото Прованса - не кислотно-оранжевая); тень - заметно темнее света (было почти поровну) */
-  float lum = dot(alb, vec3(0.299, 0.587, 0.114)); alb = mix(vec3(lum), alb, mix(1.0, 0.8, vRoof)) * mix(0.86, 0.8, vRoof);
-  vec3 c = alb * (vSunC * max(dot(N, uSun), 0.0) * 1.08 + uAmb * (0.3 + 0.3 * N.y) + vSunC * max(uSun.y, 0.0) * vec3(0.3, 0.26, 0.2) * 0.26 * (1.0 - N.y)); /* + отражённый свет от сухой земли на стены (тень не синеет) */
-  gl_FragColor = vec4(c * vAT + vAL, 1.0);
+  float lum = dot(alb, vec3(0.299, 0.587, 0.114)); alb = mix(vec3(lum), alb, mix(1.0, 0.8, vRoof)) * mix(0.86, 0.8, vRoof);${snow > 0 ? '' : `
+  alb *= mix(1.0, min(1.0, 0.3 / max(dot(alb, vec3(0.299, 0.587, 0.114)), 1e-3)), vRoof); /* светлый профнастил сараев и цехов - не белее 0,3: вдали на закате он вспыхивал белыми штрихами (Mark 2026-12-07) */`}${snow > 0 ? `
+  alb = mix(vec3(dot(alb, vec3(0.299, 0.587, 0.114))), alb, 0.5); /* зима: штукатурка и черепица приглушённее (холодный свет, снег вокруг) - охра кварталов издали не желтела пятном */
+  alb = mix(alb, vec3(0.95, 1.0, 1.1), ${snow.toFixed(2)} * max(max(smoothstep(0.45, 0.75, N.y), vRoof * 0.9), smoothstep(0.5, 0.8, abs(normalize(cross(dFdx(vWs), dFdy(vWs))).y)))); /* снег на скатах и козырьках (ярче и холоднее альбедо снега: дома темнее земли под экспозицию uBK, белое на них выходило кремовым); vRoof - вся черепица, нормаль грани по самой геометрии - у дальних уровней нормали атрибута грубые (кварталы издали желтели) */` : ''}
+  vec3 c = alb * (vSunC * max(dot(N, uSun), 0.0) * 1.08 + uAmb * (0.3 + 0.3 * N.y) + vSunC * max(uSun.y, 0.0) * ${snow > 0 ? 'vec3(0.74, 0.77, 0.82) * 0.45' : 'vec3(0.3, 0.26, 0.2) * 0.26'} * (1.0 - N.y)); /* + отражённый свет от сухой земли на стены (тень не синеет); зимой (snow) - от снега: холоднее и сильнее */
+  gl_FragColor = vec4(c * uBK * vAT + vAL, 1.0);
   #include <tonemapping_fragment>
   #include <encodings_fragment>
 }` });
-  const mat = mkMat(false), matK = mkMat(true);
+  const MAT = [0, 1, 2].map((l) => mkMat(false, l)), MATK = [0, 1, 2].map((l) => mkMat(true, l));
   // тени домов и мелочей на землю (как в больших играх без карт теней на дальних объектах): та же геометрия, сплющенная на уровень основания
   // по направлению солнца; трафарет - каждый пиксель земли темнеет один раз; сила - от солнца (под облачностью и низким солнцем - слабее)
   const shMat = new THREE.ShaderMaterial({ uniforms: { uSun: AU.uSun, uOvc: AU.uOvc, uCam: AU.uCam }, side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -60,
@@ -162,7 +178,7 @@ uniform float uOvc; varying float vA;
 void main() { gl_FragColor = vec4(0.05, 0.05, 0.06, 0.5 * vA * (1.0 - 0.8 * uOvc)); }` });
   const KS = [];
   for (const [key, K] of Object.entries(J.keys)) {
-    const list = inst.get(key); if (!list.length) continue; const N = list.length / 6, ls = [];
+    const list = inst.get(key); if (!list.length) continue; const N = list.length / ST9, ls = [];
     K.lods.forEach((pt, lod) => { if (!pt) return; const cap = Math.min(N, L.n[lod]); if (!cap) return;
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(bin, pt.pos, pt.nv * 3), 3));
@@ -171,14 +187,14 @@ void main() { gl_FragColor = vec4(0.05, 0.05, 0.06, 0.5 * vA * (1.0 - 0.8 * uOvc
       g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(bin, pt.col, pt.nv * 4), 4, true));
       g.setAttribute('aPart', new THREE.BufferAttribute(new Uint8Array(bin, pt.part, pt.nv), 1));
       g.setIndex(new THREE.BufferAttribute(pt.i32 ? new Uint32Array(bin, pt.idx, pt.ni) : new Uint16Array(bin, pt.idx, pt.ni), 1));
-      g.setAttribute('aI', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
-      const m = new THREE.InstancedMesh(g, K.mat === 'kit' ? matK : mat, cap); m.name = key + ':' + lod; m.count = 0; m.frustumCulled = false; group.add(m); ls[lod] = { m, cap };
+      g.setAttribute('aI', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4)); g.setAttribute('aB', new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2));
+      const m = new THREE.InstancedMesh(g, (K.mat === 'kit' ? MATK : MAT)[lod], cap); m.name = key + ':' + lod; m.count = 0; m.frustumCulled = false; group.add(m); ls[lod] = { m, cap };
       if (lod < (phone ? 1 : 2) && K.mat !== 'kit' || lod === 0 && K.mat === 'kit' && !phone) { const sm = new THREE.InstancedMesh(g, shMat, cap); sm.instanceMatrix = m.instanceMatrix; sm.count = 0; sm.frustumCulled = false; sm.renderOrder = 5; group.add(sm); ls[lod].sh = sm; } /* тень - те же экземпляры */
     });
-    KS.push({ key, list, ls, w: /car|bales/.test(key) ? 0.12 : /kit/.test(key) ? 0.3 : 1 }); // мелочи в бюджете дешевле дома
+    KS.push({ key, list, ls, w: /car|bales/.test(key) ? 0.12 : /kit|shed_b/.test(key) ? 0.3 : 1 }); // мелочи в бюджете дешевле дома
   }
-  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
-  let t0 = -1, cnt = 0; const near = [], ord = [];
+  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), SC = new THREE.Vector3();
+  let t0 = -1, cnt = 0, reach = 0; const near = [], ord = [];
   // gs - площадка, на земле которой стоит камера (stand.js gndSite): рисуется только то, что внутри ограды (+60 м - внешний ряд у ограды);
   // за полосой деревьев периметра остального не видно (Mark 2026-12-01)
   let gs0 = null; const outG = (gs, x, z) => { const dx = x - gs.x, dz = z - gs.z, ca = Math.cos(gs.a || 0), sa = Math.sin(gs.a || 0); return Math.abs(dx * ca - dz * sa) > gs.w / 2 + 60 || Math.abs(dx * sa + dz * ca) > gs.d / 2 + 60; };
@@ -186,17 +202,27 @@ void main() { gl_FragColor = vec4(0.05, 0.05, 0.06, 0.5 * vA * (1.0 - 0.8 * uOvc
     if (gs !== gs0) { gs0 = gs; t0 = -1; }
     if (t0 >= 0 && t - t0 < 0.5) return; t0 = t; cnt = 0; near.length = 0; ord.length = 0;
     const cx = cam.position.x, cz = cam.position.z, cy = cam.position.y, D2 = L.d[2] * L.d[2];
-    KS.forEach((K, ki) => { const l = K.list, N = l.length / 6; for (let i = 0; i < N; i++) { const dx = l[i * 6] - cx, dz = l[i * 6 + 2] - cz, dy = l[i * 6 + 1] - cy, d2 = dx * dx + dz * dz + dy * dy; if (d2 < D2 && !(gs && outG(gs, l[i * 6], l[i * 6 + 2]))) { ord.push(near.length); near.push(d2, ki, i); } } K.fill = [0, 0, 0]; });
-    ord.sort((a, b) => near[a] - near[b]); const used = [0, 0, 0];
+    KS.forEach((K, ki) => { const l = K.list, N = l.length / ST9; for (let i = 0; i < N; i++) { const dx = l[i * ST9] - cx, dz = l[i * ST9 + 2] - cz, dy = l[i * ST9 + 1] - cy, d2 = dx * dx + dz * dz + dy * dy; if (d2 < D2 && !(gs && outG(gs, l[i * ST9], l[i * ST9 + 2]))) { ord.push(near.length); near.push(d2, ki, i); } } K.fill = [0, 0, 0]; });
+    ord.sort((a, b) => near[a] - near[b]); const used = [0, 0, 0]; reach = L.d[2];
+    // уровни экземпляра: свой по расстоянию и соседний на полосе смены (с запасом MG на ход камеры между обновлениями - 0,5 с);
+    // свой уровень переполнен - ближайший свободный выше, целиком (без полосы)
+    const MG = 160;
+    const put1 = (K, i, l, a0, a1) => { const s = K.ls[l], k = K.fill[l]++, li = K.list; used[l] += K.w;
+      M4.compose(P.set(li[i * ST9], li[i * ST9 + 1], li[i * ST9 + 2]), Q.setFromAxisAngle(Y, li[i * ST9 + 3]), SC.set(li[i * ST9 + 6], li[i * ST9 + 7], li[i * ST9 + 8])); s.m.setMatrixAt(k, M4);
+      const a = s.m.geometry.attributes.aI.array; a[k * 4] = li[i * ST9 + 4]; a[k * 4 + 1] = li[i * ST9 + 5]; a[k * 4 + 2] = h2(li[i * ST9], li[i * ST9 + 2], 99); a[k * 4 + 3] = cloudShadowJS(AU, li[i * ST9], li[i * ST9 + 1] + 6, li[i * ST9 + 2]);
+      const b = s.m.geometry.attributes.aB.array; b[k * 2] = a0; b[k * 2 + 1] = a1; };
+    const free = (K, l) => K.ls[l] && used[l] + K.w <= L.n[l] && K.fill[l] < K.ls[l].cap;
     for (const j of ord) {
-      const d = Math.sqrt(near[j]), K = KS[near[j + 1]], i = near[j + 2], l = K.list; let lod = d < L.d[0] ? 0 : d < L.d[1] ? 1 : 2;
-      while (lod < 3 && (!K.ls[lod] || used[lod] + K.w > L.n[lod] || K.fill[lod] >= K.ls[lod].cap)) lod++; if (lod > 2) continue;
-      used[lod] += K.w; const s = K.ls[lod], k = K.fill[lod]++;
-      M4.compose(P.set(l[i * 6], l[i * 6 + 1], l[i * 6 + 2]), Q.setFromAxisAngle(Y, l[i * 6 + 3]), ONE); s.m.setMatrixAt(k, M4);
-      const a = s.m.geometry.attributes.aI.array; a[k * 4] = l[i * 6 + 4]; a[k * 4 + 1] = l[i * 6 + 5]; a[k * 4 + 2] = h2(l[i * 6], l[i * 6 + 2], 99); a[k * 4 + 3] = cloudShadowJS(AU, l[i * 6], l[i * 6 + 1] + 6, l[i * 6 + 2]);
+      const d = Math.sqrt(near[j]), K = KS[near[j + 1]], i = near[j + 2]; const p = d < L.d[0] ? 0 : d < L.d[1] ? 1 : 2;
+      if (!free(K, p)) { let l = p + 1; while (l < 3 && !free(K, l)) l++; if (l > 2) { if (d < reach) reach = d; continue; } put1(K, i, l, -1, 1e9); continue; }
+      put1(K, i, p, p > 0 ? L.d[p - 1] : -1, p < 2 ? L.d[p] : 1e9);
+      if (p > 0 && d < L.d[p - 1] + BW[p - 1] + MG && free(K, p - 1)) put1(K, i, p - 1, p > 1 ? L.d[p - 2] : -1, L.d[p - 1]); // уходящий ближний уровень
+      if (p < 2 && d > L.d[p] - MG && free(K, p + 1)) put1(K, i, p + 1, L.d[p], p + 1 < 2 ? L.d[p + 1] : 1e9);           // приходящий дальний
     }
-    for (const K of KS) K.ls.forEach((s, lod) => { if (!s) return; s.m.count = K.fill[lod]; if (s.sh) s.sh.count = K.fill[lod]; s.m.instanceMatrix.needsUpdate = true; s.m.geometry.attributes.aI.needsUpdate = true; cnt += K.fill[lod]; });
+    for (const K of KS) K.ls.forEach((s, lod) => { if (!s) return; s.m.count = K.fill[lod]; if (s.sh) s.sh.count = K.fill[lod]; s.m.instanceMatrix.needsUpdate = true; s.m.geometry.attributes.aI.needsUpdate = true; s.m.geometry.attributes.aB.needsUpdate = true; cnt += K.fill[lod]; });
   }
-  const total = KS.reduce((s, K) => s + K.list.length / 6, 0);
-  return { group, update, occ, trees, get count() { return cnt; }, total };
+  const total = KS.reduce((s, K) => s + K.list.length / ST9, 0);
+  // setFade(T, W, p) - коробки игры приходят на полосе [T − W, T] от точки p (city-render.js uMdl / uHide): модели уходят тем же узором
+  const setFade = (T, W, p) => { FADE.uFT.value = T; FADE.uFW.value = Math.max(W, 0.01); FADE.uFP.value.copy(p); };
+  return { group, update, setFade, occ, trees, get count() { return cnt; }, get reach() { return reach; }, total };
 }

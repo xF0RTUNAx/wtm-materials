@@ -316,7 +316,7 @@
   /* «ПОНЯЛ» - прямоугольная, мягко мерцает (Mark 2026-10-23): видно боковым зрением, но не дёргает */
   @keyframes ackBlink { 0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(252,165,165,0); } 50% { opacity: .62; box-shadow: 0 0 10px 1px rgba(252,165,165,.55); } }
   #rwrAck.on { display: block; animation: ackBlink 1.2s ease-in-out infinite; } @media (prefers-reduced-motion: reduce) { #rwrAck.on { animation: none; } } body.coarse #rwrAck { right: auto; bottom: auto; left: calc(50% + 54px); top: var(--top); padding: 6px 10px; font-size: 11px; }
-  #warn { position: fixed; top: 24%; left: 50%; transform: translateX(-50%); font-size: 16px; font-weight: 900; color: #ff5b5b; display: none; letter-spacing: .06em; text-align: center; z-index: 13; pointer-events: none; text-shadow: 0 0 5px #000; }
+  #warn { position: fixed; top: 24%; left: 50%; transform: translateX(-50%); font-size: 16px; font-weight: 900; color: #ff5b5b; display: none; letter-spacing: .06em; text-align: center; z-index: 13; pointer-events: none; background: rgba(0,0,0,.72); padding: 3px 10px 2px; border-radius: 3px; } /* тёмная подложка: красное читается и над светлой землёй (Mark 2026-12-07) */
   #msg { position: fixed; top: 31%; left: 50%; transform: translateX(-50%); font-size: 14px; font-weight: 700; color: #fde68a; display: none; text-align: center; max-width: 80vw; z-index: 13; pointer-events: none; text-shadow: 0 0 5px #000; }
   /* серое изображение и уровни окна «ТВ» - в шейдере (air.js outMat), не backdrop-filter: тот выбеливал небо и чернил тёмное */
   #podBox { position: absolute; display: none; pointer-events: auto; border: 1.5px solid rgba(160,255,190,.55); border-radius: 4px; overflow: hidden; cursor: crosshair; touch-action: none; }

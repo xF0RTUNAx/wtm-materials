@@ -9,7 +9,7 @@
 // объекта (по горизонтали и вертикали), щипок, колесо и ＋/－ - ближе или дальше, «зум» - угол поля зрения.
 // ◎ прячет весь интерфейс (тап по экрану - вернуть); скорость ×1 / ×½ / ×¼ / стоп-кадр (камеру можно крутить и на стопе).
 /* global THREE */
-import { mulberry32, CITY } from './city.js?v=20261206b';
+import { mulberry32, CITY, waterTop } from './city.js?v=20261206b';
 import { AG, SAM, CARRIERS, COMBINED, PLANES, LOADOUTS, multiItems } from './arsenal.js?v=20261206b';
 import { placeDefense, pickTargets, spotNear } from './mission.js?v=20261206b';
 import { createCombined, combinedOk, LIM, LAUNCH_R, POD } from './sim/combined.js?v=20261206b';
@@ -168,7 +168,7 @@ export function createPhoto(C, ctrls) {
   }
 
   // ── камера ──
-  const gAt = (x, z) => Math.max(city.groundH(x, z), city.autumn ? city.autumn.WY : -1e9); // земля или вода болота
+  const gAt = (x, z) => Math.max(city.groundH(x, z), city.autumn ? city.autumn.WY : city.wyAt ? waterTop(city, x, z) : -1e9); // земля или вода болота
   const Fs = V3(), Rv = V3(), Uv = V3(), DIR = V3(), WANT = V3(), LW = V3(), OFF = V3(), LOFF = V3(), prevPos = V3(), lookS = V3();
   // плавная смена объекта при записи ролика (Mark 2026-10-27: «в кадрах пуска с самолётов плавно перенести акцент с самолёта на эти юниты»): точка, за которой
   // идёт камера, перетекает со старого объекта на новый за TR_DUR с (st.trPend → st.tr), расстояние и взгляд догоняют медленнее обычного
@@ -349,7 +349,7 @@ export function createPhoto(C, ctrls) {
     const sc = st.sc, o = a.tgt; let at = null;
     for (let k = 0; k < 12 && !at; k++) at = spawnAt({ pos: { x: o.x, z: o.z } }, rnd() * 6.283, clamp(sc.dsp, 3500, 6000) * (k < 6 ? 1 : 0.6));
     if (!at) return;
-    const gy = Math.max(city.topAt(at[0], at[1]), city.waterAt ? city.autumn.WY : CITY.WATER_Y);
+    const gy = Math.max(city.topAt(at[0], at[1]), waterTop(city, at[0], at[1]));
     a.pos.set(at[0], gy + 40, at[1]); a.home.set(at[0] * 1.6, 0, at[1] * 1.6); a.yaw = Math.atan2(-(o.x - at[0]), -(o.z - at[1]));
     a.vel.set(-Math.sin(a.yaw) * 30, 0, -Math.cos(a.yaw) * 30);
   }

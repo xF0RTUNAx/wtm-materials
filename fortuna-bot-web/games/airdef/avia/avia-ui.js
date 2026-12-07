@@ -133,17 +133,23 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
     for (const ax of ['x', 'y']) { const h = padHold[ax]; let v; if (padTap(ax)) v = padLat[ax]; else { padLat[ax] = 0; v = h ? h.d : 0; } if (pad[ax] !== v) { pad[ax] = v; ch = true; } }
     if (ch) padShow();
   }
-  function padReset() { pad.x = pad.y = 0; padLat.x = padLat.y = 0; padHold.x = padHold.y = null; padShow(); }
+  function padReset() { pad.x = pad.y = 0; padLat.x = padLat.y = 0; padHold.x = padHold.y = null; padPt.clear(); padShow(); }
+  // Mark 2026-12-06: «нельзя одновременно использовать несколько кнопок крена и тангажа» - каждый палец на кресте сам по себе: крен и тангаж
+  // разными пальцами или одним по диагонали; палец можно вести по кресту (кнопка под ним меняется). padHold[ax] - последний палец по оси
+  const padPt = new Map(); // pointerId → { x: -1|0|1, y: -1|0|1 }
+  const padDir = (e) => { const b = padEl.getBoundingClientRect(), dx = (e.clientX - b.left) / b.width - 0.5, dy = (e.clientY - b.top) / b.height - 0.5, ax = Math.abs(dx), ay = Math.abs(dy);
+    if (ax < 0.17 && ay < 0.17) return null; const diag = Math.min(ax, ay) > Math.max(ax, ay) * 0.55; /* у диагонали (±30°) - обе оси */
+    return { x: ax >= ay || diag ? (dx > 0 ? 1 : -1) : 0, y: ay > ax || diag ? (dy < 0 ? 1 : -1) : 0 }; };
+  const padHoldSet = () => { for (const ax of ['x', 'y']) { padHold[ax] = null; for (const [id, d] of padPt) if (d[ax]) padHold[ax] = { id, d: d[ax] }; } };
   padEl.addEventListener('pointerdown', (e) => {
     e.preventDefault(); e.stopPropagation(); if (!live()) return;
-    const b = padEl.getBoundingClientRect(), dx = (e.clientX - b.left) / b.width - 0.5, dy = (e.clientY - b.top) / b.height - 0.5;
-    if (Math.abs(dx) < 0.17 && Math.abs(dy) < 0.17) { padReset(); click(); return; } // тап в середину - всё выключить
-    const ax = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y', d = ax === 'x' ? (dx > 0 ? 1 : -1) : (dy < 0 ? 1 : -1);
-    if (padTap(ax)) padLat[ax] = padLat[ax] === d ? 0 : d; // с фиксацией: та же кнопка - выкл, противоположная - переключение
-    else { padHold[ax] = { id: e.pointerId, d }; try { padEl.setPointerCapture(e.pointerId); } catch (_) { /* палец уже ушёл */ } }
+    const d = padDir(e); if (!d) { padReset(); click(); return; } // тап в середину - всё выключить
+    for (const ax of ['x', 'y']) if (d[ax] && padTap(ax)) padLat[ax] = padLat[ax] === d[ax] ? 0 : d[ax]; // с фиксацией: та же кнопка - выкл, противоположная - переключение
+    if (!padTap('x') || !padTap('y')) { padPt.set(e.pointerId, { x: padTap('x') ? 0 : d.x, y: padTap('y') ? 0 : d.y }); padHoldSet(); try { padEl.setPointerCapture(e.pointerId); } catch (_) { /* палец уже ушёл */ } }
     padTick(); click();
   });
-  const padUp = (e) => { for (const ax of ['x', 'y']) if (padHold[ax] && padHold[ax].id === e.pointerId) padHold[ax] = null; padTick(); };
+  padEl.addEventListener('pointermove', (e) => { if (!padPt.has(e.pointerId)) return; const d = padDir(e) || { x: 0, y: 0 }; padPt.set(e.pointerId, { x: padTap('x') ? 0 : d.x, y: padTap('y') ? 0 : d.y }); padHoldSet(); padTick(); });
+  const padUp = (e) => { if (!padPt.delete(e.pointerId)) return; padHoldSet(); padTick(); };
   padEl.addEventListener('pointerup', padUp); padEl.addEventListener('pointercancel', padUp); padEl.addEventListener('lostpointercapture', padUp);
 
   // ── кнопки действий ──
@@ -326,7 +332,7 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
     },
     hud, rwr, click, feed, myName: MY, /* лента справа: combat.js feedOut; имя игрока - аккаунт */
     // итоги боя: info - { why, score, kills, deaths } или null (скрыть); h - не нужен, кнопки заданы при создании
-    over(info) { if (info) tabShow(false); endView.single(info && { sorties: lastSort, sortiesMax: lastSortMax, ...info }); }, // вылеты - из последнего кадра «Табло» (combat.js отдаёт их в hud)
+    over(info) { if (info) tabShow(false); if (info && info.teams) endView.online(info.teams, { myId: 'me', team: info.teams.myTeam }); else endView.single(info && { sorties: lastSort, sortiesMax: lastSortMax, ...info }); }, // бой с ботами - итог сторон (combat.js teamsEnd), обучение и уроки - «Разбор» // вылеты - из последнего кадра «Табло» (combat.js отдаёт их в hud)
     setPaused(p, quiet = false) { paused = !!p; $('pauseScr').classList.toggle('on', paused && !quiet); if (paused) { extraTick(); leaveArm = 0; lvDraw(); lvEl.style.display = lvOk ? '' : 'none'; tabShow(false); /* «Покинуть технику» - только когда есть что покидать */ /* quiet - пауза без окна (карточка урока «Обучения» поверх) */ keys.clear(); cmSrc.clear(); if (onCm) onCm(false); brakeBtn = false; stick.id = null; stick.x = stick.y = 0; knob.style.display = 'none'; padReset(); } },
     get paused() { return paused; },
     setActive(v) { active = !!v; },
