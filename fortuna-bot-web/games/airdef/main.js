@@ -15,6 +15,8 @@ import { trDom, tr, trIf, LANG, XL, askLang } from './i18n.js?v=20261206b';
 import { ktxInit, ktxRestore, ktxBusy, ktxTrim } from './ktx.js?v=20261206b';
 import { buildCity, CITY, SITES, bldMask, waterTop } from './city.js?v=20261206b';
 import { buildRiver, loadRiver } from './map-river.js?v=20261206b';
+import { setTerrainLite } from './avia/terrain.js?v=20261206b';
+import { setForestLite } from './avia/forest.js?v=20261206b';
 import { buildNorth, loadNorth } from './map-north.js?v=20261206b';
 import { buildSwamp, loadSwamp } from './map-swamp.js?v=20261206b'; // «Туманная топь» на реальной земле (tools/swamp/PLAN.md), пока только ?map=swamp
 import { buildWinter } from './map-winter.js?v=20261206b';
@@ -177,6 +179,11 @@ function touchGfx(P, custom) {
   { const qa = /[?&]aa=(msaa|fxaa|off)/.exec(location.search); if (qa) P.perf.aa = qa[1]; } // замер на iPhone: ?aa=…
   if (!custom && gfxKey === 'high' && !/[?&]hiold=1/.test(location.search)) Object.assign(P, { shadowLite: true, bldNear: Math.min(P.bldNear || 0, 130) }); // телефон, «Высокий» - заметно стабильнее «Ультра» (Mark 2026-11-29: «на низких пресетах фпс и стабильность выше»; живой бой: оба проседали до 30): дешёвые тени, дома вблизи 130 м; ?hiold=1 - как было
   if (!custom && (gfxKey === 'ultra' || gfxKey === 'high')) P.perf.min = Math.max(P.perf.min || 0.7, 0.85); // «Средний» и «Низкий» - разрешение может опускаться ниже (слабые видеочипы чаще упираются в пиксели) // автоподстройка - не ниже 85 %: на iPhone разрешение почти ничего не стоит (видеочип упирается в геометрию), а мыло видно
+  // «Низкий» и «Средний» - ровные 60 к/с при 100 % разрешения (Mark 2026-12-07; «Высокий» - допустимы небольшие просадки, «Ультра» - на красоту):
+  const LITE = !custom && (gfxKey === 'low' || gfxKey === 'medium');
+  if (LITE) setTerrainLite(1 + 2 + 4 + 16 + 128); // земля реальных карт без фактурных плиток вблизи, клеток классов и их шума: −~2,6 мс кадра (iPhone); цвет - снимок и фото 0,25 м, как было
+  if (LITE) setForestLite(1); // кроны вблизи - один кадр снимка (avia/forest.js)
+  if (LITE && gfxKey === 'medium') P.shadows = false; // тени на телефоне - ~1,3 мс кадра; «Средний» - пятно под машиной, как у слабых видеочипов
   if (!custom) P.pvK = { ultra: 1.2, high: 1, medium: 0.75, low: 0.6 }[gfxKey] || 1; // дома Прованса на реальной земле (river-render.js): дальности ×k, число ×k²
   if (!custom && P.shadows && !(P.shEvery > 1)) { P.shEvery = 2; P.shAuto = true; } // тени через кадр (main.js frame: камера низко - каждый кадр)
   if (gfxKey === 'medium' && GPU.score < 2000) P.shadows = false; // слабые видеочипы - как раньше, пятно под машиной

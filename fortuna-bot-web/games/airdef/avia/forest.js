@@ -16,6 +16,9 @@ const FDBG = typeof location !== 'undefined' ? +(new URLSearchParams(location.se
 // пороги «здесь кроны» по снимку (treeK): яркость (линейная) и зелень G / ((R + B) / 2); ?tk=L0,L1,G0,G1 - подбор на стенде
 const TK = (new URLSearchParams(location.search).get('tk') || '0.04,0.065,1.15,1.4').split(',').map(Number);
 const TKD = { TK_L0: TK[0].toFixed(4), TK_L1: TK[1].toFixed(4), TK_G0: TK[2].toFixed(4), TK_G1: TK[3].toFixed(4) };
+// облегчённые кроны (main.js: телефон ниже «Ультра», Mark 2026-12-07 «стабильные 60 кадров на среднем и высоком при 100%»): вблизи - один ближайший
+// кадр снимка и без карты нормалей, как вдали (8 выборок → 1; лес стоил ~3 мс кадра iPhone). ?fq=0/1 перекрывает
+const FQ = { value: 0 }; export function setForestLite(v) { FQ.value = +(typeof location !== 'undefined' && new URLSearchParams(location.search).get('fq') || v); }
 export function createForest(terrU, tA, tN, { rings = [[13.5, 90, 1.0, 0], [38, 80, 1.95, 607]], crowns = null, trc = [1, 1, 1], holes = [], bmask = null, sp = SP, conifer = CONIFER, edge = 3, tone = 4, albMax = 0.3, satTone = 0.9, snowEnv = 0, tgrid = null, nearCut = 0, tk = null } = {}) { // карточки: рядом до 600 м, дальше реже и крупнее до 1,5 км (кроны-«камни» и полог в земле Mark отверг) // карточки - до ~400 м, дальше до 1,5 км - объёмные кроны (замер iPhone: карточки до 1,5 км над лесом - 76 %)
   const group = new THREE.Group(), mats = [], ringM = [];
   // tgrid = [s0, G, levels] - сетка колец рельефа (terrain.js createTerrain): основание дерева - по высоте, как её рисует кольцо в этой точке
@@ -44,7 +47,7 @@ export function createForest(terrU, tA, tN, { rings = [[13.5, 90, 1.0, 0], [38, 
       tBm: { value: bmask ? bmask.tex : null }, uBm: bmask ? bmask.U : { value: new THREE.Vector4() }, // bmask - постройки вокруг камеры (river-render.js): дерево не в доме и не у самой стены
       ...(nearCut ? { uNearR: { value: nearCut } } : {}),
       ...(tgrid ? { uTS0: { value: tgrid[0] }, uTG: { value: tgrid[1] }, uTL: { value: tgrid[2] || 9 } } : {}),
-      uGC: { value: new THREE.Vector2() }, uStep: { value: S }, uHk: { value: hk }, uRin: { value: rIn }, uRout: { value: S * N / 2 }, uInv: { value: rIn > 0 ? 1 : 0 } };
+      uGC: { value: new THREE.Vector2() }, uStep: { value: S }, uHk: { value: hk }, uRin: { value: rIn }, uRout: { value: S * N / 2 }, uInv: { value: rIn > 0 ? 1 : 0 }, uFQ: FQ };
     const m = new THREE.ShaderMaterial({ uniforms: U, defines: { FDBG, ...(tk ? { TK_L0: tk[0].toFixed(4), TK_L1: tk[1].toFixed(4), TK_G0: tk[2].toFixed(4), TK_G1: tk[3].toFixed(4) } : TKD) }, vertexShader: `
 uniform sampler2D tH, tC, tNoise, tSat, tSatN, tOrt, tOrtM, tOrtF; uniform vec4 uHole[16]; uniform int uHoleN; uniform sampler2D tBm; uniform vec4 uBm; uniform float uHalf, uN, uStep, uHk, uRin, uRout, uSat, uSatN, uOrtN; uniform vec4 uOrt, uOrtF; uniform vec2 uOrtFo; uniform vec2 uGC; uniform vec4 uSp[8]; uniform vec3 uCam; uniform vec4 uWind;
 attribute vec2 aCell; varying vec2 vUv, vG0, vG1, vF; varying float vSp, vFade, vTone, vVy, vBack; varying vec3 vAT, vAL, vSunC, vSatK;${snowEnv > 0 ? ' varying float vSnw;' : ''}
@@ -124,14 +127,14 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`,
       fragmentShader: `
-uniform sampler2D tA, tN; uniform vec3 uSun, uAmb, uTrC; uniform float uInv, uRin; varying vec2 vUv, vG0, vG1, vF; varying float vSp, vFade, vTone, vVy, vBack; varying vec3 vAT, vAL, vSunC, vSatK;${snowEnv > 0 ? ' varying float vSnw;' : ''}
+uniform sampler2D tA, tN; uniform vec3 uSun, uAmb, uTrC; uniform float uInv, uRin, uFQ; varying vec2 vUv, vG0, vG1, vF; varying float vSp, vFade, vTone, vVy, vBack; varying vec3 vAT, vAL, vSunC, vSatK;${snowEnv > 0 ? ' varying float vSnw;' : ''}
 vec2 at(vec2 c) { float s = floor(vSp + 0.5); vec2 o = vec2(mod(s, 4.0), floor(s / 4.0)) * 6.0; vec2 q = (o + c + clamp(vUv, 0.01, 0.99)) / vec2(24.0, 12.0); return vec2(q.x, 1.0 - q.y); }
 void main() {
   float hd = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   if (vFade < 1.0 && (uInv > 0.5 ? hd < 1.0 - vFade : hd >= vFade)) discard;
   vec2 ts = vec2(3072.0, 1536.0), a0 = at(vG0); float lk = clamp(log2(max(max(length(dFdx(a0 * ts)), length(dFdy(a0 * ts))), 1.0)) / 4.0, 0.0, 1.0);
   vec4 A, Nn;
-  if (lk > 0.35) { // вдали - один ближайший кадр и без карты нормалей (разницу не видно, а выборок в 8 раз меньше)
+  if (lk > 0.35 || uFQ > 0.5) { // вдали - один ближайший кадр и без карты нормалей (разницу не видно, а выборок в 8 раз меньше)
     vec2 an = at(vG0 + step(0.5, vF)); A = texture2D(tA, an); Nn = vec4(0.5, 1.0, 0.5, 0.75) * A.a;
   } else {
     vec2 a1 = at(vec2(vG1.x, vG0.y)), a2 = at(vec2(vG0.x, vG1.y)), a3 = at(vG1);
