@@ -190,7 +190,7 @@ export function createRaid(S, city, rnd, opts = {}) {
   // ручку на себя и форсаж. Ветки манёвра смотрели вперёд на 1,1 км и набирали не круче 19° (отворот - 6°), а склоны рубежа - до 1,8 км в высоту:
   // в обороне на зимней карте самолёты проходили сквозь горы до километра под землёй (стенд tools/airdef-headless/map-rand-test.js, 2026-10-27).
   // Город - без этой проверки: там «низкие» идут между высотками по своей логике (steerToward)
-  const HILLS = city.kind === 'winter' || city.kind === 'autumn' || !!city.north, /* «Северный рубеж» на реальной земле - Альпы */ GUARD_T = [0.15, 0.3, 0.45, 0.6, 0.8, 1, 1.25, 1.5, 2, 2.5, 3.5, 5, 7, 9];
+  const HILLS = city.kind === 'winter' || city.kind === 'autumn' || !!city.north || !!city.swamp, /* «Северный рубеж» на реальной земле - Альпы; «Туманная топь» - холмы Бретани */ GUARD_T = [0.15, 0.3, 0.45, 0.6, 0.8, 1, 1.25, 1.5, 2, 2.5, 3.5, 5, 7, 9];
   function terrainGuard(a, dt) {
     fwdOf(a, DIR); const hx = Math.hypot(DIR.x, DIR.z) || 1, v = Math.max(120, Math.hypot(a.vel.x, a.vel.z)), fx = DIR.x / hx, fz = DIR.z / hx;
     let floor = city.groundH(a.pos.x, a.pos.z) + 40; // и просто низко над склоном (< 100 м) - набор

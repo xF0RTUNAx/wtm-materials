@@ -4,16 +4,18 @@
 // (штукатурка повторяется по U), COLOR_0 u8 (множитель цвета: затенение у земли), часть u8 (1 штукатурка, 2 ставни - их игра перекрашивает
 // по палитре экземпляра, 3 кровля - ×0,9-1,1, 0 - камень и мелочи как есть). Состояния s1 / s2 «Авиа бою» не нужны (по домам не стреляют).
 // Атлас цвета (один на все дома) - KTX2 ETC1S: ПК 2048, телефон 1024. Пишет games/airdef/avia/flora/ph.bin, ph.json, house_c(_lo).ktx2.
+// Другая поставка (Бретань, топь): deno run -A tools/avia/houses-pack.js "<…/Бретань/дома>" flora-bz - своя папка, ключи bz_*, палитра «побелка» пишется как «штукатурка»;
+//   часть stone (гранит) - как есть (0). Атласа кита нет - пропускается.
 import { readGlb, accessor } from '../airdef-models/glb.js';
 const SRC = Deno.args[0] || `${Deno.env.get('HOME')}/Downloads/Воздушное превосходство/Модели/Свои/Прованс - дома и растительность/дома`;
-const OUT = new URL('../../games/airdef/avia/flora/', import.meta.url).pathname; Deno.mkdirSync(OUT, { recursive: true });
-const P = JSON.parse(Deno.readTextFileSync(`${SRC}/ПАСПОРТ.json`));
+const OUT = new URL(`../../games/airdef/avia/${Deno.args[1] || 'flora'}/`, import.meta.url).pathname; Deno.mkdirSync(OUT, { recursive: true });
+let P; try { P = JSON.parse(Deno.readTextFileSync(`${SRC}/ПАСПОРТ.json`)); } catch (_) { P = JSON.parse(Deno.readTextFileSync(`${SRC}/../ПАСПОРТ.json`)); } // у Бретани паспорт на уровень выше
 const run = (cmd, args) => { const r = new Deno.Command(cmd, { args, stdout: 'piped', stderr: 'piped' }).outputSync(); if (!r.success) throw new Error(cmd + ': ' + new TextDecoder().decode(r.stderr).slice(-400)); };
 const PART = { wall: 1, shutter: 2, roof: 3 };
 const chunks = []; let off = 0; const put = (ta) => { const b = new Uint8Array(ta.buffer, ta.byteOffset, ta.byteLength); const o = off; chunks.push(b); off += b.byteLength; const pad = (4 - (off % 4)) % 4; if (pad) { chunks.push(new Uint8Array(pad)); off += pad; } return o; };
-const index = { keys: {}, palette: P.палитра_экземпляров };
+const PAL = P.палитра_экземпляров; const index = { keys: {}, palette: PAL.штукатурка ? PAL : { штукатурка: PAL.побелка, ставни: PAL.ставни } };
 for (const [dir, f] of ['модели', 'модели_кит'].flatMap((d) => { try { return [...Deno.readDirSync(`${SRC}/${d}`)].map((e) => [d, e.name]).filter(([, n]) => n.endsWith('.glb')).sort(); } catch (_) { return []; } })) { // модели_кит - мелочи (машины, ЛЭП, башни, сено): свой атлас с альфой
-  const m = /^(pv_[a-z0-9_]+?)(?:_lod([12]))?\.glb$/.exec(f); if (!m) continue; const key = m[1], lod = +(m[2] || 0);
+  const m = /^((?:pv|bz)_[a-z0-9_]+?)(?:_lod([12]))?\.glb$/.exec(f); if (!m) continue; const key = m[1], lod = +(m[2] || 0);
   const g = readGlb(Deno.readFileSync(`${SRC}/${dir}/${f}`)), J = g.json, kit = J.materials.some((m) => m.name === 'pv_kit');
   const pos = [], nrm = [], uv = [], col = [], part = [], idx = []; let base = 0;
   const grab = (ni, pid) => { const n = J.nodes[ni]; if (n.mesh === undefined) return;
@@ -31,6 +33,7 @@ for (const [dir, f] of ['модели', 'модели_кит'].flatMap((d) => { 
   K.lods[lod] = { nv: base, ni: ix.length, i32: ix instanceof Uint32Array, pos: put(Float32Array.from(pos)), nrm: put(Int8Array.from(nrm)), uv: put(Float32Array.from(uv)), col: put(Uint8Array.from(col)), part: put(Uint8Array.from(part)), idx: put(ix), mn, mx };
 }
 for (const [sfx, size, src, out] of [['', 2048, 'дом_цвет', 'house_c'], ['_lo', 1024, 'дом_цвет', 'house_c'], ['', 1024, 'кит_цвет', 'kit_c'], ['_lo', 512, 'кит_цвет', 'kit_c']]) {
+  try { Deno.statSync(`${SRC}/атлас/${src}.png`); } catch (_) { continue; }
   const png = await Deno.makeTempFile({ suffix: '.png' });
   run('ffmpeg', ['-v', 'error', '-y', '-i', `${SRC}/атлас/${src}.png`, '-vf', `scale=${size}:${size}:flags=lanczos`, png]);
   run('basisu', ['-ktx2', '-mipmap', '-q', '210', '-comp_level', '2', png, '-output_file', `${OUT}${out}${sfx}.ktx2`]); Deno.removeSync(png);

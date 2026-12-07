@@ -8,7 +8,7 @@
 #  - под водой - как было (рисует вода).
 # Покров (класс 6 «снег» на открытой земле) - bake.py. Порядок: world.py → bake.py → snow.py.
 # Летние оригиналы - один раз в world-serre/summer/ (повторный запуск начинает с них).
-#   /usr/bin/python3 tools/north/snow.py [colour|ortho|ortho-f|all]
+#   /usr/bin/python3 tools/north/snow.py [colour|ortho|ortho-f|far|all]   (far - дальний цвет из зимних плиток ortho, после ortho)
 import os, sys, json, glob, shutil, time
 import numpy as np
 from scipy import ndimage
@@ -168,8 +168,50 @@ def ortho(fine=False):
         if k % 200 == 0: log(f'{od}: {k}/{len(files)}')
     log(f'{od}: готово, плиток {len(files)}')
 
+def far():
+    """дальний цвет из зимнего аэрофото (Mark 2026-12-07 с iPhone: «дальние зелёные, а вблизи переходят в заснеженные»): в зоне плиток ortho 2 м
+    colour_near и colour_4096 собираются из самих зимних плиток (уменьшены до 8 м, среднее в линейном цвете) - даль по определению совпадает
+    с ближним; за зоной - Sentinel, приведённый к тону плиток у края (отношение размытых ~1 км, протянутое наружу и гаснущее за 8 км).
+    Запуск после ortho (зимние плитки уже готовы); colour снова - сначала colour, потом far."""
+    T = J['orthoT']; tile, px, NT = T['tile'], T['px'], T['n']; R = 4; q = px // R; mpp = tile / q   # мозаика 8 м
+    MOS = np.zeros((NT * q, NT * q, 3), np.float32); OK = np.zeros((NT * q, NT * q), bool)
+    for f in glob.glob(f'{WS}/ortho/*.webp'):
+        i, j = map(int, os.path.basename(f)[:-5].split('_'))
+        if not (0 <= i < NT and 0 <= j < NT): continue
+        l = (np.asarray(Image.open(f).convert('RGB')).astype(np.float32) / 255) ** 2.2
+        MOS[j * q:(j + 1) * q, i * q:(i + 1) * q] = l.reshape(q, R, q, R, 3).mean((1, 3)); OK[j * q:(j + 1) * q, i * q:(i + 1) * q] = True
+    log(f'far: мозаика {MOS.shape[0]}², {mpp:.0f} м/пикс., плиток {OK.sum() // (q * q)}')
+    E = ndimage.distance_transform_edt(OK) * mpp                                   # до края зоны плиток, м
+    for name, ext in (('colour_near_4096.png', J['near']['half']), ('colour_4096.png', half)):
+        im = Image.open(f'{WS}/{name}'); a = np.asarray(im).astype(np.float32) / 255; rgb, alpha = a[..., :3], (a[..., 3:] if a.shape[2] == 4 else None)
+        S = rgb.shape[0]; cp = 2 * ext / S; l = rgb ** 2.2
+        c = (np.arange(S) + 0.5) * cp - ext; ZZ, XX = np.meshgrid(c, c, indexing='ij')
+        gi, gj = (XX - T['x0']) / mpp - 0.5, (ZZ - T['z0']) / mpp - 0.5
+        sm = max(0.0, cp / mpp / 2 - 0.5)                                            # пред-размытие под шаг снимка (без ряби)
+        mos = np.stack([ndimage.map_coordinates(ndimage.gaussian_filter(MOS[..., ch], sm) if sm > 0.3 else MOS[..., ch], [gj, gi], order=1, mode='nearest') for ch in range(3)], -1)
+        e = ndimage.map_coordinates(E, [gj, gi], order=1, mode='constant', cval=0.0)
+        w = sstep(0, 1500, e)                                                         # внутри зоны - плитки, к краю за 1,5 км - Sentinel
+        # за зоной: цвет Sentinel переносится по квантилям каждого канала, снятым там, где есть и плитки, и снимок (тёмная зелень леса Sentinel →
+        # серо-тёмный зимний лес плиток, снег → снег); средний тон по области этого не давал - леса за краем оставались зелёными со швом
+        inn = e > 1500; Q = np.linspace(0, 1, 257); lw = np.array([0.3, 0.59, 0.11], np.float32)
+        Ls, Lm = l @ lw, mos @ lw
+        qs, qm = np.quantile(Ls[inn], Q), np.quantile(Lm[inn], Q); qs = np.maximum.accumulate(qs + np.arange(257) * 1e-7)
+        L2 = np.interp(Ls, qs, qm)                                                    # яркость - по квантилям
+        bins = np.clip((np.sqrt(Lm[inn]) * 24).astype(int), 0, 23); cm = np.ones((24, 3), np.float32)   # оттенок - средний у плиток той же яркости
+        chm = mos[inn] / np.maximum(Lm[inn], 1e-4)[:, None]
+        for k in range(24):
+            sel = bins == k
+            if sel.sum() > 50: cm[k] = chm[sel].mean(0)
+        own = l / np.maximum(Ls, 1e-4)[..., None]
+        sen = np.clip(L2[..., None] * (cm[np.clip((np.sqrt(L2) * 24).astype(int), 0, 23)] * 0.8 + own * 0.2), 0, 1)
+        out = mos * w[..., None] + sen * (1 - w[..., None])
+        o8 = (np.clip(out, 0, 1) ** (1 / 2.2) * 255 + 0.5).astype(np.uint8)
+        if alpha is not None: o8 = np.dstack([o8, (np.clip(alpha[..., 0], 0, 1) * 255 + 0.5).astype(np.uint8)])
+        Image.fromarray(o8).save(f'{WS}/{name}'); log(f'far: {name} - из плиток {(w > 0.99).mean() * 100:.0f} % снимка')
+
 if __name__ == '__main__':
     what = sys.argv[1] if len(sys.argv) > 1 else 'all'
     if what in ('colour', 'all'): colour()
     if what in ('ortho', 'all') and 'orthoT' in J: ortho(False)
     if what in ('ortho-f', 'all') and 'orthoF' in J: ortho(True)
+    if what in ('far', 'all') and 'orthoT' in J: far()

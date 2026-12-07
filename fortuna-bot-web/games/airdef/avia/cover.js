@@ -87,7 +87,25 @@ export function surfWinter(r, g, b) {
   if (L < 0.5 && sat < 0.12) return 'w_slope';
   return 'w_thin';
 }
-const OBJ = /^gc_(w_boulder|boulder|rubble|stump|log|branch|moss|pebbles|tussock)/, FLAT = /^gc_(lit_|pebbles|moss|branch)/;
+// осень («Туманная топь», swamp-render.js: autumn) - осенние модели основной игры (city-render GC_SET a_*), без плоских gc_lit_*: по осеннему фото
+// Монт-д'Аре - бурый вереск (ланды), зелёный луг, подлесок с листвой и папоротником под кронами, тёмный торф с осокой, светлые выходы кварцита
+const ASET = {
+  a_heath: [['gc_a_grass', 14], ['gc_gr_dry', 10], ['gc_bush_blue', 1], ['gc_a_lingon', 0.8], ['gc_a_fern', 2], ['gc_gr_sedge', 3], ['gc_bush_juniper', 0.3]], // без валунов: на буром фото они выходили рыжими комками
+  a_meadow: [['gc_gr_meadow', 18], ['gc_gr_mixed', 12], ['gc_a_grass', 10], ['gc_gr_dry', 4], ['gc_a_leaves', 0.8]],
+  a_under: [['gc_a_leaves', 15], ['gc_a_grass', 8], ['gc_a_pile', 3], ['gc_a_cones', 2], ['gc_a_lingon', 2], ['gc_a_fern', 4], ['gc_fern_bracken', 2], ['gc_fern_shield', 1], ['gc_bush_blue', 1.5], ['gc_a_mush', 0.5], ['gc_a_amanita', 0.2], ['gc_moss', 0.6], ['gc_stump', 0.12], ['gc_log', 0.08], ['gc_branch', 0.2]],
+  a_bog: [['gc_gr_sedge', 20], ['gc_a_grass', 6], ['gc_reed', 2], ['gc_horsetail', 2], ['gc_moss', 1]],
+  a_rock: [['gc_boulder', 1], ['gc_boulder_s', 2.5], ['gc_a_grass', 3], ['gc_gr_dry', 2], ['gc_moss', 0.6]],
+};
+const ADEN = { a_heath: 3.6, a_meadow: 4.2, a_under: 2.0, a_bog: 3.0, a_rock: 0.8 };
+export function surfAutumn(r, g, b) { // sRGB ~2 м; пороги - по плиткам ortho у РЛС и у торфяника (вереск: g - r ≈ -0,05, L ≈ 0,25; луг g - r ≈ +0,03; лес L < 0,2)
+  const L = 0.3 * r + 0.59 * g + 0.11 * b, mx = Math.max(r, g, b), sat = (mx - Math.min(r, g, b)) / Math.max(mx, 0.02);
+  if (sat < 0.085) return L < 0.4 ? null : 'a_rock'; // асфальт - пусто, светлый серый камень - валуны
+  if (g - r > 0.01) return L < 0.2 ? 'a_under' : 'a_meadow';
+  if (g - r > -0.02 && L < 0.2) return 'a_under';
+  if (L < 0.16) return 'a_bog';
+  return L > 0.42 && sat < 0.2 ? 'a_rock' : 'a_heath';
+}
+const OBJ = /^gc_(w_boulder|boulder|rubble|stump|log|branch|moss|pebbles|tussock|a_mush|a_amanita|a_cones|a_pile)/, FLAT = /^gc_(lit_|pebbles|moss|branch)/;
 const BRIGHT = { K: 1.75, D: 1.35 }; // как в основной игре (city-render GC_BRIGHT, лето): камни и дерево атласа - под сильное солнце пробы
 const keep = (d, R) => d < 12 ? 1 : d < 30 ? 1 - 0.65 * (d - 12) / 18 : 0.35 - 0.27 * Math.min(1, (d - 30) / Math.max(1, R - 30));
 const hsh = (i, j, s) => { let h = (i * 374761393 + j * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -101,8 +119,8 @@ export function surfOf(r, g, b) {
   return L < 0.37 ? 'plough' : 'stubble';
 }
 
-export function createCover({ scene, AU, H, W, wU16, base, phone = false, R = phone ? 30 : 60, winter = false }) {
-  const SETS = winter ? WSET : SET, DENS = winter ? WDEN : DEN, surf = winter ? surfWinter : surfOf; // AU - uniforms земли (terr.uniforms: солнце, небо, облака, камера)
+export function createCover({ scene, AU, H, W, wU16, base, phone = false, R = phone ? 30 : 60, winter = false, autumn = false }) {
+  const SETS = winter ? WSET : autumn ? ASET : SET, DENS = winter ? WDEN : autumn ? ADEN : DEN, surf = winter ? surfWinter : autumn ? surfAutumn : surfOf; // AU - uniforms земли (terr.uniforms: солнце, небо, облака, камера)
   const F = W.orthoF, T0 = W.orthoT;
   // фото под точкой: ближние плитки 0,25 м (уменьшены до 1 м), иначе плитки 2 м; загрузка по запросу, пока нет - null
   const tiles = new Map();

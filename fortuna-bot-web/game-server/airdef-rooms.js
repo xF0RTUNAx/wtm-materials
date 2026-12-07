@@ -26,6 +26,7 @@ import { initDamage, hitZones, dmgPack, burnRate } from '../games/airdef/sim/dam
 import { buildWinter } from '../games/airdef/map-winter.js?v=20261206b';
 import { loadRiver, buildRiver } from '../games/airdef/map-river.js?v=20261206b';
 import { loadNorth, buildNorth } from '../games/airdef/map-north.js?v=20261206b';
+import { loadSwamp, buildSwamp } from '../games/airdef/map-swamp.js?v=20261206b';
 import { battleParts } from '../games/airdef/rating.js?v=20261206b';
 
 const city = buildCity(1); setGround(city.groundH); // город один для всех комнат (как у клиентов: seed 1), только чтение
@@ -55,6 +56,15 @@ export const northReady = (async () => {
   try { await Deno.stat(new URL('world.json', NORTH_LOCAL)); base = NORTH_LOCAL; } catch (_) { /* локальной папки нет - R2 */ }
   try { OL_MAPS.north = buildNorth(await loadNorth(base), 1); console.log('ad: «Северный рубеж» загружен (' + (base === NORTH_LOCAL ? 'локально' : 'R2') + ')'); return true; }
   catch (e) { console.log('ad: «Северный рубеж» не загрузился - комнаты с ним идут на городе: ' + (e && e.message || e)); return false; }
+})();
+// «Туманная топь» на реальной земле (map-swamp.js, мир avia/world-arree, Бретань) - так же, как north; в случайный выбор (ROLL_MAPS) - по слову Mark;
+// не загрузилась - комната с map 'swamp' идёт на городе (startBattle)
+const SWAMP_LOCAL = new URL('../games/airdef/avia/world-arree/', import.meta.url), SWAMP_R2 = new URL('https://assets.fortunawtm.com/avia/world-arree/');
+export const swampReady = (async () => {
+  let base = SWAMP_R2;
+  try { await Deno.stat(new URL('world.json', SWAMP_LOCAL)); base = SWAMP_LOCAL; } catch (_) { /* локальной папки нет - R2 */ }
+  try { OL_MAPS.swamp = buildSwamp(await loadSwamp(base), 1); console.log('ad: «Туманная топь» загружена (' + (base === SWAMP_LOCAL ? 'локально' : 'R2') + ')'); return true; }
+  catch (e) { console.log('ad: «Туманная топь» не загрузилась - комнаты с ней идут на городе: ' + (e && e.message || e)); return false; }
 })();
 const mapOf = (r) => (r.city || city);
 const multiMap = () => (OL_MAPS.north ? 'north' : 'winter');

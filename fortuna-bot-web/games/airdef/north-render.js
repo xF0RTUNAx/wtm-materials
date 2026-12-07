@@ -94,7 +94,7 @@ export function createNorthScene({ scene, city, P, renderer, W, key, phone }) {
     Promise.all([ktxLoad(`tr_winter2_a${sfx}`), ktxLoad(`tr_winter2_n${sfx}`)]).then(([tA, tN]) => {
       for (const t of [tA, tN]) { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; }
       forest = createForest(terr.uniforms, tA, tN, { rings: [[13.5, 90, 1.0, 0], [38, phone ? 64 : 80, 1.95, 607]], trc: [num('trr', 1.3), num('trg', 1.3), num('trb', 1.45)], satTone: num('trs', 0.35), snowEnv: num('tsn', 1), ...WINTER_FOREST, tgrid: num('tgr', 1) > 0 ? [num('s0', 16), num('G', 64), num('lv', 9)] : null, /* основание - по нарисованной земле (не висит) */ /* snowEnv: ели в снегу среди снега, зелёные - среди леса (Mark) */ // зимний атлас: без синей поправки летнего (river 2,36) - ели лиловели; оттенок по снимку слабее - на снегу кроны белели
-        holes, bmask: bm, nearCut: nearT ? nearT.R : 0 });
+        holes, bmask: bm, nearCut: nearT ? nearT.R : 0, tk: Q.has('tk') ? null : [0.05, 0.12, 0.95, 1.05] }); // зимние кроны на фото - тёмные на снегу, без летней зелени (treeK лета находил ~9 % леса)
       scene.add(forest.group);
     }).catch((e) => console.warn('север: лес не загрузился:', e.message));
   }

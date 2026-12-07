@@ -16,6 +16,7 @@ import { ktxInit, ktxRestore, ktxBusy, ktxTrim } from './ktx.js?v=20261206b';
 import { buildCity, CITY, SITES, bldMask, waterTop } from './city.js?v=20261206b';
 import { buildRiver, loadRiver } from './map-river.js?v=20261206b';
 import { buildNorth, loadNorth } from './map-north.js?v=20261206b';
+import { buildSwamp, loadSwamp } from './map-swamp.js?v=20261206b'; // «Туманная топь» на реальной земле (tools/swamp/PLAN.md), пока только ?map=swamp
 import { buildWinter } from './map-winter.js?v=20261206b';
 import { WINTER_KEYS } from './winter-render.js?v=20261206b';
 import { buildAutumn } from './map-autumn.js?v=20261206b';
@@ -225,7 +226,7 @@ if (Q.get('bldfar') !== null) Object.assign(P, { bldFar: +Q.get('bldfar'), treeF
 // (?map=winter|city - принудительно); у зимы - свои погоды. Карта строится при загрузке: смена - перезагрузкой страницы
 // «Съёмка» - карта на выбор (pmap: 'winter' | 'city', по умолчанию зимняя) и своя погода для каждой карты (pwx: { city, winter })
 // Осенняя «Туманная топь» (Хеллоуин) - ?map=autumn, «Съёмка» (pmap 'autumn') и проверка вертолёта ?heli=…
-const MAPS = ['winter', 'city', 'autumn', 'river', 'north']; // river - «Речной узел» на реальной земле (tools/river/PLAN.md), пока только ?map=river; north - «Северный рубеж» на реальной земле (tools/north/PLAN.md), пока только ?map=north
+const MAPS = ['winter', 'city', 'autumn', 'river', 'north', 'swamp']; // river - «Речной узел» на реальной земле (tools/river/PLAN.md), пока только ?map=river; north - «Северный рубеж» на реальной земле (tools/north/PLAN.md), пока только ?map=north
 // Вылет и оборона (офлайн и онлайн) - карта каждый бой случайная: «Речной узел» или «Северный рубеж» (Mark 2026-10-27: «даже когда игрок жмёт
 // ещё раз - случайным образом выпадает следующая карта»). Следующая выбрана заранее (fortuna_ad_map) и перевыбирается в начале каждого боя
 // (C.start): выпала другая - «Ещё раз» перезагружает страницу сразу в бой (?go=…). Онлайн - карту боя выбирает сервер (комната r.map),
@@ -266,7 +267,7 @@ const MAP = wantMap(!Q.get('go') && (LIVE || Q.get('mp') === '1' || Q.get('ad'))
 const weatherKey = Q.get('weather') || (SETUP0.game === 'photo' ? (SETUP0.pwx && SETUP0.pwx[MAP]) || 'random' : 'random'); // в боях погода всегда случайная, выбор - только в «Съёмке» (Mark 2026-12-07: «убери из настроек возможность выбирать погоду»)
 try { localStorage.removeItem('fortuna_airdef_weather'); } catch (_) { /* хранилище закрыто */ }
 const RND_KEYS = WEATHER_KEYS.filter((k) => k !== 'night'); // «Случайная» - без ночи; ночь - только по выбору и не в онлайне (?mp=1, приглашение ?ad=)
-const MAP_KEYS = MAP === 'winter' || MAP === 'north' ? WINTER_KEYS : MAP === 'autumn' ? AUTUMN_KEYS : null; // у зимы и осени - свои погоды
+const MAP_KEYS = MAP === 'winter' || MAP === 'north' ? WINTER_KEYS : MAP === 'autumn' || MAP === 'swamp' ? AUTUMN_KEYS : null; // у зимы и осени - свои погоды
 const W_KEY = MAP_KEYS ? (MAP_KEYS.includes(weatherKey) ? weatherKey : MAP_KEYS[Math.floor(Math.random() * MAP_KEYS.length)])
   : WEATHER_KEYS.includes(weatherKey) && !(weatherKey === 'night' && (Q.get('mp') === '1' || Q.get('ad'))) ? weatherKey : RND_KEYS[Math.floor(Math.random() * RND_KEYS.length)];
 const W = WEATHERS[W_KEY];
@@ -285,7 +286,7 @@ if (!DEFENSE[setup.side]) setup.side = 'east';
 if (!['air', 'defense', 'multi', 'training', 'online', 'photo'].includes(setup.game)) setup.game = 'air';
 
 // ═════════════ Город и рендер ═════════════
-const city = MAP === 'winter' ? buildWinter(1) : MAP === 'autumn' ? buildAutumn(1) : MAP === 'river' ? buildRiver(await loadRiver(assetsBase() + 'avia/world-avignon/')) : MAP === 'north' ? buildNorth(await loadNorth(assetsBase() + 'avia/world-serre/')) : buildCity(1);
+const city = MAP === 'winter' ? buildWinter(1) : MAP === 'autumn' ? buildAutumn(1) : MAP === 'river' ? buildRiver(await loadRiver(assetsBase() + 'avia/world-avignon/')) : MAP === 'north' ? buildNorth(await loadNorth(assetsBase() + 'avia/world-serre/')) : MAP === 'swamp' ? buildSwamp(await loadSwamp(assetsBase() + 'avia/world-arree/')) : buildCity(1);
 const MILLS = city.objects.filter((o) => (o.models || []).some((m) => m.m === 'obj_mill')).map((o) => o.id); // объекты с мельницей - крутить крылья
 setGround(city.groundH);
 const canvas = $('c');

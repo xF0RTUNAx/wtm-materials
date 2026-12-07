@@ -16,7 +16,7 @@ const FDBG = typeof location !== 'undefined' ? +(new URLSearchParams(location.se
 // пороги «здесь кроны» по снимку (treeK): яркость (линейная) и зелень G / ((R + B) / 2); ?tk=L0,L1,G0,G1 - подбор на стенде
 const TK = (new URLSearchParams(location.search).get('tk') || '0.04,0.065,1.15,1.4').split(',').map(Number);
 const TKD = { TK_L0: TK[0].toFixed(4), TK_L1: TK[1].toFixed(4), TK_G0: TK[2].toFixed(4), TK_G1: TK[3].toFixed(4) };
-export function createForest(terrU, tA, tN, { rings = [[13.5, 90, 1.0, 0], [38, 80, 1.95, 607]], crowns = null, trc = [1, 1, 1], holes = [], bmask = null, sp = SP, conifer = CONIFER, edge = 3, tone = 4, albMax = 0.3, satTone = 0.9, snowEnv = 0, tgrid = null, nearCut = 0 } = {}) { // карточки: рядом до 600 м, дальше реже и крупнее до 1,5 км (кроны-«камни» и полог в земле Mark отверг) // карточки - до ~400 м, дальше до 1,5 км - объёмные кроны (замер iPhone: карточки до 1,5 км над лесом - 76 %)
+export function createForest(terrU, tA, tN, { rings = [[13.5, 90, 1.0, 0], [38, 80, 1.95, 607]], crowns = null, trc = [1, 1, 1], holes = [], bmask = null, sp = SP, conifer = CONIFER, edge = 3, tone = 4, albMax = 0.3, satTone = 0.9, snowEnv = 0, tgrid = null, nearCut = 0, tk = null } = {}) { // карточки: рядом до 600 м, дальше реже и крупнее до 1,5 км (кроны-«камни» и полог в земле Mark отверг) // карточки - до ~400 м, дальше до 1,5 км - объёмные кроны (замер iPhone: карточки до 1,5 км над лесом - 76 %)
   const group = new THREE.Group(), mats = [], ringM = [];
   // tgrid = [s0, G, levels] - сетка колец рельефа (terrain.js createTerrain): основание дерева - по высоте, как её рисует кольцо в этой точке
   // (шаг кольца и сглаживание по мипу), а не по точной: на 1-1,5 км кольцо 64 м по мипу 1 - на гребнях 12 % деревьев висели выше 3 м (до 35 м,
@@ -45,7 +45,7 @@ export function createForest(terrU, tA, tN, { rings = [[13.5, 90, 1.0, 0], [38, 
       ...(nearCut ? { uNearR: { value: nearCut } } : {}),
       ...(tgrid ? { uTS0: { value: tgrid[0] }, uTG: { value: tgrid[1] }, uTL: { value: tgrid[2] || 9 } } : {}),
       uGC: { value: new THREE.Vector2() }, uStep: { value: S }, uHk: { value: hk }, uRin: { value: rIn }, uRout: { value: S * N / 2 }, uInv: { value: rIn > 0 ? 1 : 0 } };
-    const m = new THREE.ShaderMaterial({ uniforms: U, defines: { FDBG, ...TKD }, vertexShader: `
+    const m = new THREE.ShaderMaterial({ uniforms: U, defines: { FDBG, ...(tk ? { TK_L0: tk[0].toFixed(4), TK_L1: tk[1].toFixed(4), TK_G0: tk[2].toFixed(4), TK_G1: tk[3].toFixed(4) } : TKD) }, vertexShader: `
 uniform sampler2D tH, tC, tNoise, tSat, tSatN, tOrt, tOrtM, tOrtF; uniform vec4 uHole[16]; uniform int uHoleN; uniform sampler2D tBm; uniform vec4 uBm; uniform float uHalf, uN, uStep, uHk, uRin, uRout, uSat, uSatN, uOrtN; uniform vec4 uOrt, uOrtF; uniform vec2 uOrtFo; uniform vec2 uGC; uniform vec4 uSp[8]; uniform vec3 uCam; uniform vec4 uWind;
 attribute vec2 aCell; varying vec2 vUv, vG0, vG1, vF; varying float vSp, vFade, vTone, vVy, vBack; varying vec3 vAT, vAL, vSunC, vSatK;${snowEnv > 0 ? ' varying float vSnw;' : ''}
 ${ATMO_GLSL}
@@ -149,11 +149,12 @@ void main() {
   float sm = 0.0, sTx = 1.0; { float sl0 = dot(alb, vec3(0.3, 0.59, 0.11)), sat0 = max(alb.r, max(alb.g, alb.b)) - min(alb.r, min(alb.g, alb.b)); /* снег на ветвях атласа (светлое и серое) - у зелёной ели хвоя */
     float sa = smoothstep(0.1, 0.35, sl0) * (1.0 - smoothstep(0.06, 0.16, sat0 / max(sl0, 0.05) * 0.3)); alb = mix(alb, alb * vec3(0.075, 0.105, 0.075), sa * (1.0 - vSnw));
     float ny = Nn.g / max(A.a, 0.05) * 2.0 - 1.0; float con = (abs(vSp - ${conifer[0]}.0) < 0.5 || abs(vSp - ${conifer[1]}.0) < 0.5) ? 1.0 : 0.0; /* ель, сосна - шапки на лапах; голые лиственные - лишь иней атласа (белыми кляксами не светятся) */
-    sm = mix(sa * 0.15, max(sa * 0.35, max(smoothstep(0.3, 0.75, ny), 0.5) * smoothstep(0.04, 0.14, sl0) * 0.45), con) * vSnw * mix(0.8, 1.0, lk);
+    sm = mix(sa * 0.15, max(sa * 0.35, max(smoothstep(0.3, 0.75, ny), 0.5) * smoothstep(0.04, 0.14, sl0) * 0.45), con) * vSnw * mix(0.8, 1.0, lk) * 0.6; /* × 0,6 (Mark 2026-12-07 с iPhone): с высоты кроны в снегу светились пятнами светлее леса на фото */
     sTx = clamp(sl0 / 0.17, 0.5, 1.15) * mix(0.82, 1.0, smoothstep(0.2, 0.7, ny)); /* снег с рисунком атласа и тенью под лапами - вблизи не ровная серая заливка */ /* лапы под снегом, между ними - тёмная хвоя */ } /* ель среди снега: снег атласа + шапки на верхних лапах (ниже - белым после калибровки) */` : ''}${tone >= 0 ? `
   if (abs(vSp - ${tone}.0) < 0.5) alb *= vec3(0.6, 0.72, 0.62); // поправка тона листвы - как в игре (city-render.js treeImpMat, LEAF_TONE)` : ''}
-  { float ll = dot(alb, vec3(0.3, 0.59, 0.11)); alb = mix(vec3(ll) * vec3(1.0, 1.0, 0.82), alb, 0.74) / (1.0 + 5.5 * ll); }
+  { float ll = dot(alb, vec3(0.3, 0.59, 0.11)); alb = mix(vec3(ll) * ${snowEnv > 0 ? 'vec3(0.96, 0.99, 1.04)' : 'vec3(1.0, 1.0, 0.82)'}, alb, 0.74) / (1.0 + 5.5 * ll); } /* зима: иней атласа - холодный, не к жёлтому (Mark 2026-12-07 с iPhone: «цвет выбивается» - бежевые пятна) */
   alb *= (0.8 + 0.4 * vTone) * vec3(0.42, 0.47, 0.38) * vSatK * uTrC; // калибровка атласа под наш свет; vSatK - тон по снимку (реальная местность)${snowEnv > 0 ? `
+  if (abs(vSp - ${conifer[0]}.0) > 0.5 && abs(vSp - ${conifer[1]}.0) > 0.5) alb *= vec3(0.45, 0.42, 0.39); /* голые лиственные зимой - серо-бурые ветви, темнее инея атласа (были светлыми пятнами над тёмным лесом фото) */
   alb = mix(alb, vec3(0.5, 0.53, 0.58) * sTx, sm); // снег на ветвях - белый, без сжатия яркости атласа` : ''}
   vec3 nl = normalize(Nn.rgb / max(A.a, 0.05) * 2.0 - 1.0); float ao = clamp(Nn.a / max(A.a, 0.05), 0.0, 1.0);
   vec3 n = normalize(mix(nl, vec3(0.0, 1.0, 0.0), 0.3 + lk * 0.4));
