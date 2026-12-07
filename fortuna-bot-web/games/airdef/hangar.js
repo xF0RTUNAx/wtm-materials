@@ -271,7 +271,7 @@ export function createHangar(C, renderer) {
     const mL = pick(-xM0, box0.min.z + L0 * 0.64, -1, KX) || pick(-xM0, box0.min.z + L0 * 0.64, 1, KX), mR = mL ? [-mL[0], mL[1], under(-mL[0], mL[1]) ?? mL[2]] : null;
     for (const q of [nose, mL, mR]) if (q) pts.push(q);
     if (!mL) { const c = pick(0, box0.min.z + L0 * 0.68, -1, [1]) || pick(0, box0.min.z + L0 * 0.68, 1, [1]); if (c) pts.push(c); } // подвеска заняла всё под крылом - задняя опора на оси
-    const jS = heavy ? 1.3 : 1, top = (JACK_TOP + JACK_HEAD) * jS, H = gear ? -gearY : Math.max(-box.min.y + 0.3, ...pts.map((q) => top - q[2]), 1.2); if (gear) pts.length = 0; // на шасси: колёса на полу, подъёмников нет
+    const jS = heavy ? 1.3 : 1, top = (JACK_TOP + JACK_HEAD) * jS, own = !gear && (planeMeta(pm.name) || {}).ownLegs, H = gear ? -gearY : own ? -box0.min.y : Math.max(-box.min.y + 0.3, ...pts.map((q) => top - q[2]), 1.2); if (gear || own) pts.length = 0; /* ownLegs: полозья или неубирающиеся колёса в самом файле - стоит на них */ // на шасси: колёса на полу, подъёмников нет
     holder.position.set(-(box0.min.x + box0.max.x) / 2, H, -(box0.min.z + box0.max.z) / 2); pivot.updateMatrixWorld(true);
     for (const [x, zz, y] of pts) {
       const j = anyModel('hg_jack'); if (!j) continue; j.traverse((o) => { if (o.isMesh) o.material.toneMapped = false; }); // подъёмник подобран под зал

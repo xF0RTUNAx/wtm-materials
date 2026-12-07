@@ -5,6 +5,7 @@ import sys, os, numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '_вертолёты_запад'))
 import hk_paint as K
 BUF, OUT = sys.argv[1], sys.argv[2]
+V2 = os.environ.get('PAINT_V', '1') >= '2'          # краска v2 (студийный вид): выгорание, грязь в швах, дождь, топливо, затёртости
 C = K.load(BUF)
 ALL = np.ones(C.n, bool)
 SKIN = K.mat(C, 'skin', 'skin_d')
@@ -26,7 +27,7 @@ P = C.P
 FUS = K.obj(C, '^fuselage$') | K.obj(C, '^tail$') & (P[:, 1] > -5.2)   # фюзеляж и хвостовая балка (зона tail) до канала
 TAIL = K.obj(C, '^tail$')
 RINGS = (4.05, 3.30, 0.75, -0.95, -1.95, -2.95, -3.95, -4.95)
-K.panel_tone(C, FUS, list(RINGS), [1.20, 1.75], 0.05, 1)
+K.panel_tone(C, FUS, list(RINGS), [1.20, 1.75], 0.11 if V2 else 0.05, 1, hue=0.03 if V2 else 0.012, rough_k=0.10 if V2 else 0.05)
 for y in RINGS:
     K.ring(C, FUS, y)
 K.long_line(C, FUS, 2, 1.45)
@@ -45,17 +46,33 @@ BAY = K.obj(C, '^bay_[rl]$') & K.mat(C, 'skin')
 K.tone(C, BAY, 0.02, 0.6, 5)
 K.walkway(C, FUS, (-1.6, 2.30), (0.70, 0.20))
 
-K.grime(C, SKIN, k=0.40, low=0.40)
-K.streaks(C, SKIN, k=0.15)
+def surf_pt(m, tgt, nrm):
+    """точка обшивки маски m, ближайшая к tgt среди смотрящих в сторону nrm"""
+    ii = np.flatnonzero(m & (C.N @ np.array(nrm, np.float32) > 0.5)); d = np.linalg.norm(P[ii] - np.array(tgt, np.float32), axis=1)
+    return P[ii[np.argmin(d)]]
+if V2:
+    K.micro(C, SKIN)
+    K.fade_top(C, SKIN, k=0.42)
+    K.grime(C, SKIN, k=0.48, low=0.48)
+    K.seam_dirt(C, SKIN, k=0.60)
+    K.rain(C, SKIN, k=0.34)
+    K.streaks(C, SKIN, k=0.08)
+    K.fuel(C, SKIN, surf_pt(FUS, (1.0, -0.9, 1.55), (1, 0, 0)), radius=0.16, run=0.85, k=0.55)
+    steps = [surf_pt(FUS, (sd * 1.0, y, z), (sd, 0, 0)) for sd in (1, -1) for y, z in ((2.55, 1.30), (1.45, 1.50))] + [surf_pt(FUS, (0, -1.6, 3.0), (0, 0, 1))]
+    K.wear(C, SKIN, steps, radius=0.20, k=0.65)
+    K.rough_var(C, SKIN, k=0.10)
+else:
+    K.grime(C, SKIN, k=0.40, low=0.40)
+    K.streaks(C, SKIN, k=0.15)
 K.scratches(C, SKIN | K.mat(C, 'blade'), k=0.05)
 PRIMER = (0.30, 0.31, 0.30)
-K.chips(C, SKIN & ~K.obj(C, '^tail$'), PRIMER, k=0.7, thr=0.65)
+K.chips(C, SKIN & ~K.obj(C, '^tail$'), PRIMER, k=0.8 if V2 else 0.7, thr=0.58 if V2 else 0.65)
 K.chips(C, GD, (0.50, 0.50, 0.48), k=0.7, thr=0.6, metal_under=0.6, seed=29)
 K.chips(C, SKIN & K.obj(C, '^tail$'), PRIMER, k=0.5, thr=0.72, seed=19)
 K.chips(C, BAY & (np.abs(P[:, 2] - 0.85) < 0.25), (0.50, 0.50, 0.48), k=0.8, thr=0.55, metal_under=0.6, seed=23)
 for sd in (1, -1):
     K.soot(C, ALL & ~K.mat(C, 'blade'), (sd * 0.82, -1.80, 1.10), (sd * 0.15, -1.0, -0.05), 3.4, 0.30, k=0.55)
-K.oil(C, ALL, (0, 0, 2.85), 0.35, run=0.9, k=0.5)
+K.oil(C, ALL, (0, 0, 2.85), 0.35, run=0.9, k=0.65 if V2 else 0.5)
 K.oil(C, ALL, (0, -6.54, 1.53), 0.20, run=0.5, k=0.35, seed=14)
 
 BL = K.obj(C, r'^(rotor|rotor_blade\d)$') & K.mat(C, 'blade')

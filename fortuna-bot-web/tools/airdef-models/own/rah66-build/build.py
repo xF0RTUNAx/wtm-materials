@@ -417,5 +417,6 @@ for o in sorted(OBJ.values(), key=lambda q: -hk.tris(q))[:12]: print(f'{o.name:2
 hk.stats()
 json.dump(dict(prefix='RAH66', key='h_rah66', base='rah66', parts=PARTS, stations=STATIONS, stations_parent={k: ('bay_r' if k[0] == 'r' else 'bay_l') for k in STATIONS}, keep=['tail', 'eng_r', 'eng_l', 'cockpit', 'canopy_frame'], scars=['scar_tail', 'cut_tail'] + [f'scar_blade{k}' for k in range(5)],
                fx=FX, flares=FLARES, zones=ZONES, clip=dict(name='gear', dur=4.0, parts=CLIP), break_y=BREAK_Y,
+               flight=dict(gear_r=76, gear_l=76, gear_t=80, gear_door_r=0, gear_door_l=0, gear_tdoor_r=0, gear_tdoor_l=0, land_light=-90), show_open=dict(bay_r=100), bays=dict(bay_r=dict(open=100, stations=['r0', 'r1', 'r2'], note='правая створка: ракеты на внутренней стороне, станции r0..r2 движутся с ней'), bay_l=dict(open=100, stations=['l0', 'l1', 'l2'], note='левая створка: станции l0..l2')),
                hub=list(HUB), tr_hub=list(TR_HUB), r_main=R_MAIN, r_tail=R_TAIL, scale=SCALE, park=PARK, spin=['rotor', 'trotor']),
           open(os.path.join(HERE, '_build_meta%s.json' % ('_park' if PARK else '')), 'w'), ensure_ascii=False, indent=1)

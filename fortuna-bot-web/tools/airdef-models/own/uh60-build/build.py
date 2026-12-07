@@ -149,7 +149,12 @@ def openings(f):
     print('вырезы: фюзеляж', n0, '->', hk.tris(f), 'тр.')
     # обшивка изнутри (тёмная), пол, кресла, приборы
     inner = [flip(loft_keys('liner', keyset(-2.2, 4.1, 0.05), step=0.2, ne=2, na=3, mat='cock'))]
-    inner.append(box('floor', (0, 0.9, 0.80), (2.25, 6.0, 0.05), 0.0, 'cock'))
+    fl = box('floor', (0, 0.9, 0.80), (2.25, 6.0, 0.05), 0.0, 'cock')      # пол кабины: обрезан по внутреннему контуру корпуса (раньше торчал плитой вдоль низа бортов)
+    clip = loft_keys('floor_clip', keyset(-2.2, 4.1, 0.03), step=0.2, ne=2, na=3, mat='cock')
+    m = fl.modifiers.new('B', 'BOOLEAN'); m.object = clip; m.operation = 'INTERSECT'; m.solver = 'EXACT'
+    bpy.context.view_layer.objects.active = fl
+    bpy.ops.object.modifier_apply(modifier=m.name); bpy.data.objects.remove(clip)
+    inner.append(fl)
     for s in (1, -1):
         x = s * 0.55
         inner.append(box(f'seat_pan_{s}', (x, 2.40, 1.02), (0.50, 0.50, 0.10), 0.03, 'cock'))
