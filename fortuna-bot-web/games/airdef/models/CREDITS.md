@@ -32,5 +32,4 @@
 - "Mi-28N Havoc" (https://sketchfab.com/3d-models/mi-28n-havoc-3e80c95bbadf46abbafba9d9a08afc68) by Rukh3D — CC-BY-4.0 — `h_mi28.glb`
 - "Ka50" (https://sketchfab.com/3d-models/ka50-71676cdc60b647eaa1ebb2f33a8b0246) by manilov.ap — CC-BY-4.0 — `h_ka50.glb`
 - "Mi8" (https://sketchfab.com/3d-models/mi8-1bc2f674ad8345648710f16df847599a) by manilov.ap — CC-BY-4.0 — `h_mi8.glb`, `pk_h_mi8.glb`
-- "Rah66" (https://sketchfab.com/3d-models/rah66-f9f7a920d24b42c19d87a2d569e27436) by manilov.ap — CC-BY-4.0 — `h_rah66.glb`
 - "VAZ-2104 FREE" (https://sketchfab.com/3d-models/vaz-2104-free-ba563a31b4754a66a5f0e7f893145922) by sMoKi — CC-BY-4.0 — `c_vaz.glb`

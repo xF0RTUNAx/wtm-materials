@@ -273,15 +273,6 @@ export const CREDITS = [
   ]
  },
  {
-  "title": "Rah66",
-  "author": "manilov.ap",
-  "url": "https://sketchfab.com/3d-models/rah66-f9f7a920d24b42c19d87a2d569e27436",
-  "license": "CC-BY-4.0",
-  "files": [
-   "h_rah66"
-  ]
- },
- {
   "title": "VAZ-2104 FREE",
   "author": "sMoKi",
   "url": "https://sketchfab.com/3d-models/vaz-2104-free-ba563a31b4754a66a5f0e7f893145922",
