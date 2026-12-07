@@ -26,6 +26,7 @@ PARTS = {}
 BREAK_Y = -2.95          # стык хвостовой балки с фюзеляжем: точка отрыва хвоста
 FX, ZONES, CLIP = {}, {}, {}
 FLARES = {}
+FRAMES = []          # рамы фонаря (rev 3.1): полилинии для винтов в краске
 
 
 def scar(name, ring, c, n, off, seed=1):
@@ -119,54 +120,126 @@ def openings(f):
     # rev 3 (замечание Mark 2026-12-07: «кабина внедрена в корпус, винт выше кабины»): фонарь - продолжение верхних граней корпуса,
     # борта стекла сходятся кверху (как в сечениях референса y 2,3-3,05: от скулы к узкой крыше), подоконник шире, крыша на 0,24 м ниже;
     # было: вертикальные стенки 0,5 м на узкой крыше фюзеляжа - «теплица» сверху
-    keys = [(0.80, C(0.66, 1.78, 0.44, 2.18, 0.22, 2.46, 2.50)), (1.30, C(0.68, 1.76, 0.45, 2.18, 0.23, 2.46, 2.50)), (2.10, C(0.66, 1.74, 0.43, 2.14, 0.22, 2.42, 2.46)),
-            (2.70, C(0.60, 1.74, 0.39, 2.05, 0.20, 2.32, 2.36)), (3.15, C(0.52, 1.76, 0.33, 1.92, 0.17, 2.12, 2.15)), (3.50, C(0.40, 1.82, 0.25, 1.86, 0.14, 1.88, 1.90))]
+    # rev 3.1 (фото музея 05-07): окна высокие - подоконник спускается почти до скулы корпуса, у переднего окна ниже, чем у заднего
+    keys = [(0.80, C(0.76, 1.78, 0.44, 2.18, 0.22, 2.46, 2.50)), (1.30, C(0.82, 1.76, 0.45, 2.18, 0.23, 2.46, 2.50)), (2.10, C(0.80, 1.74, 0.43, 2.14, 0.22, 2.42, 2.46)),
+            (2.70, C(0.70, 1.74, 0.39, 2.05, 0.20, 2.32, 2.36)), (3.15, C(0.58, 1.76, 0.33, 1.92, 0.17, 2.12, 2.15)), (3.55, C(0.44, 1.82, 0.25, 1.86, 0.14, 1.88, 1.90))]   # rev 3.1c: основание лобового ровно на гребне носа (ключ корпуса 3,55)
     # rev 2: подоконник (нижняя кромка стекла) каждого ключа сажается на обшивку (луч сверху вниз по корпусу) и уходит под неё на 1,5 см -
     # стекло доведено до корпуса по всему периметру, в том числе у лобового стекла (было на 17 см выше обшивки)
     # сечения через 0,2 м (линейно между ключами - грани стекла остаются плоскими, а подоконник идёт по изгибу обшивки)
     dense = []
     for j in range(len(keys) - 1):
-        (y0, h0), (y1, h1) = keys[j], keys[j + 1]; n = max(1, math.ceil((y1 - y0) / 0.2 - 1e-6))
+        (y0, h0), (y1, h1) = keys[j], keys[j + 1]; n = max(1, math.ceil((y1 - y0) / 0.1 - 1e-6))   # сечения через 0,1 м - как шаг лофта корпуса
         for i in range(n):
             t = i / n; dense.append((y0 + (y1 - y0) * t, [tuple(a + (b - a) * t for a, b in zip(p0, p1)) for p0, p1 in zip(h0, h1)]))
     dense.append((keys[-1][0], [tuple(p) for p in keys[-1][1]]))
     hz = lambda x, y: (lambda h: h.z if h is not None else None)(T.ray_cast(V((x, y, 3.6)), V((0, 0, -1)))[0])
+    hx = lambda y, z: (lambda h: h.x if h is not None else None)(T.ray_cast(V((0, y, z)), V((1, 0, 0)))[0])
+    # rev 3.1b (замечание Mark: «рваности вместо нормального внедрения»): подоконник - ровная линия по высоте (как на фото: низ заднего окна прямой,
+    # у переднего ниже), точка подоконника - где эта высота выходит на обшивку (луч изнутри вбок); вырез корпуса - ровно по этой линии,
+    # край обшивки совпадает с краем стекла, рама подоконника закрывает шов
+    ZS = [(0.80, 1.58), (1.95, 1.55), (2.15, 1.49), (2.70, 1.43), (3.15, 1.41), (3.55, 1.45)]
+    def zs_at(y):
+        for (ya, za), (yb, zb) in zip(ZS, ZS[1:]):
+            if y <= yb: return za + (zb - za) * max(0.0, (y - ya) / (yb - ya))
+        return ZS[-1][1]
     sill = []
     for j, (y, half) in enumerate(dense):
-        half = [list(p) for p in half]; ws = half[1][0]; z = hz(ws, y)
-        half[1][1] = z - 0.015 if z is not None else half[1][1]; half[1][2] = 0.0
-        if j == len(dense) - 1:   # лобовая дуга ложится на нос: все точки на 1,2 см над обшивкой
+        half = [list(p) for p in half]; half[1][2] = 0.0
+        if j < len(dense) - 1:
+            z = zs_at(y); x = hx(y, z)
+            if x is not None: half[1][0] = x - 0.006; half[1][1] = z
+            xe = x if x is not None else half[1][0]
+        else:                     # лобовая дуга ложится на нос: все точки на 1,2 см над обшивкой
+            ws = half[1][0]; z = hz(ws, y); half[1][1] = z - 0.015 if z is not None else half[1][1]; xe = ws
             for p in half[2:]:
                 zz = hz(p[0], y)
                 if zz is not None: p[1] = zz + 0.012
-        half = [tuple(p) for p in half]; dense[j] = (y, half); sill.append((y, ws, half[1][1]))
+        half = [tuple(p) for p in half]; dense[j] = (y, half); sill.append((y, xe, half[1][1]))
     for j, (y, half) in enumerate(keys):
         keys[j] = next(d for d in dense if abs(d[0] - y) < 1e-6)
     print('фонарь: подоконник', [(round(y, 2), round(z, 3)) for y, _, z in sill])
     # стекло - открытая снизу оболочка (без донышка, чтобы видно кабину)
     from hk import rpoly, loft
-    keep(loft('canopy_glass', [[(x, y, z) for x, z in rpoly(half, 2, 1)[1:]] for y, half in dense], True, True, 'glass', 10.0, closed=False))
-    fr = []
+    glass = keep(loft('canopy_glass', [[(x, y, z) for x, z in rpoly(half, 2, 1)[1:]] for y, half in dense], True, True, 'glass', 10.0, closed=False))
+    # rev 3.1 - рамы по фото (картинки 05, 06, 07; _ref_фонарь c02, c05): лобовое стекло одной панелью (без средней стойки); с борта два больших окна -
+    # заднее (задний лётчик) и переднее (передний, спускается ниже); стойка A наклонная вдоль лобового, стойка B почти вертикальная между кабинами,
+    # у заднего окна срезан нижний передний угол; рамы плоские 6-8 см с двумя рядами винтов (винты - в краске по _frames.json); крыша - узкая полоса по оси
+    import bisect, bmesh
+    ys = [d[0] for d in dense]
+
+    def cpt(y, u, sgn=1):
+        """точка на стекле: y вдоль, u - индекс профиля (1 подоконник, 2 плечо, 3 угол крыши, 4 ось крыши), дробный"""
+        y = min(max(y, ys[0]), ys[-1]); j = max(0, min(len(dense) - 2, bisect.bisect_right(ys, y) - 1))
+        t = (y - ys[j]) / max(1e-6, ys[j + 1] - ys[j])
+        def at(half):
+            i = min(int(math.floor(u)), 3); f = u - i; pa, pb = half[i], half[i + 1]
+            return pa[0] + (pb[0] - pa[0]) * f, pa[1] + (pb[1] - pa[1]) * f
+        (x0, z0), (x1, z1) = at(dense[j][1]), at(dense[j + 1][1])
+        return V((sgn * (x0 + (x1 - x0) * t), y, z0 + (z1 - z0) * t))
+
+    def path(pts_yu, sgn=1, n=6):
+        """ломаная по стеклу через точки (y, u), каждая часть делится на n: список (y, u, sgn)"""
+        out = []
+        for (ya, ua), (yb, ub) in zip(pts_yu, pts_yu[1:]):
+            for k in range(n): t = k / n; out.append((ya + (yb - ya) * t, ua + (ub - ua) * t, sgn))
+        out.append((pts_yu[-1][0], pts_yu[-1][1], sgn)); return out
+
+    def nrm_at(y, u, sgn):
+        """нормаль стекла наружу: по разностям вдоль y и вдоль профиля (на изломе - биссектриса граней)"""
+        e = 0.06; du = cpt(y, min(4.0, u + e), sgn) - cpt(y, max(1.0, u - e), sgn); dy = cpt(y + e, u, sgn) - cpt(y - e, u, sgn)
+        n = dy.cross(du).normalized() if sgn > 0 else du.cross(dy).normalized()
+        p = cpt(y, u, sgn)
+        if n.dot(V((p.x, 0, p.z - 1.55))) < 0: n = -n
+        return n
+
+    def band(nm, sm, w, th=0.012):
+        """плоская рама: полоса шириной w по стеклу, высота th над стеклом; sm - точки (y, u, sgn)"""
+        pts = [cpt(*q) for q in sm]; vs = []; m = len(pts)
+        for i, (q, p) in enumerate(zip(sm, pts)):
+            t = (pts[min(i + 1, m - 1)] - pts[max(i - 1, 0)]).normalized(); n = nrm_at(*q)
+            s = t.cross(n).normalized()
+            vs += [p + s * w / 2 - n * 0.016, p - s * w / 2 - n * 0.016, p - s * w / 2 + n * th, p + s * w / 2 + n * th]
+        fs = [(4 * i + k, 4 * i + (k + 1) % 4, 4 * i + 4 + (k + 1) % 4, 4 * i + 4 + k) for i in range(m - 1) for k in range(4)]
+        fs += [(3, 2, 1, 0), (4 * m - 4, 4 * m - 3, 4 * m - 2, 4 * m - 1)]
+        o = hk.obj(nm, vs, fs, 'skin_d', 30.0)
+        bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free()
+        FRAMES.append(dict(name=nm, w=w, pts=[[round(c, 4) for c in p] for p in pts]))
+        return o
+
+    Y_REAR, Y_B, Y_WS = ys[0] + 0.02, 2.05, 2.85          # задняя кромка, стойка B, верх лобового стекла
+    fr = [band('cf_spine', path([(Y_REAR, 4.0), (Y_WS, 4.0)], n=14), 0.05),
+          band('cf_ws_top', path([(Y_WS, 3.0), (Y_WS, 4.0)], 1, 4) + path([(Y_WS, 4.0), (Y_WS, 3.0)], -1, 4)[1:], 0.07),
+          band('cf_ws_base', path([(ys[-1] - 0.045, 1.0), (ys[-1] - 0.045, 4.0)], 1, 8) + path([(ys[-1] - 0.045, 4.0), (ys[-1] - 0.045, 1.0)], -1, 8)[1:], 0.09)]
     for sgn in (1, -1):
-        for i, rr in ((1, 0.030), (2, 0.022), (3, 0.026)):
-            fr.append(tube(f'cf_rail{i}_{sgn}', [(sgn * dense[j][1][i][0], dense[j][0], dense[j][1][i][1]) for j in range(len(dense))], rr, 6, 'skin_d', 45.0))
-    for j in (0, 2, 3, 5):
-        y, half = keys[j]
-        pts = [(x, y, z) for x, z in [(half[1][0], half[1][1]), (half[2][0], half[2][1]), (half[3][0], half[3][1]), (0, half[4][1]), (-half[3][0], half[3][1]), (-half[2][0], half[2][1]), (-half[1][0], half[1][1])]]
-        fr.append(tube(f'cf_arch{j}', pts, 0.028 if j in (0, 3) else 0.022, 6, 'skin_d', 45.0))
+        sd = 'r' if sgn > 0 else 'l'
+        fr += [band(f'cf_sill_{sd}', path([(Y_REAR - 0.02, 1.0), (ys[-1], 1.0)], sgn, 48), 0.08),                       # подоконник
+               band(f'cf_top_{sd}', path([(Y_REAR, 3.0), (Y_WS, 3.0)], sgn, 14), 0.06),                                    # угол крыши
+               band(f'cf_post_c_{sd}', path([(Y_REAR, 1.0), (Y_REAR, 2.0), (Y_REAR, 3.0), (Y_REAR, 4.0)], sgn, 3), 0.08),  # задняя кромка
+               band(f'cf_post_b_{sd}', path([(Y_B, 1.0), (Y_B, 2.0), (Y_B, 3.0), (Y_B, 4.0)], sgn, 3), 0.075),             # стойка B
+               band(f'cf_post_a_{sd}', path([(Y_WS, 3.0), (3.13, 2.0), (ys[-1] - 0.045, 1.0)], sgn, 5), 0.075),            # стойка A
+               band(f'cf_chamfer_{sd}', path([(Y_B, 1.50), (Y_B - 0.24, 1.0)], sgn, 4), 0.05)]                             # срез угла заднего окна
     keep(join(fr, 'canopy_frame'))
+    json.dump(FRAMES, open(os.path.join(HERE, '_frames.json'), 'w'), ensure_ascii=False)
     # вырез под фонарь в верхе фюзеляжа (кабина открыта под стекло)
     # вырез повторяет след стекла: стенки на 6 см внутрь от подоконника, проём весь под стеклом и рамой (щелей и дыр по краю нет)
-    def cutter(nm, k=0.035):
+    def cutter(nm, k=0.0):
+        """вырез: всё выше линии подоконника внутри |x| < точки подоконника на обшивке (край выреза = край стекла)"""
         rings = []
-        for j, (y, ws, zs) in enumerate(sill):
-            yy = y + (0.03 if j == 0 else -0.03 if j == len(sill) - 1 else 0.0); xc = max(0.05, ws - k)
-            rings.append([(xc, yy, 0.95), (xc, yy, 3.3), (-xc, yy, 3.3), (-xc, yy, 0.95)])
+        for j, (y, xe, zs) in enumerate(sill):
+            yy = y + (0.03 if j == 0 else -0.03 if j == len(sill) - 1 else 0.0); xc = max(0.05, xe - k)
+            z0 = zs if j < len(sill) - 1 else zs + 0.015
+            rings.append([(xc, yy, z0), (xc, yy, 3.3), (-xc, yy, 3.3), (-xc, yy, z0)])
         return loft(nm, rings, True, True, 'skin', 10.0)
     cut_apply(f, [cutter('cut_cock')])
     ln = loft_keys('liner', keyset(0.6, 3.6, 0.05), step=0.2, ne=1, na=1, mat='cock')
-    cut_apply(ln, [cutter('cut_ln')])
+    cut_apply(ln, [cutter('cut_ln', 0.0)])
     ck = [flip(ln)]
+    # полка подоконника: закрывает щель между краем обшивки и обшивкой кабины (с борта сквозь стекло не видно пустоты)
+    for sg in (1, -1):
+        vs = []; ss = sill[:-1]
+        for (y, xe, zs) in ss: vs += [(sg * (xe + 0.004), y, zs - 0.004), (sg * (xe - 0.085), y, zs - 0.004)]
+        fs = [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(ss) - 1)]
+        ck.append(hk.obj(f'sill_ledge_{sg}', vs, fs, 'cock', 30.0))
     ck.append(box('cock_floor', (0, 2.1, 0.92), (0.80, 2.8, 0.04), 0.0, 'cock'))
     for nm, y, z, pw in (('front', 2.62, 1.06, 0.54), ('rear', 1.45, 1.26, 0.70)):
         ck.append(box(f'seat_pan_{nm}', (0, y, z), (0.48, 0.48, 0.10), 0.03, 'cock'))

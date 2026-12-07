@@ -77,7 +77,7 @@ void main() {
   // дешёвые проверки - первыми (вершинный шейдер идёт 9 раз на каждую клетку, в том числе пустую): вне кольца → вне кадра → не лес;
   // только потом шум структуры, опушка и атмосфера
   float d = distance(base, uCam.xz);
-  float fin = uRin > 0.0 ? smoothstep(uRin * 0.85, uRin * 0.99, d) : 1.0, fout = 1.0 - smoothstep(uRout * 0.85, uRout * 0.99, d); // полоса ~15 % радиуса у края кольца: дерево не растёт, а проявляется точками (фрагментный шейдер; как дома, houses.js)
+  float fin = uRin > 0.0 ? smoothstep(uRin * 0.95, uRin * 0.99, d) : 1.0, fout = 1.0 - smoothstep(uRout * 0.95, uRout * 0.99, d); // полоса ~4 % радиуса у края кольца (было 15 %: деревья в ней стояли «дырявыми», Mark 2026-12-07): дерево не растёт, а проявляется точками (фрагментный шейдер; как дома, houses.js)
   vFade = fin * fout;${nearCut ? ' vFade *= smoothstep(uNearR * 0.7, uNearR, d); /* ближе - 3D-деревья neartrees.js (тот же растворяющийся край) */' : ''}
   if (vFade < 0.02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float gy = textureLod(tH, wuv(base), 0.0).r;

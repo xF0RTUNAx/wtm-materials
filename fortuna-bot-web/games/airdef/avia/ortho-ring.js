@@ -2,6 +2,7 @@
 // 1024 м, 512 пикс., world-<место>/ortho/<i>_<j>.webp) подгружается вокруг камеры в одну текстуру-«кольцо» K × K плиток (тороидально: плитка i
 // всегда в ячейке i mod K - при сдвиге окна дописываются только новые ряды). Земля и лес читают кольцо по координате мира (повтор текстуры), а маска
 // n × n (по плитке мира: 1 - плитка сейчас в кольце) говорит, где фото есть; где нет - снимок Sentinel-2, переход - на полплитки.
+// Пришедшая плитка проявляется за FADE мс (Mark 2026-12-07: «текстуры вблизи появляются резко»): у дальнего кольца - рост маски, у ближнего - доля по ячейкам кольца в массиве uOrtFf (16 vec4 = 64 ячейки) (K ≤ 8; не текстурой - у земли на iPhone предел 16 текстур).
 // ПК: K = 8 (8 км вокруг, 4096 пикс.), телефон: K = 4 (4 км, 2048 пикс.); ?ort=0 - выкл., ?ort=K - свой размер.
 //   const ring = createOrthoRing(renderer, terr.uniforms, W.orthoT, WD + 'ortho/', { K }); каждый кадр до отрисовки: ring.update(camera.position)
 // Ближний слой (вид от ЗРК): W.orthoF - плитки 256 м / 1024 пикс. (0,25 м) только в квадрате box; { fine: true } - без маски: «плитка на месте» -
@@ -15,14 +16,17 @@ export function createOrthoRing(renderer, U, o, base, { K = 8, par = 6, fine = f
   rt.texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const mask = new Uint8Array(fine ? 1 : n * n), tM = new THREE.DataTexture(mask, fine ? 1 : n, fine ? 1 : n, THREE.RedFormat, THREE.UnsignedByteType);
   tM.magFilter = THREE.LinearFilter; tM.minFilter = THREE.LinearFilter; tM.needsUpdate = true;
-  if (fine) { U.tOrtF.value = rt.texture; U.uOrtF.value.set(R, 0, 0, 0); } else { U.tOrt.value = rt.texture; U.tOrtM.value = tM; U.uOrt.value.set(R, o.x0, o.z0, 1); U.uOrtN.value = n * T; }
+  const FADE = 600, fd = new Map();   // проявление: индекс маски → доля 0…1
+  const fm = fine ? new Float32Array(64) : null;
+  const MK = fine ? fm : mask, mIdx = (i, j) => (fine ? (((j % K) + K) % K) * K + (((i % K) + K) % K) : j * n + i); let tPrev = 0;
+  if (fine) { U.tOrtF.value = rt.texture; U.uOrtFf.value = fm; U.uOrtFk.value = K; U.uOrtF.value.set(R, 0, 0, 0); } else { U.tOrt.value = rt.texture; U.tOrtM.value = tM; U.uOrt.value.set(R, o.x0, o.z0, 1); U.uOrtN.value = n * T; }
   // копирование плитки в ячейку: ортокамера на квадрат кольца [0, 1]², плитка - квадрат 1/K; строка 0 картинки - север (меньший z) - внизу ячейки (v растёт с z)
   const cam = new THREE.OrthographicCamera(0, 1, 1, 0, -1, 1), scn = new THREE.Scene(), geo = new THREE.PlaneGeometry(1 / K, 1 / K).translate(0.5 / K, 0.5 / K, 0);
   const mat = (t) => new THREE.ShaderMaterial({ uniforms: { t: { value: t } }, depthTest: false, depthWrite: false,
     vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'uniform sampler2D t; varying vec2 vU; void main() { gl_FragColor = vec4(texture2D(t, vU).rgb, 1.0); }' });
   const clr = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }' });
-  const mask0 = (i, j) => { if (!fine && i >= 0 && j >= 0 && i < n && j < n) mask[j * n + i] = 0; };
+  const mask0 = (i, j) => { if (fine || i >= 0 && j >= 0 && i < n && j < n) { const q = mIdx(i, j); MK[q] = 0; fd.delete(q); } };
   const slot = new Map(), want = new Map(), ready = [];   // slot: ячейка → плитка «i_j»; want: плитка → загрузка
   let busy = 0, i0 = -1e9, j0 = -1e9, dirty = false, gone = false;
   const sk = (i, j) => `${((i % K) + K) % K},${((j % K) + K) % K}`;
@@ -59,14 +63,16 @@ export function createOrthoRing(renderer, U, o, base, { K = 8, par = 6, fine = f
         const t = new THREE.Texture(r.bm); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
         const m = new THREE.Mesh(geo, mat(t)); m.position.set((((r.i % K) + K) % K) / K, (((r.j % K) + K) % K) / K, 0); scn.add(m); ms.push([m, t, r]);
         const s = sk(r.i, r.j), old = slot.get(s); if (old) { const [a, b] = old.split('_').map(Number); mask0(a, b); }
-        slot.set(s, `${r.i}_${r.j}`); if (!fine) mask[r.j * n + r.i] = 255; dirty = true;
+        slot.set(s, `${r.i}_${r.j}`); fd.set(mIdx(r.i, r.j), 0); dirty = true;
       }
       if (ms.length) {
         blit();
         for (const [m, t, r] of ms) { scn.remove(m); m.material.dispose(); t.dispose(); r.bm.close(); }
       }
     }
-    if (dirty) { tM.needsUpdate = true; dirty = false; }
+    const tn = performance.now(), dt = Math.min(100, tn - (tPrev || tn)); tPrev = tn;
+    if (fd.size) { for (const [q, v] of fd) { const w = Math.min(1, v + dt / FADE); MK[q] = fine ? w * w * (3 - 2 * w) : Math.round(255 * w * w * (3 - 2 * w)); if (w >= 1) fd.delete(q); else fd.set(q, w); } dirty = true; }
+    if (dirty) { if (!fine) tM.needsUpdate = true; dirty = false; }
   }
   function dispose() { gone = true; rt.dispose(); tM.dispose(); geo.dispose(); clr.dispose(); (fine ? U.uOrtF : U.uOrt).value.w = 0; for (const r of ready) r.bm.close(); ready.length = 0; }
   return { update, dispose, get loaded() { return slot.size; }, get pending() { return busy + ready.length; } };

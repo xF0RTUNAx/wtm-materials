@@ -121,12 +121,12 @@ export async function createHouses({ AU, W, cU8, H, sites, phone = false, k = 1,
   const tex = { value: null }; ktxLoadUrl(`${base}house_c${phone ? '_lo' : ''}.ktx2?v=${PH_V}`).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; tex.value = t; }).catch(() => {});
   // смена уровней - точками по полосе (как коробки и модели города, city-render.js FD_N): уровень i виден на [D(i-1), D(i)], на полосе bw за
   // границей уходящий и приходящий дополняют друг друга одним и тем же узором; дальше бюджета - коробка игры (setFade: та же полоса и узор)
-  const BW = L.d.map((d) => d * 0.15), FADE = { uFT: { value: 0 }, uFW: { value: 1 }, uFP: { value: new THREE.Vector3() } };
+  const BW = L.d.map((d) => d * 0.15), FADE = { uFT: { value: 0 }, uFW: { value: 1 }, uFP: { value: new THREE.Vector3() }, uLT: { value: 0 } };
   const mkMat = (kit, lod) => new THREE.ShaderMaterial({ defines: { KIT: kit ? 1 : 0 }, side: kit ? THREE.DoubleSide : THREE.FrontSide, uniforms: { ...AU, ...FADE,
     uBwI: { value: lod > 0 ? BW[lod - 1] : 1 }, uBwO: { value: lod < 2 ? BW[lod] : 1 }, map: kit ? texK : tex, uWall: { value: (kit ? [...CARS, ...WALL.slice(0, 1)] : WALL).map((c) => new THREE.Vector3(...c)) }, uShut: { value: SHUT.map((c) => new THREE.Vector3(...c)) }, uBK: { value: bright } }, vertexShader: `
 uniform vec3 uCam; uniform vec3 uWall[${kit ? CARS.length + 1 : WALL.length}], uShut[${SHUT.length}];
 attribute vec4 aNrm, aCol; attribute float aPart; attribute vec4 aI; attribute vec2 aB; /* aB - полоса экземпляра на этом уровне: [от, до] (−1 / 1e9 - без полосы) */
-uniform float uBwI, uBwO, uFT, uFW; uniform vec3 uFP;
+uniform float uBwI, uBwO, uFT, uFW, uLT; uniform vec3 uFP;
 varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vTint; varying float vDirt, vRoof, vIn, vOut, vBx;${snow > 0 ? ' varying vec3 vWs;' : ''}
 ${ATMO_GLSL}
 ${CLOUD_GLSL}
@@ -136,7 +136,7 @@ void main() {
   vTint = aCol.rgb * (aPart < 0.5 ? vec3(1.0) : aPart < 1.5 ? (aI.x < -0.5 ? vec3(1.0) : uWall[int(aI.x + 0.5)]) : aPart < 2.5 ? uShut[int(aI.y + 0.5)] : vec3(0.9 + 0.2 * aI.z)); // штукатурка и ставни - по палитре экземпляра
   atmoVert(wp, uCam, vAT, vAL); vSunC = sunAt(wp.y) * (1.0 - aI.w); /* тень облаков - одно число на дом (update: cloudShadowJS) */
   vec3 ip = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float di = distance(ip, uCam);
-  vIn = aB.x < 0.0 ? 1.0 : clamp((di - aB.x) / uBwI, 0.0, 1.0); vOut = clamp((di - aB.y) / uBwO, 0.0, 1.0);
+  { float f = aB.x < 0.0 ? 1.0 : clamp((uLT - aB.x) / 0.45, 0.0, 1.0); vIn = aB.y > 0.0 ? f : 1.0; vOut = aB.y < 0.0 ? f : 0.0; } /* смена уровня - по времени, 0,45 с (Mark 2026-12-07: дома вдали «какими-то переходами»): aB = (начало, +1 проступает / −1 тает), −1 - без смены; полоса по расстоянию держала дома полупрозрачными, пока камера в ней */
   vBx = uFT > 0.0 ? clamp((distance(ip.xz, uFP.xz) - uFT + uFW) / uFW, 0.0, 1.0) : 0.0;
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`, fragmentShader: `
@@ -192,33 +192,36 @@ void main() { gl_FragColor = vec4(0.05, 0.05, 0.06, 0.5 * vA * (1.0 - 0.8 * uOvc
       const m = new THREE.InstancedMesh(g, (K.mat === 'kit' ? MATK : MAT)[lod], cap); m.name = key + ':' + lod; m.count = 0; m.frustumCulled = false; group.add(m); ls[lod] = { m, cap };
       if (lod < (phone ? 1 : 2) && K.mat !== 'kit' || lod === 0 && K.mat === 'kit' && !phone) { const sm = new THREE.InstancedMesh(g, shMat, cap); sm.instanceMatrix = m.instanceMatrix; sm.count = 0; sm.frustumCulled = false; sm.renderOrder = 5; group.add(sm); ls[lod].sh = sm; } /* тень - те же экземпляры */
     });
-    KS.push({ key, list, ls, w: /car|bales/.test(key) ? 0.12 : /kit|shed_b/.test(key) ? 0.3 : 1 }); // мелочи в бюджете дешевле дома
+    KS.push({ key, list, ls, lv: new Int8Array(N).fill(-1), fr: new Int8Array(N).fill(-1), ts: new Float32Array(N), seen: new Uint32Array(N), w: /car|bales/.test(key) ? 0.12 : /kit|shed_b/.test(key) ? 0.3 : 1 }); // мелочи в бюджете дешевле дома
   }
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), SC = new THREE.Vector3();
-  let t0 = -1, cnt = 0, reach = 0; const near = [], ord = [];
+  let t0 = -1, cnt = 0, reach = 0, upd = 0; const near = [], ord = [];
   // gs - площадка, на земле которой стоит камера (stand.js gndSite): рисуется только то, что внутри ограды (+60 м - внешний ряд у ограды);
   // за полосой деревьев периметра остального не видно (Mark 2026-12-01)
   let gs0 = null; const outG = (gs, x, z) => { const dx = x - gs.x, dz = z - gs.z, ca = Math.cos(gs.a || 0), sa = Math.sin(gs.a || 0); return Math.abs(dx * ca - dz * sa) > gs.w / 2 + 60 || Math.abs(dx * sa + dz * ca) > gs.d / 2 + 60; };
+  const LT = 0.45, lvOf = (d) => (d < L.d[0] ? 0 : d < L.d[1] ? 1 : 2);
   function update(cam, t, gs = null) {
+    const tl = performance.now() / 1000; FADE.uLT.value = tl;
     if (gs !== gs0) { gs0 = gs; t0 = -1; }
-    if (t0 >= 0 && t - t0 < 0.5) return; t0 = t; cnt = 0; near.length = 0; ord.length = 0;
+    if (t0 >= 0 && t - t0 < 0.5) return; upd++; t0 = t; cnt = 0; near.length = 0; ord.length = 0;
     const cx = cam.position.x, cz = cam.position.z, cy = cam.position.y, D2 = L.d[2] * L.d[2];
     KS.forEach((K, ki) => { const l = K.list, N = l.length / ST9; for (let i = 0; i < N; i++) { const dx = l[i * ST9] - cx, dz = l[i * ST9 + 2] - cz, dy = l[i * ST9 + 1] - cy, d2 = dx * dx + dz * dz + dy * dy; if (d2 < D2 && !(gs && outG(gs, l[i * ST9], l[i * ST9 + 2]))) { ord.push(near.length); near.push(d2, ki, i); } } K.fill = [0, 0, 0]; });
     ord.sort((a, b) => near[a] - near[b]); const used = [0, 0, 0]; reach = L.d[2];
-    // уровни экземпляра: свой по расстоянию и соседний на полосе смены (с запасом MG на ход камеры между обновлениями - 0,5 с);
-    // свой уровень переполнен - ближайший свободный выше, целиком (без полосы)
-    const MG = 160;
+    // уровень экземпляра - по расстоянию (с запасом 6 % у порога, чтобы на границе не прыгал туда-обратно); свой уровень переполнен - ближайший
+    // свободный выше. Сменился уровень - 0,45 с рисуются оба: новый проступает, старый тает тем же узором (по времени, а не полосой расстояния)
     const put1 = (K, i, l, a0, a1) => { const s = K.ls[l], k = K.fill[l]++, li = K.list; used[l] += K.w;
       M4.compose(P.set(li[i * ST9], li[i * ST9 + 1], li[i * ST9 + 2]), Q.setFromAxisAngle(Y, li[i * ST9 + 3]), SC.set(li[i * ST9 + 6], li[i * ST9 + 7], li[i * ST9 + 8])); s.m.setMatrixAt(k, M4);
       const a = s.m.geometry.attributes.aI.array; a[k * 4] = li[i * ST9 + 4]; a[k * 4 + 1] = li[i * ST9 + 5]; a[k * 4 + 2] = h2(li[i * ST9], li[i * ST9 + 2], 99); a[k * 4 + 3] = cloudShadowJS(AU, li[i * ST9], li[i * ST9 + 1] + 6, li[i * ST9 + 2]);
       const b = s.m.geometry.attributes.aB.array; b[k * 2] = a0; b[k * 2 + 1] = a1; };
     const free = (K, l) => K.ls[l] && used[l] + K.w <= L.n[l] && K.fill[l] < K.ls[l].cap;
     for (const j of ord) {
-      const d = Math.sqrt(near[j]), K = KS[near[j + 1]], i = near[j + 2]; const p = d < L.d[0] ? 0 : d < L.d[1] ? 1 : 2;
-      if (!free(K, p)) { let l = p + 1; while (l < 3 && !free(K, l)) l++; if (l > 2) { if (d < reach) reach = d; continue; } put1(K, i, l, -1, 1e9); continue; }
-      put1(K, i, p, p > 0 ? L.d[p - 1] : -1, p < 2 ? L.d[p] : 1e9);
-      if (p > 0 && d < L.d[p - 1] + BW[p - 1] + MG && free(K, p - 1)) put1(K, i, p - 1, p > 1 ? L.d[p - 2] : -1, L.d[p - 1]); // уходящий ближний уровень
-      if (p < 2 && d > L.d[p] - MG && free(K, p + 1)) put1(K, i, p + 1, L.d[p], p + 1 < 2 ? L.d[p + 1] : 1e9);           // приходящий дальний
+      const d = Math.sqrt(near[j]), K = KS[near[j + 1]], i = near[j + 2], was = K.seen[i] === upd - 1 ? K.lv[i] : -1; K.seen[i] = upd;
+      let p = lvOf(d); if (was >= 0 && p !== was && (lvOf(d * 1.06) === was || lvOf(d / 1.06) === was)) p = was;
+      if (!free(K, p)) { let l = p + 1; while (l < 3 && !free(K, l)) l++; if (l > 2) { if (d < reach) reach = d; K.lv[i] = -1; continue; } p = l; }
+      if (was >= 0 && p !== was) { K.fr[i] = was; K.ts[i] = tl; } else if (was < 0) K.fr[i] = -1;
+      K.lv[i] = p; const fading = K.fr[i] >= 0 && tl - K.ts[i] < LT;
+      put1(K, i, p, fading ? K.ts[i] : -1, 1);
+      if (fading && free(K, K.fr[i])) put1(K, i, K.fr[i], K.ts[i], -1); else K.fr[i] = -1;
     }
     for (const K of KS) K.ls.forEach((s, lod) => { if (!s) return; s.m.count = K.fill[lod]; if (s.sh) s.sh.count = K.fill[lod]; s.m.instanceMatrix.needsUpdate = true; s.m.geometry.attributes.aI.needsUpdate = true; s.m.geometry.attributes.aB.needsUpdate = true; cnt += K.fill[lod]; });
   }

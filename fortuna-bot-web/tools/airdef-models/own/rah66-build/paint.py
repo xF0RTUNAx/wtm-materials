@@ -122,6 +122,27 @@ for sd in (1, -1):
     K.text(C, FUS, 'RESCUE', 'side', sd, (2.20, 1.30), 0.045, LG)
     K.text(C, TAIL, 'DANGER  KEEP CLEAR', 'side', sd, (-6.54, 0.60), 0.04, LG)
 
+# rev 3.1: винты рам фонаря - два ряда по каждой раме (линии рам из _frames.json, пишет build.py), как на фото музея (картинки 05, 07)
+import json as _json
+_fp = os.path.join(os.path.dirname(os.path.abspath(__file__)), '_frames.json')
+FR = K.obj(C, '^canopy_frame$')
+if os.path.exists(_fp) and FR.any():
+    PF = C.P[FR]; NF = C.N[FR]; idx = np.flatnonzero(FR)
+    bd = np.full(len(PF), 9.0, np.float32); bo = np.zeros(len(PF), np.float32); bt = np.zeros(len(PF), np.float32); bw = np.zeros(len(PF), np.float32)
+    for f in _json.load(open(_fp)):
+        Q = np.array(f['pts'], np.float32); L = 0.0
+        for a, b in zip(Q[:-1], Q[1:]):
+            d = b - a; l = float(np.linalg.norm(d))
+            if l < 1e-6: continue
+            u = d / l; q = PF - a; t = np.clip(q @ u, 0, l); r = q - np.outer(t, u); dist = np.linalg.norm(r, axis=1)
+            better = dist < bd
+            off = np.einsum('ij,ij->i', r, np.cross(u[None, :], NF))
+            bd[better] = dist[better]; bo[better] = off[better]; bt[better] = L + t[better]; bw[better] = f['w']; L += l
+    on = bd < bw * 0.5 + 0.004
+    sub = np.zeros_like(FR); sub[idx[on]] = True
+    K.rivets(C, sub, bo[on], bt[on], spacing=0.05, r=0.006, h=0.0009, rows=(-0.017, 0.017))
+    print('рамы фонаря: винты на', int(on.sum()), 'текселях')
+
 if V >= 3:
     K.rough_var(C, SKIN, k=0.16)
     K.rough_patches(C, SKIN)
