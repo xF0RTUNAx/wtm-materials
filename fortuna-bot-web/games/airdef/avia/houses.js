@@ -17,6 +17,7 @@ const vnz = (x, z) => { const i = Math.floor(x / 90), j = Math.floor(z / 90), u 
 const h2 = (x, z, s) => { let h = (Math.round(x * 1.3) * 374761393 + Math.round(z * 1.3) * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const LIMH = (k, phone) => ({ n: [Math.round((phone ? 8 : 120) * k), Math.round((phone ? 50 : 600) * k), Math.round((phone ? 200 : 2200) * k)], d: phone ? [150, 700, 2000] : [350, 1500, 4000] });
 const ST9 = 9; // экземпляр: x, y, z, поворот, штукатурка, ставни, масштаб x, y, z
+const PH_V = '20261207a'; // версия упаковки домов (tools/avia/houses-pack.js): поднять после перепаковки, иначе браузер и хранилище отдадут старые ph.bin / house_c
 export const OC = 10, okey = (x, z) => Math.floor(x / OC) * 100003 + Math.floor(z / OC);
 
 // place(add) - свои экземпляры вместо расстановки по площадкам (карта river основной игры: дома Прованса на контурах IGN): add(key, x, y, z, rot, sx, sy, sz);
@@ -25,7 +26,7 @@ export async function createHouses({ AU, W, cU8, H, sites, phone = false, k = 1,
   const group = new THREE.Group(); group.name = 'houses'; const occ = new Set(), trees = {};
   const empty = { group, update() {}, occ, trees, count: 0 };
   if (!(k > 0)) return empty;
-  const [J, bin] = await Promise.all([fetch(base + 'ph.json').then((r) => r.json()), fetch(base + 'ph.bin').then((r) => r.arrayBuffer())]);
+  const [J, bin] = await Promise.all([fetch(base + 'ph.json?v=' + PH_V).then((r) => r.json()), fetch(base + 'ph.bin?v=' + PH_V).then((r) => r.arrayBuffer())]);
   const L = lim || LIMH(k, phone), n = W.n, st = 2 * W.half / (n - 1);
   const cls = (x, z) => { const i = Math.round((x + W.half) / st), j = Math.round((z + W.half) / st); return i < 0 || j < 0 || i >= n || j >= n ? 0 : cU8[j * n + i]; };
   const edge = (x, z) => cls(x + st, z) !== 9 || cls(x - st, z) !== 9 || cls(x, z + st) !== 9 || cls(x, z - st) !== 9;
@@ -117,7 +118,7 @@ export async function createHouses({ AU, W, cU8, H, sites, phone = false, k = 1,
   if (wires.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); const ln = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x2b2c2e, transparent: true, opacity: 0.85 })); ln.frustumCulled = true; group.add(ln); }
   // ── геометрия, материал ──
   const texK = { value: null }; ktxLoadUrl(`${base}kit_c${phone ? '_lo' : ''}.ktx2`).then((t) => { t.anisotropy = 4; texK.value = t; }).catch(() => {});
-  const tex = { value: null }; ktxLoadUrl(`${base}house_c${phone ? '_lo' : ''}.ktx2`).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; tex.value = t; }).catch(() => {});
+  const tex = { value: null }; ktxLoadUrl(`${base}house_c${phone ? '_lo' : ''}.ktx2?v=${PH_V}`).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; tex.value = t; }).catch(() => {});
   // смена уровней - точками по полосе (как коробки и модели города, city-render.js FD_N): уровень i виден на [D(i-1), D(i)], на полосе bw за
   // границей уходящий и приходящий дополняют друг друга одним и тем же узором; дальше бюджета - коробка игры (setFade: та же полоса и узор)
   const BW = L.d.map((d) => d * 0.15), FADE = { uFT: { value: 0 }, uFW: { value: 1 }, uFP: { value: new THREE.Vector3() } };

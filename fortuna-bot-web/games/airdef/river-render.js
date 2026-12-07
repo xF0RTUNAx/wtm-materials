@@ -34,7 +34,7 @@ export function createRiverScene({ scene, city, P, renderer, W, key, phone }) {
   const AU = Object.assign(atmoUniforms(), cloudUniforms());
   const T = worldTextures(WJ, D.hU16, D.wU16, D.cU8);
   for (const t of [T.tH, T.tW, T.tC, T.tNrm, T.tCC]) t.onUpdate = () => { t.image = { width: t.image.width, height: t.image.height, data: null }; t.mipmaps = []; };
-  const terr = createTerrain(WJ, T, { levels: num('lv', 9), G: num('G', 64), s0: num('s0', 16), atmo: AU, scan: num('wscan', 0) > 0 }) // новая вода - только ?wscan=1 (на телефоне глянец на суше, Mark 2026-12-07);
+  const terr = createTerrain(WJ, T, { levels: num('lv', 9), G: num('G', 64), s0: num('s0', 16), atmo: AU, scan: num('wscan', 0) > 0, ringPar: num('rpar', 1) > 0 }) // новая вода - только ?wscan=1 (на телефоне глянец на суше, Mark 2026-12-07);
   // яркость земли под экспозицию основной игры: у «Авиа боя» - ACES three.js (×exposure / 0,6) с экспозицией пресета (ATMO_PRESETS exp), у основной игры -
   // своя кривая без / 0,6 и экспозиция пресета графики. Свет земли и даль считаются в шейдере от яркости солнца (uSunI) - она и масштабируется (?rk= - подбор)
   const pr = riverAtmo(W, key); pr.aerK = num('aer', pr.aerK); pr.mie = num('mie', pr.mie); const K = num('rk', pr.exp / 0.6 / (((P.post && P.post.exposure) || 1.1) * (W.exposure || 1)));

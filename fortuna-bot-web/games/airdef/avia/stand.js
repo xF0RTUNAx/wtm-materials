@@ -116,7 +116,7 @@ sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
 const tT = performance.now();
 const T = worldTextures(W, hU16, wU16, cU8);
 for (const t of [T.tH, T.tW, T.tC, T.tNrm, T.tCC]) t.onUpdate = () => { t.image = { width: t.image.width, height: t.image.height, data: null }; t.mipmaps = []; }; // после загрузки в видеокарту копия в памяти не нужна
-const terr = createTerrain(W, T, { levels: num('lv', 9), G: num('G', 64), s0: num('s0', 16), atmo: AU });
+const terr = createTerrain(W, T, { levels: num('lv', 9), G: num('G', 64), s0: num('s0', 16), atmo: AU, ringPar: num('rpar', 1) > 0 }); // ringPar: кольца не прячут ближний гребень (ошибка трафарета, найдена на «Северном рубеже» 2026-12-07); ?rpar=0 - как было
 applyAtmo();
 document.getElementById('bAtmo').onclick = () => { const k = Object.keys(ATMO_PRESETS); atmoKey = k[(k.indexOf(atmoKey) + 1) % k.length]; applyAtmo(); };
 scene.add(terr.group); terr.uniforms.uDK.value = num('dk', GQ.dk);
