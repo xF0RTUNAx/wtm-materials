@@ -2,7 +2,7 @@
  "key": "h_uh1",
  "weapon": "h_uh1",
  "name": "UH-1H Iroquois",
- "rev": 1,
+ "rev": 2,
  "files": {
   "glb": "uh1.glb",
   "blend": "uh1.blend",
@@ -16,7 +16,8 @@
    "../_вертолёты_запад/hk_paint.py",
    "../_вертолёты_запад/hk_apply.py",
    "../_вертолёты_запад/hk_deliver.py",
-   "../_вертолёты_запад/hk_collide.py"
+   "../_вертолёты_запад/hk_collide.py",
+   "../_вертолёты_запад/hk_gear.py"
   ]
  }
 }

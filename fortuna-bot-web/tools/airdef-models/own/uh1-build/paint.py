@@ -22,7 +22,8 @@ K.base(C, K.mat(C, 'crew'), (0.24, 0.25, 0.20), 0.85)
 K.base(C, K.mat(C, 'helmet'), (0.30, 0.31, 0.28), 0.45)
 K.tone(C, SKIN, 0.08, 1.4, 1); K.tone(C, SKIN, 0.04, 0.25, 2, 3)
 
-FUS = K.obj(C, '^fuselage$')
+P = C.P
+FUS = K.obj(C, '^fuselage$') | (K.obj(C, '^tail$') & (P[:, 1] > -7.25) & (np.abs(P[:, 0]) < 0.3))   # фюзеляж и балка (балка теперь в зоне tail)
 # противобликовая панель: верх носа перед лобовым стеклом, матовая чёрно-оливковая
 P = C.P
 AG = FUS & (P[:, 1] > 2.55) & (P[:, 2] > 1.05 + 0.0 * P[:, 0]) & (np.abs(P[:, 0]) < 0.75)
@@ -47,6 +48,8 @@ for sd in (1, -1):
     K.hatch(C, TOP, 'side', sd, (-1.10, 2.40), (1.40, 0.40), 0.05, tone_k=0.015)                    # капот двигателя
     K.grille(C, TOP, 'side', sd, (0.50, 2.40), (0.50, 0.20))
 DOOR = K.obj(C, '^door_[rl]$') & K.mat(C, 'skin')
+K.tone(C, K.obj(C, '^eng$') & K.mat(C, 'skin'), 0.02, 0.5, 6)
+K.chips(C, K.obj(C, '^wing_[rl]$'), (0.50, 0.50, 0.48), k=0.7, thr=0.55, metal_under=0.6, seed=31)
 K.tone(C, DOOR, 0.02, 0.6, 5)
 K.walkway(C, TOP | FUS, (0.10, 0.62), (0.80, 0.22))
 
