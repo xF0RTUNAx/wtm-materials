@@ -108,7 +108,7 @@ const ROOFX = 6, ROOF = 7; // виды только для отрисовки: �
 // ═════════════ Общие uniform'ы ═════════════
 export const UPX = { value: 0.0015 }; // размер пикселя на 1 м расстояния (сглаживание линий и окон, переход к среднему цвету)
 export const ENV = {
-  uCam: { value: new THREE.Vector3() }, uGCR: { value: 0 }, uPx: UPX, uSun: { value: new THREE.Vector3(0.4, 0.7, 0.4).normalize() },
+  uCam: { value: new THREE.Vector3() }, uGCR: { value: 0 }, uPx: UPX, uBoxPx: { value: 1.6 } /* дальние коробки на реальной земле: мельче стольких пикс. - не рисуются (их и на процессоре не отдают, см. boxPart) */, uSun: { value: new THREE.Vector3(0.4, 0.7, 0.4).normalize() },
   uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uGnd: { value: new THREE.Color() }, uSunCol: { value: new THREE.Color() },
   uNight: { value: 0 }, uGK: { value: 0 }, uTime: { value: 0 }, uSnowK: { value: 0 }, // uSnowK - снег на крышах и уступах (зимняя карта)
   uMdlRf: { value: Array.from({ length: 32 }, () => new THREE.Vector4(0, 0, 0, 0)) }, // средний цвет крыши модели вида
@@ -1022,14 +1022,14 @@ function buildingMaterial() {
   const m = new THREE.MeshPhongMaterial({ specular: 0x8a8a8a, shininess: 90 }); m.userData.facU = FAC; m.extensions = { derivatives: true, shaderTextureLOD: true };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, ENV, TEX, FACU, { uFac: FAC, uFd: FDU });
-    sh.vertexShader = 'attribute float aKind, aMdl, aFac;\nuniform vec3 uCam, uHide; uniform float uMdl[32], uFd, uPx; uniform vec4 uLand;\nvarying float vFac, vKind, vMdl, vBd; varying vec3 vObj, vSize, vNw, vWp;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+    sh.vertexShader = 'attribute float aKind, aMdl, aFac;\nuniform vec3 uCam, uHide; uniform float uMdl[32], uFd, uPx, uBoxPx; uniform vec4 uLand;\nvarying float vFac, vKind, vMdl, vBd; varying vec3 vObj, vSize, vNw, vWp;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
   // вблизи дом нарисован готовой моделью - коробку убираем за экран
   vBd = 1.0; if (aMdl > 0.5) { float T = uMdl[int(aMdl + 0.5)], w = mix(0.01, ${FD_W}, uFd), d = distance(instanceMatrix[3].xz, uHide.xz); if (T > 0.0) vBd = clamp((d - T + w) / w, 0.0, 1.0); if (d < T - w) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }
-  if (uLand.w > 0.0 && min(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz)) < 1.2 * max(0.02, distance(instanceMatrix[3].xyz, uCam) * uPx)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // river: мельче 1,2 пикс. - за экран целиком (дом есть на аэрофото; фрагменты не считаются - кадр легче)
+  if (uLand.w > 0.0 && min(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz)) < 0.75 * uBoxPx * max(0.02, distance(instanceMatrix[3].xyz, uCam) * uPx)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // river: мельче 1,2 пикс. - за экран целиком (дом есть на аэрофото; фрагменты не считаются - кадр легче)
   vWp = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz; vKind = aKind; vMdl = aMdl; vFac = aFac; vObj = position;
   vNw = normalize(mat3(instanceMatrix) * normal);
   vSize = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));`);
-    sh.fragmentShader = FAC_GLSL + 'varying float vKind, vMdl, vBd; varying vec3 vObj, vSize, vNw, vWp;\nuniform vec4 uMdlCol[32], uMdlRf[32], uLand; uniform float uFac;\nvec3 bEmis = vec3(0.0); float bSpec = 0.0;\n' + GLSL_COMMON + GLSL_TEX +
+    sh.fragmentShader = FAC_GLSL + 'varying float vKind, vMdl, vBd; varying vec3 vObj, vSize, vNw, vWp;\nuniform vec4 uMdlCol[32], uMdlRf[32], uLand; uniform float uFac, uBoxPx;\nvec3 bEmis = vec3(0.0); float bSpec = 0.0;\n' + GLSL_COMMON + GLSL_TEX +
       sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
   if (vBd < 1.0 && ${FD_N} >= vBd) discard; // смена с моделью - точками по полосе, а не разом
   float raised = vKind >= 9.5 ? 1.0 : 0.0;
@@ -1135,7 +1135,7 @@ function buildingMaterial() {
     else diffuseColor.rgb = mix(base * mix(0.42, 0.75, step(edge, 0.6)), vec3(0.085, 0.083, 0.078) * mix(1.0, 1.6, step(edge, 0.6)), 0.6) * (0.85 + 0.3 * nn) * mix(1.0, dl(tConc, vWp.xz / 6.0, 0.364), tr); // плоская крыша - серый гравий с оттенком дома (Mark 2026-11-29: у тёмных домов крыша была чёрной)
     if ((vMdl > 0.5 || uMdlRf[0].w > 0.5) && k != ${ROOFX}) { vec4 rc = uMdlRf[int(vMdl + 0.5)]; if (rc.w > 0.5) diffuseColor.rgb = rc.rgb * (0.93 + 0.14 * nn); } // крыша - в цвет крыши своей модели
   }
-  if (uLand.w > 0.0) { float cov = min(vSize.x, vSize.z) / px, sub = 1.0 - smoothstep(2.5, 6.0, cov); if (cov < 1.6) discard; /* мельче 1,6 пикс. - не рисовать: дом уже есть на аэрофото под ним, коробка давала только белые точки и рябь (Mark 2026-12-07 «опять эти белые объекты вдали»); без растворения точками - оно на каждом сдвиге камеры рябило, как плохое сглаживание (Mark 2026-12-07): к 2 пикс. коробка целиком в тон земли, и исчезновение не видно */ diffuseColor.rgb = mix(diffuseColor.rgb, uLand.rgb, max(uLand.w * sub, 1.0 - smoothstep(2.0, 3.0, cov))); bSpec = 0.0; } /* river: Прованс без стеклянных башен - блеск коробок только ловил закатное солнце белыми штрихами на крышах */ // и без блика: на закате окна коробок в 2-4 пикс. давали белые искры (Mark 2026-12-07) // дом в пиксель-другой - то есть, то нет при каждом сдвиге камеры: в тон земли, рябь не видна
+  if (uLand.w > 0.0) { float cov = min(vSize.x, vSize.z) / px, sub = 1.0 - smoothstep(uBoxPx + 0.9, uBoxPx + 4.4, cov); if (cov < uBoxPx) discard; /* мельче 1,6 пикс. - не рисовать: дом уже есть на аэрофото под ним, коробка давала только белые точки и рябь (Mark 2026-12-07 «опять эти белые объекты вдали»); без растворения точками - оно на каждом сдвиге камеры рябило, как плохое сглаживание (Mark 2026-12-07): к 2 пикс. коробка целиком в тон земли, и исчезновение не видно */ diffuseColor.rgb = mix(diffuseColor.rgb, uLand.rgb, max(uLand.w * sub, 1.0 - smoothstep(uBoxPx + 0.4, uBoxPx + 1.4, cov))); bSpec = 0.0; } /* river: Прованс без стеклянных башен - блеск коробок только ловил закатное солнце белыми штрихами на крышах */ // и без блика: на закате окна коробок в 2-4 пикс. давали белые искры (Mark 2026-12-07) // дом в пиксель-другой - то есть, то нет при каждом сдвиге камеры: в тон земли, рябь не видна
 ${FAC_MAIN}`).replace('#include <specularmap_fragment>', '#include <specularmap_fragment>\n specularStrength = bSpec;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += bEmis;');
   };
@@ -1276,6 +1276,33 @@ export function freezeTree(o) {
   const walk = (q) => { if (q.userData.sail || q.userData.spin || q.userData.hub) return; q.updateMatrix(); q.matrixAutoUpdate = false; for (const c of q.children) walk(c); };
   walk(o);
 }
+// Дальние коробки на реальной земле (river/north): мельче uBoxPx пикс. шейдер их и так не рисует, но вершины всех 300 тыс. коробок считались
+// каждый кадр и в проходе теней (iPhone: без них 32-37 → 43-45 к/с). Здесь плитка переставляет свои экземпляры: нужные - в начало, count - их число.
+// Перестановка - на месте (без копий массивов), плитка пересчитывается, когда камера сдвинулась на 250 м или сменился масштаб (бинокль);
+// запас 300 м по дальности - пока камера не ушла на 250 м, нужная коробка не может оказаться за count. На видеокарту уходит только начало массивов.
+const BP_ATTR = ['aKind', 'aMdl', 'aFac'];
+function boxPart(G, p) {
+  const k = 0.75 * ENV.uBoxPx.value * UPX.value; let budget = 30000;
+  for (const m of G.tiles) {
+    const u = m.userData; if (!u.part || !m.visible || budget <= 0) continue;
+    if (u.pp && Math.abs(u.ppx / UPX.value - 1) < 0.08 && (u.pp.x - p.x) ** 2 + (u.pp.y - p.y) ** 2 + (u.pp.z - p.z) ** 2 < 62500) continue;
+    budget -= u.n; u.pp = (u.pp || new THREE.Vector3()).copy(p); u.ppx = UPX.value;
+    const g = m.geometry, M = m.instanceMatrix.array, C = m.instanceColor && m.instanceColor.array, A = [];
+    for (const a of BP_ATTR) { const b = g.attributes[a] || (u.gHi && u.gHi.attributes[a]); if (b) A.push(b); }
+    const keep = (i) => { const q = i * 16, w = Math.min(Math.hypot(M[q], M[q + 1], M[q + 2]), Math.hypot(M[q + 8], M[q + 9], M[q + 10])); return w >= k * Math.max(0.02, Math.hypot(M[q + 12] - p.x, M[q + 13] - p.y, M[q + 14] - p.z) - 300); };
+    let i = 0, j = u.n - 1;
+    while (i <= j) {
+      if (keep(i)) { i++; continue; }
+      for (let q = 0, a = i * 16, b = j * 16; q < 16; q++) { const t = M[a + q]; M[a + q] = M[b + q]; M[b + q] = t; }
+      if (C) for (let q = 0, a = i * 3, b = j * 3; q < 3; q++) { const t = C[a + q]; C[a + q] = C[b + q]; C[b + q] = t; }
+      for (const B of A) { const X = B.array, t = X[i]; X[i] = X[j]; X[j] = t; }
+      j--;
+    }
+    m.count = i; if (!i) continue;
+    const up = (b, s) => { b.updateRange.offset = 0; b.updateRange.count = i * s; b.needsUpdate = true; };
+    up(m.instanceMatrix, 16); if (C) up(m.instanceColor, 3); for (const B of A) up(B, 1);
+  }
+}
 // инстансы по плиткам: list - [{x, z, y, sx, sy, sz, ry, color, kind}]; drawK - доля дальности прорисовки
 function tiled(scene, list, baseGeo, mat, opts, drawK = 1) {
   const tiles = new Map();
@@ -1302,7 +1329,7 @@ function tiled(scene, list, baseGeo, mat, opts, drawK = 1) {
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, maxH / 2, cz), Math.hypot(TILE * 0.75, maxH / 2 + 10));
     mesh.castShadow = !!opts.cast; mesh.receiveShadow = !!opts.receive;
     mesh.frustumCulled = true; // r128 у InstancedMesh отсечение по умолчанию выключено - без него плитки за спиной рисовались во всех проходах (кадр, тени, контейнер)
-    mesh.userData = { cx, cz, maxH, drawK };
+    mesh.userData = { cx, cz, maxH, drawK, part: !!opts.fac, n: arr.length }; // part - коробки домов: мелкие дальние отбираются на процессоре (boxPart)
     if (opts.lo) { // дальняя плитка - упрощённая форма (те же атрибуты инстансов)
       const gl = new THREE.BufferGeometry();
       for (const a of Object.keys(opts.lo.attributes)) gl.setAttribute(a, opts.lo.attributes[a]);
@@ -3261,6 +3288,7 @@ export function updateCityScene(G, camera, P, focus, t, extra) {
     m.visible = d < D * u.drawK * (u.maxH > 120 ? 1.6 : 1);
     if (u.gLo) m.geometry = d < u.loD ? u.gHi : u.gLo;
   }
+  if (ENV.uLand.value.w > 0) boxPart(G, camera.position);
   if (G.sun.castShadow && focus) {
     if (G.ns) G.ns.f.copy(focus);
     // теневая камера двигается шагами ровно в пиксель карты теней - края теней не «кипят» в полёте

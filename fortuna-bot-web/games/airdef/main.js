@@ -176,6 +176,7 @@ function touchGfx(P, custom) {
   { const qa = /[?&]aa=(msaa|fxaa|off)/.exec(location.search); if (qa) P.perf.aa = qa[1]; } // замер на iPhone: ?aa=…
   if (!custom && gfxKey === 'high' && !/[?&]hiold=1/.test(location.search)) Object.assign(P, { shadowLite: true, bldNear: Math.min(P.bldNear || 0, 130) }); // телефон, «Высокий» - заметно стабильнее «Ультра» (Mark 2026-11-29: «на низких пресетах фпс и стабильность выше»; живой бой: оба проседали до 30): дешёвые тени, дома вблизи 130 м; ?hiold=1 - как было
   if (!custom && (gfxKey === 'ultra' || gfxKey === 'high')) P.perf.min = Math.max(P.perf.min || 0.7, 0.85); // «Средний» и «Низкий» - разрешение может опускаться ниже (слабые видеочипы чаще упираются в пиксели) // автоподстройка - не ниже 85 %: на iPhone разрешение почти ничего не стоит (видеочип упирается в геометрию), а мыло видно
+  if (!custom) P.pvK = { ultra: 1.2, high: 1, medium: 0.75, low: 0.6 }[gfxKey] || 1; // дома Прованса на реальной земле (river-render.js): дальности ×k, число ×k²
   if (!custom && P.shadows && !(P.shEvery > 1)) { P.shEvery = 2; P.shAuto = true; } // тени через кадр (main.js frame: камера низко - каждый кадр)
   if (gfxKey === 'medium' && GPU.score < 2000) P.shadows = false; // слабые видеочипы - как раньше, пятно под машиной
   if (/[?&]sh0=1/.test(location.search)) P.shadows = false; // замер: без теней
@@ -1454,10 +1455,10 @@ function dynRes(ms) {
   const goal = 1000 / Math.min(perf.goal || 60, P.cap || 999); // при ограничении 30 к/с - цель не выше него
   let s = dr.scale;
   if (dr.prev) { // проверка прошлого снижения
-    if (med > dr.before * 0.94) { s = dr.prev; dr.hold = 20 * ++dr.miss; } else dr.miss = 0; // не помогло - назад, пауза растёт (≈10 с, 20 с, …)
+    if (med > dr.before * 0.97) { s = dr.prev; dr.hold = 20 * ++dr.miss; } else dr.miss = 0; // не помогло - назад, пауза растёт (≈10 с, 20 с, …) (2026-12-07: порог 6 % при шаге 0,05 не выполнялся почти никогда - iPhone на «Среднем» стоял на 1,0 при 43 к/с; шаг 0,1, порог 3 %)
     dr.prev = 0;
   } else if (dr.hold > 0) dr.hold--;
-  else if (med > goal * 1.15 && s > perf.min) { dr.prev = s; dr.before = med; s -= med > goal * 1.5 ? 0.1 : 0.05; dr.calm = 0; }
+  else if (med > goal * 1.15 && s > perf.min) { dr.prev = s; dr.before = med; s -= med > goal * 1.5 ? 0.15 : 0.1; dr.calm = 0; }
   else if (med < goal * 1.08 && ++dr.calm >= 3) { s += 0.05; dr.calm = 0; }
   s = clamp(s, perf.min, perf.scale);
   if (Math.abs(s - dr.scale) >= 0.01) { dr.scale = s; if (pipe) pipe.setScale(s); else renderer.setPixelRatio(basePR * s); resize(); }

@@ -92,7 +92,7 @@ export function createRiverScene({ scene, city, P, renderer, W, key, phone }) {
   if (PV && PV.n && P.bldNear > 0 && num('pv', 1) > 0) {
     fetch(WD + 'pv.bin?b=' + PV.v).then((r) => { if (!r.ok) throw new Error('pv.bin ' + r.status); return r.arrayBuffer(); }).then((ab) => {
       const v = new DataView(ab), N = Math.floor(ab.byteLength / 16), H = city.groundH;
-      const lim = phone ? { n: [40, 500, 2500], d: [150, 500, 1100] } : { n: [300, 2500, 9000], d: [250, 900, 2400] };
+      const pk = phone ? P.pvK || 1 : 1, lim = phone ? { n: [40, 500, 2500].map((v) => Math.round(v * pk * pk)), d: [150, 500, 1100].map((v) => Math.round(v * pk)) } : { n: [300, 2500, 9000], d: [250, 900, 2400] }; // телефон: по пресету (main.js P.pvK)
       return createHouses({ AU: terr.uniforms, W: WJ, cU8: D.cU8, H, sites: [], phone, lim, bright: num('pvk', 0.55), place: (add) => {
         for (let i = 0, o = 0; i < N; i++, o += 16) {
           const x = v.getFloat32(o, true), z = v.getFloat32(o + 4, true), r = v.getUint16(o + 8, true) / 65536 * Math.PI * 2, key = PV.keys[v.getUint8(o + 10)];
