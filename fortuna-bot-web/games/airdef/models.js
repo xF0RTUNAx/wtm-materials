@@ -206,7 +206,7 @@ const META = {
   h_ah1: { side: 'west', cls: 'heli', heli: true, ownLegs: true, lazy: true, stations: mirror([V(-1.2, -0.405, -2.07, 0.3), V(-0.75, -0.405, -2.07, 0.3)]) /* своя модель rev 3: stations_gltf − сдвиг prepare.js (0; 1,535; 1,87) */, nozzles: [], nr: 0.3, pod: null, matte: true, clearGlass: true /* rev 2: кабина с экипажем */ }, // AH-1W SuperCobra — собственная модель (tools/airdef-models/own/ah1)
   h_uh1: { side: 'west', cls: 'heli', heli: true, ownLegs: true, lazy: true, stations: mirror([V(-1.58, -1.06, -2.36)]) /* rev 2: низ держателей M156 по бортам */, nozzles: [], nr: 0.3, pod: null, matte: true, clearGlass: true /* кабина с экипажем */ }, // UH-1H Iroquois — собственная модель (tools/airdef-models/own/uh1)
   // ── 2026-10-21: четыре вертолёта manilov.ap (CC BY 4.0) ──
-  h_ka50: { side: 'east', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-2.66, -1.095, -1.39), V(-1.77, -1.155, -1.39)]), nozzles: [], nr: 0.3, pod: null, matte: true, clearGlass: true, ...(paintOn ? { gearModel: 'h_ka50_gear' } : {}) }, // Ка-50: своя модель (tools/airdef-models/own/ka50, сборщик востока 2026-12-07): соосные винты rotor / rotor2, чёрная окраска; 2 пилона на борт (stations_gltf − сдвиг prepare 0/2,360/1,010)
+  h_ka50: { side: 'east', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-2.66, -1.088, -1.39), V(-1.77, -1.148, -1.39)]), nozzles: [], nr: 0.3, pod: null, matte: true, clearGlass: true, ...(paintOn ? { gearModel: 'h_ka50_gear' } : {}) }, // Ка-50: своя модель (tools/airdef-models/own/ka50, сборщик востока 2026-12-07): соосные винты rotor / rotor2, чёрная окраска; 2 пилона на борт (stations_gltf − сдвиг prepare 0/2,353/1,010)
   h_mi8: { side: 'east', cls: 'heli', heli: true, ownLegs: true, lazy: true, pods4: true, /* 4 блока НАР: на внешней и внутренней точках фермы */ stations: mirror([V(-3.36, -1.245, -3.815), V(-2.8, -1.245, -3.815), V(-2.21, -1.245, -3.815)]), nozzles: [], nr: 0.3, pod: null, matte: true, clearGlass: true }, // Ми-8МТВ: своя модель (tools/airdef-models/own/mi8, сборщик востока 2026-12-07): 3 точки на ферме (stations_gltf − сдвиг prepare 0/2,585/3,435); шасси неубирающееся
   h_uh60: { side: 'west', cls: 'heli', heli: true, ownLegs: true, lazy: true, stations: mirror([V(-3.0, -0.216, -4.005, 0.3), V(-2.15, -0.173, -4.005, 0.3)]) /* своя модель rev 2.1 (ESSS по фото): stations_gltf − сдвиг prepare.js (0; 1,985; 2,825) */, nozzles: [], nr: 0.3, pod: null, matte: true, clearGlass: true /* кабина с экипажем */ }, // UH-60 Black Hawk — собственная модель (tools/airdef-models/own/uh60)
   h_rah66: { side: 'west', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-0.572, -0.725, -0.934), V(-0.572, -0.725, -1.534), V(-0.572, -0.725, -2.134)]), nozzles: [], nr: 0.3, pod: null, matte: true, clearGlass: true, ...(paintOn ? { gearModel: 'h_rah66_gear' } : {}), glassTint: [0.02, 0.022, 0.026, 0.92, 0.5] }, // RAH-66 Comanche: своя модель rev 2 со стеклом (Свои/RAH-66, сборщик запада 2026-12-07); точки - направляющие на створках внутренних отсеков (створки в файле закрыты; открытие створок у вертолётов в игре пока не сделано - bay.js только для самолётов)
@@ -628,11 +628,11 @@ const GLB_V_OWN = {
   h_uh60: '20261207g',
   h_uh1: '20261207g',
   h_mi24: '20261207f', // своя модель (сборщик востока)
-  h_mi24_gear: '20261207b', h_ka50_gear: '20261207b', h_ka52_gear: '20261207b', h_rah66_gear: '20261207e', // стойки своих Ми-24, Ка-50, Ка-52 для ангара
+  h_mi24_gear: '20261207b', h_ka50_gear: '20261208a', h_ka52_gear: '20261207b', h_rah66_gear: '20261207e', // стойки своих Ми-24, Ка-50, Ка-52 для ангара
   h_rah66: '20261207k',
   h_ka52: '20261207i',
   h_mi28: '20261207i',
-  h_ka50: '20261207k',
+  h_ka50: '20261207l',
   h_mi8: '20261207l',
 };
 GLB_V.trees_c = GLB_V.trees_w = GLB_V.trees_a = GLB_V.pr_oldtree = GLB_V.pr_deadtree = '20261125c'; GLB_V.trees_x = '20261125e'; for (const k of ['lo_fall_s', 'lo_fall_m', 'lo_fall_l', 'lo_talus', 'lo_col']) GLB_V[k] = '20261125e'; // деревья ревизии 2
