@@ -20,11 +20,13 @@ K.base(C, K.mat(C, 'cock'), (0.085, 0.09, 0.095), 0.75)
 K.base(C, K.mat(C, 'blade'), (0.10, 0.105, 0.10), 0.55)
 K.base(C, K.mat(C, 'sensor'), (0.03, 0.035, 0.04), 0.12, 0.4)
 K.base(C, K.mat(C, 'light'), (0.55, 0.10, 0.08), 0.25)
+K.base(C, K.mat(C, 'crew'), (0.24, 0.25, 0.20), 0.85)
+K.base(C, K.mat(C, 'helmet'), (0.30, 0.31, 0.28), 0.45)
 GL = K.obj(C, '^(fcr)$') & SKIN; K.mix(C, GL, np.full(GL.sum(), 1.0), color=(0.24, 0.255, 0.215))   # купол радара - стеклопластик, чуть другой тон
 K.tone(C, SKIN, 0.07, 1.4, 1); K.tone(C, SKIN, 0.035, 0.25, 2, 3)
 
 # ---------- швы и заклёпки ----------
-FUS = K.obj(C, '^(fuselage|spine)$')
+FUS = K.obj(C, '^fuselage$') | (K.obj(C, '^tail$') & (C.P[:, 1] > -8.1 * S) & (np.abs(C.P[:, 0]) < 0.7 * S) & (C.P[:, 2] < 1.9 * S))   # rev 2: балка с гребнем в объекте tail
 RINGS = (3.55, 2.98, 0.55, -0.62, -1.80, -3.05, -4.30, -5.55, -6.80, -8.05)
 K.panel_tone(C, FUS, [y * S for y in RINGS], [1.05 * S, 1.75 * S], 0.05, 1)
 for y in RINGS:
@@ -58,7 +60,7 @@ K.scratches(C, SKIN | K.mat(C, 'blade'), k=0.05)
 PRIMER = (0.32, 0.33, 0.31)
 K.chips(C, SKIN & ~K.obj(C, '^(tail|stab|wing_[rl])$'), PRIMER, k=0.9, thr=0.6)
 K.chips(C, SKIN & K.obj(C, '^(tail|stab|wing_[rl])$'), PRIMER, k=0.6, thr=0.7, seed=19)
-K.chips(C, SKIN & (C.P[:, 2] < 1.3) & K.obj(C, '^(fuselage|fab_[rl]|fab_door.*|gear)$'), (0.55, 0.55, 0.53), k=0.7, thr=0.62, metal_under=0.7, rough_under=0.4, seed=17)   # низ: до металла
+K.chips(C, SKIN & (C.P[:, 2] < 1.3) & K.obj(C, '^(fuselage|fab_[rl]|fab_door.*|gear|gear_[rlt])$'), (0.55, 0.55, 0.53), k=0.7, thr=0.62, metal_under=0.7, rough_under=0.4, seed=17)   # низ: до металла
 for sd in (1, -1):
     K.soot(C, ALL & ~K.mat(C, 'blade'), s(1.55 * sd, -2.80, 2.25), (0.55 * sd, -1.0, -0.45), 3.2, 0.32, k=0.65)
 K.oil(C, ALL, s(0, 0, 3.05), 0.45, run=1.2, k=0.55)
@@ -66,7 +68,7 @@ K.oil(C, ALL, s(0, -8.70, 2.95), 0.25, run=0.9, k=0.5, seed=14)                 
 K.oil(C, ALL, s(0, -7.70, 1.30), 0.18, run=0.5, k=0.35, seed=15)                           # промежуточный редуктор
 
 # ---------- лопасти: стальной носок с истиранием, тёмные законцовки ----------
-BL = K.obj(C, '^rotor$') & K.mat(C, 'blade')
+BL = K.obj(C, r'^(rotor|rotor_blade\d)$') & K.mat(C, 'blade')
 if BL.any():
     P = C.P[BL]; r = np.hypot(P[:, 0], P[:, 1]); az = np.arctan2(-P[:, 0], P[:, 1]); az4 = np.round(az / (np.pi / 2)) * (np.pi / 2)
     ld = np.stack([-np.cos(az4), -np.sin(az4)], 1)                         # передняя кромка (вращение против часовой сверху)
