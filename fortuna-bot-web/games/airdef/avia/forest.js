@@ -18,7 +18,7 @@ const TK = (new URLSearchParams(location.search).get('tk') || '0.04,0.065,1.15,1
 const TKD = { TK_L0: TK[0].toFixed(4), TK_L1: TK[1].toFixed(4), TK_G0: TK[2].toFixed(4), TK_G1: TK[3].toFixed(4) };
 // облегчённые кроны (main.js: телефон ниже «Ультра», Mark 2026-12-07 «стабильные 60 кадров на среднем и высоком при 100%»): вблизи - один ближайший
 // кадр снимка и без карты нормалей, как вдали (8 выборок → 1; лес стоил ~3 мс кадра iPhone). ?fq=0/1 перекрывает
-const FQ = { value: 0 }; export function setForestLite(v) { FQ.value = +(typeof location !== 'undefined' && new URLSearchParams(location.search).get('fq') || v); }
+const FQ = { value: 0 }; let FQ0 = 0; export function setForestLite(v) { FQ.value = FQ0 = +(typeof location !== 'undefined' && new URLSearchParams(location.search).get('fq') || v); } // упрощённые кроны - только с высоты (update agl): с земли (оборона, вид от ЗРК) деревья вблизи полные
 export function createForest(terrU, tA, tN, { rings = [[13.5, 90, 1.0, 0], [38, 80, 1.95, 607]], crowns = null, trc = [1, 1, 1], holes = [], bmask = null, sp = SP, conifer = CONIFER, edge = 3, tone = 4, albMax = 0.3, satTone = 0.9, snowEnv = 0, tgrid = null, nearCut = 0, tk = null } = {}) { // карточки: рядом до 600 м, дальше реже и крупнее до 1,5 км (кроны-«камни» и полог в земле Mark отверг) // карточки - до ~400 м, дальше до 1,5 км - объёмные кроны (замер iPhone: карточки до 1,5 км над лесом - 76 %)
   const group = new THREE.Group(), mats = [], ringM = [];
   // tgrid = [s0, G, levels] - сетка колец рельефа (terrain.js createTerrain): основание дерева - по высоте, как её рисует кольцо в этой точке
@@ -231,7 +231,7 @@ void main() {
     const mesh = new THREE.Mesh(cg, m); mesh.frustumCulled = false; mesh.renderOrder = 50 + mats.length; group.add(mesh); mats.push(m);
   }
   // кадр: центр сетки каждого кольца - камера, привязанная к шагу клетки (деревья стоят на месте)
-  function update(cam) { for (const m of mats) { const S = m.uniforms.uStep.value; m.uniforms.uGC.value.set(Math.round(cam.position.x / S) * S, Math.round(cam.position.z / S) * S); } }
+  function update(cam, agl) { if (agl !== undefined) FQ.value = FQ0 > 0 && agl > 250 ? FQ0 : 0; for (const m of mats) { const S = m.uniforms.uStep.value; m.uniforms.uGC.value.set(Math.round(cam.position.x / S) * S, Math.round(cam.position.z / S) * S); } }
   // на земле аэродрома лес за полосой деревьев периметра не виден (Mark 2026-12-01: «деревья периметром - перекрывали остальной вид»):
   // карточки колец не рисуются, дальние кроны остаются
   function setGround(on) { for (const m of ringM) m.visible = !on; }

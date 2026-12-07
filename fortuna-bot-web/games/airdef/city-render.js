@@ -52,6 +52,7 @@ import { createRiverScene } from './river-render.js?v=20261206b';
 import { createNorthScene } from './north-render.js?v=20261206b';
 import { createSwampScene } from './swamp-render.js?v=20261206b'; // «Туманная топь» на реальной земле
 import { riverProps } from './river-props.js?v=20261206b';
+import { SITE_TREES } from './avia/neartrees.js?v=20261206b'; // деревья объектов вблизи - 3D-деревья карты (реальная земля)
 // проба «земля по сканам» (Mark 2026-11-25: сравнение Watch Dogs 2 и GTA 6): ?scan=1 - плитки сканов CC0 (tools/airdef-tex/scan-atlas.py), нормали в свете (а не
 // множителем цвета), тень мелочи от солнца, тон асфальта и травы - как у настоящих. Только город
 export const SCAN = typeof location === 'undefined' || !/[?&]scan=0/.test(location.search); // по умолчанию (Mark 2026-11-29: «дай воду, и новую землю тоже включим по умолчанию»); ?scan=0 - прежние земля и вода
@@ -972,6 +973,15 @@ function siteMerged(name, key, make) {
 export const SITE_ANIMS = new Set();
 const fallPose = (pv, F, t) => { const K = F.k; let i = 0; while (i < K.length - 2 && K[i + 1][0] <= t) i++; const a = K[i], b = K[i + 1], u = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0])));
   pv.position.set(F.at[0], a[1] + (b[1] - a[1]) * u, F.at[1] + a[2] + (b[2] - a[2]) * u); pv.rotation.set((a[3] + (b[3] - a[3]) * u) * Math.PI / 180, 0, 0); pv.updateMatrix(); }; // дерево сцены заморожено (freezeTree) - матрицу шарнира - сами
+// деревья модели объекта: в круге uNT у камеры (neartrees.js - там стоят 3D-деревья карты) не рисуются; w = 0 - рисуются все
+function siteTreeMat(p) {
+  if (p.tmat) return p.tmat; const m = p.tmat = p.mat.clone(), ob = p.mat.onBeforeCompile, ck = p.mat.customProgramCacheKey;
+  m.onBeforeCompile = (sh, r) => { if (ob && ob !== THREE.Material.prototype.onBeforeCompile) ob.call(m, sh, r); sh.uniforms.uNT = SITE_TREES.uNT;
+    sh.vertexShader = 'varying vec2 vNTw;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vNTw = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    sh.fragmentShader = 'uniform vec4 uNT; varying vec2 vNTw;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n  if (uNT.w > 0.0) { vec2 dNT = vNTw - uNT.xz; if (dot(dNT, dNT) < uNT.w * uNT.w) discard; }'); };
+  m.customProgramCacheKey = () => (ck ? ck.call(p.mat) : '') + '|nt';
+  return m;
+}
 function siteInstance(parts, cast, recv, winter, key) {
   const root = new THREE.Group(), live = [], F = SITES[key].fall, fb = F ? Object.keys(SITES[key].b).indexOf(F.b) : -1, pv = new THREE.Group(); pv.visible = false;
   if (F) { fallPose(pv, F, 0); root.add(pv); }
@@ -980,8 +990,8 @@ function siteInstance(parts, cast, recv, winter, key) {
     let geo = p.geo;
     if (p.bld) { geo = new THREE.BufferGeometry(); for (const a in p.geo.attributes) geo.setAttribute(a, p.geo.attributes[a]);
       geo.setIndex(new THREE.BufferAttribute(new p.geo.index.array.constructor(p.geo.index.count), 1)); geo.boundingSphere = p.geo.boundingSphere; }
-    const m = new THREE.Mesh(geo, winter && !p.trees ? snowify(p.mat) : p.mat); // зима: снег на всё, что смотрит вверх, - кроме елей (хвоя вся «вверх» - белые призраки рядом с лесом карты)
-    m.castShadow = cast; m.receiveShadow = recv; m.name = p.bld ? 'site_bld' : 'site_deco';
+    const m = new THREE.Mesh(geo, p.trees ? siteTreeMat(p) : winter ? snowify(p.mat) : p.mat); // зима: снег на всё, что смотрит вверх, - кроме елей (хвоя вся «вверх» - белые призраки рядом с лесом карты)
+    m.castShadow = cast; m.receiveShadow = recv; m.name = p.bld ? 'site_bld' : p.trees ? 'site_trees' : 'site_deco'; if (p.trees) SITE_TREES.list.push({ m });
     if (p.bld) live.push({ m, p });
     root.add(m);
   }
@@ -2823,6 +2833,7 @@ function attachBridgeSegs(G, scene, model, P) {
 
 // ═════════════ Сборка сцены ═════════════
 export function buildCityScene(scene, city, P, renderer, weatherKey = 'day') {
+  SITE_TREES.list.length = 0; SITE_TREES.uNT.value.w = 0; // новая карта: прежние площадки и круг замены - не в счёт
   GH = city.groundH; ZA = city.zoneAt; LAWNS = city.objects.filter((o) => o.lawn); const WINT = city.kind === 'winter'; ENV.uSnowK.value = WINT || city.snow ? 1 : 0; // зимняя карта: своя земля и лес, без реки-воды и улиц
   const AUT = city.kind === 'autumn', HILLS = WINT || AUT, RIV = city.kind === 'river'; // осенняя «Туманная топь»: своя земля, лес, дороги и вода болота (без снега)
   TILE = TOUCH_GT || !P.shadows ? 6000 : 3000; // плитки инстансов (см. TILE)

@@ -9,6 +9,7 @@ import { createOrthoRing } from './avia/ortho-ring.js?v=20261206b';
 import { ATMO_PRESETS, atmoUniforms, setAtmo } from './avia/atmo.js?v=20261206b';
 import { cloudUniforms } from './avia/clouds.js?v=20261206b';
 import { createForest } from './avia/forest.js?v=20261206b';
+import { createNearTrees } from './avia/neartrees.js?v=20261206b';
 import { createCover } from './avia/cover.js?v=20261206b';
 import { createHouses } from './avia/houses.js?v=20261206b';
 import { ktxInit, ktxLoad, ktxLoadUrl } from './ktx.js?v=20261206b';
@@ -71,15 +72,20 @@ export function createRiverScene({ scene, city, P, renderer, W, key, phone }) {
       }
       tex.needsUpdate = true; U.value.set(x0, z0, WIN, 1);
     }
-    return { tex, U, update(p) { const cx = Math.round(p.x / 512) * 512, cz = Math.round(p.z / 512) * 512; if (cx !== cx0 || cz !== cz0) { cx0 = cx; cz0 = cz; draw(cx, cz); } } };
+    return { tex, U, at(x, z) { const k = Math.floor((x - U.value.x) / PX), j = Math.floor((z - U.value.y) / PX); return U.value.w > 0.5 && k >= 0 && j >= 0 && k < S && j < S && data[j * S + k] > 0; }, update(p) { const cx = Math.round(p.x / 512) * 512, cz = Math.round(p.z / 512) * 512; if (cx !== cx0 || cz !== cz0) { cx0 = cx; cz0 = cz; draw(cx, cz); } } };
   })();
+  // деревья вблизи - летние 3D-модели (вид от ЗРК, Mark: «деревья вблизи - кажется просто картинка»; neartrees.js summer: trees_c по кронам на снимке),
+  // карточки forest.js в этом радиусе не ставятся; ?ntr=0 - без них
+  const holes = city.objects.filter((o) => o.site).map((o) => [o.x + (o.rx || 0), o.z + (o.rz || 0), o.w / 2 + 25, o.d / 2 + 25]);
+  const nearT = P.trees > 0 && P.bldNear > 0 && num('ntr', 1) > 0 && (WJ.orthoF || WJ.orthoT) ? createNearTrees({ scene, AU: terr.uniforms, H: city.groundH, W: WJ, base: WD, phone, summer: true, snow: 0,
+    block: (x, z) => holes.some((h) => Math.abs(x - h[0]) < h[2] && Math.abs(z - h[1]) < h[3]) || (bm ? bm.at(x, z) : false) }) : null;
   let forest = null;
   if (P.trees > 0 && num('forest', 1) > 0) {
     const sfx = phone ? '_lo' : '';
     Promise.all([ktxLoad(`tr_city2_a${sfx}`), ktxLoad(`tr_city2_n${sfx}`)]).then(([tA, tN]) => {
       for (const t of [tA, tN]) { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; }
       forest = createForest(terr.uniforms, tA, tN, { rings: [[13.5, 90, 1.0, 0], [38, phone ? 64 : 80, 1.95, 607]], trc: WJ.orthoT ? [1.5, 1.4, 2.36] : [1, 1, 1],
-        holes: city.objects.filter((o) => o.site).map((o) => [o.x + (o.rx || 0), o.z + (o.rz || 0), o.w / 2 + 25, o.d / 2 + 25]), bmask: bm }); // на площадках объектов деревьев нет
+        holes, bmask: bm, nearCut: nearT ? nearT.R : 0 }); // на площадках объектов деревьев нет
       scene.add(forest.group);
     }).catch((e) => console.warn('река: лес не загрузился:', e.message));
   }
@@ -105,7 +111,7 @@ export function createRiverScene({ scene, city, P, renderer, W, key, phone }) {
     terr, AU, ortho, orthoF, cover, get houses() { return houses; }, get forest() { return forest; },
     update(camera, t) {
       renderer.state?.buffers.stencil.setMask(0xff); // кольца земли пишут в трафарет свой бит (terrain.js): без полной маски очистка снимает только последний
-      terr.update(camera, t || 0); if (bm) bm.update(camera.position); if (forest) forest.update(camera); if (ortho) ortho.update(camera.position); if (orthoF) orthoF.update(camera.position); if (cover) cover.update(camera); if (houses) houses.update(camera, t || 0);
+      terr.update(camera, t || 0); if (bm) bm.update(camera.position); if (forest) forest.update(camera, camera.position.y - city.groundH(camera.position.x, camera.position.z)); if (ortho) ortho.update(camera.position); if (orthoF) orthoF.update(camera.position); if (cover) cover.update(camera); if (nearT) nearT.update(camera); if (houses) houses.update(camera, t || 0);
     },
   };
   return R;

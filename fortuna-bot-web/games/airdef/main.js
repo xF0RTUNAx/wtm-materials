@@ -1446,7 +1446,7 @@ addEventListener('resize', orient); addEventListener('orientationchange', () => 
 // ═════════════ Кадр ═════════════
 let last = performance.now(), lastDraw = 0, last3D = 0, ms3D = 0, lastRaf = 0, rafEma = 16.7, fpsAcc = 0, fpsN = 0, fps = 0, shN = 0, capAcc = 0;
 const msWin = [], dr = { scale: perf.scale, calm: 0, prev: 0, before: 0, hold: 0, miss: 0, lodUp: 0 };
-const pf = { cpu: 0, n: 0, cpuS: 0, calls: 0, tris: 0 };
+const pf = { cpu: 0, n: 0, cpuS: 0, calls: 0, tris: 0, sim: 0, sync: 0, city: 0, rend: 0 }; // sim/sync/city/rend - разбивка ЦП (C.pfB, замеры с телефона по кабелю)
 // строка в углу (пресет · к/с · %) - только когда текст сменился: запись каждый кадр - раскладка и отрисовка страницы 60 раз в секунду (2026-10-26)
 let perfS = null; const setPerf = (x) => { if (x !== perfS) { perfS = x; $('perf').textContent = x; } };
 C.perfHud = ls.get('fortuna_airdef_perfhud') === '1';
@@ -1539,7 +1539,7 @@ function frame(now) {
   if (idle) { hx.setTransform(C.hudK, 0, 0, C.hudK, 0, 0); hx.clearRect(0, 0, VW, VH); updateSound(dt); setPerf(''); if (ctrl.paint) ctrl.paint(); return; } // меню: ни боя, ни 3D города
   const online = !!(C.net && C.net.battle); // онлайн: мир не встаёт на паузу (пауза - только меню), бой считает сервер
   // «Съёмка»: замедление и стоп-кадр (ctrl.dtK) - бой идёт медленнее, камера - как обычно
-  const dts = dt * (ctrl && ctrl.dtK && !online ? ctrl.dtK() : 1);
+  const dts = dt * (ctrl && ctrl.dtK && !online ? ctrl.dtK() : 1); let tq = performance.now();
   if ((!C.paused || online) && ctrl && dts > 0) {
     // ускорение времени (смотреть удар «Мульти-волны»): несколько шагов боя за кадр
     const nK = !online && ctrl.timeK ? ctrl.timeK() : 1;
@@ -1550,6 +1550,7 @@ function frame(now) {
       if (C.fx) C.fx.update(dts);
     }
   }
+  if (C.perfHud) { const q = performance.now(); pf.sim += q - tq; tq = q; }
   if (view) { camera.position.set(view[0], view[1], view[2]); camera.rotation.set((view[4] || 0) * D2R, (view[3] || 0) * D2R, 0); }
   else if (ctrl && ctrl.camera) ctrl.camera(dt, t);
   // камера не уходит под землю (Mark 2026-11-18): любой вид - не ниже рельефа (и воды болота) под собой и чуть впереди, с запасом на ближнюю
@@ -1583,24 +1584,26 @@ function frame(now) {
   const still = STILL_ON && !C.probeOn && C.state === 'play' && (C.endFreeze || (C.paused && !online)); let hold = false; // неподвижный кадр - держим (см. stillMoved)
   // часы сцены (вода, снегопад, антенны ЗРК, дрожание воздуха) на это время стоят - иначе страховочный кадр раз в 2 с прыгал бы (ревью)
   if (still && !stillWas) stillClock = t; stillWas = still; const t3 = still ? stillClock : t;
-  syncWorld(C.paused ? 0 : dts, t3);
+  if (C.perfHud) tq = performance.now(); syncWorld(C.paused ? 0 : dts, t3); if (C.perfHud) { const q = performance.now(); pf.sync += q - tq; tq = q; }
   if (still && draw3D) { const mv = stillMoved(); if (mv || now < stillDirty || now - stillT > 2000 || stillN < 6) { stillT = now; stillN = mv ? 0 : stillN + 1; } else { hold = true; draw3D = false; } } else if (!still) stillN = 0;
-  if (draw3D) { LK = lodFov(camera.fov); objLod(camera.position, P.lodObj); }
+  const skip3 = !!(ctrl && ctrl.skip3D && ctrl.skip3D()); // тактическая карта обороны: 3D не рисуется - и не готовится (наборы вблизи, лес, LOD, тени, матрицы сцены)
+  if (draw3D && !skip3) { LK = lodFov(camera.fov); objLod(camera.position, P.lodObj); }
   if (window.__fix) window.__fix(); // ?diag: снимки с заданной точки (камера ставится до набора моделей вблизи)
-  if (draw3D) updateCityScene(C.G, camera, P, ctrl && ctrl.focus ? ctrl.focus() : camera.position, t3); // окно ТВ - свой набор моделей вблизи (C.podPass)
+  if (draw3D && !skip3) updateCityScene(C.G, camera, P, ctrl && ctrl.focus ? ctrl.focus() : camera.position, t3); // окно ТВ - свой набор моделей вблизи (C.podPass)
   // тактическая карта обороны закрывает весь экран - 3D-кадр не рисуем (телефон не греется)
   // «Тени через кадр»: карта теней перерисовывается раз в P.shEvery кадров (город стоит, тени техники чуть запаздывают). На телефоне у пресетов
   // с тенями - по умолчанию (P.shAuto, 2026-10-23, нагрев), но камера ниже 150 м над землёй - каждый кадр: тень своего самолёта или вертолёта
   // рядом, её запаздывание (4 м на 250 м/с) было бы видно. У «Кастомного» - как выбрано (shRate), всегда
-  if (draw3D && renderer.shadowMap.enabled) {
+  if (C.perfHud) { const q = performance.now(); pf.city += q - tq; tq = q; }
+  if (draw3D && !skip3 && renderer.shadowMap.enabled) {
     const k = P.shEvery > 1 && (!P.shAuto || camera.position.y - city.groundH(camera.position.x, camera.position.z) > 150) ? P.shEvery : 1;
     renderer.shadowMap.autoUpdate = k < 2; if (k > 1 && (++shN >= k || (C.G && C.G.sunL && C.G.sunL.castShadow && !C.G.sunL.shadow.map))) { shN = 0; renderer.shadowMap.needsUpdate = true; } // карты теней ещё нет (первый кадр боя) - сразу
   }
   if (C.fx && C.fx.setView) C.fx.setView(camera.position.y); // порядок дыма и облаков - по высоте камеры (units-render)
-  if (draw3D || (ctrl && ctrl.afterRender)) scene.updateMatrixWorld(); // scene.autoUpdate = false - здесь, раз за кадр (и для окна ТВ в afterRender)
+  if ((draw3D && !skip3) || (ctrl && ctrl.afterRender)) scene.updateMatrixWorld(); // scene.autoUpdate = false - здесь, раз за кадр (и для окна ТВ в afterRender)
   flashTick(C.paused ? 0 : dts); let shook = false;
   if (SHK.a > 0 && SHK.t > SHK.at) { const u = SHK.t - SHK.at, k = SHK.a * Math.exp(-u * 5) * Math.min(1, u * 30); SHK.q.copy(camera.quaternion); SHK.e.set(Math.sin(u * 61) * k, Math.sin(u * 47 + 1.3) * k * 0.7, Math.sin(u * 53 + 2.1) * k * 0.5); camera.quaternion.multiply(new THREE.Quaternion().setFromEuler(SHK.e)); camera.updateMatrixWorld(); shook = true; }
-  if (draw3D && !(ctrl && ctrl.skip3D && ctrl.skip3D())) { if (pipe) pipe.render(scene, camera, t3); else renderer.render(scene, camera); }
+  if (C.perfHud) tq = performance.now(); if (draw3D && !skip3) { if (pipe) pipe.render(scene, camera, t3); else renderer.render(scene, camera); } if (C.perfHud) pf.rend += performance.now() - tq;
   if (shook) { camera.quaternion.copy(SHK.q); camera.updateMatrixWorld(); }
   if (C.perfHud && renderer.info) { pf.cpu += performance.now() - t0; pf.n++; pf.calls = renderer.info.render.calls; pf.tris = renderer.info.render.triangles; }
   if (!hold && ctrl && ctrl.afterRender) ctrl.afterRender(); // окно ТВ рисуется прямо на экран: без кадра сцены под ним экран был бы чёрным (ревью)
@@ -1617,7 +1620,7 @@ function frame(now) {
   const sc = Math.round((pipe ? pipe.scale : dr.scale) * 100);
   // онлайн: задержка и потери - в значке у «Игроков» (online.js netChip, 2026-10-26), здесь - только кадр
   if (C.perfHud && renderer.info) { // подробно: кадр, ЦП (подготовка кадра в JS), ГП ≈ остаток кадра, вызовы, треугольники, память - одна строка у верхнего края
-    if (pf.n >= 20) { pf.cpuS = pf.cpu / pf.n; pf.cpu = pf.n = 0; }
+    if (pf.n >= 20) { pf.cpuS = pf.cpu / pf.n; C.pfB = { sim: +(pf.sim / pf.n).toFixed(2), sync: +(pf.sync / pf.n).toFixed(2), city: +(pf.city / pf.n).toFixed(2), rend: +(pf.rend / pf.n).toFixed(2) }; pf.cpu = pf.n = pf.sim = pf.sync = pf.city = pf.rend = 0; }
     const frameMs = fps ? 1000 / fps : 0, mem = performance.memory ? tr(' · JS {0} МБ', [Math.round(performance.memory.usedJSHeapSize / 1048576)]) : '', gm = renderer.info.memory;
     setPerf(tr('{0} · {1} к/с · кадр {2} мс (ЦП {3} · ГП ≈{4}) · {5} выз. · {6} млн тр. · {7}% · геом. {8} · текст. {9}{10}', [P.name, fps, frameMs.toFixed(1), pf.cpuS.toFixed(1), Math.max(0, frameMs - pf.cpuS).toFixed(1), pf.calls, (pf.tris / 1e6).toFixed(2), sc, gm.geometries, gm.textures, mem]));
   } else setPerf(C.state === 'play' ? tr('{0} · {1} к/с · {2}%', [P.name, fps, sc]) : '');
