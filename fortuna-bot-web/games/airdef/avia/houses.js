@@ -117,7 +117,7 @@ export async function createHouses({ AU, W, cU8, H, sites, phone = false, k = 1,
   if (place) place((key, x, y, z, rot, sx, sy, sz) => { const l = inst.get(key); if (l) l.push(x, y, z, rot, Math.floor(h2(x, z, 42) * WALL.length), Math.floor(h2(x, z, 43) * SHUT.length), sx, sy, sz); });
   if (wires.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); const ln = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x2b2c2e, transparent: true, opacity: 0.85 })); ln.frustumCulled = true; group.add(ln); }
   // ── геометрия, материал ──
-  const texK = { value: null }; ktxLoadUrl(`${base}kit_c${phone ? '_lo' : ''}.ktx2`).then((t) => { t.anisotropy = 4; texK.value = t; }).catch(() => {});
+  const texK = { value: null }; if (Object.values(J.keys).some((K) => K.mat === 'kit')) ktxLoadUrl(`${base}kit_c${phone ? '_lo' : ''}.ktx2`).then((t) => { t.anisotropy = 4; texK.value = t; }).catch(() => {}); // нет деталей kit (Бретань, flora-bz) - не грузим, иначе 404
   const tex = { value: null }; ktxLoadUrl(`${base}house_c${phone ? '_lo' : ''}.ktx2?v=${PH_V}`).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; tex.value = t; }).catch(() => {});
   // смена уровней - точками по полосе (как коробки и модели города, city-render.js FD_N): уровень i виден на [D(i-1), D(i)], на полосе bw за
   // границей уходящий и приходящий дополняют друг друга одним и тем же узором; дальше бюджета - коробка игры (setFade: та же полоса и узор)
