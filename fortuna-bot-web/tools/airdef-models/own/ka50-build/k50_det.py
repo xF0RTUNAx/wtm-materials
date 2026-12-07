@@ -52,7 +52,7 @@ def swash_static(b):
     return sw
 
 
-GUN_P = Vector((0.85, 0.30, 0.95))           # ось качания пушки (реф. 315 / 430: казённик y -0,56…0,03, ствол 328 до y 2,35, z 0,94)
+GUN_P = Vector((1.00, 0.30, 0.95))           # ось качания пушки (реф. 315 / 430: казённик y -0,56…0,03, ствол 328 до y 2,35, z 0,94)
 GUN_END = 2.35
 
 
@@ -60,8 +60,8 @@ def gun():
     """Пушка 2А42 на подвижной установке правого борта: каретка (turret, малый ход по азимуту) и качающаяся часть (gun, -37…+3,5°); короб патронов в борту."""
     out = []; P = GUN_P; L = GUN_END - P.y - 0.22 - 0.20                     # длина ствола до дульного тормоза
     b = B()
-    h.rbox(b, P + Vector((-0.02, -0.30, 0.12)), 0.09, 0.42, 0.05, 0.02, G_METAL)
-    for sy in (1, -1): h.rbox(b, P + Vector((-0.02, -0.30 + sy * 0.30, 0.04)), 0.06, 0.04, 0.08, 0.015, G_METAL)
+    h.rbox(b, P + Vector((0.0, -0.30, 0.12)), 0.09, 0.42, 0.05, 0.02, G_METAL)
+    for sy in (1, -1): h.rbox(b, P + Vector((0.0, -0.30 + sy * 0.30, 0.04)), 0.06, 0.04, 0.08, 0.015, G_METAL)
     out.append(h.outward(b.finish('turret', sharp_deg=35)))
     b = B()
     h.rbox(b, P + Vector((0, -0.25, 0.0)), 0.08, 0.36, 0.08, 0.02, G_DARK)                 # казённик
@@ -72,12 +72,13 @@ def gun():
     for k in range(4): h.box(b, P + Vector((0, 0.28 + L + k * 0.03, 0.045)), 0.03, 0.008, 0.010, G_METAL)
     h.tube(b, P + Vector((0, 0.10, 0.08)), P + Vector((0, 0.80, 0.06)), 0.014, G_METAL, 8)
     out.append(h.outward(b.finish('gun', sharp_deg=35)))
-    b = B()                                                                                  # обтекатель установки на борту (реф. 315): над пушкой и за ней
-    h.rbox(b, Vector((0.74, 0.0, 1.20)), 0.10, 0.36, 0.06, 0.03, G_SKIN)
-    h.rbox(b, Vector((0.72, -0.10, 0.94)), 0.08, 0.20, 0.18, 0.03, G_SKIN)
-    h.path_tube(b, [Vector((0.70, -0.45, 1.00)), Vector((0.78, -0.40, 1.06)), P + Vector((0, -0.42, 0.06))], 0.03, G_METAL, 8)   # лента из короба в борту
+    b = B()                                                                                  # rev 5: пушка вынесена наружу (борт без ниши) - лафет: полка от борта над пушкой
+    h.rbox(b, Vector((0.90, -0.05, 1.15)), 0.07, 0.42, 0.05, 0.02, G_SKIN)                   # и короб подачи за казёнником; внутренние края утоплены в борт
+    h.rbox(b, Vector((0.89, -0.46, 0.97)), 0.06, 0.12, 0.13, 0.025, G_SKIN)
+    for yy in (-0.30, 0.20): h.rbox(b, Vector((0.90, yy, 1.08)), 0.05, 0.03, 0.05, 0.01, G_METAL)          # кронштейны каретки
+    h.path_tube(b, [Vector((0.90, -0.40, 1.06)), Vector((0.96, -0.30, 1.06)), P + Vector((0, -0.42, 0.06))], 0.03, G_METAL, 8)   # лента из короба
     out.append(h.outward(b.finish('gun_mount', sharp_deg=35)))
-    g.PARTS['turret'] = dict(pivot=P.copy(), axis=Vector((0, 0, 1)), range=(-2.5, 9.0), note='каретка 2А42: поворот по азимуту (плюс - ствол влево, к оси), реальный ход малый')
+    g.PARTS['turret'] = dict(pivot=P.copy(), axis=Vector((0, 0, 1)), range=(-2.5, 2.0), note='каретка 2А42: поворот по азимуту (плюс - ствол влево, к оси); rev 5: к борту не больше 2° - ствол не входит в борт')
     g.PARTS['gun'] = dict(pivot=P.copy(), axis=Vector((1, 0, 0)), range=(-37.0, 3.5), parent='turret', note='качающаяся часть 2А42: ось поперёк; плюс - ствол вверх')
     return out
 
@@ -222,19 +223,19 @@ def cockpits(b):
         h.tube(b, c + Vector((sx * (w - 0.03), -0.10, 0.05)), c + Vector((sx * (w - 0.03), -0.30, 1.05)), 0.018, G_METAL, 8)
         h.box(b, c + Vector((sx * w * 0.45, 0.10, 0.50)), 0.025, 0.004, 0.24, G_BELT, rot=Matrix.Rotation(math.radians(-25), 3, 'X'))
         h.rbox(b, c + Vector((sx * (w + 0.02), 0.12, 0.30)), 0.012, 0.16, 0.10, 0.008, G_HANDLE)
-        h.rbox(b, Vector((sx * 0.38, 2.40, FLOOR + 0.42)), 0.07, 0.40, 0.05, 0.02, G_COCK)          # боковые пульты
-        for k in range(4): h.revolve(b, Vector((sx * 0.38, 2.15 + k * 0.14, FLOOR + 0.475)), (0, 0, 1), [(0, 0.015), (0.01, 0.012), (0.012, 0.0)], G_DARK, 8)
+        h.rbox(b, Vector((sx * 0.33, 2.40, FLOOR + 0.42)), 0.055, 0.38, 0.05, 0.02, G_COCK)         # боковые пульты (rev 5: внутри стенок выреза кабины)
+        for k in range(4): h.revolve(b, Vector((sx * 0.33, 2.15 + k * 0.14, FLOOR + 0.475)), (0, 0, 1), [(0, 0.015), (0.01, 0.012), (0.012, 0.0)], G_DARK, 8)
     h.box(b, c + Vector((0, 0.36, 0.16)), 0.03, 0.004, 0.08, G_BELT)
     rot = Matrix.Rotation(math.radians(-14), 3, 'X'); d = Vector((0, 3.08, FLOOR + 0.78))
-    h.rbox(b, d, 0.42, 0.05, 0.22, 0.03, G_COCK, rot=rot)
+    h.rbox(b, d, 0.33, 0.05, 0.20, 0.03, G_COCK, rot=rot)                                       # rev 5 (Mark: «сквозь кабину проходят модели»): доска уже фонаря
     for i in range(5):
         for j in range(2):
-            p = d + rot @ Vector(((i - 2) * 0.16, -0.055, (j - 0.5) * 0.20))
+            p = d + rot @ Vector(((i - 2) * 0.125, -0.055, (j - 0.5) * 0.19))
             if i == 2: h.rbox(b, p, 0.065, 0.006, 0.075, 0.01, G_SCREEN, rot=rot); continue
             h.revolve(b, p, rot @ Vector((0, -1, 0)), [(0, 0.045), (0.008, 0.045), (0.008, 0.037)], G_METAL, 12)
             h.revolve(b, p + rot @ Vector((0, 0.002, 0)), rot @ Vector((0, -1, 0)), [(0, 0.037), (0.004, 0.0)], G_SCREEN, 12, cap0=G_SCREEN)
-    h.rbox(b, d + rot @ Vector((0, -0.12, 0.25)), 0.40, 0.13, 0.03, 0.02, G_COCK, rot=rot)       # козырёк
-    h.rbox(b, d + Vector((0, -0.04, 0.36)), 0.10, 0.02, 0.08, 0.01, G_GLASS)                       # стекло ИЛС
+    h.rbox(b, d + rot @ Vector((0, -0.09, 0.21)), 0.31, 0.09, 0.025, 0.02, G_COCK, rot=rot)      # козырёк
+    h.rbox(b, d + Vector((0, -0.10, 0.29)), 0.09, 0.02, 0.06, 0.01, G_GLASS)                       # стекло ИЛС
     h.tube(b, (0, 2.62, FLOOR + 0.05), (0, 2.72, FLOOR + 0.50), 0.016, G_DARK, 8); h.rbox(b, Vector((0, 2.73, FLOOR + 0.54)), 0.03, 0.03, 0.05, 0.015, G_DARK)
     h.tube(b, (-0.30, 2.05, FLOOR + 0.28), (-0.30, 2.35, FLOOR + 0.44), 0.016, G_DARK, 8)            # шаг-газ
     for dx in (-0.13, 0.13): h.rbox(b, Vector((dx, 3.10, FLOOR + 0.10)), 0.05, 0.10, 0.02, 0.01, G_METAL)

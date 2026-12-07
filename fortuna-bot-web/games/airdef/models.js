@@ -628,11 +628,11 @@ const GLB_V_OWN = {
   h_uh60: '20261207g',
   h_uh1: '20261207g',
   h_mi24: '20261207f', // своя модель (сборщик востока)
-  h_mi24_gear: '20261207b', h_ka50_gear: '20261208a', h_ka52_gear: '20261208a', h_rah66_gear: '20261207e', // стойки своих Ми-24, Ка-50, Ка-52 для ангара
+  h_mi24_gear: '20261207b', h_ka50_gear: '20261208b', h_ka52_gear: '20261208a', h_rah66_gear: '20261207e', // стойки своих Ми-24, Ка-50, Ка-52 для ангара
   h_rah66: '20261207k',
   h_ka52: '20261207j',
   h_mi28: '20261207i',
-  h_ka50: '20261207l',
+  h_ka50: '20261207m',
   h_mi8: '20261207l',
 };
 GLB_V.trees_c = GLB_V.trees_w = GLB_V.trees_a = GLB_V.pr_oldtree = GLB_V.pr_deadtree = '20261125c'; GLB_V.trees_x = '20261125e'; for (const k of ['lo_fall_s', 'lo_fall_m', 'lo_fall_l', 'lo_talus', 'lo_col']) GLB_V[k] = '20261125e'; // деревья ревизии 2
