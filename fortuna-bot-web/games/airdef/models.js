@@ -632,7 +632,7 @@ const GLB_V_OWN = {
   h_rah66: '20261207k',
   h_ka52: '20261207i',
   h_mi28: '20261207i',
-  h_ka50: '20261207j',
+  h_ka50: '20261207k',
   h_mi8: '20261207l',
 };
 GLB_V.trees_c = GLB_V.trees_w = GLB_V.trees_a = GLB_V.pr_oldtree = GLB_V.pr_deadtree = '20261125c'; GLB_V.trees_x = '20261125e'; for (const k of ['lo_fall_s', 'lo_fall_m', 'lo_fall_l', 'lo_talus', 'lo_col']) GLB_V[k] = '20261125e'; // деревья ревизии 2
