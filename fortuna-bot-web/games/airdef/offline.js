@@ -68,14 +68,15 @@ async function prefetchJobs(modelUrls, tidy) {
   const jobs = [...modelUrls.filter((u) => !has || man.models[nm(u)] !== undefined).map((u) => ({ u, m: true, b: man.models[nm(u)] || 1048576 })),
     ...man.files.map(([p, b]) => ({ u: `airdef/${p}?v=20261206b`, m: false, b }))];
   // из хранилища R2: атласы земли по сканам (ktx.js - через загрузчик, кэш браузера) и земля «по форме» (terrain-tin.js - кэш устройства); телефон - *_lo, ПК - *_hi
-  if (man.r2) { const lo = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches, want = (p) => (/_(lo|hi)\./.test(p) ? p.includes(lo ? '_lo.' : '_hi.') : true);
+  if (man.r2) { const lo = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches, R2S = new Set(man.r2.map(([p]) => p)), want = (p) => (/_(lo|hi)\./.test(p) ? p.includes(lo ? '_lo.' : '_hi.') : !(lo && R2S.has(p.replace('.ktx2', '_lo.ktx2')))); /* облака cl_*: имя - ПК, имя_lo - телефон */
     for (const [p, b] of man.r2) { if (!want(p)) continue; const m = /^terrain\//.test(p); if (p.startsWith('tex/') && !ktxOn()) continue; jobs.push({ u: m ? tinUrl(p.slice(8)) : ktxScanUrl(p.slice(4, -5)), m, b }); } }
   // сжатые текстуры моделей - только если это устройство их возьмёт (ktxOn: форматы и воркеры есть, не ?ktx=0); список - из index.json (файлы нужной версии), размеры - из assets.json
   if (has && man.ktx && ktxOn()) try {
     const base = (modelUrls[0] || '').split('models/')[0], verOf = (n) => ((modelUrls.find((u) => glbName(u) === n) || '').match(/[?&]v=([^&]+)/) || [])[1];
     const ir = await cachedFetch(ktxIndexUrl(base)); if (ir.ok) {
       const idx = await ir.json(); jobs.push({ u: ktxIndexUrl(base), m: true, b: man.ktx.index || 1024 });
-      for (const f of ktxAllUrls(base, idx, verOf)) if (man.ktx[f.stem] !== undefined) jobs.push({ u: f.url, m: true, b: man.ktx[f.stem] });
+      const keep = new Set(modelUrls.map(glbName)), idxK = Object.fromEntries(Object.entries(idx).filter(([n]) => keep.has(n))); /* сжатые текстуры - только моделей из списка (модели старых карт - models.js OLD_MAPS_ONLY - не качаем) */
+      for (const f of ktxAllUrls(base, idxK, verOf)) if (man.ktx[f.stem] !== undefined) jobs.push({ u: f.url, m: true, b: man.ktx[f.stem] });
     }
   } catch (_) { /* без сжатых - игра возьмёт JPEG из glb */ }
   jobs.ok = has > 0; return jobs;

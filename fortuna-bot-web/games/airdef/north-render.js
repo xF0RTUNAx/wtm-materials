@@ -35,7 +35,7 @@ export function createNorthScene({ scene, city, P, renderer, W, key, phone }) {
   const AU = Object.assign(atmoUniforms(), cloudUniforms());
   const T = worldTextures(WJ, D.hU16, D.wU16, D.cU8);
   for (const t of [T.tH, T.tW, T.tC, T.tNrm, T.tCC]) t.onUpdate = () => { t.image = { width: t.image.width, height: t.image.height, data: null }; t.mipmaps = []; };
-  const terr = createTerrain(WJ, T, { levels: num('lv', 9), G: num('G', 64), s0: num('s0', 16), atmo: AU, scan: num('wscan', 0) > 0 }) // новая вода - только ?wscan=1 (на телефоне глянец на суше, Mark 2026-12-07);
+  const terr = createTerrain(WJ, T, { levels: num('lv', 9), G: num('G', 64), s0: num('s0', 16), atmo: AU, scan: num('wscan', 1) > 0 }) // новая вода основной игры - сразу (Mark 2026-12-08: «пусть в зимнюю карту сразу встраивается новая вода»), ?wscan=0 - прежняя; зимой - холодное дно и забереги (terrain.js uSnw) // было: только ?wscan=1 (на телефоне глянец на суше, Mark 2026-12-07);
   const pr = northAtmo(W, key), K = num('rk', (key === 'w_frost' ? 0.36 : key === 'w_snow' ? 0.75 : 0.56) * pr.exp / 0.6 / (((P.post && P.post.exposure) || 1.1) * (W.exposure || 1))); // множитель river подобран под летнюю землю (альбедо 0,1-0,2), снег у него - в пересвет (0,92 против 0,78 у зимней карты); по погодам - по замеру кадров против карты winter
   setAtmo(AU, { ...pr, sunI: pr.sunI * K });
   // отражение неба в воде (uSkyZ / uSkyH / uSkyS) - оттенком неба погоды игры (horizon, zenith), яркость - как посчитала атмосфера: у «Авиа боя» при

@@ -1,0 +1,21 @@
+{
+ "key": "h_ah64",
+ "weapon": "h_ah64",
+ "name": "AH-64D Apache Longbow",
+ "rev": 1,
+ "files": {
+  "glb": "ah64.glb",
+  "blend": "ah64.blend",
+  "build": [
+   "build.py",
+   "paint.py",
+   "паспорт_доп.json",
+   "../_вертолёты_запад/hk.py",
+   "../_вертолёты_запад/hk_bake.py",
+   "../_вертолёты_запад/hk_paint.py",
+   "../_вертолёты_запад/hk_apply.py",
+   "../_вертолёты_запад/hk_deliver.py",
+   "../_вертолёты_запад/hk_collide.py"
+  ]
+ }
+}

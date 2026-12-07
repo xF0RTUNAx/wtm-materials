@@ -14,7 +14,7 @@
 import { buildCity, CITY, bldMask } from '../games/airdef/city.js?v=20261206b';
 import { createStrike, MODES } from '../games/airdef/sim/strike.js?v=20261206b';
 import { createRaid, STRIKERS } from '../games/airdef/sim/raid.js?v=20261206b';
-import { pickTargets, spotNear, freeGround, roofOk, buildingAt, entrySpawn, ENTRIES } from '../games/airdef/mission.js?v=20261206b';
+import { pickTargets, spotNear, freeGround, roofOk, buildingAt, entrySpawn, entryKey, ENTRIES } from '../games/airdef/mission.js?v=20261206b';
 import { AG, SAM, LOADOUTS, DEFENSE, loadoutRole, loadInBay } from '../games/airdef/arsenal.js?v=20261206b';
 import { makeCraft, fwdOf, setGround } from '../games/drone/sim/core.js?v=20261206b';
 import * as O from '../games/airdef/sim/online.js?v=20261206b';
@@ -25,6 +25,7 @@ import { flightModel, loadOf } from '../games/airdef/sim/flight.js?v=20261206b';
 import { initDamage, hitZones, dmgPack, burnRate } from '../games/airdef/sim/damage.js?v=20261206b';
 import { buildWinter } from '../games/airdef/map-winter.js?v=20261206b';
 import { loadRiver, buildRiver } from '../games/airdef/map-river.js?v=20261206b';
+import { loadNorth, buildNorth } from '../games/airdef/map-north.js?v=20261206b';
 import { battleParts } from '../games/airdef/rating.js?v=20261206b';
 
 const city = buildCity(1); setGround(city.groundH); // город один для всех комнат (как у клиентов: seed 1), только чтение
@@ -32,7 +33,9 @@ const winter = buildWinter(1); // «Мульти-волна» - зимняя г�
 // «Вылет и оборона» - карта каждого боя случайная: «Речной узел» или «Северный рубеж» (Mark 2026-10-27). Выбирается при создании комнаты и после
 // каждого боя (toLobby) - своя комната видит её в лобби, и клиенты перезагружаются под неё ещё до «Готов» (online.js mapFix); быстрый бой стартует
 // сразу - перезагрузка идёт в расстановке (45 с, место держится как при обрыве). r.city - карта этого боя (сетка высот, постройки, цели)
-const OL_MAPS = { city, winter }, rollMap = () => (Math.random() < 0.5 ? 'city' : 'winter');
+// ROLL_MAPS - случайный выбор карты боя; держать равным RAND_MAPS клиента (main.js): карты реальной земли (river, north) войдут сюда, когда войдут туда
+export const ROLL_MAPS = ['river', 'north']; // 2026-12-07: старые city/winter убраны из игры (Mark), остаются запасом, пока карты реальной земли грузятся
+const OL_MAPS = { city, winter }, rollMap = () => { const L = ROLL_MAPS.filter((m) => OL_MAPS[m]); return L.length ? L[Math.floor(Math.random() * L.length)] : 'city'; };
 // «Речной узел» на реальной земле (map-river.js, мир avia/world-avignon: 96 км, ~100 МБ) - грузится асинхронно при старте сервера и в случайный
 // выбор rollMap не входит (только по слову Mark): пока не загрузилась (или файлов нет) - комната с map 'river' идёт на городе (startBattle).
 // Файлы - рядом с игрой (папка в git не попадает, на ноутбуке её может не быть), иначе из R2 (assets.fortunawtm.com/avia/world-avignon/)
@@ -44,7 +47,17 @@ export const riverReady = (async () => {
   try { OL_MAPS.river = buildRiver(await loadRiver(base), 1); console.log('ad: «Речной узел» загружен (' + (base === RIVER_LOCAL ? 'локально' : 'R2') + ')'); return true; }
   catch (e) { console.log('ad: «Речной узел» не загрузился - комнаты с ним идут на городе: ' + (e && e.message || e)); return false; }
 })();
+// «Северный рубеж» на реальной земле (map-north.js, мир avia/world-serre) - так же, как river: асинхронно при старте, локально или из R2;
+// не загрузился - комната с map 'north' идёт на городе (startBattle)
+const NORTH_LOCAL = new URL('../games/airdef/avia/world-serre/', import.meta.url), NORTH_R2 = new URL('https://assets.fortunawtm.com/avia/world-serre/');
+export const northReady = (async () => {
+  let base = NORTH_R2;
+  try { await Deno.stat(new URL('world.json', NORTH_LOCAL)); base = NORTH_LOCAL; } catch (_) { /* локальной папки нет - R2 */ }
+  try { OL_MAPS.north = buildNorth(await loadNorth(base), 1); console.log('ad: «Северный рубеж» загружен (' + (base === NORTH_LOCAL ? 'локально' : 'R2') + ')'); return true; }
+  catch (e) { console.log('ad: «Северный рубеж» не загрузился - комнаты с ним идут на городе: ' + (e && e.message || e)); return false; }
+})();
 const mapOf = (r) => (r.city || city);
+const multiMap = () => (OL_MAPS.north ? 'north' : 'winter');
 const clock = () => performance.now() / 1000;
 const DT = 1 / O.TICK_HZ, SNAP_EVERY = Math.round(O.TICK_HZ / O.SNAP_HZ);
 // AD_FAST=1 - для автопроверки (game-server/airdef-full.js): короткие фазы, всё остальное как в бою
@@ -82,7 +95,7 @@ export function createAdRooms({ log = () => {}, auth, sign = async () => null, s
 
   // ── вид комнаты (выбор связок авиации видят только союзники) ──
   const view = (r, me) => ({
-    t: 'room', code: r.code, mode: r.mode, size: r.size, era: r.era, sideAir: r.sideAir, host: r.host, quick: !!r.quick, state: r.state, wave: r.wave, map: r.kind === 'multi' ? 'winter' : r.map,
+    t: 'room', code: r.code, mode: r.mode, size: r.size, era: r.era, sideAir: r.sideAir, host: r.host, quick: !!r.quick, state: r.state, wave: r.wave, map: r.kind === 'multi' ? r.mmap || multiMap() : r.map,
     left: r.phaseT ? Math.max(0, Math.round(r.phaseT - (r.kind === 'multi' && r.state === 'play' ? r.wt : r.t))) : null, valueK: r.valueK || 0, fill: !!r.fill, lead: r.lead || null, // left: раунд «Мульти-волны» кончается по времени боя (в затишье ×3)
     ...(r.kind === 'multi' && MU ? MU.viewExtra(r, me) : {}),
     players: [...r.players.values()].map((p) => ({ id: p.id, name: p.name, ava: (p.worn && p.worn.ava) || undefined, prem: p.prem ? 1 : undefined /* премиум (билет: pr) - знак у ника */, /* надетая аватарка (билет mp-ticket), Mark 2026-11-04 */ team: p.team, bot: !!p.bot, ready: !!p.ready, away: !p.bot && !p.ws, spent: !me || p.team === me.team ? p.spent || 0 : null,
@@ -251,8 +264,8 @@ export function createAdRooms({ log = () => {}, auth, sign = async () => null, s
       p.plane = a; announce(r, a);
       return;
     }
-    // карта с точками захода (mission.js ENTRIES, сейчас river): та же точка, что офлайн - укрыта рельефом от РЛС, у каждого живого лётчика своя (Mark 2026-12-07)
-    const ent = ENTRIES[mapOf(r).kind] ? entrySpawn(mapOf(r), r.S, r.targets.filter((o) => !o.dead), Math.random, -1, new Set(humans(r).filter((q) => q !== p && q.craft && !q.craft.dead && q.entry != null).map((q) => q.entry))) : null;
+    // карта с точками захода (mission.js ENTRIES: river, north): та же точка, что офлайн - укрыта рельефом от РЛС, у каждого живого лётчика своя (Mark 2026-12-07)
+    const ent = ENTRIES[entryKey(mapOf(r))] ? entrySpawn(mapOf(r), r.S, r.targets.filter((o) => !o.dead), Math.random, -1, new Set(humans(r).filter((q) => q !== p && q.craft && !q.craft.dead && q.entry != null).map((q) => q.entry))) : null;
     p.entry = ent ? ent.i : null;
     if (ent) humanCraft(r, p, L.plane, L.items.map(([k, n]) => ({ key: k, n })), ent.x, ent.y, ent.z, ent.yaw, 240, O.MAX_HP);
     else humanCraft(r, p, L.plane, L.items.map(([k, n]) => ({ key: k, n })), x, y, z, yaw, 240, O.MAX_HP);
@@ -540,7 +553,8 @@ export function createAdRooms({ log = () => {}, auth, sign = async () => null, s
       objects: r.S.objects.filter((o) => o.dmgTaken > 0 || o.dead).map((o) => [o.id, Math.round(o.hp), o.dead ? 1 : 0, ...(o.bld ? [bldMask(o)] : [])]) };
     if (only) send(only, msg); else bcast(r, msg);
   }
-  MU = createMulti({ city: winter, send, bcast, team, humans, J, sign, seal, clock, sendRoom, closeRoom, toLobby, FAST });
+  // «Мульти-волна» - на «Северном рубеже» реальной земли (2026-12-07), пока он не загрузился - прежняя зимняя долина; карта берётся на весь бой (airdef-multi.js start)
+  MU = createMulti({ cityOf: () => [multiMap(), multiMap() === 'north' ? OL_MAPS.north : winter], send, bcast, team, humans, J, sign, seal, clock, sendRoom, closeRoom, toLobby, FAST });
   // нагрузка: время такта всех комнат (среднее и худшее за минуту) - в /health; бюджет такта - 1000 × DT мс
   const load = { ema: 0, max: 0, maxPrev: 0, maxT: 0 };
   // мёртвые соединения (телефон ушёл из сети, приложение свернули): закрываем - место ждёт переподключения, самолёт ведёт ИИ

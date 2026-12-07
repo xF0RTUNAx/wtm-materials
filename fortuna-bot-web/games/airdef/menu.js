@@ -233,9 +233,9 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
   // «Съёмка» в ангаре (Mark 2026-11-17, макет «Плитки»): что снимаем, карта и погода - картинками; сторона - снимаемого; самолёты, комплексы или оружие - в ленте внизу
   function renderPhotoHg() {
     const ps = setup.pside || 'air', ms = photoMs(), att = setup.side === 'east' ? 'west' : 'east', SP = SIDE_PIC[ms];
-    const wxk = C.MAP === 'winter' ? WINTER_KEYS : WEATHER_KEYS, wxCur = wxk.includes(C.weatherKey) ? C.weatherKey : 'random';
+    const wxk = C.MAP === 'winter' || C.MAP === 'north' ? WINTER_KEYS : WEATHER_KEYS, wxCur = wxk.includes(C.weatherKey) ? C.weatherKey : 'random';
     let h = `<div class="seg otiles og o3" data-seg="pside">${ptile('air', ps, thumb(SP.air, 'left:6%;top:4%;width:88%;height:92%'), tr('Самолёт'))}${ptile('def', ps, thumb(SP.pvo, 'left:6%;top:4%;width:88%;height:92%'), tr('ПВО'))}${ptile('multi', ps, thumb(SP.wave[0], 'left:0;top:10%;width:100%;height:80%'), tr('Волна'))}</div>
-      <div class="dset"><div class="seg pmaps" data-seg="pmap">${[['city', 'drone-city-evening', tr('Речной узел')], ['winter', 'gripen-gbu12-snow', tr('Северный рубеж')]].map(([k, img, l]) => `<button data-v="${k}" class="${C.MAP === k ? 'on' : ''}"><img src="airdef/shots/${img}.webp?v=20261202x" alt=""><em>${l}</em></button>`).join('')}</div>
+      <div class="dset"><div class="seg pmaps" data-seg="pmap">${[['river', 'map-river', tr('Речной узел')], ['north', 'map-north', tr('Северный рубеж')]].map(([k, img, l]) => `<button data-v="${k}" class="${C.MAP === k ? 'on' : ''}"><img src="airdef/shots/${img}.webp?v=20261207a" alt=""><em>${l}</em></button>`).join('')}</div>
         <div class="seg wxs" data-seg="pwx">${[['random', ''], ...wxk.map((k) => [k, WX_SHORT[k] || trIf(WEATHERS[k].name)])].map(([k, l]) => `<button data-v="${k}" class="${k === wxCur ? 'on' : ''}" style="background:${WX_BG[k] || 'rgba(10,12,9,.8)'}">${k === 'random' ? DICE_I : l}</button>`).join('')}</div>
         <div class="drow">${seg('era', setup.era, ERAS.filter((e) => LOADOUTS[e.id]).map((e) => [e.id, e.short]))}${seg('pms', ms, [['east', STAR_SEG.east], ['west', STAR_SEG.west]])}</div>
         ${ps === 'air' ? `<div class="drow">${seg('palt', setup.palt || 'mid', [['low', tr('250 м')], ['mid', tr('1,5 км')], ['high', tr('4 км')]])}</div>` : ''}
@@ -266,9 +266,9 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
     let h = `<div class="prow"><span>${tr('Снимаем')}</span>${seg('pside', ps, [['air', tr('Самолёт')], ['def', tr('ПВО')], ['multi', tr('Мульти-волна')]])}</div>
       <div class="prow"><span>${tr('Ранг')}</span>${seg('era', setup.era, ERAS.filter((e) => LOADOUTS[e.id]).map((e) => [e.id, e.short]))}</div>
       <div class="prow"><span>${ps === 'def' ? tr('Сторона ПВО') : tr('ПВО города')}</span>${seg('side', setup.side, [['east', tr('Советская')], ['west', tr('Западная')]])}</div>
-      <div class="prow"><span>${tr('Карта')}</span>${seg('pmap', C.MAP, [['winter', tr('Северный рубеж')], ['city', tr('Речной узел')]])}</div>
-      <div class="prow"><span>${tr('Погода')}</span>${seg('pwx', C.MAP === 'winter' ? (WINTER_KEYS.includes(C.weatherKey) ? C.weatherKey : 'random') : (WEATHER_KEYS.includes(C.weatherKey) ? C.weatherKey : 'random'),
-        [['random', tr('Случайная')], ...(C.MAP === 'winter' ? WINTER_KEYS : WEATHER_KEYS).map((k) => [k, trIf(WEATHERS[k].name)])])}</div>
+      <div class="prow"><span>${tr('Карта')}</span>${seg('pmap', C.MAP, [['north', tr('Северный рубеж')], ['river', tr('Речной узел')]])}</div>
+      <div class="prow"><span>${tr('Погода')}</span>${seg('pwx', C.MAP === 'winter' || C.MAP === 'north' ? (WINTER_KEYS.includes(C.weatherKey) ? C.weatherKey : 'random') : (WEATHER_KEYS.includes(C.weatherKey) ? C.weatherKey : 'random'),
+        [['random', tr('Случайная')], ...(C.MAP === 'winter' || C.MAP === 'north' ? WINTER_KEYS : WEATHER_KEYS).map((k) => [k, trIf(WEATHERS[k].name)])])}</div>
       <p class="hint">${tr('Сейчас: {0}. Смена карты и погоды перезапускает страницу.', [trIf(C.W.name)])}</p>`;
     if (ps === 'air') {
       const mine = loadoutsOf(setup.era, att).filter(([L, i]) => !L.heli && (!retiredHidden(C.progress && C.progress.P, L.plane) || (!(C.progress && C.progress.P) && i === setup.lo))); // вертолёты - в событии «Туманная топь»; пока прогресс не пришёл, выбранный снятый самолёт не сбрасываем
@@ -528,7 +528,7 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
   const A = (url, t) => `<a href="${url}" target="_blank" rel="noopener">${t}</a>`;
   function renderMisc() {
     $('tab-misc').innerHTML = `<div class="cat-h">${tr('Об игре')}</div>
-      <p class="hint">${tr('Air Superiority Online - игра, созданная исключительно в образовательных и развлекательных целях.')}</p>
+      <p class="hint">${tr('Air Superiority Online - игра, созданная исключительно в развлекательных целях.')}</p>
       <p class="hint">${tr('Техника, вооружение, камуфляжи, обозначения, 3D-модели, звуки и игровые механики упрощены, несмотря на цель приблизиться к реализму, и служат только для того, чтобы создать атмосферу. Они не обязаны отражать реальные характеристики, тактику и боевое применение и не являются руководством к действию.')}</p>
       <p class="hint">${tr('Город, объекты, позывные и события в игре вымышлены. Любые совпадения с реальными местами, людьми, организациями и событиями случайны.')}</p>
       <p class="hint">${tr('Игра не пропагандирует войну и насилие и не выражает политических позиций. Названия и модели образцов техники используются только для узнаваемости и реалистичности; права на товарные знаки принадлежат их владельцам. Игра не связана с производителями техники, военными ведомствами и игровыми компаниями и не одобрена ими.')}</p>

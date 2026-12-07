@@ -186,15 +186,22 @@ void main() {
   vec3 lt = vSunC * max(uSun.y, 0.0) + uAmb, tint = uSat > 0.5 ? pow(sw.rgb, vec3(2.2)) : vec3(0.05);
   float dep = 0.35 * wet + 0.03 * clamp(sd, 0.0, 70.0), vis = exp(-dep * 1.1), pt = vn(fq, 1.0 / 90.0) * 0.6 + vn(fq * vec2(1.0, 4.0), 1.0 / 30.0) * 0.4;
   vec3 body = mix(mix(vec3(0.012, 0.0165, 0.0095), vec3(0.021, 0.0235, 0.013), pt), mix(vec3(0.007, 0.0185, 0.0215), vec3(0.011, 0.024, 0.026), pt), sea); body *= mix(vec3(1.0), tint / max(dot(tint, vec3(0.3, 0.59, 0.11)), 0.01), 0.4) * lt; /* цвет воды со снимка - только оттенок: яркость как у воды основной игры */
-  vec3 bed = vec3(0.1, 0.083, 0.058) * lt * (0.7 + 0.6 * vn(q + sl * 6.0, 1.0 / 1.1)); body = mix(body * (1.0 + 0.5 * exp(-dep * 0.35)), bed, vis);
+  vec3 bed = vec3(0.1, 0.083, 0.058) * lt * (0.7 + 0.6 * vn(q + sl * 6.0, 1.0 / 1.1)); if (uSnw.w > 0.5) bed = vec3(dot(bed, vec3(0.3, 0.59, 0.11))) * vec3(0.8, 0.95, 1.12); /* зима (north): дно холодное, без тёплого песка */
+  if (uSnw.w > 0.5) body = vec3(dot(body, vec3(0.3, 0.59, 0.11))) * vec3(0.8, 1.05, 1.3) * 1.7; /* зима (north): толща холодная, серо-синяя и чуть светлее - не чёрная и не зелёная */
+  body = mix(body * (1.0 + 0.5 * exp(-dep * 0.35)), bed, vis);
   vec3 dif = body * (1.0 - fres), ref = sky * fres;
   // у самой кромки вода - цвета мокрого песка под ней, без отражения неба: никакой голубой каёмки у берега
   float edge = 1.0 - smoothstep(0.0, 8.0 + 5.0 * vn(q, 1.0 / 20.0), min(sd, wet * 14.0));
-  dif = mix(dif, vec3(0.085, 0.075, 0.055) * lt, edge); ref *= 1.0 - edge;
+  if (uSnw.w > 0.5) { /* зима (north): у берега - забереги, лёд под снегом рваной кромкой вместо мокрого песка */
+    float ice = 1.0 - smoothstep(0.0, 1.0, (min(sd, wet * 25.0) - 3.0 - 9.0 * vn(q, 1.0 / 35.0) - 4.0 * vn(q, 1.0 / 7.0)) / 2.0);
+    vec3 sn = uSnw.rgb * pow(uSnw.rgb, vec3(1.2)), ic = mix(sn, sn * vec3(0.62, 0.72, 0.84), smoothstep(0.35, 0.8, vn(q, 1.0 / 14.0)) * 0.8) * lt * (0.85 + 0.15 * vn(q, 1.0 / 3.0)); edge = max(edge, ice); /* лёд: снег с серо-голубыми пятнами голого льда */
+    dif = mix(dif, ic, edge); } else
+  dif = mix(dif, vec3(0.085, 0.075, 0.055) * lt, edge);
+  ref *= 1.0 - edge;
   // солнце в воде: блик дробится рябью
   vec3 hv = normalize(Vw + uSun); float nh = max(dot(nW, hv), 0.0), nn = clamp(2.0 / (var * 2.0 + 0.0009), 40.0, 1400.0), fs = 0.02 + 0.98 * pow(1.0 - max(dot(hv, Vw), 0.0), 5.0);
   float wSun = fs * (nn + 8.0) / 25.1 * pow(nh, nn) * step(0.0, uSun.y) * (1.0 - edge);
-  vec3 col = dif + ref + vSunC * wSun * 1.6;
+  vec3 col = dif + ref + vSunC * wSun * (uSnw.w > 0.5 ? 0.6 : 1.6); /* зима (north): блик тише - вода не глянцевая */
   gl_FragColor = vec4(col * vAT + vAL, 1.0);
   #include <tonemapping_fragment>
   #include <encodings_fragment>
@@ -371,7 +378,8 @@ void main() {
   float dif = max(dot(nrm, uSun), 0.0), sky = 0.6 + 0.4 * nrm.y; // свет неба: склон видит меньше неба
   vec3 lit = col * (vSunC * dif + uAmb * sky);
   if (pud > 0.001) { float fr = 0.02 + 0.98 * pow(1.0 - max(dot(vv, vec3(0.0, 1.0, 0.0)), 0.0), 5.0); lit += mix(uSkyH, uSkyZ, 0.3) * fr * pud * 0.7 + vec3(uFlash) * fr * pud * 0.5; } /* лужа: отражение неба по углу взгляда, вспышка молнии */ // солнце на высоте точки: на закате вершины в зареве, долины в тени красноты
-  if (wsh > 0.001) { float frw = max(0.09, 0.02 + 0.98 * pow(1.0 - max(vv.y, 0.0), 5.0)); vec3 ltw = vSunC * max(uSun.y, 0.0) + uAmb; lit = mix(lit, mix(col * ltw * 0.85, mix(uSkyH, uSkyZ, 0.35), frw), wsh); } /* по береговой карте - вода: как поверхность воды (цвет снимка + отражение неба) */
+  if (wsh > 0.001 && uSnw.w > 0.5) lit = mix(lit, mix(pow(uSnw.rgb, vec3(2.2)), pow(uSnw.rgb, vec3(2.2)) * vec3(0.62, 0.72, 0.84), smoothstep(0.35, 0.8, nz(p, 14.0).g) * 0.8) * (vSunC * max(uSun.y, 0.0) + uAmb) * (0.85 + 0.15 * n), wsh); /* зима (north): по береговой карте вода, а рельеф выше уровня - забереги (лёд под снегом, как у воды), не тёмная глянцевая полоса */
+  else if (wsh > 0.001) { float frw = max(0.09, 0.02 + 0.98 * pow(1.0 - max(vv.y, 0.0), 5.0)); vec3 ltw = vSunC * max(uSun.y, 0.0) + uAmb; lit = mix(lit, mix(col * ltw * 0.85, mix(uSkyH, uSkyZ, 0.35), frw), wsh); } /* по береговой карте - вода: как поверхность воды (цвет снимка + отражение неба) */
   gl_FragColor = vec4(lit * vAT + vAL, 1.0); // даль - по вершинам (atmoVert)
   #include <tonemapping_fragment>
   #include <encodings_fragment>
@@ -383,7 +391,7 @@ ${ATMO_GLSL}
 ${CLOUD_GLSL}
 void main() { float mo; vec2 p = ringXZ(position, mo); float w = wAt(p), h = hAt(p); vWet = w - h; vDry = w > -500.0 ? 0.0 : 1.0; vP = vec3(p.x, w > -500.0 ? w : h - 2.0, p.y); /* сухо - чуть под землёй: край треугольника воды плавно уходит под берег (на 200 м вниз - большой треугольник проваливался косо, в дыре было видно тёмное) */ atmoVert(vP, uCam, vAT, vAL); vSunC = sunAt(vP.y) * (1.0 - cloudShadow(vP, uSun)); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }`,
       fragmentShader: `${COMMON(W)}
-uniform vec3 uCam; uniform sampler2D tWN, tSat; uniform float uTime, uSat; varying vec3 vP; varying float vWet, vDry; varying vec3 vAT, vAL, vSunC;
+uniform vec3 uCam; uniform sampler2D tWN, tSat; uniform float uTime, uSat; uniform vec4 uSnw; varying vec3 vP; varying float vWet, vDry; varying vec3 vAT, vAL, vSunC;
 ${ATMO_GLSL}
 // волны: карта нормалей (tex/w_normals, three.js MIT) в трёх масштабах, бегут в разные стороны; гаснут, когда мельче пикселя (без мерцания)
 vec2 wave(vec2 p, float T, float ang, vec2 dir, float t, vec2 gx, vec2 gy) {

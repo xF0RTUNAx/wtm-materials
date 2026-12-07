@@ -974,7 +974,7 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
   }
   // итог каждому человеку - подписанный сервером (MP_SECRET), его принимает функция сайта airdef-claim (g: 'avia'): w - 1 победа / 0 ничья / −1 поражение,
   // team 'air' (лётчик), ev - события для опыта и серебра (воздушные победы, минут в бою, победа, ни разу не сбит, лучший в команде - для заданий),
-  // rt - части рейтинга (games/airdef/rating.js) только у быстрого боя «Про» (AVIA_DESIGN.md §10: третий слот сезона - лучший бой «Авиа боя»;
+  // rt - части рейтинга (games/airdef/rating.js) только у быстрого боя «Про» (сезон - 8 боёв, sql/040: 1 лучший бой истребителей и 1 «Смешанных» - war 1;
   // своя комната рейтинга не даёт, как в основной игре), ope - соперники-люди, запечатанные (seal в server.js). Нет секрета - token null (разработка)
   async function sendResults(r, win) {
     const all = [...r.players.values()], hm = all.filter((p) => !p.bot).length * 2 > all.length ? 1 : 0, min = Math.round((Date.now() - (r.startedAt || Date.now())) / 6000) / 10;
@@ -985,7 +985,7 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
       const ev = { akills: p.k, win: w === 1, min, back: p.d === 0, top: p.score > 0 && mates.every((q) => q.score <= p.score) ? 1 : 0, avObj: p.avObj || 0, sams: p.avSam || 0, avInt: p.avInt || 0 };
       const rt = r.quick && r.mode === 'real' ? battleParts({ win: w === 1 ? 1 : w === 0 ? 0.5 : 0, score: p.score, kills: p.k, teamScores: mates.map((q) => q.score), oppHumans: opp.filter((q) => !q.bot).length, oppTotal: opp.length, mode: r.mode, era: 1, multi: true }) : null;
       const ope = await seal(opp.filter((q) => !q.bot && q.pid && !String(q.pid).startsWith('test-')).map((q) => q.pid));
-      const token = await sign({ m: `${r.code}-${r.startedAt}`, p: p.pid, g: 'avia', mode: r.mode, team: 'air', w, k: p.k, d: p.d, s: p.score, pl: p.plane, ar: avPlaneAr(p.plane), q: r.quick ? 1 : 0, hm, ev, ...(rt ? { rt } : {}), ope, exp: Math.floor(Date.now() / 1000) + 3600 });
+      const token = await sign({ m: `${r.code}-${r.startedAt}`, p: p.pid, g: 'avia', mode: r.mode, ...(r.war ? { war: 1 } : {}), team: 'air', w, k: p.k, d: p.d, s: p.score, pl: p.plane, ar: avPlaneAr(p.plane), q: r.quick ? 1 : 0, hm, ev, ...(rt ? { rt } : {}), ope, exp: Math.floor(Date.now() / 1000) + 3600 });
       if (!token) continue;
       p.resMsg = { t: 'result', token, w, k: p.k, score: p.score, rated: rt ? 1 : 0 };
       if (p.ws) send(p, p.resMsg);

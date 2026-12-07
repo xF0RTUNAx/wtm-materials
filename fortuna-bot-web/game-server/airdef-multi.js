@@ -20,9 +20,9 @@ import { battleParts } from '../games/airdef/rating.js?v=20261206b';
 const r1 = (v) => Math.round(v * 10) / 10;
 const opp = (s) => (s === 'east' ? 'west' : 'east');
 
-// ctx - общее с комнатами airdef-rooms.js: city, send, bcast, team, humans, J, sign, seal, clock, closeRoom, toLobby, sendRoom, FAST
+// ctx - общее с комнатами airdef-rooms.js: cityOf (→ [имя, карта]), send, bcast, team, humans, J, sign, seal, clock, closeRoom, toLobby, sendRoom, FAST
 export function createMulti(ctx) {
-  const { city, send, bcast, team, humans, J, sign, seal = async () => null, clock, sendRoom, FAST } = ctx;
+  const { cityOf, send, bcast, team, humans, J, sign, seal = async () => null, clock, sendRoom, FAST } = ctx;
   const PREP_T = FAST ? 8 : M.PREP_T, DEBRIEF_T = FAST ? 1 : M.DEBRIEF_T, RESULTS_T = FAST ? 3 : M.RESULTS_T, WAVE_MAX = M.WAVE_MAX;
   const DT = 1 / O.TICK_HZ, SNAP_EVERY = Math.round(O.TICK_HZ / O.SNAP_HZ);
   const atkTeam = (r) => team(r, r.atk), defTeam = (r) => team(r, opp(r.atk));
@@ -30,6 +30,7 @@ export function createMulti(ctx) {
 
   // ═════════════ Раунды ═════════════
   function start(r) {
+    [r.mmap, r.mcity] = cityOf(); // карта - на весь бой (оба раунда)
     r.first = Math.random() < 0.5 ? 'east' : 'west'; r.round = 0; r.scores = { east: 0, west: 0 }; r.startedAt = Date.now();
     for (const p of r.players.values()) p.use = null; // профиль: ЗРК, стоявшие в бою (раунды за ПВО); налёт ведёт ИИ - самолёты не считаем (вылеты - только свои)
     for (const p of r.players.values()) { p.kills = 0; p.deaths = 0; p.score = 0; p.icp = 0; p.icpC = 0; p.icpD = 0; p.icpT = 0; p.samk = 0; p.dmg = 0; p.bld = 0; } // icp - перехваты (раунд за ПВО), samk - комплексы, уничтоженные волной игрока, dmg - доля разрушенного волной игрока, % (экран итога)
@@ -39,8 +40,8 @@ export function createMulti(ctx) {
   function nextRound(r) {
     r.round++; r.atk = r.round === 1 ? r.first : opp(r.first);
     const def = opp(r.atk);
-    r.S = createStrike({ city, rnd: Math.random, mode: () => MODES[r.mode], game: 'multi', aircraft: () => r.raid.planes, laserSpot: () => null, night: 0, hurt: (a, d, by, from) => { r.raid.hurt(a, d, from); if (a.dz && !a.dead) pushTo(r, 'all', ['hp', a.id, Math.max(0, Math.round(a.hp)), by, dmgPack(a)]); }, fx: strikeFx(r) });
-    r.raid = createRaid(r.S, city, Math.random, { side: r.atk, era: r.era, fx: {} });
+    r.S = createStrike({ city: r.mcity, rnd: Math.random, mode: () => MODES[r.mode], game: 'multi', aircraft: () => r.raid.planes, laserSpot: () => null, night: 0, hurt: (a, d, by, from) => { r.raid.hurt(a, d, from); if (a.dz && !a.dead) pushTo(r, 'all', ['hp', a.id, Math.max(0, Math.round(a.hp)), by, dmgPack(a)]); }, fx: strikeFx(r) });
+    r.raid = createRaid(r.S, r.mcity, Math.random, { side: r.atk, era: r.era, fx: {} });
     r.E = []; r.events = []; r.state = 'plan'; r.t = 0; r.phaseT = PREP_T; r.tick = 0; r.wt = 0; r.k = 1; r.seenT = 0; r.announced = new Set();
     r.v0 = M.totalValue(r.S.objects);
     const nA = atkTeam(r).length, nD = defTeam(r).length;
@@ -63,7 +64,7 @@ export function createMulti(ctx) {
       const ids = new Set(); for (const c of Object.values(p.plan.cfg)) { if (c.tgt != null) ids.add(c.tgt); for (const u of c.units || []) if (u && u.tgt != null) ids.add(u.tgt); }
       const tg = military.filter((o) => ids.has(o.id));
       const own = { id: p.id, owner: p.id };
-      const E = createCombined(r.S, city, Math.random, { side: r.atk, era: r.era, raid: r.raid, comp: M.compOf(r.atk, p.plan.n), plan: p.plan.cfg, lim: M.LIM, owner: own,
+      const E = createCombined(r.S, r.mcity, Math.random, { side: r.atk, era: r.era, raid: r.raid, comp: M.compOf(r.atk, p.plan.n), plan: p.plan.cfg, lim: M.LIM, owner: own,
         gate: () => r.S.wpns.length < M.INFLIGHT_CAP });
       E.start(tg.length ? tg : military); E.pid = p.id; p.E = E; p.own = own; r.E.push(E);
     }
@@ -127,7 +128,7 @@ export function createMulti(ctx) {
     for (let g = 0; g < 60; g++) {
       const k = order.find((q) => multiSamCost(q) <= p.budget && ownN(r, p, q) < multiSamCap(q)); if (!k) break;
       const tgt = objs[(g + p.id) % objs.length], Sx = SAM[k], man = Sx.type === 'ir' && Sx.hp <= 15;
-      const xz = Sx.rmax >= 15000 ? spotNear(city, Math.random, tgt.x * 0.5, tgt.z * 0.5, 600, 2500, false) : spotNear(city, Math.random, tgt.x, tgt.z, 250, man ? 1600 : 1400, man);
+      const xz = Sx.rmax >= 15000 ? spotNear(r.mcity, Math.random, tgt.x * 0.5, tgt.z * 0.5, 600, 2500, false) : spotNear(r.mcity, Math.random, tgt.x, tgt.z, 250, man ? 1600 : 1400, man);
       buyUnit(r, p, k, xz[0], xz[1], xz[2], true);
       if (O.samClass(k) === 'top' && order.length > 1) order.push(order.splice(order.indexOf(k), 1)[0]); // дальний - в конец: сначала разные, второй - если останутся очки (потолок multiSamCap)
     }
@@ -140,8 +141,8 @@ export function createMulti(ctx) {
     if (ownN(r, p, k) >= multiSamCap(k)) return 'Больше этого типа нельзя'; // потолок «Мульти-волны» на игрока (MULTI.samCap)
     if (!Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > CITY.HALF - 1500 || Math.abs(z) > CITY.HALF - 1500) return 'Вне карты';
     const Sx = SAM[k], man = Sx.type === 'ir' && Sx.hp <= 15;
-    if (roof) { if (!man) return 'На крышу - только ПЗРК'; const bi = buildingAt(city, x, z); if (bi < 0 || !roofOk(city, bi)) return 'Сюда на крышу нельзя'; }
-    else if (!freeGround(city, x, z, man ? 3 : 9)) return 'Место занято - нужна свободная земля';
+    if (roof) { if (!man) return 'На крышу - только ПЗРК'; const bi = buildingAt(r.mcity, x, z); if (bi < 0 || !roofOk(r.mcity, bi)) return 'Сюда на крышу нельзя'; }
+    else if (!freeGround(r.mcity, x, z, man ? 3 : 9)) return 'Место занято - нужна свободная земля';
     const u = r.S.addUnit(k, x, z, { roof: !!roof, skill: 0.75, yaw: Math.random() * 6.28 });
     u.owner = p.id; u.paid = cost; p.budget -= cost;
     pushTo(r, 'def', ['ua', u.id, k, r1(x), r1(z), roof ? 1 : 0, p.id, Math.round(u.yaw * 1000) / 1000]); flushPlan(r);
@@ -317,7 +318,7 @@ export function createMulti(ctx) {
         c.E.applyPlan(plan.cfg);
       } else if (r.state === 'play' && cost) { // в подготовке ничего не собрал - волна стартует сейчас
         c.plan = plan; c.planT = clock(); c.spent = cost;
-        const own = { id: c.id, owner: c.id }, E = createCombined(r.S, city, Math.random, { side: r.atk, era: r.era, raid: r.raid, comp: M.compOf(r.atk, plan.n), plan: plan.cfg, lim: M.LIM, owner: own, gate: () => r.S.wpns.length < M.INFLIGHT_CAP });
+        const own = { id: c.id, owner: c.id }, E = createCombined(r.S, r.mcity, Math.random, { side: r.atk, era: r.era, raid: r.raid, comp: M.compOf(r.atk, plan.n), plan: plan.cfg, lim: M.LIM, owner: own, gate: () => r.S.wpns.length < M.INFLIGHT_CAP });
         E.start(r.S.objects.filter((o) => !o.noTarget && !o.dead)); E.pid = c.id; c.E = E; r.E.push(E); return;
       }
       c.plan = plan; c.planT = clock(); c.spent = cost; sendRoom(r);
@@ -326,7 +327,7 @@ export function createMulti(ctx) {
     // ПВО: покупка, продажа, перенос (подготовка)
     if (m.t === 'buyUnit') { if (r.state !== 'plan' || isAtk(r, c)) return; { const rw = realDeny(r.mode, c, multiSamFree(String(m.k)) ? [] : samIds(String(m.k))); if (rw) return send(c, { t: 'deny', msg: rw }); } /* эпоха I - без исследования (arsenal.js multiSamFree) */ const why = buyUnit(r, c, String(m.k), +m.x, +m.z, !!m.roof); if (why) send(c, { t: 'deny', msg: why }); return; }
     if (m.t === 'sell') { const u = r.S && r.S.units.find((q) => q.id === +m.id); if (r.state !== 'plan' || !u || u.owner !== c.id) return; c.budget += Math.round((u.paid ?? multiSamCost(u.key)) * 0.7); r.S.removeUnit(u); pushTo(r, 'def', ['ur', u.id]); flush(r); sendRoom(r); return; }
-    if (m.t === 'move') { const u = r.S && r.S.units.find((q) => q.id === +m.id); if (r.state !== 'plan' || !u || u.owner !== c.id || !Number.isFinite(+m.x) || !Number.isFinite(+m.z)) return; if (!(m.roof ? buildingAt(city, +m.x, +m.z) >= 0 : freeGround(city, +m.x, +m.z))) return send(c, { t: 'deny', msg: 'Место занято' }); r.S.moveUnit(u, +m.x, +m.z, !!m.roof); pushTo(r, 'def', ['um', u.id, r1(+m.x), r1(+m.z), m.roof ? 1 : 0]); flush(r); return; }
+    if (m.t === 'move') { const u = r.S && r.S.units.find((q) => q.id === +m.id); if (r.state !== 'plan' || !u || u.owner !== c.id || !Number.isFinite(+m.x) || !Number.isFinite(+m.z)) return; if (!(m.roof ? buildingAt(r.mcity, +m.x, +m.z) >= 0 : freeGround(r.mcity, +m.x, +m.z))) return send(c, { t: 'deny', msg: 'Место занято' }); r.S.moveUnit(u, +m.x, +m.z, !!m.roof); pushTo(r, 'def', ['um', u.id, r1(+m.x), r1(+m.z), m.roof ? 1 : 0]); flush(r); return; }
     // фильтр целей своего комплекса (подготовка и бой): список видов, пустой - все; старый сервер команду не знает и пропускает
     if (m.t === 'tgt') { const u = r.S && (r.state === 'plan' || r.state === 'play') && !isAtk(r, c) && r.S.units.find((q) => q.id === +m.id && q.owner === c.id && !q.dead); if (u) r.S.setTgt(u, m.c); return; }
     if (r.state !== 'play' || isAtk(r, c)) return;

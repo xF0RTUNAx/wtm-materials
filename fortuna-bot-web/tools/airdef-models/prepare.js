@@ -767,23 +767,13 @@ const CONFIG = {
       if (y > 3 && c.ctr[2] > 9 && c.size[0] < 0.15) return 'trotor'; // рулевой винт (3 лопасти)
       if (Math.abs(dx) > 1.5 && y < 1.5 && ((c.size[2] > 1.3 && c.size[2] < 1.4 && c.size[0] < 0.6) || (c.size[0] < 0.1 && c.size[2] > 0.25 && c.size[2] < 0.3))) return null; // блоки НАР под консолями и их трубы (оружие — из игры)
       return 'body'; } },
-  h_ah64: { src: `${DL}/ah64.glb`, scale: 1, minPart: 0.08, nose: '-x', rulesIn: 'game', tex: () => 1024, /* без упрощения (127 тыс.) и ужатия текстур — Mark 2026-10-20 */ texVf: 'hue=h=-30:s=0.5' /* у автора сочно-зелёный — в приглушённый оливковый армейский */, colors: { '^(ah2_2|ah05)-FACES(_0)?$': [0.06, 0.067, 0.045] }, axisX: 0.02, centerBody: /^(rotor2?|trotor)$/, hubs: { rotor: [0.02, 4.42, 0], trotor: [-1.0, 4.16, 8.84] }, // AH-64 — manilov.ap (1 : 1: Ø несущего 14,68, фюзеляж 14,96); хвостовой винт слева, 4 лопасти крестом
-    groups: (c) => { const p = c.path;
-      if (/\/ah62[1-4]-FACES|\/ah63-FACES/.test(p)) return 'rotor'; // 4 лопасти и головка
-      if (/\/ah59[ab]-FACES/.test(p)) return 'trotor'; // лопасти рулевого винта (две пары крестом)
-      if (/\/(ah12a\d*|ah13[ab]|ah14[ab]|ah15[A-Z]+|ah16[A-Z]+|ah70r\d*|ah71r\d*|ah86b\d*|ah89b\d*)-FACES/.test(p)) return null; // свой «Хеллфайр» (8), блоки НАР и ракеты на законцовках — оружие из игры
-      return 'body'; } },
+  h_ah64: { src: new URL('./own/ah64.glb', import.meta.url).pathname, scale: 1, nose: '-z', rulesIn: 'game', tex: () => 2048, nTex: () => 1024, pickMesh: /./, own: true, axisX: 0, centerBody: /^(rotor2?|trotor)$/, hubs: { rotor: [0.0, 3.7322, -0.0], trotor: [-0.4124, 3.0621, 8.9903] } }, // AH-64D Apache Longbow: своя модель (Blender, own/ah64.glb), сборщик вертолётов запада 2026-12-07
   h_uh1: { src: `${DL}/uh1.glb`, scale: 1.09, nose: '+z', rulesIn: 'game', tex: () => 1024, texVf: 'hue=s=0.48' /* без сдвига тона (иначе оранжевые законцовки и надписи — розовые): сочно-зелёный → приглушённый армейский */, axisX: 0, centerBody: /^(rotor2?|trotor)$/, hubs: { rotor: [0, 3.8, 0], trotor: [-0.44, 3.28, 7.97] }, // UH-1 — manilov.ap: Ø несущего 13,41 → 14,63 (×1,09); рулевой винт слева
     groups: (c) => { const [x, y, z] = c.ctr;
       if (y > 3.5 && Math.hypot(x, z) < 7) return 'rotor'; // 2 лопасти, стабилизирующая штанга с грузами и головка
       if (z > 6.7 && y > 2.6 && x < -0.3 && x > -0.62) return 'trotor'; // рулевой винт: 2 лопасти и ступица
       return 'body'; } },
-  h_ah1: { src: `${DL}/bell_ah-1_supercobra.glb`, scale: 0.01026, nose: '+z', rulesIn: 'game', tex: () => 512, axisX: 0, centerBody: /^(rotor2?|trotor)$/, hubs: { rotor: [0.0, 4.5, -1.87], trotor: [0.44, 3.35, 7.12] }, // AH-1 SuperCobra — drcrazzie (единицы автора ×0,01026: Ø несущего 14,6, фюзеляж 13,8)
-    groups: (c) => { const p = c.path;
-      if (/CobraRotorMain(Blade|BladeRod|BladeMount|Parts)_Low/.test(p)) return 'rotor'; // 2 лопасти, тяги и втулка
-      if (/CobraRotorTail(Blade|BladeRod|BladeParts|BladeMount)_Low/.test(p)) return 'trotor'; // рулевой винт (2 лопасти) с ярмом
-      if (/CobraRocket_Low/.test(p)) return null; // блоки НАР под консолями — оружие из игры
-      return 'body'; } },
+  h_ah1: { src: new URL('./own/ah1.glb', import.meta.url).pathname, scale: 1, nose: '-z', rulesIn: 'game', tex: () => 2048, nTex: () => 1024, pickMesh: /./, own: true, axisX: 0, centerBody: /^(rotor2?|trotor)$/, hubs: { rotor: [0.0, 3.76, -0.0], trotor: [0.46, 2.82, 8.75] } }, // AH-1W SuperCobra: своя модель (Blender, own/ah1.glb), сборщик вертолётов 2026-12-07
   h_ka52: { src: `${DL}/Свои/Ка-52/ka52_game.glb`, scale: 1, nose: '-z', rulesIn: 'game', tex: () => 1024, nTex: () => 1024, pickMesh: /./, axisX: 0, centerBody: /^(rotor2?|trotor)$/, hubs: { rotor: [0, 5.193, -1.943], rotor2: [0, 3.752, -1.943] }, credit: 'корпус, кабина и хвост перестроены, окраска запечена',
     // Ка-52 — maddex88 (CC BY 4.0), переделан в Blender (Свои/Ка-52, README.md): метры, нос −Z, цвет и карта нормалей запечены в 2048; ka52_game.glb = ka52_baked.glb + asset.extras оригинала (для титров);
     // подвесные баки сняты (игра вешает своё оружие на 4 пилона); соосные винты: KA52_rotor — верхний, KA52_rotor2 — нижний; рулевого нет
@@ -1736,9 +1726,25 @@ async function simplifyAll(byMat, ratio) {
   console.log(`  упрощение: ${before} → ${after} треугольников`);
 }
 // --credits: авторы и лицензии всех исходников (из asset.extras Sketchfab) → games/airdef/models/credits.js и CREDITS.md
+// Файлы остаются на диске, но в игре не показываются - титры им не нужны (Mark 2026-12-07: «есть своё - убираем чужого автора»; без этого списка
+// --credits возвращал их каждый раз: он берёт всё, что собрано). Проверено по коду games/airdef/** и games/avia*:
+const NO_CREDIT = new Set([
+  // «Летка» (games/drone, не нужна с 2026-11-30): ракеты, машины, МиГ-21, Ил-78, мост, ЛЭП, ветряк, порт, поезда - в games/airdef их нет
+  'aam_r73', 'aam_r77', 'aam_r27', 'aam_r33', 'aam_aim9', 'aam_aim54', 'aam_aim7', 'aam_aim9x', 'aam_r60', 'aam_iris', 'aam_mica', 'msl_aim120', 'aam_stinger',
+  'c_compact', 'c_coupe', 'c_hatch', 'c_van', 'c_offroad', 'c_pickup', 'c_sedan', 'c_sport', 'c_suv', 'c_wagon', 'c_police', 'e_mig21', 't_il78', 't_kc10',
+  'br_truss', 'm_pylon', 'm_wind', 'm_ship', 'm_cont', 'm_crane', 'm_light', 'm_loco', 'm_loco2', 'obj_tanks', 'obj_rtank', 'obj_jhangar',
+  // самолёты, выведенные из игры (arsenal.js RETIRED_PLANES, Mark 2026-11-18)
+  'e_tu16', 'e_m4', 'e_mig19', 'e_mig17', 'e_jaguar', 'e_buccaneer', 'e_tornado', 'e_harrier',
+  // дома и постройки заменены своими: панельки, 12-16-этажки, башня (KIT_SER), сталинка (PH_MODELS), офисы и стекло (ofHouses), цеха - свои wh_*;
+  // вышка КДП и заправщики не ставятся (у аэродрома своя сцена site_air)
+  'bld_p5', 'bld_p9', 'bld_b12', 'bld_st', 'bld_t9', 'bld_a16', 'o_block', 'o_tall', 'g_amel', 'g_fortune', 'obj_factory', 'af_atc', 'af_fuel',
+  // только осень («Туманная топь» закрыта, event.js AUTUMN_OFF): мельница. Модели старого города и долины остаются в титрах - на них идёт «Обучение» (main.js wantMap)
+  'obj_mill',
+]);
 if (Deno.args[0] === '--credits') {
   const bySrc = new Map(), dir = new URL('../../games/airdef/models/', import.meta.url).pathname;
   for (const [name, cfg] of Object.entries(CONFIG)) {
+    if (NO_CREDIT.has(name.replace(/_lo$/, ''))) continue; // дальняя копия (_lo) - вместе с моделью
     try { Deno.statSync(`${dir}${name}.glb`); } catch { continue; } // в игре только собранные
     if (cfg.own && !cfg.orig) continue; // собственные модели (own: true) — своя работа, титров чужих авторов нет; own + orig - в своей модели есть часть чужой (Rafale: нос CloudHub)
     const ck = cfg.src + (cfg.credit ? '|' + cfg.credit : ''); // credit — пометка об адаптации: отдельная запись титров (menu.js выводит её в названии)
@@ -1747,7 +1753,8 @@ if (Deno.args[0] === '--credits') {
     if (!e) { const J = readGlb(Deno.readFileSync(srcOf(cfg.src))).json, x = cfg.orig || (J.asset && J.asset.extras) || {}; bySrc.set(ck, e = { title: (x.title || '') + (cfg.credit ? ` (${cfg.credit})` : ''), author: (x.author || '').replace(/ \(.*$/, ''), url: x.source || '', license: (x.license || '').replace(/ \(.*$/, ''), files: [] }); }
     e.files.push(name);
   }
-  const list = [...bySrc.values()];
+  const list = []; // записи с тем же автором, названием и ссылкой (Rafale: файлы из разных исходников, один настоящий автор) - одна строка титров
+  for (const e of bySrc.values()) { const t = list.find((q) => q.url === e.url && q.title === e.title && q.author === e.author); if (t) t.files.push(...e.files); else list.push(e); }
   Deno.writeTextFileSync(`${dir}credits.js`, `// Создано tools/airdef-models/prepare.js --credits — не править руками\nexport const CREDITS = ${JSON.stringify(list, null, 1)};\n`);
   Deno.writeTextFileSync(`${dir}CREDITS.md`, `# 3D-модели «Воздушного превосходства»\n\nВсе — с Sketchfab и Thingiverse (модели для печати — tools/airdef-models/stl2glb.js), лицензии указаны. Для игры изменены (tools/airdef-models/prepare.js): убраны лишние части, упрощены\nсетки, переведены в метры и развёрнуты, разделены на корпус / башню / пакет, текстуры уменьшены и пересжаты в JPEG.\n\n` +
     list.map((c) => `- "${c.title}" (${c.url}) by ${c.author} — ${c.license} — ${c.files.map((f) => '`' + f + '.glb`').join(', ')}`).join('\n') + '\n');

@@ -1,4 +1,4 @@
-// Случайная карта вылета и обороны (Mark 2026-10-27): страница на «Северном рубеже» без ?map (выбрана заранее, fortuna_ad_map), вылет и оборона
+// Случайная карта вылета и обороны (Mark 2026-10-27; с 2026-12-07 - карты реальной земли river/north): страница на «Северном рубеже» без ?map (выбрана заранее, fortuna_ad_map), вылет и оборона
 // на зимней карте - ПВО на земле, ИИ-налёт не врезается в горы, ошибок нет; «Ещё раз» на другой выпавшей карте - перезагрузка сразу в бой (?go=…);
 // второй вылет «Операции» - без смены карты. Безголовый прогон, как ui-test.
 //   deno run -A tools/airdef-headless/map-rand-test.js
@@ -22,7 +22,7 @@ function el(id) {
   return e;
 }
 const byId = (id) => { if (!els.has(id)) els.set(id, el(id)); return els.get(id); };
-const store = { fortuna_ad_map: 'winter', fortuna_airdef_setup: JSON.stringify({ game: 'air', diff: 'arcade', era: 3, side: 'east', lo: 0 }) };
+const store = { fortuna_ad_map: 'north', fortuna_airdef_setup: JSON.stringify({ game: 'air', diff: 'arcade', era: 3, side: 'east', lo: 0 }) };
 Object.assign(globalThis, {
   window: globalThis, devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720,
   document: { getElementById: byId, createElement: () => { const e = el('new'); made.push(e); return e; }, createElementNS: () => el('ns'), body: el('body'), documentElement: el('html'), addEventListener: noop, hidden: false },
@@ -37,6 +37,9 @@ class FakeRenderer {
   setPixelRatio(p) { this._pr = p; } getPixelRatio() { return this._pr; } setSize() {} render() {} compile() {} setRenderTarget() {} getRenderTarget() { return null; }
   setScissor() {} setScissorTest() {} setViewport() {} clear() {} getContext() { return {}; } getClearColor(c) { return c; } getClearAlpha() { return 1; } setClearColor() {}
 }
+// state (буферы трафарета и т. п. - river-render.js stencil): любые вызовы - пустые
+const deepNoop = () => new Proxy(function () {}, { get: (t, p) => (p === Symbol.toPrimitive ? () => 0 : deepNoop()), apply: () => undefined });
+Object.defineProperty(FakeRenderer.prototype, 'state', { get() { return (this._st ||= deepNoop()); } });
 THREE.WebGLRenderer = FakeRenderer;
 
 const errors = [];
@@ -49,32 +52,32 @@ let now = 1000;
 function frames(n, dt = 1000 / 30) { for (let i = 0; i < n; i++) { now += dt; const f = rafCb; rafCb = null; try { f(now); } catch (e) { errors.push(`кадр: ${e.stack}`); return false; } } return true; }
 const check = (name, ok) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}`); if (!ok) errors.push(name); };
 
-check('карта при загрузке - выбранная заранее («Северный рубеж»)', C.MAP === 'winter' && C.city.kind === 'winter');
+check('карта при загрузке - выбранная заранее («Северный рубеж» на реальной земле)', C.MAP === 'north' && !!C.city.north);
 const gh = (p) => C.city.groundH(p.x, p.z);
 // ── вылет на зимней карте ──
 C.setAuto(true); C.setup.game = 'air'; C.start('air'); frames(10);
-check('вылет начался на зимней карте (без перезагрузки)', C.state === 'play' && !globalThis.__replaced);
+check('вылет начался на «Северном рубеже» (без перезагрузки)', C.state === 'play' && !globalThis.__replaced);
 const next1 = store.fortuna_ad_map;
-check(`следующая карта выбрана заново (${next1})`, ['city', 'winter'].includes(next1));
+check(`следующая карта выбрана заново (${next1})`, ['river', 'north'].includes(next1));
 const units = C.S.units.filter((u) => !u.dead);
 check(`ПВО расставлена: ${units.length} (${[...new Set(units.map((u) => u.key))].join(', ')})`, units.length >= 6);
 check('комплексы стоят на земле или крыше (не висят, не под землёй)', units.every((u) => Math.abs(u.pos.y - gh(u.pos)) < 3 || u.roof));
-check(`цели - объекты зимней карты (${C.player ? '' : ''}${(C.ctrl.game ? C.ctrl.game.targets : []).map((o) => o.key).join(', ')})`, true);
+check(`цели - объекты «Северного рубежа» (${C.player ? '' : ''}${(C.ctrl.game ? C.ctrl.game.targets : []).map((o) => o.key).join(', ')})`, true);
 frames(30 * 90);
 check('вылет: 90 с без ошибок', errors.length === 0);
 // ── «Ещё раз»: выпала другая карта - перезагрузка сразу в бой ──
-store.fortuna_ad_map = 'city'; C.toMenu(); frames(5); C.start('air');
+store.fortuna_ad_map = 'river'; C.toMenu(); frames(5); C.start('air');
 check('другая карта - перезагрузка страницы с ?go=air', !!globalThis.__replaced && globalThis.__replaced.includes('go=air'));
 globalThis.__replaced = null;
 // ── та же карта - без перезагрузки; «Операция»: второй вылет - без смены карты ──
-store.fortuna_ad_map = 'winter'; C.start('air'); frames(5);
+store.fortuna_ad_map = 'north'; C.start('air'); frames(5);
 check('та же карта - бой без перезагрузки', C.state === 'play' && !globalThis.__replaced);
-C.op = { stage: 1, next: true }; store.fortuna_ad_map = 'city'; C.toMenu(); C.op = { stage: 1, next: true }; C.start('air'); frames(5);
+C.op = { stage: 1, next: true }; store.fortuna_ad_map = 'river'; C.toMenu(); C.op = { stage: 1, next: true }; C.start('air'); frames(5);
 check('второй вылет «Операции» - на той же карте', !globalThis.__replaced);
 C.op = null; globalThis.__replaced = null;
 // ── оборона на зимней карте: ИИ-налёт трёх волн над горами ──
-store.fortuna_ad_map = 'winter'; C.toMenu(); frames(5); C.setup.game = 'defense'; C.start('defense'); frames(10);
-check('оборона на зимней карте', C.state === 'play' && !globalThis.__replaced);
+store.fortuna_ad_map = 'north'; C.toMenu(); frames(5); C.setup.game = 'defense'; C.start('defense'); frames(10);
+check('оборона на «Северном рубеже»', C.state === 'play' && !globalThis.__replaced);
 const D = C.ctrls.defense;
 const minAgl = new Map(); let crashes = 0, planesSeen = new Set();
 const { placeDefense } = await import('../../games/airdef/mission.js?v=20261206b');

@@ -2,7 +2,7 @@
 # по образцу tools/river/bake.py:
 #  - высоты: RGE ALTI 10 м; под водой - дно (уровень минус глубина по удалению от берега);
 #  - вода: постоянные водоёмы BD TOPO на уровне земли (водохранилище Серр-Понсон, Дюранс, пруды), уровень - отметка RGE ALTI по самой воде (~150 м);
-#  - площадки целей (sites.json): рамка сцены + 40 м ровно на своей высоте, 120 м - плавно к земле; РЛС - вершина срезана на 8 м;
+#  - площадки целей (sites.json): рамка сцены + 40 м ровно на своей высоте, дальше плавно к земле (откос по перепаду, 120…450 м); РЛС - вершина срезана на 8 м;
 #  - покров: зимой открытая земля - класс 6 «снег» (луг, поле, кустарник, застройка, болото, пологие осыпи), лес, крутые скалы и вода - как были.
 # Вписывает это в мир world-serre: квадрат ±16,4 км - данные IGN, к краю (400 м) плавно к SRTM. Оригиналы мира - один раз в world-serre/orig/.
 # Маска воды 10 м - world-serre/river_wm.png. Порядок: world.py → height.py, bdtopo.py → sites.py → bake.py → snow.py, houses.py, props.py.
@@ -76,14 +76,17 @@ BED = LV - np.minimum(25.0, 0.6 + dist * 0.06)               # у водохра
 H = H10.copy(); H[WM] = np.minimum(H10[WM], BED[WM])
 near = ndimage.binary_dilation(WM, iterations=2) & ~WM
 LVn = ndimage.grey_dilation(np.nan_to_num(LV, nan=-1e3), size=5); H[near] = np.maximum(H[near], LVn[near] + 0.3)
-def pad(cx, cz, w, d, h, m=40, bl=120):
+def pad(cx, cz, w, d, h, m=40, bl=120, grade=6.0):
     dx = np.maximum(0, np.abs(GX - cx) - w / 2 - m); dz = np.maximum(0, np.abs(GX - cz) - d / 2 - m)
-    k = np.clip(1 - np.hypot(dz[:, None], dx[None, :]) / bl, 0, 1); k = k * k * (3 - 2 * k); k[WM] = 0
+    # ширина откоса - по перепаду (Mark 2026-12-08: «никаких видимых земляных ступеней»): склон к площадке не круче ~1:6 (в среднем ~10°),
+    # но не шире 450 м - площадки на склоне (ГСМ 42 м, ж/д 29 м) раньше давали откос 120 м - видную земляную ступень
+    blv = np.clip(np.abs(H - h) * grade, bl, 450.0) if grade else bl   # вершина РЛС - срез без подсыпки склонов
+    k = np.clip(1 - np.hypot(dz[:, None], dx[None, :]) / blv, 0, 1); k = k * k * (3 - 2 * k); k[WM] = 0
     H[:] = H * (1 - k) + h * k
 for key, o in S.items():
     if o.get('h') is None or o.get('dam'): continue           # ГЭС - своя площадка (выше)
     bl = 160 if o.get('peak') else 120
-    pad(o['x'] + o.get('rx', 0), o['z'] + o.get('rz', 0), o['w'], o['d'], o['h'], bl=bl)
+    pad(o['x'] + o.get('rx', 0), o['z'] + o.get('rz', 0), o['w'], o['d'], o['h'], bl=bl, grade=0 if o.get('peak') else 6.0)
     log(f'площадка {key}: ({o["x"]:.0f}, {o["z"]:.0f}) {o["h"]:.1f} м')
 
 os.makedirs(f'{WA}/orig', exist_ok=True)

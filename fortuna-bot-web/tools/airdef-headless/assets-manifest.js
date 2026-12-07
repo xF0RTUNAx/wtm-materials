@@ -3,13 +3,15 @@
 // Пишет games/airdef/assets.json: { files: [[путь от games/airdef, байт], …], models: { имя: байт }, ktx: { 'index': байт, '<модель>.<номер>': байт } } (ktx - сжатые текстуры моделей, tools/airdef-models/ktx-models.js). Новый файл, которого нет в списке, -
 // не беда: он попадёт в кэш устройства при первом использовании. Обновлять при деплое (навык deploy-airdef).
 const root = new URL('../../games/airdef/', import.meta.url).pathname;
-const DIRS = ['tex', 'sky', 'fx', 'sounds', 'thumbs', 'ui', 'shots', 'vendor', 'lang', 'fonts', 'shop'], /* shop - картинки витрины магазина */ SKIP = /\.(md|py|txt)$|^\.|^s(?:[gp]t|g[aw])_/; /* sgt_, spt_ - текстуры пробы ?scan=1: только на Mac */
+const DIRS = ['tex', 'sky', 'fx', 'sounds', 'thumbs', 'ui', 'shots', 'vendor', 'lang', 'fonts', 'shop'], /* shop - картинки витрины магазина */ SKIP = /\.(md|py|txt)$|^\.|^(?:s[gp][atw]|av_[nf]|cl_(?:hum|med|big))_/; /* sgt_, spt_ - текстуры пробы ?scan=1: только на Mac */
 const files = [];
+// только файлы из git: на сайте (GitHub Pages) есть лишь они; несохранённые в git (пробы, ex6_*) - не в списке, иначе «Скачать всё» ловит 404
+const tracked = new Set(new TextDecoder().decode(new Deno.Command('git', { args: ['ls-files', '.'], cwd: root }).outputSync().stdout).split('\n').filter(Boolean));
 function walk(rel) {
   for (const e of Deno.readDirSync(root + rel)) {
     if (SKIP.test(e.name)) continue;
     const p = `${rel}/${e.name}`;
-    if (e.isDirectory) walk(p); else files.push([p, Deno.statSync(root + p).size]);
+    if (e.isDirectory) walk(p); else if (tracked.has(p)) files.push([p, Deno.statSync(root + p).size]);
   }
 }
 for (const d of DIRS) try { walk(d); } catch (_) { /* нет папки */ }
@@ -21,8 +23,9 @@ files.sort((a, b) => a[0].localeCompare(b[0]));
 // из хранилища R2 (assets.fortunawtm.com): атласы земли по сканам tex/s[gp][atw]_* и земля «по форме» terrain/* (Mark 2026-11-30: «почему не добавил новую землю и атласы»);
 // устройство берёт своё - телефон *_lo, ПК *_hi (offline.js prefetchJobs)
 const r2 = [];
-for (const e of Deno.readDirSync(root + 'tex')) if (/^s[gp][atw]_.*\.ktx2$/.test(e.name)) r2.push([`tex/${e.name}`, Deno.statSync(root + 'tex/' + e.name).size]);
-try { for (const e of Deno.readDirSync(root + 'terrain')) if (/^tin.*\.(bin|json)$/.test(e.name)) r2.push([`terrain/${e.name}`, Deno.statSync(root + 'terrain/' + e.name).size]); } catch (_) { /* нет */ }
+// 2026-12-07: старые карты в архиве - атласы осени и зимы (sga_, sgw_) и земля «по форме» (terrain/tin*, её берут только старые карты) не качаем; облака и земля «Авиа боя» (av_, cl_) - да
+for (const e of Deno.readDirSync(root + 'tex')) if (/^(s[gp]t|av_[nf]|cl_(?:hum|med|big))_.*\.ktx2$/.test(e.name)) r2.push([`tex/${e.name}`, Deno.statSync(root + 'tex/' + e.name).size]);
+if (Deno.env.get('OLD_MAPS')) try { for (const e of Deno.readDirSync(root + 'terrain')) if (/^tin.*\.(bin|json)$/.test(e.name)) r2.push([`terrain/${e.name}`, Deno.statSync(root + 'terrain/' + e.name).size]); } catch (_) { /* нет */ }
 r2.sort((a, b) => a[0].localeCompare(b[0]));
 Deno.writeTextFileSync(root + 'assets.json', JSON.stringify({ files, models, ...(Object.keys(ktx).length ? { ktx } : {}), r2 }) + '\n');
 const mb = (b) => (b / 1048576).toFixed(1);

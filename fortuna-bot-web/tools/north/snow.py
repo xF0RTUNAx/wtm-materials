@@ -73,6 +73,7 @@ def keep_summer(paths):
     return [os.path.join(SUM, os.path.relpath(p, WS)) for p in paths]
 
 def colour():
+    FAR = None
     for name, ext in (('colour_4096.png', half), ('colour_near_4096.png', J['near']['half'])):
         src, = keep_summer([f'{WS}/{name}'])
         im = Image.open(src); a = np.asarray(im).astype(np.float32) / 255; rgb, alpha = a[..., :3], (a[..., 3:] if a.shape[2] == 4 else None)
@@ -81,8 +82,24 @@ def colour():
         c = (np.arange(S) + 0.5) * px - ext; ZZ, XX = np.meshgrid(c, c, indexing='ij')
         sl = world_at(SLW, XX, ZZ)
         out = winter(l, tk, L, sl, blur_px=max(1.0, 40 / px), wet=np.clip(world_at(WW, XX, ZZ) * 1.5 - 0.25, 0, 1))
+        if FAR is None: FAR = (out, S, 2 * ext / S, ext)
+        else:   # ближний снимок (13,7 м) к своему краю - тоном дальнего (23 м): квадрат был виден на горах бирюзовым пятном
+            fo, fS, fpx, fe = FAR
+            fu = np.stack([ndimage.map_coordinates(fo[..., ch], [(ZZ + fe) / fpx - 0.5, (XX + fe) / fpx - 0.5], order=1, mode='nearest') for ch in range(3)], -1)
+            sg = (600 / px, 600 / px, 0); rt = np.clip((ndimage.gaussian_filter(fu, sg) + 1e-3) / (ndimage.gaussian_filter(out, sg) + 1e-3), 0.4, 2.5)
+            e = np.minimum(ext - np.abs(XX), ext - np.abs(ZZ)); wgt = 1 - sstep(0, 6000, e)
+            out = np.clip(out * rt ** wgt[..., None], 0, 1)
         o8 = (out ** (1 / 2.2) * 255 + 0.5).astype(np.uint8)
-        if alpha is not None: o8 = np.dstack([o8, (alpha[..., 0] * 255 + 0.5).astype(np.uint8)])
+        if alpha is not None:
+            # ГЭС (bake.py, сцена на 5694, 3046): береговая карта WorldCover помнит настоящую земляную насыпь - перед стеной сцены (вода мира,
+            # дно срезано) она давала сушу: вода отбрасывалась, виден был снежный срез дна плоским пятном; за стеной (нижний бьеф - суша мира) - воду.
+            # В рамке ГЭС берег - по воде мира, к краю рамки (150 м) - плавно к WorldCover
+            box = np.clip(np.minimum(800 - np.abs(XX - 5694.5), 560 - np.abs(ZZ - 3046.1)) / 150, 0, 1)
+            if box.max() > 0:
+                M = np.where(box > 0, world_at(WW, XX, ZZ) > 0.3, alpha[..., 0] > 0.5)
+                sd = np.clip((ndimage.distance_transform_edt(M) - ndimage.distance_transform_edt(~M)) * px, -120, 120)
+                alpha = alpha * (1 - box[..., None]) + (0.5 + sd / 240)[..., None] * box[..., None]
+            o8 = np.dstack([o8, (np.clip(alpha[..., 0], 0, 1) * 255 + 0.5).astype(np.uint8)])
         Image.fromarray(o8).save(f'{WS}/{name}'); log(f'{name}: {S}², {px:.1f} м/пикс., кроны {tk.mean() * 100:.1f} %')
 
 def zone_masks():
@@ -127,6 +144,14 @@ def ortho(fine=False):
         dec = np.where(inz, DEC[mj, mi] / 255.0, 0).astype(np.float32); rd = np.where(inz, ROAD[mj, mi], 0).astype(np.float32)
         if fine: dec = ndimage.gaussian_filter(dec, 4); rd = ndimage.gaussian_filter(rd, 2)
         out = winter(l, tk, L, sl, decid=dec, road=rd, blur_px=(24 if fine else 6), wet=np.clip(world_at(WW, XX, ZZ) * 1.5 - 0.25, 0, 1), cs=0.6)
+        if fine:   # тон крупнее ~6 м - как у зимнего снимка 2 м на этом месте: квадраты 0,25 м вокруг целей выходили светлее и площе (видна граница)
+            TC = J['orthoT']; ci, cj = int((x0 - TC['x0']) // TC['tile']), int((z0 - TC['z0']) // TC['tile']); cpath = f'{WS}/ortho/{ci}_{cj}.webp'
+            if os.path.exists(cpath):
+                cm = TC['tile'] / TC['px']; ox, oz = int(round((x0 - TC['x0'] - ci * TC['tile']) / cm)), int(round((z0 - TC['z0'] - cj * TC['tile']) / cm)); m = int(round(tile / cm))
+                cc = (np.asarray(Image.open(cpath).convert('RGB')).astype(np.float32) / 255) ** 2.2
+                cu = ndimage.zoom(cc[oz:oz + m, ox:ox + m], (px / m, px / m, 1), order=1)
+                if cu.shape == out.shape:
+                    sg = (24, 24, 0); out = np.clip(out * np.clip((ndimage.gaussian_filter(cu, sg) + 1e-3) / (ndimage.gaussian_filter(out, sg) + 1e-3), 0.5, 1.8), 0, 1)
         Image.fromarray((out ** (1 / 2.2) * 255 + 0.5).astype(np.uint8)).save(dst, quality=82, method=5)
         if k % 200 == 0: log(f'{od}: {k}/{len(files)}')
     log(f'{od}: готово, плиток {len(files)}')

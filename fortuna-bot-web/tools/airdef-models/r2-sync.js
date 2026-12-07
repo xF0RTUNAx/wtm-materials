@@ -23,7 +23,10 @@ const pool = async (items, n, fn) => { let i = 0; await Promise.all(Array.from({
 // атласы земли по сканам (games/airdef/tex/s[gp][atw]_*.ktx2) - тоже в хранилище: путь tex/... (ktx.js ktxLoad)
 const scanTex = () => [...Deno.readDirSync(new URL('tex/', ROOT))].filter((e) => /^(s[gp][atw]|av_[nf]|cl_(?:hum|med|big))_.*\.ktx2$/.test(e.name)).map((e) => `tex/${e.name}`); // + атласы земли и облаков «Авиа боя» (ktx.js R2TEX)
 // «Авиа бой» (в git этих файлов нет): карта Прованса, аэродромы (папка - ссылка на выдачу сборщика), их сжатые текстуры, ракеты
-const AVIA = [['avia/world-provence', /\.(bin|ktx2)$|^world\.json$/], ['avia/airbase', /\.(glb|json|glsl)$/], ['avia/airbase-ktx', /\.ktx2$/], ['avia/aam', /\.glb$/], ['avia/flora', /\.(bin|json|ktx2)$/], ['avia/flame', /\.(ktx2|webp|glsl|json)$/], ['avia/storm', /\.webp$/]]; // flora - растительность Прованса (tools/avia/flora-pack.js)
+// карты реальной земли основной игры (2026-12-07): «Речной узел» (world-avignon) и «Северный рубеж» (world-serre) - сетка, постройки, покров,
+// сжатые снимки и плитки аэрофото вокруг камеры (ortho - 1 м, ortho-f - 0,25 м у целей); orig/, summer/ и *.png - заготовки, не нужны
+const REAL = ['world-avignon', 'world-serre'].flatMap((w) => [[`avia/${w}`, /\.(bin|ktx2)$|^world\.json$/], [`avia/${w}/ortho`, /\.webp$/], [`avia/${w}/ortho-f`, /\.webp$/]]);
+const AVIA = [...REAL, ['avia/world-provence', /\.(bin|ktx2)$|^world\.json$/], ['avia/airbase', /\.(glb|json|glsl)$/], ['avia/airbase-ktx', /\.ktx2$/], ['avia/aam', /\.glb$/], ['avia/flora', /\.(bin|json|ktx2)$/], ['avia/flame', /\.(ktx2|webp|glsl|json)$/], ['avia/storm', /\.webp$/]]; // flora - растительность Прованса (tools/avia/flora-pack.js)
 const avia = () => AVIA.flatMap(([d, re]) => { try { return [...Deno.readDirSync(new URL(d + '/', ROOT))].filter((e) => !e.isDirectory && re.test(e.name)).map((e) => `${d}/${e.name}`); } catch (_) { return []; } });
 const terrain = () => { try { return [...Deno.readDirSync(new URL('terrain/', ROOT))].filter((e) => /^tin.*\.(bin|json)$/.test(e.name)).map((e) => `terrain/${e.name}`); } catch (_) { return []; } }; // земля «по форме» (tools/airdef-terrain/tin-bake.js)
 const files = [...list(), ...scanTex(), ...terrain(), ...avia()].sort();

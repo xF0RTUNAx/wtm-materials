@@ -202,8 +202,8 @@ const META = {
   h_mi24: { side: 'east', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-3.22, -1.64, -1.43), V(-2.28, -1.33, -1.22)]), nozzles: [], nr: 0.3, pod: null, matte: true }, // Ми-24 - manilov.ap (на концах консолей - направляющие для ПТУР, под консолями - пилоны)
   h_mi28: { side: 'east', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-2.47, -1.35, -2.3), V(-1.78, -1.35, -2.38)]), nozzles: [], nr: 0.3, pod: null, matte: true }, // Ми-28Н - Rukh3D
   h_ka52: { side: 'east', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-2.9, -0.79, -1.54), V(-2.1, -0.93, -1.26)]), nozzles: [], nr: 0.3, pod: null, matte: true }, // Ка-52 - maddex88, переделан (Свои/Ка-52): соосные винты rotor / rotor2, рулевого нет; станции - низ внешнего и внутреннего пилонов
-  h_ah64: { side: 'west', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-2.38, -1.36, -2.78), V(-1.65, -1.36, -2.78)]), nozzles: [], nr: 0.3, pod: null, matte: true }, // AH-64 - manilov.ap
-  h_ah1: { side: 'west', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-1.35, -1.04, -2.2, 0.3), V(-0.75, -1.04, -2.2, 0.3)]), nozzles: [], nr: 0.3, pod: null, matte: true }, // AH-1 SuperCobra - drcrazzie (у модели нет пилонов - дорисованы)
+  h_ah64: { side: 'west', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-2.474, -1.407, -1.102), V(-1.753, -1.407, -1.102)]) /* своя модель: ПАСПОРТ stations_gltf − сдвиг prepare.js (0; 2,469; 1,535) */, nozzles: [], nr: 0.3, pod: null, matte: true }, // AH-64D Apache Longbow — собственная модель (tools/airdef-models/own/ah64)
+  h_ah1: { side: 'west', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-1.35, -0.852, -1.667, 0.3), V(-0.75, -0.852, -1.667, 0.3)]) /* своя модель: stations_gltf − сдвиг prepare.js (0; 2,002; 1,457) */, nozzles: [], nr: 0.3, pod: null, matte: true }, // AH-1W SuperCobra — собственная модель (tools/airdef-models/own/ah1)
   h_uh1: { side: 'west', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-1.5, -1.5, -2.1)]), nozzles: [], nr: 0.3, pod: null, matte: true }, // UH-1 - manilov.ap (по одной точке на борт - на боковых фермах)
   // ── 2026-10-21: четыре вертолёта manilov.ap (CC BY 4.0) ──
   h_ka50: { side: 'east', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-2.8, -0.75, -0.9), V(-1.87, -0.95, -1.5)]), nozzles: [], nr: 0.3, pod: null, matte: true }, // Ка-50 «Чёрная акула» (перекрашен в чёрный; соосные винты rotor / rotor2, рулевого нет)
@@ -548,7 +548,7 @@ const GLB_V_OWN = {
   pk_e_mig31: '20261124a', e_mig31: '20261124a', e_mig31_gear: '20261124a', e_mig31_lo: '20261124a', m163: '20261124a', m163_lo: '20261124a', zsu234: '20261125a', zsu234_lo: '20261125a', skyguard: '20261125a', skyguard_lo: '20261125a', s75: '20261127a', s75_lo: '20261127a', msl_s75: '20261127a', msl_s75_lo: '20261127a', s125: '20261127b', s125_lo: '20261127b', zu23: '20261127a', zu23_lo: '20261127a', hawk: '20261127a', hawk_lo: '20261127a', osa: '20261127a', osa_lo: '20261127a', msl_osa: '20261127a', msl_osa_lo: '20261127a', msl_hawk: '20261127a', msl_hawk_lo: '20261127a', msl_s125: '20261127a', msl_s125_lo: '20261127a', kub: '20261126a', kub_lo: '20261126a', msl_kub: '20261126a', msl_kub_lo: '20261126a', roland: '20261125a', roland_lo: '20261125a', msl_roland: '20261125a', msl_roland_lo: '20261125a', // свои МиГ-31БМ и M163
 
   pk_h_mi24: '20261029b',
-  pk_h_ah64: '20261029b',
+  pk_h_ah64: '20261207a',
   pk_zu23: '20261127a',
   pk_h_mi8: '20261029c',
   pk_h_uh60: '20261029c',
@@ -623,6 +623,8 @@ const GLB_V_OWN = {
   d_uav: '20261115g',
   w_kh59mk2: '20261115h',
   w_kalibr: '20261115i',
+  h_ah64: '20261127b',
+  h_ah1: '20261207b',
 };
 GLB_V.trees_c = GLB_V.trees_w = GLB_V.trees_a = GLB_V.pr_oldtree = GLB_V.pr_deadtree = '20261125c'; GLB_V.trees_x = '20261125e'; for (const k of ['lo_fall_s', 'lo_fall_m', 'lo_fall_l', 'lo_talus', 'lo_col']) GLB_V[k] = '20261125e'; // деревья ревизии 2
 GLB_V.hg_jack = '20261104b'; // подъёмник, ревизия 2: матовый, с износом
@@ -1136,7 +1138,14 @@ const modelUrl = (base, name) => (CAMO_R[name] ? `${base}../../tools/airdef-shot
 // все модели игры - для «Скачать всё заранее» (Настройки, offline.js prefetchAll): самолёты, оружие, техника и её дальние копии, постройки
 // чужие модели, которые в игре больше не показываются (заменены своими на всех картах или нужны только «Летке») - не скачиваются «Скачать всё заранее» (Mark 2026-11-18: титры только за то, что в игре)
 const NO_PREFETCH = new Set(['bld_p5', 'bld_p9', 'bld_b12', 'bld_t9', 'bld_a16', 't_kc10', 'obj_tanks', 'obj_rtank', 'obj_jhangar', 'e_tu16', 'e_m4', 'e_mig19', 'e_mig17', 'e_jaguar', 'e_buccaneer', 'e_tornado', 'e_harrier']);
-export function modelUrls(base = BASE) { const N = new Set([...Object.keys(META), ...Object.keys(GLB_V)].filter((n) => !NO_PREFETCH.has(n))); for (const n of UNIT_LO) N.add(n + '_lo'); return [...N].map((n) => modelUrl(base, n)); }
+// только старые карты (город, зимняя долина, осень - в архиве с 2026-12-07, Mark: «убери из игры и загрузок старые карты»): в «Скачать всё заранее»
+// не входят. Список - по запросам «Речного узла» и «Северного рубежа» (ПК и телефон): им эти модели не нужны; понадобится - игра скачает сама
+const OLD_MAPS_ONLY = ['site_ammo_a', 'site_cp_a', 'site_fuel_a', 'site_garr_a', 'site_wreck_a', 'site_heli', 'pr_pumpkin', 'pr_grave1', 'pr_grave2', 'pr_grave3', 'pr_grave4', 'pr_hay', 'pr_deadtree', 'pr_oldtree', 'pr_well', 'pr_fence', 'pr_fpost',
+  'h_brick', 'h_house', 'h_khata', 'h_log', 'h_mobile', 'h_shanty', 'trees_a', 'trees_c', 'trees_w', 'trees_x', 'tr_bush', 'tr_bush_b', 'tr_lime', 'tr_lime_b', 'tr_oak', 'tr_oak_b', 'tr_pine', 'tr_pine_b',
+  'obj_factory', 'obj_mill', 'af_appr', 'af_atc', 'af_fuel', 'br_seg', 'br_truss', 'bld_gl', 'bld_ii49', 'bld_st', 'bld_d16_g', 'lo_col', 'lo_fall_l', 'lo_fall_m', 'lo_fall_s', 'lo_talus', 'o_block', 'o_tall', 'v_barn', 'v_fence',
+  'c_compact', 'c_coupe', 'c_hatch', 'c_offroad', 'c_pickup', 'c_police', 'c_reach', 'c_rtg', 'c_sedan', 'c_sport', 'c_suv', 'c_van', 'c_vaz', 'c_wagon', 'm_cont', 'm_crane', 'm_light', 'm_loco', 'm_loco2', 'm_pylon', 'm_ship', 'm_wind'];
+for (const n of OLD_MAPS_ONLY) { NO_PREFETCH.add(n); NO_PREFETCH.add(n + '_lo'); }
+export function modelUrls(base = BASE) { const N = new Set([...Object.keys(META), ...Object.keys(GLB_V)].filter((n) => !NO_PREFETCH.has(n))); for (const n of UNIT_LO) if (!NO_PREFETCH.has(n + '_lo')) N.add(n + '_lo'); return [...N].map((n) => modelUrl(base, n)); }
 export function loadModels(base, onReady) {
   BASE = base; READY = onReady;
   // самолёты (кроме lazy), оружие, ракеты ПЗРК - сразу; постройки целей (obj) - только те, что есть на карте (main.js wantMapObjects): раньше

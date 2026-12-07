@@ -243,12 +243,13 @@ export function createOnline(C, ctrls) {
   function mapFix(kind, map, doors = false) {
     if (mapGo) return true; // уже уходим на другую карту
     const k = kind === 'multi' ? 'multi' : 'air'; ls.set('fortuna_ad_kind', k);
-    if (k === 'air') ls.set('fortuna_ad_omap', map !== null ? (C.RAND_MAPS.includes(map) ? map : 'city') : C.RAND_MAPS.includes(C.MAP) ? C.MAP : 'city');
+    if (k === 'air') ls.set('fortuna_ad_omap', map !== null ? (C.OMAPS.includes(map) ? map : 'river') : C.RAND_MAPS.includes(C.MAP) ? C.MAP : 'river');
+    else ls.set('fortuna_ad_mmap', map === 'winter' ? 'winter' : 'north'); // «Мульти-волна» - «Северный рубеж»; сервер без его файлов - прежняя зимняя долина
     if (C.wantMap('online') === C.MAP) return false;
     C.setup.game = 'online'; C.saveSetup(); // после перезагрузки - снова раздел онлайна, карта - комнаты
     mapGo = true; N.quit = true; // уходящая страница не переподключается (иначе две вкладки одного аккаунта отнимают место друг у друга)
     N.clog('map_reload', k); C.say(tr('Загружаем карту комнаты…'), 5);
-    const u = new URL(location.href); u.searchParams.delete('ad'); u.searchParams.set('mp', '1'); if (k === 'air') u.searchParams.set('omap', ls.get('fortuna_ad_omap') || map || 'city'); else u.searchParams.delete('omap');
+    const u = new URL(location.href); u.searchParams.delete('ad'); u.searchParams.set('mp', '1'); if (k === 'air') u.searchParams.set('omap', ls.get('fortuna_ad_omap') || map || 'river'); else u.searchParams.delete('omap');
     if (doors) C.doors.run(() => { C.doors.carry('online'); C.leave(u.href); }, true); else C.leave(u.href);
     return true;
   }
@@ -260,7 +261,7 @@ export function createOnline(C, ctrls) {
   const enterDoors = () => { let now = true; C.doors.run(() => enterNow(!now), true); now = false; };
   N.on('start', () => { if (N.battle && mapFix(N.battle.kind, N.battle.map || null, true)) return; if (C.state === 'play') enterBattle(); else enterDoors(); });
   N.on('room', (was) => {
-    if (N.room && !(C.ended && N.room.state === 'lobby') && mapFix(N.room.kind, N.room.map || 'city', N.room.state !== 'lobby')) return;
+    if (N.room && !(C.ended && N.room.state === 'lobby') && mapFix(N.room.kind, N.room.map || null, N.room.state !== 'lobby')) return;
     if (N.room && N.room.state === 'lobby') C.doors.release(true); // створки с перезагрузки, а впереди лобби - открыть // на экране итогов - не перезагружаться: карту новой комнаты - по «В комнату» (again)
     rerender();
     const r = N.room; if (!r || !N.battle || r.state === 'end' || r.state === 'lobby') return; // итоги и лобби - не бой
@@ -586,7 +587,7 @@ export function createOnline(C, ctrls) {
   }
   return { N, panel, primary, primaryText, onClick, mock, kindRow, setKind(v) { ui.kind = v; saveUi(); }, again() {
     const quick = endQuick; endQuick = false;
-    if (N.room && !quick && N.room.state === 'lobby' && mapFix(N.room.kind, N.room.map || 'city')) return; // в лобби - уже новая карта комнаты
+    if (N.room && !quick && N.room.state === 'lobby' && mapFix(N.room.kind, N.room.map || null)) return; // в лобби - уже новая карта комнаты
     if (N.room && !quick && (N.room.state === 'end' || N.room.state === 'lobby')) { keepRoom = true; C.toMenu(); C.setup.game = 'online'; C.menu.panel(true); C.menu.render(); if (N.room.state === 'end') { backWait = true; N.back(); renderBack(); } return; } // в ту же комнату
     C.toMenu(); C.setup.game = 'online'; if (N.conn === 'on') N.queue(ui.mode, ui.role, ui.kind === 'multi' ? 'multi' : undefined); C.menu.panel(true); C.menu.render();
   } };

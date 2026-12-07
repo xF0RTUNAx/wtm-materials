@@ -1416,7 +1416,7 @@ export function createAir(C) {
     // самолёт в «Вылете» - одна из 8 точек захода карты (mission.js entrySpawn; Mark 2026-11-01), не та, что в прошлый раз; уроки, «Съёмка», вертолёт - как было
     const ek = 'fortuna_airdef_entry_' + city.kind, ent = !opts.spawn && !craft.heli && !opts.photo && C.lastGame === 'air' ? entrySpawn(city, S, game.targets, rnd, +(C.ls.get(ek) ?? -1)) : null;
     if (ent) C.ls.set(ek, String(ent.i));
-    const sp = opts.spawn || ent || (craft.heli ? { x: hx, y: city.groundH(hx, hz) + 120, z: hz, yaw: 0 } : { x: city.kind === 'river' ? 1500 : riverX(z0) + 1500, y: opts.photo && C.MAP === 'city' ? 1800 : 3200, z: z0, yaw: 0 });
+    const sp = opts.spawn || ent || (craft.heli ? { x: hx, y: city.groundH(hx, hz) + 120, z: hz, yaw: 0 } : { x: city.kind === 'river' ? 1500 : riverX(z0) + 1500, y: opts.photo && C.MAP === 'city' ? 1800 : city.kind === 'river' ? Math.max(3200, city.groundH(1500, z0) + 1500) : 3200, z: z0 /* реальная земля: «Северный рубеж» - горы до 3 км, не в склон */, yaw: 0 });
     home.set(sp.x, city.groundH(sp.x, sp.z), sp.z); homeT = 0;
     craft.pos.set(sp.x, sp.y, sp.z); craft.yaw = sp.yaw; craft.pitch = 0; craft.roll = 0; craft.speed = craft.heli ? 25 : startV(240); thrReset(); moreShow(false); craft.ab = false; craft.fuel = 1; fuelWarn = 0;
     craft.q = null; craft.wp = craft.wr = craft.wz = 0; craft.hp = 100; fwdOf(craft, craft.vel).multiplyScalar(craft.speed); aimSync(); aim.id = null;

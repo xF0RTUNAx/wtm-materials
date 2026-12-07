@@ -30,6 +30,12 @@ export const DAILY = {
   sam: { g: 'air', c: 'sams', ic: 'task-sam-radar-dish', t: 'Подавить 2 зенитных комплекса', d: 'Онлайн за авиацию', of: 2, r: { silver: 150, xp: 90 } },
   mwobj: { g: 'air', c: 'bld', ic: 'task-strike-falling-bomb', t: 'Разрушить 20 построек', d: 'Онлайн, «Мульти-волна» за нападение', of: 20, r: { silver: 120, xp: 70 } },
   mwsam: { g: 'air', c: 'mwsam', ic: 'task-strike-explosion-rays', t: 'Уничтожить 3 комплекса ударами волны', d: 'Онлайн, «Мульти-волна» за нападение', of: 3, r: { silver: 120, xp: 70 } },
+  // «Авиа бой» (Mark 2026-12-07: «дополнительные задания … на основе новых режимов»): быстрый бой, истребители и «Смешанные» - группа avia
+  avk: { g: 'avia', c: 'akills', ic: 'task-kills-crosshair', t: 'Одержать 3 воздушные победы', d: '«Авиа бой», быстрый бой', of: 3, r: { silver: 140, xp: 80 } },
+  avmix: { g: 'avia', c: 'avmix', ic: 'task-streak-fire', t: 'Сыграть 2 боя «Смешанных»', d: '«Авиа бой», «Смешанные», быстрый бой', of: 2, r: { silver: 130, xp: 80 } },
+  avobj: { g: 'avia', c: 'avObj', ic: 'task-strike-bombing-run', t: 'Поразить 3 объекта базы', d: '«Авиа бой», «Смешанные»', of: 3, r: { silver: 150, xp: 90 } },
+  avint: { g: 'avia', c: 'avInt', ic: 'task-sam-incoming-rocket', t: 'Перехватить 3 крылатые ракеты или бомбы противника', d: '«Авиа бой», «Смешанные»', of: 3, r: { silver: 140, xp: 80 } },
+  avsam: { g: 'avia', c: 'avSam', ic: 'task-sam-radar-dish', t: 'Уничтожить зенитный комплекс противника', d: '«Авиа бой», «Смешанные»', of: 1, r: { silver: 140, xp: 80 } },
 };
 export const WEEKLY = {
   play: { g: 'any', c: 'play', ic: 'menu-checklist', t: 'Сыграть 25 боёв', d: 'Онлайн, любая сторона', of: 25, r: { silver: 400, xp: 250 } },
@@ -45,23 +51,28 @@ export const WEEKLY = {
   strike: { g: 'air', c: 'obj', ic: 'task-strike-bombing-run', t: 'Поразить 30 объектов ударом', d: 'Онлайн за авиацию', of: 30, r: { silver: 450, xp: 250 } },
   sams: { g: 'air', c: 'sams', ic: 'task-sam-radar-dish', t: 'Подавить 12 зенитных комплексов', d: 'Онлайн за авиацию', of: 12, r: { silver: 450, xp: 250 } },
   mwsam: { g: 'air', c: 'mwsam', ic: 'task-strike-explosion-rays', t: 'Уничтожить 20 комплексов ударами волны', d: 'Онлайн, «Мульти-волна» за нападение', of: 20, r: { silver: 450, xp: 250 } },
+  avk: { g: 'avia', c: 'akills', ic: 'task-kills-crosshair', t: 'Одержать 25 воздушных побед', d: '«Авиа бой», быстрый бой', of: 25, r: { silver: 450, xp: 250 } },
+  avint: { g: 'avia', c: 'avInt', ic: 'task-sam-incoming-rocket', t: 'Перехватить 20 крылатых ракет или бомб противника', d: '«Авиа бой», «Смешанные»', of: 20, r: { silver: 400, xp: 250 } },
+  avmix: { g: 'avia', c: 'avmix', ic: 'task-streak-fire', t: 'Сыграть 6 боёв «Смешанных»', d: '«Авиа бой», «Смешанные», быстрый бой', of: 6, r: { silver: 400, xp: 250 } },
+  avobj: { g: 'avia', c: 'avObj', ic: 'task-strike-bombing-run', t: 'Поразить 20 объектов базы', d: '«Авиа бой», «Смешанные»', of: 20, r: { silver: 450, xp: 250 } },
+  avsam: { g: 'avia', c: 'avSam', ic: 'task-sam-radar-dish', t: 'Уничтожить 8 зенитных комплексов противника', d: '«Авиа бой», «Смешанные»', of: 8, r: { silver: 450, gem: 1 } },
 };
 
 // выбор на день и неделю - по номеру дня / недели, у всех игроков один (сервер посчитает так же)
 const rng = (s) => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const shuffled = (a, R) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const ids = (P, g, R) => shuffled(Object.keys(P).filter((k) => P[k].g === g), R);
-// день: одно на любую сторону, одно за ПВО, одно за авиацию
+// день: одно на любую сторону, одно за ПВО, одно за авиацию: «Вылет» и «Мульти-волна» (air) или «Авиа бой» (avia) - через день по очереди (Mark 2026-12-07)
 export function pickDaily(day) {
   const R = rng(day * 7919 + 13);
-  return [ids(DAILY, 'any', R)[0], ids(DAILY, 'pvo', R)[0], ids(DAILY, 'air', R)[0]];
+  return [ids(DAILY, 'any', R)[0], ids(DAILY, 'pvo', R)[0], ids(DAILY, day % 2 ? 'avia' : 'air', R)[0]];
 }
-// неделя: два на любую сторону, одно за ПВО, одно за авиацию, пятое - любое из остальных; с кристаллом - не больше двух
+// неделя: два на любую сторону, одно за ПВО, одно за авиацию, одно «Авиа боя» (Mark 2026-12-07); с кристаллом - не больше двух
 export function pickWeekly(week) {
-  const R = rng(week * 104729 + 7), any = ids(WEEKLY, 'any', R), pvo = ids(WEEKLY, 'pvo', R), air = ids(WEEKLY, 'air', R), L = [];
+  const R = rng(week * 104729 + 7), any = ids(WEEKLY, 'any', R), pvo = ids(WEEKLY, 'pvo', R), air = ids(WEEKLY, 'air', R), avia = ids(WEEKLY, 'avia', R), L = [];
   const gems = (A) => A.filter((k) => WEEKLY[k].r.gem).length;
   const add = (A, n = 1) => { for (const k of A) if (n > 0 && !L.includes(k) && gems([...L, k]) <= 2) { L.push(k); n--; } };
-  add(any, 2); add(pvo); add(air); add(shuffled([...any, ...pvo, ...air], R));
+  add(any, 2); add(pvo); add(air); add(avia); add(shuffled([...any, ...pvo, ...air, ...avia], R), WEEKLY_N - L.length); // запас: если «Авиа бою» не хватило места по кристаллам
   return L;
 }
 
@@ -168,9 +179,11 @@ export function defenseCounters(ev, seconds, nowSec, wavesAll = DEF_WAVES) {
 // null - не считается: своя комната или бой без очков и сбитых. Поля, которых нет у старого игрового сервера, просто дают 0
 export function onlineCounters(p) {
   const e = (p && p.ev && typeof p.ev === 'object' ? p.ev : {}), mm = p.mm === 1, pvo = p.team === 'pvo', k = int(p.k), icp = int(e.icp), drones = int(e.icpD);
-  const av = p.g === 'avia'; // «Авиа бой»: в задания - только общие (бои, время, «Про», лучший в команде); быстрый бой - по q (рейтинг у него только в «Про»)
+  const av = p.g === 'avia'; // «Авиа бой»: общие (бои, время, «Про», лучший в команде) и свои (группа avia); быстрый бой - по q (рейтинг у него только в «Про»)
   if (!(av ? p.q === 1 : p.rt) || (!(Number(p.s) > 0) && !(k > 0))) return null;
   return { online: 1, play: 1, min: Math.max(0, Math.min(60, Number(e.min) || 0)), real: p.mode === 'real' ? 1 : 0, top: e.top ? 1 : 0,
     downs: av ? 0 : mm ? icp : pvo ? k : 0, kill3: !av && !mm && pvo && k >= 3 ? 1 : 0, intc: mm ? Math.max(0, icp - drones) : 0, cm: mm ? int(e.icpC) + drones : 0, tbm: mm ? int(e.icpT) : 0,
-    obj: !av && !mm && !pvo ? int(e.obj ?? (Array.isArray(e.targets) ? e.targets.length : 0)) : 0, sams: !av && !mm && !pvo ? k : 0, bld: mm ? int(e.bld) : 0, mwsam: mm ? int(e.samk) : 0 };
+    obj: !av && !mm && !pvo ? int(e.obj ?? (Array.isArray(e.targets) ? e.targets.length : 0)) : 0, sams: !av && !mm && !pvo ? k : 0, bld: mm ? int(e.bld) : 0, mwsam: mm ? int(e.samk) : 0,
+    akills: av ? int(e.akills, 60) : 0, avmix: av && Number(p.war) === 1 ? 1 : 0, // «Авиа бой» (2026-12-07): war - «Смешанные» (game-server/avia-rooms.js)
+    avObj: av ? int(e.avObj) : 0, avInt: av ? int(e.avInt) : 0, avSam: av ? int(e.sams) : 0 };
 }

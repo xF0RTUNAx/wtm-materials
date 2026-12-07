@@ -229,27 +229,31 @@ const MAPS = ['winter', 'city', 'autumn', 'river', 'north']; // river - «Реч
 // ещё раз - случайным образом выпадает следующая карта»). Следующая выбрана заранее (fortuna_ad_map) и перевыбирается в начале каждого боя
 // (C.start): выпала другая - «Ещё раз» перезагружает страницу сразу в бой (?go=…). Онлайн - карту боя выбирает сервер (комната r.map),
 // страница перезагружается под неё (online.js mapFix → fortuna_ad_omap). «Туманная топь» - только в событии (вертолёты), «Мульти-волна» - зима
-const RAND_MAPS = ['city', 'winter'];
+// 2026-12-07 (Mark: «убери из игры и загрузок старые карты после готовности зимы»): бои, обучение, «Мульти-волна», «Съёмка» и онлайн - только на
+// реальной земле: город → «Речной узел» (river), зимняя долина → «Северный рубеж» (north). Старые city/winter/autumn остаются в архиве: открываются
+// адресом ?map=city|winter|autumn (проверки и стенды), в «Обучении» (уроки на целях старых карт) и в онлайне, если на сервере нет файлов реальной земли
+const LIVE_OF = { city: 'river', winter: 'north' }, OMAPS = ['river', 'north', 'city', 'winter'];
+const RAND_MAPS = ['river', 'north']; // держать равным ROLL_MAPS сервера (game-server/airdef-rooms.js)
 let nextM = null; // без хранилища - на эту загрузку
 function nextMap() { const m = ls.get('fortuna_ad_map'); if (RAND_MAPS.includes(m)) return m; if (!nextM) rerollMap(); return nextM; }
 function rerollMap() { nextM = RAND_MAPS[Math.floor(Math.random() * RAND_MAPS.length)]; ls.set('fortuna_ad_map', nextM); }
 // вылет на вертолёте (подвеска heli) - тоже на «Туманной топи»
 function wantMap(game, pmap, era, lo, evd, tside) {
   if (MAPS.includes(Q.get('map'))) return Q.get('map');
-  if (AUTUMN_OFF) { // осенняя карта временно закрыта (event.js): обучение и вылеты - на двух картах
-    if (game === 'training') return tside === 'matk' || tside === 'mdef' ? 'winter' : 'city';
-    if (game === 'photo') return pmap === 'city' ? 'city' : 'winter';
-  }
-  if (game === 'training') return tside === 'heli' ? 'autumn' : tside === 'matk' || tside === 'mdef' ? 'winter' : 'city'; // обучение: вертолёт - «Туманная топь», «Мульти-волна» - «Северный рубеж», как сами режимы (Mark 2026-10-21)
+  pmap = LIVE_OF[pmap] || pmap; // «Съёмка»: сохранённый выбор старой карты - её замена
+  // обучение - пока на старых картах: уроки (training.js) стоят на целях и точках старого города и долины (gov, tv, stad, tpp, координаты заходов);
+  // перенос уроков на реальную землю - отдельная задача. Вертолёт - «Туманная топь», «Мульти-волна» - зимняя долина (Mark 2026-10-21)
+  if (game === 'training') return tside === 'heli' && !AUTUMN_OFF ? 'autumn' : tside === 'matk' || tside === 'mdef' ? 'winter' : 'city';
   if (!AUTUMN_OFF && game === 'air' && LOADOUTS[era] && LOADOUTS[era][lo] && LOADOUTS[era][lo].heli) return 'autumn';
   if (!AUTUMN_OFF && game === 'defense' && evd) return 'autumn'; // оборона события «Туманная топь» (event.js)
-  if (game === 'photo') return pmap === 'city' || pmap === 'autumn' ? pmap : 'winter';
+  if (game === 'photo') return pmap === 'river' || (pmap === 'autumn' && !AUTUMN_OFF) ? pmap : 'north';
   if (Q.get('heli') && !AUTUMN_OFF) return 'autumn';
   if (game === 'air' || game === 'defense') return nextMap();
   const online = game === 'online' || Q.get('ad') || Q.get('mp') === '1';
-  if (game === 'multi' || (online && ls.get('fortuna_ad_kind') === 'multi')) return 'winter';
+  // онлайн - карта комнаты как есть (online.js mapFix): сервер без файлов реальной земли даёт прежние city/winter - тогда и клиент на них
+  if (game === 'multi' || (online && ls.get('fortuna_ad_kind') === 'multi')) return online && ls.get('fortuna_ad_mmap') === 'winter' ? 'winter' : 'north';
   const om = Q.get('omap') || ls.get('fortuna_ad_omap'); // omap в адресе - перезагрузка под карту комнаты без хранилища (online.js mapFix)
-  return online && RAND_MAPS.includes(om) ? om : 'city';
+  return online && OMAPS.includes(om) ? om : 'river';
 }
 const SETUP0 = (() => { try { return JSON.parse(ls.get('fortuna_airdef_setup') || '{}') || {}; } catch (_) { return {}; } })();
 // вертолёт и оборона события - только при запуске из события (event.js: go=air&hlo=<подвеска в эпохе setup.era> / go=defense и setup.evd): сохранённая вертолётная подвеска обычный «Вылет» на осеннюю карту не уводит
@@ -280,7 +284,7 @@ if (!DEFENSE[setup.side]) setup.side = 'east';
 if (!['air', 'defense', 'multi', 'training', 'online', 'photo'].includes(setup.game)) setup.game = 'air';
 
 // ═════════════ Город и рендер ═════════════
-const city = MAP === 'winter' ? buildWinter(1) : MAP === 'autumn' ? buildAutumn(1) : MAP === 'river' ? buildRiver(await loadRiver()) : MAP === 'north' ? buildNorth(await loadNorth()) : buildCity(1);
+const city = MAP === 'winter' ? buildWinter(1) : MAP === 'autumn' ? buildAutumn(1) : MAP === 'river' ? buildRiver(await loadRiver(assetsBase() + 'avia/world-avignon/')) : MAP === 'north' ? buildNorth(await loadNorth(assetsBase() + 'avia/world-serre/')) : buildCity(1);
 const MILLS = city.objects.filter((o) => (o.models || []).some((m) => m.m === 'obj_mill')).map((o) => o.id); // объекты с мельницей - крутить крылья
 setGround(city.groundH);
 const canvas = $('c');
@@ -340,7 +344,7 @@ function normSens(s) {
 // NIGHT - темнота для правил боя (ТВ-головки не видят, контейнер в ИК, оптика ЗРК хуже): только у ночи. Ночь убрана (Mark 2026-10-18), а у заката
 // W.night 0,6 - вылет на закате запрещал захват ТВ-бомбой «ночь» (Mark 2026-10-29); вид неба и света (W.night) - как был; онлайн-сервер - тоже 0
 const C = {
-  $, Q, IS_TOUCH, ls, LIVE, P, W, W_KEY, weatherKey, gfxKey, NIGHT: W_KEY === 'night' ? W.night || 0 : 0, city, scene, camera, renderer, snd, setup, MAP, wantMap, RAND_MAPS, AUTUMN_OFF, GPU_NAME,
+  $, Q, IS_TOUCH, ls, LIVE, P, W, W_KEY, weatherKey, gfxKey, NIGHT: W_KEY === 'night' ? W.night || 0 : 0, city, scene, camera, renderer, snd, setup, MAP, wantMap, RAND_MAPS, OMAPS, AUTUMN_OFF, GPU_NAME,
   get pipe() { return pipe; }, get sceneTM() { return sceneTM; },
   SHARP, get fps() { return fps; }, get fpsCap() { return fpsCap; }, setFpsCap(v) { fpsCap = v === 'auto' ? 'auto' : +v; ls.set('fortuna_airdef_fps', String(fpsCap)); },
   VW: 1, VH: 1, fx: null, G: null, S: null, raid: null, player: null, ctrl: null, state: 'loading', paused: false, t: 0,

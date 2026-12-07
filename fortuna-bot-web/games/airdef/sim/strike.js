@@ -926,7 +926,7 @@ export function createStrike(ctx) {
       let top = city.topAt(w.pos.x, w.pos.z), hx = Math.hypot(w.dir.x, w.dir.z) || 1;
       for (const L of [150, 400, 800]) top = Math.max(top, city.topAt(w.pos.x + TMP.x * L, w.pos.z + TMP.z * L));
       for (const L of [40, 110, 220, 380]) top = Math.max(top, city.topAt(w.pos.x + w.dir.x / hx * L, w.pos.z + w.dir.z / hx * L));
-      const hills = city.kind === 'winter'; // в горах - смотреть дальше и набирать высоту круче (крутые склоны; в городе - как было)
+      const hills = city.kind === 'winter' || !!city.north; // в горах - смотреть дальше и набирать высоту круче (крутые склоны; в городе - как было)
       if (hills) for (const L of [1300, 2000]) top = Math.max(top, city.topAt(w.pos.x + TMP.x * L, w.pos.z + TMP.z * L) - L * 0.12);
       TMP.y = clamp((top + alt - w.pos.y) / 200, -0.25, hills ? 0.8 : 0.55); TMP.normalize();
     }
