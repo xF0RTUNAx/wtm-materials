@@ -236,25 +236,6 @@ export const CREDITS = [
   ]
  },
  {
-  "title": "Mi24",
-  "author": "manilov.ap",
-  "url": "https://sketchfab.com/3d-models/mi24-5d0b5d8dc985401685f217a775deadad",
-  "license": "CC-BY-4.0",
-  "files": [
-   "h_mi24",
-   "pk_h_mi24"
-  ]
- },
- {
-  "title": "Ah64",
-  "author": "manilov.ap",
-  "url": "https://sketchfab.com/3d-models/ah64-3bc9b90cc97a40a6bfc13237329ce51b",
-  "license": "CC-BY-4.0",
-  "files": [
-   "pk_h_ah64"
-  ]
- },
- {
   "title": "Ka-52 (корпус, кабина и хвост перестроены, окраска запечена)",
   "author": "maddex88",
   "url": "https://sketchfab.com/3d-models/ka-52-a7f227659c1a42ec92ea7329ab1d90d6",
@@ -279,15 +260,6 @@ export const CREDITS = [
   "license": "CC-BY-4.0",
   "files": [
    "h_ka50"
-  ]
- },
- {
-  "title": "Uh60",
-  "author": "manilov.ap",
-  "url": "https://sketchfab.com/3d-models/uh60-47b4230a324c4390a105f656ff1210b9",
-  "license": "CC-BY-4.0",
-  "files": [
-   "pk_h_uh60"
   ]
  },
  {
