@@ -236,15 +236,6 @@ export const CREDITS = [
   ]
  },
  {
-  "title": "Ka-52 (корпус, кабина и хвост перестроены, окраска запечена)",
-  "author": "maddex88",
-  "url": "https://sketchfab.com/3d-models/ka-52-a7f227659c1a42ec92ea7329ab1d90d6",
-  "license": "CC-BY-4.0",
-  "files": [
-   "h_ka52"
-  ]
- },
- {
   "title": "Mi-28N Havoc",
   "author": "Rukh3D",
   "url": "https://sketchfab.com/3d-models/mi-28n-havoc-3e80c95bbadf46abbafba9d9a08afc68",

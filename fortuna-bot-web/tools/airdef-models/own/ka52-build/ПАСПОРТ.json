@@ -1,0 +1,24 @@
+{
+ "key": "h_ka52",
+ "weapon": "h_ka52",
+ "name": "Ка-52",
+ "rev": 1,
+ "files": {
+  "glb": "ka52.glb",
+  "blend": "ka52.blend",
+  "build": [
+   "build.py",
+   "k52_geo.py",
+   "k52_det.py",
+   "k52_gear.py",
+   "hcfg.py",
+   "../_вертолёты_восток/hkit.py",
+   "../_вертолёты_восток/uv_h.py",
+   "../_вертолёты_восток/gbuf_h.py",
+   "../_вертолёты_восток/paint_h.py",
+   "../_вертолёты_восток/trial_h.py",
+   "../_вертолёты_восток/deliver_h.py",
+   "../_вертолёты_восток/collide_h.py"
+  ]
+ }
+}
