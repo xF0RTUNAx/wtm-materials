@@ -207,7 +207,7 @@ const META = {
   h_uh1: { side: 'west', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-1.58, -1.06, -2.36)]) /* rev 2: низ держателей M156 по бортам */, nozzles: [], nr: 0.3, pod: null, matte: true, clearGlass: true /* кабина с экипажем */ }, // UH-1H Iroquois — собственная модель (tools/airdef-models/own/uh1)
   // ── 2026-10-21: четыре вертолёта manilov.ap (CC BY 4.0) ──
   h_ka50: { side: 'east', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-2.66, -1.095, -1.39), V(-1.77, -1.155, -1.39)]), nozzles: [], nr: 0.3, pod: null, matte: true, clearGlass: true }, // Ка-50: своя модель (tools/airdef-models/own/ka50, сборщик востока 2026-12-07): соосные винты rotor / rotor2, чёрная окраска; 2 пилона на борт (stations_gltf − сдвиг prepare 0/2,360/1,010)
-  h_mi8: { side: 'east', cls: 'heli', heli: true, lazy: true, pods4: true, /* 4 блока НАР: по два на ферме (внутренняя и внешняя точки) */ stations: mirror([V(-2.6, -0.65, -4.0), V(-2.3, -0.65, -4.0, 0.3)]), nozzles: [], nr: 0.3, pod: null, matte: true }, // Ми-8МТВ
+  h_mi8: { side: 'east', cls: 'heli', heli: true, lazy: true, pods4: true, /* 4 блока НАР: на внешней и внутренней точках фермы */ stations: mirror([V(-3.36, -1.245, -3.815), V(-2.8, -1.245, -3.815), V(-2.21, -1.245, -3.815)]), nozzles: [], nr: 0.3, pod: null, matte: true, clearGlass: true }, // Ми-8МТВ: своя модель (tools/airdef-models/own/mi8, сборщик востока 2026-12-07): 3 точки на ферме (stations_gltf − сдвиг prepare 0/2,585/3,435); шасси неубирающееся
   h_uh60: { side: 'west', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-3.0, -0.105, -3.975, 0.3), V(-2.15, -0.105, -3.975, 0.3)]) /* своя модель rev 2: stations_gltf − сдвиг prepare.js (0; 1,985; 2,825) */, nozzles: [], nr: 0.3, pod: null, matte: true, clearGlass: true /* кабина с экипажем */ }, // UH-60 Black Hawk — собственная модель (tools/airdef-models/own/uh60)
   h_rah66: { side: 'west', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-0.572, -0.605, -0.934), V(-0.572, -0.605, -1.534), V(-0.572, -0.605, -2.134)]), nozzles: [], nr: 0.3, pod: null, matte: true, clearGlass: true }, // RAH-66 Comanche: своя модель rev 1 (Свои/RAH-66, сборщик запада 2026-12-07); точки - направляющие на створках внутренних отсеков (створки в файле закрыты; открытие створок у вертолётов в игре пока не сделано - bay.js только для самолётов)
   // вертолётное оружие (heliModel / weaponMesh): подвес сверху, нос в −Z, центр габаритов в нуле
@@ -550,7 +550,7 @@ const GLB_V_OWN = {
   pk_h_mi24: '20261207a',
   pk_h_ah64: '20261207b',
   pk_zu23: '20261127a',
-  pk_h_mi8: '20261029c',
+  pk_h_mi8: '20261207a',
   pk_h_uh60: '20261207b',
   site_air_w: '20261029c', // «Авиабаза» (зима, своя сцена, аэродромный набор, 2026-10-29)
   site_air_w_lo: '20261125a',
@@ -632,6 +632,7 @@ const GLB_V_OWN = {
   h_ka52: '20261207h',
   h_mi28: '20261207i',
   h_ka50: '20261207j',
+  h_mi8: '20261207k',
 };
 GLB_V.trees_c = GLB_V.trees_w = GLB_V.trees_a = GLB_V.pr_oldtree = GLB_V.pr_deadtree = '20261125c'; GLB_V.trees_x = '20261125e'; for (const k of ['lo_fall_s', 'lo_fall_m', 'lo_fall_l', 'lo_talus', 'lo_col']) GLB_V[k] = '20261125e'; // деревья ревизии 2
 GLB_V.hg_jack = '20261104b'; // подъёмник, ревизия 2: матовый, с износом

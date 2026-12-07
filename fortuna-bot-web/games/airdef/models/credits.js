@@ -241,7 +241,6 @@ export const CREDITS = [
   "url": "https://sketchfab.com/3d-models/mi8-1bc2f674ad8345648710f16df847599a",
   "license": "CC-BY-4.0",
   "files": [
-   "h_mi8",
    "pk_h_mi8"
   ]
  },

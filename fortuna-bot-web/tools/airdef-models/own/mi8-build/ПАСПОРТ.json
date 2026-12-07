@@ -1,0 +1,24 @@
+{
+ "key": "h_mi8",
+ "weapon": "h_mi8",
+ "name": "Ми-8",
+ "rev": 1,
+ "files": {
+  "glb": "mi8.glb",
+  "blend": "mi8.blend",
+  "build": [
+   "build.py",
+   "m8_geo.py",
+   "m8_det.py",
+   "m8_gear.py",
+   "hcfg.py",
+   "../_вертолёты_восток/hkit.py",
+   "../_вертолёты_восток/uv_h.py",
+   "../_вертолёты_восток/gbuf_h.py",
+   "../_вертолёты_восток/paint_h.py",
+   "../_вертолёты_восток/trial_h.py",
+   "../_вертолёты_восток/deliver_h.py",
+   "../_вертолёты_восток/collide_h.py"
+  ]
+ }
+}
