@@ -2,7 +2,7 @@
  "key": "h_uh60",
  "weapon": "h_uh60",
  "name": "UH-60 Black Hawk",
- "rev": 1,
+ "rev": 2,
  "files": {
   "glb": "uh60.glb",
   "blend": "uh60.blend",

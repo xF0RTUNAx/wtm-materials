@@ -23,7 +23,7 @@ K.base(C, K.mat(C, 'helmet'), (0.30, 0.31, 0.28), 0.45)
 K.tone(C, SKIN, 0.07, 1.4, 1); K.tone(C, SKIN, 0.035, 0.25, 2, 3)
 
 # ---------- швы, люки, заклёпки ----------
-FUS = K.obj(C, '^fuselage$')
+FUS = K.obj(C, '^fuselage$') | (K.obj(C, '^tail$') & (C.P[:, 1] > -7.3) & (np.abs(C.P[:, 0]) < 0.6) & (C.P[:, 2] < 2.1))   # rev 2: хвостовой конус в объекте tail
 RINGS = (4.30, 3.62, 1.95, -0.55, -2.25, -3.60, -5.00, -6.40, -7.80)
 K.panel_tone(C, FUS, list(RINGS), [1.00, 2.20], 0.05, 1)
 for y in RINGS:
@@ -59,7 +59,7 @@ K.scratches(C, SKIN | K.mat(C, 'blade'), k=0.05)
 PRIMER = (0.32, 0.33, 0.31)
 K.chips(C, SKIN & ~K.obj(C, '^(tail|stab|esss_[rl])$'), PRIMER, k=0.9, thr=0.6)
 K.chips(C, SKIN & K.obj(C, '^(tail|stab|esss_[rl])$'), PRIMER, k=0.6, thr=0.7, seed=19)
-K.chips(C, SKIN & (C.P[:, 2] < 1.1) & K.obj(C, '^(fuselage|gear|door_[rl])$'), (0.55, 0.55, 0.53), k=0.7, thr=0.62, metal_under=0.7, rough_under=0.4, seed=17)
+K.chips(C, SKIN & (C.P[:, 2] < 1.1) & (FUS | K.obj(C, '^(gear|gear_[rlt]|door_[rl])$')), (0.55, 0.55, 0.53), k=0.7, thr=0.62, metal_under=0.7, rough_under=0.4, seed=17)
 K.chips(C, DOOR & (np.abs(C.P[:, 1] - 1.10) < 0.12), (0.50, 0.50, 0.48), k=0.9, thr=0.5, metal_under=0.6, seed=23)   # затёрто у ручки
 for sd in (1, -1):
     K.soot(C, ALL & ~K.mat(C, 'blade'), (1.30 * sd, -3.00, 2.95), (0.35 * sd, -1.0, -0.20), 3.6, 0.34, k=0.65)
@@ -68,7 +68,7 @@ K.oil(C, ALL, (0.02, -9.95, 3.55), 0.25, run=0.9, k=0.5, seed=14)
 K.oil(C, ALL, (0, -7.90, 1.95), 0.18, run=0.6, k=0.35, seed=15)
 
 # ---------- лопасти ----------
-BL = K.obj(C, '^rotor$') & K.mat(C, 'blade')
+BL = K.obj(C, r'^(rotor|rotor_blade\d)$') & K.mat(C, 'blade')
 if BL.any():
     P = C.P[BL]; r = np.hypot(P[:, 0], P[:, 1]); az = np.arctan2(-P[:, 0], P[:, 1])
     az4 = np.round((az - np.pi / 4) / (np.pi / 2)) * (np.pi / 2) + np.pi / 4
