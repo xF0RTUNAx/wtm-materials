@@ -30,11 +30,10 @@
 - "Buk-M3" (https://sketchfab.com/3d-models/buk-m3-45c5b29bbdd24177911df65eb825eb28) by Valera121 — CC-BY-4.0 — `bukm3.glb`, `msl_bukm3.glb`, `bukm3_lo.glb`
 - "Mi24" (https://sketchfab.com/3d-models/mi24-5d0b5d8dc985401685f217a775deadad) by manilov.ap — CC-BY-4.0 — `h_mi24.glb`, `pk_h_mi24.glb`
 - "Ah64" (https://sketchfab.com/3d-models/ah64-3bc9b90cc97a40a6bfc13237329ce51b) by manilov.ap — CC-BY-4.0 — `pk_h_ah64.glb`
-- "Uh1" (https://sketchfab.com/3d-models/uh1-3131460d00184d90855e4988c7d54101) by manilov.ap — CC-BY-4.0 — `h_uh1.glb`
 - "Ka-52 (корпус, кабина и хвост перестроены, окраска запечена)" (https://sketchfab.com/3d-models/ka-52-a7f227659c1a42ec92ea7329ab1d90d6) by maddex88 — CC-BY-4.0 — `h_ka52.glb`
 - "Mi-28N Havoc" (https://sketchfab.com/3d-models/mi-28n-havoc-3e80c95bbadf46abbafba9d9a08afc68) by Rukh3D — CC-BY-4.0 — `h_mi28.glb`
 - "Ka50" (https://sketchfab.com/3d-models/ka50-71676cdc60b647eaa1ebb2f33a8b0246) by manilov.ap — CC-BY-4.0 — `h_ka50.glb`
-- "Uh60" (https://sketchfab.com/3d-models/uh60-47b4230a324c4390a105f656ff1210b9) by manilov.ap — CC-BY-4.0 — `h_uh60.glb`, `pk_h_uh60.glb`
+- "Uh60" (https://sketchfab.com/3d-models/uh60-47b4230a324c4390a105f656ff1210b9) by manilov.ap — CC-BY-4.0 — `pk_h_uh60.glb`
 - "Mi8" (https://sketchfab.com/3d-models/mi8-1bc2f674ad8345648710f16df847599a) by manilov.ap — CC-BY-4.0 — `h_mi8.glb`, `pk_h_mi8.glb`
 - "Rah66" (https://sketchfab.com/3d-models/rah66-f9f7a920d24b42c19d87a2d569e27436) by manilov.ap — CC-BY-4.0 — `h_rah66.glb`
 - "VAZ-2104 FREE" (https://sketchfab.com/3d-models/vaz-2104-free-ba563a31b4754a66a5f0e7f893145922) by sMoKi — CC-BY-4.0 — `c_vaz.glb`

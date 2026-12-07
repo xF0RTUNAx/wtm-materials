@@ -1,0 +1,91 @@
+# paint.py - краска UH-1H по буферам hk_bake.py (numpy). Запуск: /usr/bin/python3 paint.py <буферы> <папка текстур>
+# Окраска: оливковый (FS 34087), как на большинстве фото (04, 05, 07, 08); чёрная противобликовая панель на носу перед лобовым стеклом,
+# копоть выхлопа по балке, масло у втулки и редукторов. Знаки только вымышленные; флагов, стран, родов войск нет (правило Mark).
+import sys, os, numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '_вертолёты_запад'))
+import hk_paint as K
+BUF, OUT = sys.argv[1], sys.argv[2]
+C = K.load(BUF)
+ALL = np.ones(C.n, bool)
+SKIN = K.mat(C, 'skin', 'skin_d')
+OD = (0.285, 0.29, 0.215); OD_D = (0.22, 0.225, 0.17)
+K.base(C, K.mat(C, 'skin'), OD, 0.66)
+K.base(C, K.mat(C, 'skin_d'), OD_D, 0.7)
+K.base(C, K.mat(C, 'metal'), (0.42, 0.42, 0.40), 0.42, 0.85)
+K.base(C, K.mat(C, 'dark'), (0.05, 0.05, 0.05), 0.72)
+K.base(C, K.mat(C, 'tyre'), (0.075, 0.075, 0.07), 0.9)
+K.base(C, K.mat(C, 'cock'), (0.085, 0.09, 0.095), 0.75)
+K.base(C, K.mat(C, 'blade'), (0.10, 0.105, 0.10), 0.55)
+K.base(C, K.mat(C, 'sensor'), (0.03, 0.035, 0.04), 0.12, 0.4)
+K.base(C, K.mat(C, 'light'), (0.55, 0.10, 0.08), 0.25)
+K.base(C, K.mat(C, 'crew'), (0.24, 0.25, 0.20), 0.85)
+K.base(C, K.mat(C, 'helmet'), (0.30, 0.31, 0.28), 0.45)
+K.tone(C, SKIN, 0.08, 1.4, 1); K.tone(C, SKIN, 0.04, 0.25, 2, 3)
+
+FUS = K.obj(C, '^fuselage$')
+# противобликовая панель: верх носа перед лобовым стеклом, матовая чёрно-оливковая
+P = C.P
+AG = FUS & (P[:, 1] > 2.55) & (P[:, 2] > 1.05 + 0.0 * P[:, 0]) & (np.abs(P[:, 0]) < 0.75)
+K.mix(C, AG, np.full(AG.sum(), 0.92), color=(0.06, 0.065, 0.06), rough=0.85)
+
+RINGS = (2.60, 2.05, 0.95, -1.10, -2.05, -2.95, -4.40, -5.80, -7.10)
+K.panel_tone(C, FUS, list(RINGS), [0.95, 1.60], 0.05, 1)
+for y in RINGS:
+    K.ring(C, FUS, y)
+K.long_line(C, FUS & (P[:, 1] < -2.9), 2, 1.70 * 0 + 1.62)
+K.long_line(C, FUS & (P[:, 1] > -2.9), 2, 0.62)
+TOP = K.obj(C, '^topdeck$')
+K.panel_tone(C, TOP, [0.6, -0.4, -1.4, -2.3], [], 0.04, 2)
+for y in (0.6, -0.4, -1.4, -2.3):
+    K.ring(C, TOP, y)
+for sd in (1, -1):
+    K.hatch(C, FUS, 'side', sd, (1.48, 1.25), (1.02, 1.55), 0.05, riv=False, tone_k=0.01)          # дверь лётчика
+    K.hatch(C, FUS, 'side', sd, (0.70, 1.25), (0.48, 1.30), 0.04, riv=False, tone_k=-0.008)        # откидная панель
+    K.hatch(C, FUS, 'side', sd, (2.80, 1.05), (0.40, 0.30), 0.04, screws=True, riv=False)          # отсек в носу
+    K.hatch(C, FUS, 'side', sd, (-1.60, 1.45), (0.45, 0.35), 0.04, screws=True, riv=False)
+    K.hatch(C, FUS, 'side', sd, (-3.70, 1.70), (0.50, 0.25), 0.03, screws=True, riv=False)
+    K.hatch(C, TOP, 'side', sd, (-1.10, 2.40), (1.40, 0.40), 0.05, tone_k=0.015)                    # капот двигателя
+    K.grille(C, TOP, 'side', sd, (0.50, 2.40), (0.50, 0.20))
+DOOR = K.obj(C, '^door_[rl]$') & K.mat(C, 'skin')
+K.tone(C, DOOR, 0.02, 0.6, 5)
+K.walkway(C, TOP | FUS, (0.10, 0.62), (0.80, 0.22))
+
+K.grime(C, SKIN, k=0.55, low=0.42)
+K.streaks(C, SKIN, k=0.18)
+K.scratches(C, SKIN | K.mat(C, 'blade'), k=0.05)
+PRIMER = (0.36, 0.37, 0.32)
+K.chips(C, SKIN & ~K.obj(C, '^(tail|stab)$'), PRIMER, k=0.9, thr=0.6)
+K.chips(C, SKIN & K.obj(C, '^(tail|stab)$'), PRIMER, k=0.6, thr=0.7, seed=19)
+K.chips(C, SKIN & (P[:, 2] < 0.9) & K.obj(C, '^(fuselage|skids|door_[rl])$'), (0.55, 0.55, 0.53), k=0.8, thr=0.6, metal_under=0.7, rough_under=0.4, seed=17)
+K.chips(C, DOOR & (np.abs(P[:, 1] - 0.30) < 0.12), (0.50, 0.50, 0.48), k=0.9, thr=0.5, metal_under=0.6, seed=23)
+K.soot(C, ALL & ~K.mat(C, 'blade'), (0, -2.85, 2.35), (0.0, -1.0, 0.05), 4.5, 0.36, k=0.7)
+K.oil(C, ALL, (0, 0, 2.70), 0.40, run=1.1, k=0.55)
+K.oil(C, ALL, (0, -8.95, 3.45), 0.22, run=0.8, k=0.5, seed=14)
+K.oil(C, ALL, (0, -7.75, 2.35), 0.16, run=0.5, k=0.35, seed=15)
+
+BL = K.obj(C, '^rotor$') & K.mat(C, 'blade')
+if BL.any():
+    Q = P[BL]; r = np.hypot(Q[:, 0], Q[:, 1]); az = np.arctan2(-Q[:, 0], Q[:, 1]); az2 = np.round(az / np.pi) * np.pi
+    ld = np.stack([-np.cos(az2), -np.sin(az2)], 1); c = (Q[:, 0] * ld[:, 0] + Q[:, 1] * ld[:, 1])
+    sub = np.zeros_like(BL); sub[np.flatnonzero(BL)] = True
+    K.mix(C, sub, K.sm(0.17, 0.24, c) * K.sm(1.3, 1.6, r) * 0.9, color=(0.42, 0.42, 0.41), rough=0.35, metal=0.8)
+    K.mix(C, sub, K.sm(6.95, 7.05, r), color=(0.78, 0.62, 0.12), rough=0.5)
+    K.mix(C, sub, 0.35 * K.sm(0.5, 0.9, K.noise(Q, 0.4, 3, 41)), mul=(1.12, 1.12, 1.10))
+TB = K.obj(C, '^trotor$') & K.mat(C, 'blade')
+if TB.any():
+    Q = P[TB]; r = np.hypot(Q[:, 1] + 8.95, Q[:, 2] - 3.45)
+    sub = np.zeros_like(TB); sub[np.flatnonzero(TB)] = True
+    K.mix(C, sub, K.sm(0.98, 1.02, r) * K.sm(1.16, 1.12, r), color=(0.75, 0.08, 0.06), rough=0.5)
+    K.mix(C, sub, K.sm(1.16, 1.20, r), color=(0.80, 0.80, 0.78), rough=0.5)
+
+WARN = (0.80, 0.62, 0.12); BLK = (0.035, 0.035, 0.035); WHT = (0.62, 0.62, 0.58)
+TAIL = K.obj(C, '^tail$')
+for sd in (1, -1):
+    K.text(C, FUS, '71-20946', 'side', sd, (-4.70, 1.78), 0.15, BLK, rough=0.7)
+    K.text(C, TAIL, '946', 'side', sd, (-8.15, 2.55), 0.22, BLK, rough=0.7)
+    K.text(C, FUS, 'RESCUE', 'side', sd, (1.48, 0.62), 0.05, BLK)
+    K.text(C, FUS, 'NO STEP', 'side', sd, (-2.60, 1.85), 0.05, BLK)
+    K.chevrons(C, FUS, 'side', sd, (-7.20, 1.95), (0.50, 0.10), WARN, pitch=0.09)
+    K.text(C, FUS, 'DANGER  KEEP CLEAR', 'side', sd, (-7.20, 2.11), 0.045, BLK)
+
+K.finish(C, OUT, 'uh1', sizes=(C.S, C.S // 2, C.S // 4), nstrength=1.4)

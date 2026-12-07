@@ -1,0 +1,22 @@
+{
+ "key": "h_uh60",
+ "weapon": "h_uh60",
+ "name": "UH-60 Black Hawk",
+ "rev": 1,
+ "files": {
+  "glb": "uh60.glb",
+  "blend": "uh60.blend",
+  "build": [
+   "build.py",
+   "paint.py",
+   "паспорт_доп.json",
+   "../_вертолёты_запад/hk.py",
+   "../_вертолёты_запад/hk_win.py",
+   "../_вертолёты_запад/hk_bake.py",
+   "../_вертолёты_запад/hk_paint.py",
+   "../_вертолёты_запад/hk_apply.py",
+   "../_вертолёты_запад/hk_deliver.py",
+   "../_вертолёты_запад/hk_collide.py"
+  ]
+ }
+}

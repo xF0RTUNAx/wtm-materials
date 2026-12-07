@@ -255,15 +255,6 @@ export const CREDITS = [
   ]
  },
  {
-  "title": "Uh1",
-  "author": "manilov.ap",
-  "url": "https://sketchfab.com/3d-models/uh1-3131460d00184d90855e4988c7d54101",
-  "license": "CC-BY-4.0",
-  "files": [
-   "h_uh1"
-  ]
- },
- {
   "title": "Ka-52 (корпус, кабина и хвост перестроены, окраска запечена)",
   "author": "maddex88",
   "url": "https://sketchfab.com/3d-models/ka-52-a7f227659c1a42ec92ea7329ab1d90d6",
@@ -296,7 +287,6 @@ export const CREDITS = [
   "url": "https://sketchfab.com/3d-models/uh60-47b4230a324c4390a105f656ff1210b9",
   "license": "CC-BY-4.0",
   "files": [
-   "h_uh60",
    "pk_h_uh60"
   ]
  },
