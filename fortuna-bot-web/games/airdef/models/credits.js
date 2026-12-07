@@ -236,15 +236,6 @@ export const CREDITS = [
   ]
  },
  {
-  "title": "Ka50",
-  "author": "manilov.ap",
-  "url": "https://sketchfab.com/3d-models/ka50-71676cdc60b647eaa1ebb2f33a8b0246",
-  "license": "CC-BY-4.0",
-  "files": [
-   "h_ka50"
-  ]
- },
- {
   "title": "Mi8",
   "author": "manilov.ap",
   "url": "https://sketchfab.com/3d-models/mi8-1bc2f674ad8345648710f16df847599a",

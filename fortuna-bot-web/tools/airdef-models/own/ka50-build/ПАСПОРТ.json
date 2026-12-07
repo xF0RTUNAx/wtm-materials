@@ -1,0 +1,24 @@
+{
+ "key": "h_ka50",
+ "weapon": "h_ka50",
+ "name": "Ка-50",
+ "rev": 1,
+ "files": {
+  "glb": "ka50.glb",
+  "blend": "ka50.blend",
+  "build": [
+   "build.py",
+   "k50_geo.py",
+   "k50_det.py",
+   "k50_gear.py",
+   "hcfg.py",
+   "../_вертолёты_восток/hkit.py",
+   "../_вертолёты_восток/uv_h.py",
+   "../_вертолёты_восток/gbuf_h.py",
+   "../_вертолёты_восток/paint_h.py",
+   "../_вертолёты_восток/trial_h.py",
+   "../_вертолёты_восток/deliver_h.py",
+   "../_вертолёты_восток/collide_h.py"
+  ]
+ }
+}
