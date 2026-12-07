@@ -2,7 +2,7 @@
  "key": "h_ah64",
  "weapon": "h_ah64",
  "name": "AH-64D Apache Longbow",
- "rev": 2,
+ "rev": 3,
  "files": {
   "glb": "ah64.glb",
   "blend": "ah64.blend",

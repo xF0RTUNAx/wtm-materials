@@ -1,7 +1,7 @@
 # RAH-66 Comanche - свой вертолёт игры, ключ h_rah66. Свои меши: форма по картинкам Mark (01 чертёж, фото 02-08) и замерам референсной модели
 # (референс/boeing-sikorsky_rah-66_comanche.glb - только силуэты и сечения: _ref/, масштаб 0,957 по Ø несущего 11,90; вершины, текстуры, UV не взяты).
 # Оси: X вправо, Y нос, Z верх, Y=0 ось несущего винта, Z=0 земля (низ колёс в выпущенном положении).
-# Выбор формы: втулка открытая, без высокого конуса (полётные фото 02, 03, 04; конус только на 08 и в музее); хвост - Т-образный стабилизатор с концевыми шайбами (03, 04, 08).
+# Выбор формы (rev 2, замечание Mark 2026-12-07): втулка по референсной модели - конус-«абажур» над втулкой, лопасти в гранёных стаканах; хвост - Т-образный стабилизатор с концевыми шайбами (03, 04, 08).
 # Подвижные части: rotor (5 лопастей), trotor (фенестрон, 8 лопастей, ось X), gear_r / gear_l / gear_t (уборка шасси), bay_r / bay_l (створки отсеков с ракетами),
 # gun_az / gun_el (пушка под носом). Кабина: тандем, кресла, доски, экипаж; стекло тонированное. AH_PARK=1 - стояночная копия.
 import sys, os, math, importlib, json
@@ -117,22 +117,51 @@ def openings(f):
         return [(0, zs), (ws, zs, 0.0), (wsh, zsh, 0.0), (wt, zt, 0.0), (0, ztop)]
     keys = [(0.80, C(0.58, 1.78, 0.52, 2.28, 0.28, 2.70, 2.74)), (1.30, C(0.58, 1.76, 0.52, 2.27, 0.28, 2.70, 2.74)), (2.10, C(0.56, 1.74, 0.50, 2.20, 0.27, 2.60, 2.64)),
             (2.70, C(0.53, 1.74, 0.46, 2.10, 0.25, 2.44, 2.48)), (3.15, C(0.48, 1.76, 0.40, 1.99, 0.22, 2.20, 2.24)), (3.50, C(0.36, 1.82, 0.30, 1.88, 0.18, 1.92, 1.94))]
+    # rev 2: подоконник (нижняя кромка стекла) каждого ключа сажается на обшивку (луч сверху вниз по корпусу) и уходит под неё на 1,5 см -
+    # стекло доведено до корпуса по всему периметру, в том числе у лобового стекла (было на 17 см выше обшивки)
+    # сечения через 0,2 м (линейно между ключами - грани стекла остаются плоскими, а подоконник идёт по изгибу обшивки)
+    dense = []
+    for j in range(len(keys) - 1):
+        (y0, h0), (y1, h1) = keys[j], keys[j + 1]; n = max(1, math.ceil((y1 - y0) / 0.2 - 1e-6))
+        for i in range(n):
+            t = i / n; dense.append((y0 + (y1 - y0) * t, [tuple(a + (b - a) * t for a, b in zip(p0, p1)) for p0, p1 in zip(h0, h1)]))
+    dense.append((keys[-1][0], [tuple(p) for p in keys[-1][1]]))
+    hz = lambda x, y: (lambda h: h.z if h is not None else None)(T.ray_cast(V((x, y, 3.6)), V((0, 0, -1)))[0])
+    sill = []
+    for j, (y, half) in enumerate(dense):
+        half = [list(p) for p in half]; ws = half[1][0]; z = hz(ws, y)
+        half[1][1] = z - 0.015 if z is not None else half[1][1]; half[1][2] = 0.0
+        if j == len(dense) - 1:   # лобовая дуга ложится на нос: все точки на 1,2 см над обшивкой
+            for p in half[2:]:
+                zz = hz(p[0], y)
+                if zz is not None: p[1] = zz + 0.012
+        half = [tuple(p) for p in half]; dense[j] = (y, half); sill.append((y, ws, half[1][1]))
+    for j, (y, half) in enumerate(keys):
+        keys[j] = next(d for d in dense if abs(d[0] - y) < 1e-6)
+    print('фонарь: подоконник', [(round(y, 2), round(z, 3)) for y, _, z in sill])
     # стекло - открытая снизу оболочка (без донышка, чтобы видно кабину)
     from hk import rpoly, loft
-    keep(loft('canopy_glass', [[(x, y, z) for x, z in rpoly(half, 2, 1)[1:]] for y, half in keys], True, True, 'glass', 10.0, closed=False))
+    keep(loft('canopy_glass', [[(x, y, z) for x, z in rpoly(half, 2, 1)[1:]] for y, half in dense], True, True, 'glass', 10.0, closed=False))
     fr = []
     for sgn in (1, -1):
         for i, rr in ((1, 0.030), (2, 0.022), (3, 0.026)):
-            fr.append(tube(f'cf_rail{i}_{sgn}', [(sgn * keys[j][1][i][0], keys[j][0], keys[j][1][i][1]) for j in range(len(keys))], rr, 6, 'skin_d', 45.0))
+            fr.append(tube(f'cf_rail{i}_{sgn}', [(sgn * dense[j][1][i][0], dense[j][0], dense[j][1][i][1]) for j in range(len(dense))], rr, 6, 'skin_d', 45.0))
     for j in (0, 2, 3, 5):
         y, half = keys[j]
         pts = [(x, y, z) for x, z in [(half[1][0], half[1][1]), (half[2][0], half[2][1]), (half[3][0], half[3][1]), (0, half[4][1]), (-half[3][0], half[3][1]), (-half[2][0], half[2][1]), (-half[1][0], half[1][1])]]
         fr.append(tube(f'cf_arch{j}', pts, 0.028 if j in (0, 3) else 0.022, 6, 'skin_d', 45.0))
     keep(join(fr, 'canopy_frame'))
     # вырез под фонарь в верхе фюзеляжа (кабина открыта под стекло)
-    cut_apply(f, [box('cut_cock', (0, 2.15, 1.95), (0.98, 2.70, 0.50), 0.0, 'skin')])
+    # вырез повторяет след стекла: стенки на 6 см внутрь от подоконника, проём весь под стеклом и рамой (щелей и дыр по краю нет)
+    def cutter(nm, k=0.06):
+        rings = []
+        for j, (y, ws, zs) in enumerate(sill):
+            yy = y + (0.03 if j == 0 else -0.03 if j == len(sill) - 1 else 0.0); xc = max(0.05, ws - k)
+            rings.append([(xc, yy, 0.95), (xc, yy, 3.3), (-xc, yy, 3.3), (-xc, yy, 0.95)])
+        return loft(nm, rings, True, True, 'skin', 10.0)
+    cut_apply(f, [cutter('cut_cock')])
     ln = loft_keys('liner', keyset(0.6, 3.6, 0.05), step=0.2, ne=1, na=1, mat='cock')
-    cut_apply(ln, [box('cut_ln', (0, 2.15, 1.95), (0.98, 2.80, 0.60), 0.0, 'skin')])
+    cut_apply(ln, [cutter('cut_ln')])
     ck = [flip(ln)]
     ck.append(box('cock_floor', (0, 2.1, 0.92), (0.80, 2.8, 0.04), 0.0, 'cock'))
     for nm, y, z, pw in (('front', 2.62, 1.06, 0.54), ('rear', 1.45, 1.26, 0.70)):
@@ -172,7 +201,8 @@ def details(T):
         o.append(box(f'cm_disp_{s}', q + nn * 0.01, (0.03, 0.22, 0.12), 0.01, 'skin_d', rot=roty(s * 10)))
         FLARES['r' if s > 0 else 'l'] = list(q + nn * 0.03)
     FX['fx_fuel'] = [0, -0.9, 1.05]; FX['fx_gear'] = [0, -0.15, 2.60]
-    o.append(revolve('mast_fair', [(0, 0.30), (0.10, 0.26), (0.30, 0.14), (0.36, 0.10)], (0, 0, 2.72), (0, 0, 1), 20, 'skin', 25.0, False, False))
+    # обтекатель мачты (rev 2): круглая башенка из крыши надстройки до кольца автомата перекоса, основание утоплено в корпус
+    o.append(revolve('mast_fair', [(0, 0.74), (0.60, 0.475), (0.635, 0.455), (0.65, 0.44), (0.655, 0.0)], (0, 0, 2.29), (0, 0, 1), 40, 'skin', 30.0, False, False))
     o.append(cyl('pitot', (0, 4.40, 1.40), (0, 5.40, 1.32), 0.018, 8, mat='metal'))
     lp = V((0, 3.15, 0.66))
     lt = [cyl('ll_arm', lp, lp + V((0, 0.0, -0.10)), 0.025, 8, mat='metal'),
@@ -289,35 +319,56 @@ def bays(T):
     return {k: list(v) for k, v in st.items()}
 
 
+def oct8(w, t, c=0.30):
+    """гранёное сечение стакана лопасти: прямоугольник w (по хорде) x t (толщина) со срезанными углами"""
+    k = c * min(w, t); w2, t2 = w / 2, t / 2
+    return [(w2, t2 - k), (w2 - k, t2), (-w2 + k, t2), (-w2, t2 - k), (-w2, -t2 + k), (-w2 + k, -t2), (w2 - k, -t2), (w2, -t2 + k)]
+
+
 def rotor():
-    """несущий винт: бесшарнирная втулка с торсионами, 5 лопастей со стреловидными законцовками (каждая - отдельный объект: взмах и шаг на своих осях), низкий колпак;
-    автомат перекоса - отдельный объект swash (ход вверх-вниз и наклон)"""
+    """rev 2 по референсной модели и музейным фото (07): бесшарнирная втулка - корпус усечённым конусом, кольцо с болтами, шейка и высокий
+    конус-«абажур» над втулкой; лопасть сидит в гранёном стакане (pitch case), стакан входит в корпус втулки фланцем - ничего не висит в воздухе.
+    Каждая лопасть со стаканом - отдельный объект: взмах и шаг на своих осях. Автомат перекоса - отдельный объект swash (низкое кольцо над обтекателем мачты)."""
     o = []; h = HUB
-    o.append(cyl('mast', h + V((0, 0, -0.55)), h + V((0, 0, 0.06)), 0.10, 18, mat='metal'))
-    sw = h + V((0, 0, -0.38))
-    o.append(revolve('hub_plate', [(-0.05, 0.0), (-0.05, 0.34), (0.05, 0.34), (0.05, 0.0)], h, (0, 0, 1), 30, 'metal', 40.0, False, False))
-    o.append(revolve('hub_cap', [(0.05, 0.30), (0.12, 0.26), (0.20, 0.14), (0.23, 0.0)], h, (0, 0, 1), 26, 'skin', 30.0, False, False))
-    sp = [revolve('swash_lo', [(-0.035, 0.10), (-0.035, 0.30), (0.0, 0.30), (0.0, 0.10)], sw, (0, 0, 1), 26, 'metal', 40.0, False, False),
-          revolve('swash_hi', [(0.004, 0.10), (0.004, 0.27), (0.035, 0.27), (0.035, 0.10)], sw, (0, 0, 1), 26, 'metal', 40.0, False, False)]
-    for k in range(3):
-        a = math.radians(30 + 120 * k)
-        sp.append(cyl(f'servo{k}', sw + V((-math.sin(a) * 0.26, math.cos(a) * 0.26, -0.03)), sw + V((-math.sin(a) * 0.26, math.cos(a) * 0.26, -0.26)), 0.022, 8, mat='metal'))
+    o.append(cyl('mast', h + V((0, 0, -0.38)), h + V((0, 0, -0.12)), 0.15, 20, mat='metal'))
+    o.append(revolve('hub_body', [(-0.18, 0.0), (-0.18, 0.46), (-0.165, 0.50), (0.12, 0.39), (0.16, 0.35), (0.16, 0.0)], h, (0, 0, 1), 40, 'skin_d', 30.0, False, False))
+    o.append(revolve('hub_ring', [(0.16, 0.0), (0.16, 0.335), (0.20, 0.335), (0.20, 0.0)], h, (0, 0, 1), 40, 'metal', 30.0, False, False))
+    for k in range(20):
+        a = 2 * math.pi * k / 20
+        o.append(box(f'hub_bolt{k}', h + V((0.338 * math.cos(a), 0.338 * math.sin(a), 0.18)), (0.018, 0.018, 0.022), 0.003, 'metal', rot=rotz(math.degrees(a))))
+    o.append(revolve('hub_neck', [(0.20, 0.0), (0.20, 0.30), (0.36, 0.245), (0.38, 0.0)], h, (0, 0, 1), 32, 'skin_d', 30.0, False, False))
+    # конус над втулкой (обтекатель): основание 0,50 м, верх 0,35 м со скруглённой кромкой, высота 0,74 м
+    o.append(revolve('hub_cone', [(0.38, 0.0), (0.38, 0.47), (0.386, 0.497), (0.405, 0.505), (1.06, 0.356), (1.095, 0.335), (1.115, 0.29), (1.125, 0.18), (1.128, 0.0)],
+                     h, (0, 0, 1), 40, 'skin', 30.0, False, False))
+    sw = h + V((0, 0, -0.235))
+    sp = [revolve('swash_lo', [(-0.02, 0.16), (-0.02, 0.37), (0.0, 0.37), (0.0, 0.16)], sw, (0, 0, 1), 32, 'metal', 40.0, False, False),
+          revolve('swash_hi', [(0.003, 0.16), (0.003, 0.34), (0.02, 0.34), (0.02, 0.16)], sw, (0, 0, 1), 32, 'metal', 40.0, False, False)]
+    for k in range(5):
+        a = math.radians(72 * k + 36); d = V((-math.sin(a), math.cos(a), 0))
+        sp.append(box(f'swash_lug{k}', sw + d * 0.355 + V((0, 0, 0.01)), (0.05, 0.04, 0.04), 0.006, 'metal', rot=rotz(72 * k + 36)))
     swo = join(sp, 'swash'); set_origin(swo, sw); keep(swo)
-    PARTS['swash'] = dict(pivot=list(sw), axis=[0, 0, 1], range=[-0.04, 0.06], slide=True, tilt_deg=8, note='автомат перекоса: ход вниз 4 см, вверх 6 см (общий шаг) и наклон до 8° (циклический)')
+    PARTS['swash'] = dict(pivot=list(sw), axis=[0, 0, 1], range=[0.0, 0.02], slide=True, tilt_deg=3, note='автомат перекоса: кольцо между обтекателем мачты и втулкой, ход вверх 2 см (общий шаг) и наклон до 3° (циклический)')
+    CONE = math.radians(0.0 if PARK else 1.2)
     for k in range(5):
         az = 72 * k; a = math.radians(az); rd = V((-math.sin(a), math.cos(a), 0)); ld = V((-math.cos(a), -math.sin(a), 0))
-        o.append(box(f'flexbeam{k}', h + rd * 0.45, (0.16, 0.40, 0.05), 0.01, 'metal', rot=rotz(az)))
-        horn = h + rd * 0.55 + ld * 0.16 + V((0, 0, -0.03))
-        o.append(cyl(f'plink{k}', horn, sw + rd * 0.28 + ld * 0.16 + V((0, 0, 0.03)), 0.015, 8, mat='metal'))
-        b = [box(f'pitchcase{k}', h + rd * 0.80, (0.18, 0.50, 0.12), 0.03, 'dark', rot=rotz(az)),
-             blade(f'blade{k}', h, az, 1.00, R_MAIN, 0.33, 0.095, 8.0, -6.0, sweep_r=R_MAIN - 0.40, sweep=25.0, tip_chord=0.20,
+        # стакан: (r, ширина по хорде, толщина, крутка °, сдвиг к задней кромке)
+        st = [(0.30, 0.22, 0.20, 0, 0), (0.43, 0.22, 0.20, 0, 0), (0.43, 0.27, 0.25, 0, 0), (0.50, 0.27, 0.25, 0, 0), (0.50, 0.22, 0.20, 0, 0),
+              (0.98, 0.19, 0.165, 0, 0), (0.98, 0.215, 0.19, 0, 0), (1.04, 0.215, 0.19, 0, 0), (1.04, 0.19, 0.16, 0, 0),
+              (1.22, 0.25, 0.10, 4, 0.01), (1.40, 0.32, 0.055, 7, 0.02), (1.50, 0.33, 0.042, 8, 0.02)]
+        rings = []
+        for r, w, t, tw, sh in st:
+            tw = math.radians(tw); u = (ld * math.cos(tw) + V((0, 0, 1)) * math.sin(tw)).normalized(); v = (V((0, 0, 1)) * math.cos(tw) - ld * math.sin(tw)).normalized()
+            c = h + rd * r + V((0, 0, r * math.sin(CONE))) - ld * sh
+            rings.append([tuple(c + u * x + v * z) for x, z in oct8(w, t)])
+        b = [loft(f'pitchcase{k}', rings, True, True, 'skin_d', 20.0),
+             blade(f'blade{k}', h, az, 1.40, R_MAIN, 0.33, 0.095, 8.0, -6.0, sweep_r=R_MAIN - 0.40, sweep=25.0, tip_chord=0.20,
                    droop=(0.30 if PARK else 0.0), nst=12, mat='blade', cone=(0.0 if PARK else 1.2))]
-        fh = h + rd * 0.66
+        fh = h + rd * 0.45
         bo = join(b, f'rotor_blade{k}'); set_origin(bo, fh); keep(bo)
         PARTS[bo.name] = dict(pivot=list(fh), axis=list(ld), range=[-4, 8], parent='rotor', pitch_axis=list(rd), pitch_range=[-8, 18],
-                              note='лопасть: взмах вокруг оси (плюс - вверх), шаг вокруг своей оси; на стоянке - свес (droop); может отломиться (scar_blade)')
-        q = h + rd * 0.95
-        ring = [q + ld * (0.165 * math.cos(t)) + V((0, 0, 0.02 * math.sin(t))) for t in [2 * math.pi * i / 12 for i in range(12)]]
+                              note='лопасть со стаканом: взмах вокруг оси у корпуса втулки (плюс - вверх), шаг вокруг своей оси; на стоянке - свес (droop); может отломиться у кольца стакана (scar_blade)')
+        q = h + rd * 1.01 + V((0, 0, 1.01 * math.sin(CONE)))
+        ring = [tuple(q + ld * x + V((0, 0, z))) for x, z in oct8(0.212, 0.188)]
         sc = scar(f'scar_blade{k}', ring, q, rd, 0.004, seed=k + 3); keep(sc)
     r = join(o, 'rotor'); set_origin(r, h); keep(r)
     for k in range(5):

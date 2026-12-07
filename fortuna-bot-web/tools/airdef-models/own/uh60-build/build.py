@@ -247,23 +247,32 @@ def engines():
 
 
 def esss():
+    """ESSS ревизии 2.1 (замечание Mark 2026-12-07, фото «пилоны прямо»): балка - труба почти горизонтально (поперечное V -3°),
+    пилоны - вертикальные цилиндры под балкой, внизу держатель с упорами; станция - низ держателя."""
     o = []; st = {}
-    o.append(wing('esss_beam_r', [((1.05, 1.36, 2.42), (0, -1, 0), (0, 0, 1), 0.52, 0.30), ((3.15, 1.32, 2.35), (0, -1, 0), (0, 0, 1), 0.46, 0.28)], 10, 'skin', 30.0))
-    o.append(box('esss_root_r', (1.12, 1.10, 2.42), (0.24, 0.55, 0.30), 0.04, 'skin'))
-    o.append(revolve('esss_cap_r', [(0, 0.06), (0.04, 0.05), (0.07, 0.0)], (3.16, 1.10, 2.35), (1, 0, 0), 12, 'skin', 40.0, False, False))
-    o.append(tube('esss_strut_r', [(2.05, 1.18, 2.28), (1.60, 1.22, 1.85), (1.20, 1.28, 1.36)], 0.045, 10, 'skin_d'))
-    o.append(tube('esss_strut2_r', [(1.55, 1.05, 2.30), (1.22, 1.20, 1.80)], 0.035, 8, 'skin_d'))
+    A, B = V((1.02, 1.18, 2.40)), V((3.18, 1.18, 2.29)); D = (B - A).normalized()
+    zb = lambda x: A.z + (B.z - A.z) * (x - A.x) / (B.x - A.x)
+    o.append(cyl('esss_beam_r', A, B, 0.105, 18, r1=0.095, mat='skin'))
+    o.append(revolve('esss_rootf_r', [(0.0, 0.20), (0.16, 0.19), (0.38, 0.14), (0.56, 0.106)], A, D, 18, 'skin', 40.0, True, False))
+    o.append(box('esss_root_r', (1.08, 1.18, 2.40), (0.16, 0.56, 0.42), 0.05, 'skin'))
+    o.append(revolve('esss_cap_r', [(0, 0.095), (0.05, 0.08), (0.12, 0.0)], B, D, 18, 'skin', 40.0, False, False))
+    for t in (0.75, 1.55):   # хомуты балки
+        o.append(cyl(f'esss_band_r{t}', A + D * t, A + D * (t + 0.05), 0.112, 18, mat='skin_d'))
+    o.append(tube('esss_strut_r', [(2.05, 1.18, zb(2.05) - 0.09), (1.60, 1.20, 1.85), (1.20, 1.28, 1.36)], 0.045, 10, 'skin_d'))
+    o.append(tube('esss_strut2_r', [(1.55, 1.10, zb(1.55) - 0.09), (1.22, 1.20, 1.80)], 0.035, 8, 'skin_d'))
     o.append(box('esss_foot_r', (1.20, 1.28, 1.36), (0.10, 0.16, 0.16), 0.02, 'skin_d'))
     for k, x in enumerate((2.15, 3.00)):
-        o.append(box(f'pylon_r{k}', (x, 1.15, 2.14), (0.14, 0.56, 0.34), 0.03, 'skin'))
-        o.append(box(f'rack_r{k}', (x, 1.15, 1.94), (0.10, 0.50, 0.06), 0.01, 'metal'))
-        for y in (0.95, 1.35):
-            o.append(box(f'sway_r{k}_{y}', (x, y, 1.90), (0.18, 0.03, 0.04), 0.005, 'metal'))
-        st[k] = V((x, 1.15, 1.88))
+        z0 = zb(x)
+        o.append(box(f'pylon_saddle_r{k}', (x, 1.18, z0 - 0.07), (0.20, 0.30, 0.08), 0.03, 'skin'))
+        o.append(revolve(f'pylon_r{k}', [(0.0, 0.10), (0.30, 0.115), (0.34, 0.10)], (x, 1.18, z0 - 0.08), (0, 0, -1), 18, 'skin', 40.0, False, True))
+        o.append(box(f'rack_r{k}', (x, 1.18, z0 - 0.46), (0.11, 0.52, 0.08), 0.01, 'metal'))
+        for y in (0.96, 1.40):
+            o.append(box(f'sway_r{k}_{y}', (x, y, z0 - 0.51), (0.20, 0.03, 0.04), 0.005, 'metal'))
+        st[k] = V((x, 1.18, z0 - 0.53))
     w = join(o, 'esss_r'); keep(w); keep(mirror_x(w, 'esss_l'))
     for sd, sg in (('r', 1), ('l', -1)):
-        ring = [(sg * 1.02, 1.10 + 0.30 * math.cos(t), 2.42 + 0.16 * math.sin(t)) for t in [2 * math.pi * i / 14 for i in range(14)]]
-        keep(scar(f'scar_esss_{sd}', ring, V((sg * 1.02, 1.10, 2.42)), V((sg, 0, 0)), 0.006, seed=5 + sg))
+        ring = [(sg * 1.02, 1.18 + 0.20 * math.cos(t), 2.40 + 0.20 * math.sin(t)) for t in [2 * math.pi * i / 14 for i in range(14)]]
+        keep(scar(f'scar_esss_{sd}', ring, V((sg * 1.02, 1.18, 2.40)), V((sg, 0, 0)), 0.006, seed=5 + sg))
     return {0: st[0], 1: st[1], 2: V((-st[0].x, st[0].y, st[0].z)), 3: V((-st[1].x, st[1].y, st[1].z))}
 
 

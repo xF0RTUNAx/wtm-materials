@@ -62,7 +62,7 @@ K.chips(C, SKIN & ~K.obj(C, '^(tail|stab|wing_[rl])$'), PRIMER, k=0.9, thr=0.6)
 K.chips(C, SKIN & K.obj(C, '^(tail|stab|wing_[rl])$'), PRIMER, k=0.6, thr=0.7, seed=19)
 K.chips(C, SKIN & (C.P[:, 2] < 1.3) & K.obj(C, '^(fuselage|fab_[rl]|fab_door.*|gear|gear_[rlt])$'), (0.55, 0.55, 0.53), k=0.7, thr=0.62, metal_under=0.7, rough_under=0.4, seed=17)   # низ: до металла
 for sd in (1, -1):
-    K.soot(C, ALL & ~K.mat(C, 'blade'), s(1.55 * sd, -2.80, 2.25), (0.55 * sd, -1.0, -0.45), 3.2, 0.32, k=0.65)
+    K.soot(C, ALL & ~K.mat(C, 'blade'), s(1.50 * sd, -2.95, 2.06), (0.55 * sd, -1.0, -0.45), 3.2, 0.32, k=0.65)
 K.oil(C, ALL, s(0, 0, 3.05), 0.45, run=1.2, k=0.55)
 K.oil(C, ALL, s(0, -8.70, 2.95), 0.25, run=0.9, k=0.5, seed=14)                            # хвостовой редуктор
 K.oil(C, ALL, s(0, -7.70, 1.30), 0.18, run=0.5, k=0.35, seed=15)                           # промежуточный редуктор

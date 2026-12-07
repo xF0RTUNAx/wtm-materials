@@ -58,7 +58,7 @@ for sd in (1, -1):
 K.oil(C, ALL, (0, 0, 2.85), 0.35, run=0.9, k=0.5)
 K.oil(C, ALL, (0, -6.54, 1.53), 0.20, run=0.5, k=0.35, seed=14)
 
-BL = K.obj(C, '^rotor$') & K.mat(C, 'blade')
+BL = K.obj(C, r'^(rotor|rotor_blade\d)$') & K.mat(C, 'blade')
 if BL.any():
     Q = P[BL]; r = np.hypot(Q[:, 0], Q[:, 1])
     sub = np.zeros_like(BL); sub[np.flatnonzero(BL)] = True
@@ -67,8 +67,8 @@ if BL.any():
 
 BLK = (0.05, 0.05, 0.05); LG = (0.30, 0.31, 0.31)
 for sd in (1, -1):
-    K.text(C, FUS, '94-0327', 'side', sd, (-3.60, 1.60), 0.12, LG, rough=0.7)
-    K.text(C, TAIL, '327', 'side', sd, (-7.10, 2.75), 0.18, LG, rough=0.7)
+    K.text(C, FUS, '07-3418', 'side', sd, (-3.60, 1.60), 0.12, LG, rough=0.7)
+    K.text(C, TAIL, '418', 'side', sd, (-7.10, 2.75), 0.18, LG, rough=0.7)
     K.text(C, FUS, 'NO STEP', 'side', sd, (-1.60, 2.05), 0.04, LG)
     K.text(C, FUS, 'RESCUE', 'side', sd, (2.20, 1.30), 0.045, LG)
     K.text(C, TAIL, 'DANGER  KEEP CLEAR', 'side', sd, (-6.54, 0.60), 0.04, LG)
