@@ -112,9 +112,9 @@ export function createAir(C) {
   let wreck = null, wreckT = 0, deathEnd = null; const burnt = [];
   const gTop = (x, z) => Math.max(city.topAt(x, z), waterTop(city, x, z));
   function breakUp(onGround = false) {
-    if (wreck || craft.heli || !shipModel || game.opts.photo) return false;
+    if (wreck || !shipModel || game.opts.photo) return false; // вертолёт - тоже (Mark 2026-12-07: механика вертолётов): балка, винт, корпус волчком
     ship.position.copy(craft.pos); ship.rotation.set(craft.pitch, craft.yaw, craft.roll, 'YXZ'); ship.updateMatrixWorld(true);
-    wreck = createWreck({ scene, model: shipModel, ship, vel: craft.vel, ground: gTop, fx: C.fx, renderer, wind: C.windV || null, onGround }); wreckT = 0; ship.visible = false; return true;
+    wreck = createWreck({ scene, model: shipModel, ship, vel: craft.vel, ground: gTop, fx: C.fx, renderer, wind: C.windV || null, onGround, heli: !!craft.heli, boom: !craft.heli }); // вертолёт: второй взрыв не нужен - и так шар дыма wreckT = 0; ship.visible = false; return true;
   }
   const dieThen = (f, kind) => { if (breakUp(kind === 'ground')) deathEnd = { t: kind === 'ground' ? 2.2 : 3.8, f }; else f(); }; // итоги - через пару секунд падения
   function wreckClear() { if (wreck) { wreck.dispose(); burnt.push(wreck); wreck = null; } deathEnd = null; }
@@ -125,7 +125,7 @@ export function createAir(C) {
     craft.hp -= d; flashT = 0.35; snd.hit();
     dmgEvents(hitZones(craft, d, from), by);
     if (craft.hp > 0) C.bev('r', tr('попадание'), 'hurt', 6);
-    if (craft.hp <= 0) { craft.hp = 0; craft.dead = true; C.fx.explosion(craft.pos, 30, 'plane'); snd.planeKill(0); dieThen(() => finish(tr('Сбит: {0}', [by]), false)); }
+    if (craft.hp <= 0) { craft.hp = 0; craft.dead = true; C.fx.explosion(craft.pos, craft.heli ? 14 : 30, 'plane'); snd.planeKill(0); dieThen(() => finish(tr('Сбит: {0}', [by]), false)); }
   }
   // повреждения зон (sim/damage.js): что случилось - словами и звуком, отлетевшее - с самолёта (plane-damage.js)
   const ZNAME = { consL: tr('Оторвало законцовку левого крыла - тянет влево, держите ручку'), consR: tr('Оторвало законцовку правого крыла - тянет вправо, держите ручку'), tailL: tr('Разбит хвост слева - управление хуже, уводит'), tailR: tr('Разбит хвост справа - управление хуже, уводит'), tailAll: tr('Хвост разрушен - самолёт неуправляем!'), fire: tr('Пожар на борту!') };
@@ -1692,7 +1692,7 @@ export function createAir(C) {
     // повреждения: течь бака, пожар ест корпус (онлайн - урон считает сервер)
     if (craft.dz && !game.opts.invuln) {
       if (craft.leak && craft.fuel > 0) craft.fuel = Math.max(0, craft.fuel - craft.leak * dt);
-      const br = burnRate(craft); if (br && !game.net) { craft.hp -= br * dt; if (craft.hp <= 0) { craft.hp = 0; craft.dead = true; C.fx.explosion(craft.pos, 30, 'plane'); snd.planeKill(0); dieThen(() => finish(craft.det.tailAll ? tr('Потеря управления: хвост разрушен') : tr('Сгорел: пожар на борту'), false)); } }
+      const br = burnRate(craft); if (br && !game.net) { craft.hp -= br * dt; if (craft.hp <= 0) { craft.hp = 0; craft.dead = true; C.fx.explosion(craft.pos, craft.heli ? 14 : 30, 'plane'); snd.planeKill(0); dieThen(() => finish(craft.det.tailAll ? tr('Потеря управления: хвост разрушен') : tr('Сгорел: пожар на борту'), false)); } }
     }
     // топливо: расход по газу, форсаж - втрое; кончилось - двигатель встал, самолёт планирует (в обучении не тратится)
     if (!game.opts.invuln) {

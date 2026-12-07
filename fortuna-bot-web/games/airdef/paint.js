@@ -77,9 +77,9 @@ export function paintMat(mat, o = {}) {
     #ifdef USE_COLOR
       pAo *= clamp(dot(vColor.rgb, vec3(0.3333)) * 1.25, 0.0, 1.0);
     #endif
-    reflectedLight.indirectSpecular += paintEnv(pDir, pRg) * pF * pAo * ${glass ? '1.6' : '1.0'};
+    reflectedLight.indirectSpecular += paintEnv(pDir, pRg) * pF * pAo * ${glass ? (o.reflK ?? 1.6).toFixed(3) : '1.0'};
     reflectedLight.directDiffuse *= (1.0 - pMt * 0.85) * mix(1.0, pOc, 0.6); reflectedLight.indirectDiffuse *= (1.0 - pMt * 0.85) * pOc; }`);
   };
-  mat.customProgramCacheKey = () => (was || '') + (glass ? 'paintG' : 'paint');
+  mat.customProgramCacheKey = () => (was || '') + (glass ? 'paintG' + (o.reflK ?? '') : 'paint'); // reflK - сила отражения стекла (тёмное стекло RAH-66 - слабее)
   return mat;
 }

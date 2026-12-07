@@ -9,18 +9,28 @@ const UP = new THREE.Vector3(), OM = new THREE.Vector3(), R0 = new THREE.Vector3
 // model - модель самолёта (Object3D в его группе-«корабле»); ship - группа с положением и поворотом самолёта в мире; vel - скорость, м/с;
 // ground(x, z) - высота земли; fx - эффекты основной игры (explosion, damageSmoke); renderer - для включения отсечения; onGround - разбился о землю (обломки подбросит)
 // boom: false - без взрыва в момент гибели (его уже дал вызывающий: чужие самолёты, Mark 2026-12-04: «разлом во всех пунктах»)
-export function createWreck({ scene, model, ship, vel, ground, fx, renderer, wind = null, onGround = false, boom = true }) {
+// вертолёт (heli): корпус, хвостовая балка с рулевым винтом (срез поперёк балки) и несущий винт (части rotor / rotor2 - отдельным куском, отлетает вверх-вбок);
+// корпус без рулевого винта крутит вокруг вертикали. Габариты - без несущего винта (диск шире корпуса)
+const ROT = /^rotor2?$/;
+const inRotor = (o, root) => { for (let q = o; q && q !== root; q = q.parent) if (ROT.test(q.name || '')) return true; return false; };
+export function createWreck({ scene, model, ship, vel, ground, fx, renderer, wind = null, onGround = false, boom = true, heli = false }) {
   if (renderer) renderer.localClippingEnabled = true;
   ship.updateMatrixWorld(true);
   // габариты в осях «корабля» (нос -z, хвост +z, вправо +x); пламя сопел и прочие эффекты (userData.fx) не считаем
   const inv = new THREE.Matrix4().copy(ship.matrixWorld).invert(), box = new THREE.Box3(), bb = new THREE.Box3();
-  model.traverse((o) => { if (o.isMesh && !o.userData.fx && o.geometry && o.visible) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bb.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); box.union(bb); } });
+  const rbox = new THREE.Box3();
+  model.traverse((o) => { if (o.isMesh && !o.userData.fx && o.geometry && o.visible) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bb.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); if (heli && inRotor(o, model)) rbox.union(bb); else box.union(bb); } });
   if (box.isEmpty()) box.set(new THREE.Vector3(-6, -1.5, -8), new THREE.Vector3(6, 1.5, 8));
   const len = box.max.z - box.min.z, span = box.max.x - box.min.x;
   const tz = box.max.z - len * 0.28, r = Math.max(0.6, span * 0.14), s = Math.random() < 0.5 ? -1 : 1; // срез хвоста, корень отрываемой консоли, сторона
   const P = (x, y, z, c) => new THREE.Plane(new THREE.Vector3(x, y, z), c); // оставляем, где n·p + c ≥ 0
   const cy = (box.min.y + box.max.y) / 2;
-  const defs = [
+  const hz = box.max.z - len * 0.42, hc = rbox.isEmpty() ? new THREE.Vector3(0, box.max.y, box.min.z + len * 0.35) : rbox.getCenter(new THREE.Vector3());
+  const defs = heli ? [
+    { name: 'main', planes: [P(0, 0, -1, hz)], c: new THREE.Vector3(0, cy, (box.min.z + hz) / 2), drag: 0.25, spin: 3, lift: 6 },
+    { name: 'tail', planes: [P(0, 0, 1, -hz)], c: new THREE.Vector3(0, cy, (hz + box.max.z) / 2), drag: 0.4, spin: 3.5, lift: 8 },
+    ...(rbox.isEmpty() ? [] : [{ name: 'rotor', planes: [], c: hc, drag: 0.9, spin: 6, lift: 20 }]),
+  ] : [
     { name: 'main', planes: [P(-s, 0, 0, r), P(0, 0, -1, tz)], c: new THREE.Vector3(-s * span * 0.08, cy, (box.min.z + tz) / 2), drag: 0.3, spin: 2.4, lift: 16 },
     { name: 'wing', planes: [P(s, 0, 0, -r), P(0, 0, -1, tz)], c: new THREE.Vector3(s * (r + span / 2) / 2, cy, (box.min.z + tz) / 2 + len * 0.1), drag: 0.7, spin: 5, lift: 22 },
     { name: 'tail', planes: [P(0, 0, 1, -tz)], c: new THREE.Vector3(0, cy, (tz + box.max.z) / 2), drag: 0.4, spin: 3.5, lift: 12 },
@@ -37,6 +47,7 @@ export function createWreck({ scene, model, ship, vel, ground, fx, renderer, win
     cl.traverse((o) => {
       if (o.userData && o.userData.fx) { o.visible = false; return; }
       if (!o.isMesh) return;
+      if (heli && (d.name === 'rotor') !== inRotor(o, cl)) { o.visible = false; return; } // кусок «винт» - только несущий винт, остальные - без него
       const cm = (m) => { const n = m.clone(); n.clippingPlanes = world; n.clipShadows = true; mats.push(n); return n; };
       o.material = Array.isArray(o.material) ? o.material.map(cm) : cm(o.material);
     });
@@ -45,13 +56,16 @@ export function createWreck({ scene, model, ship, vel, ground, fx, renderer, win
     const v = v0.clone();
     if (d.name === 'wing') v.addScaledVector(right, s * (14 + Math.random() * 8)).y += 6 + Math.random() * 6;
     if (d.name === 'tail') v.addScaledVector(fwd, -(10 + Math.random() * 8)).y += 4 + Math.random() * 5;
+    if (d.name === 'rotor') v.addScaledVector(right, (Math.random() - 0.5) * 30).y += 14 + Math.random() * 8;
     if (onGround) v.y += 10 + Math.random() * 10;
     // вращение: основная - бочкой вокруг продольной оси и клевок, части - кувырком
-    const w = d.name === 'main' ? fwd.clone().multiplyScalar(d.spin * (Math.random() < 0.5 ? -1 : 1)).addScaledVector(right, -0.5)
+    const w = heli && d.name === 'main' ? new THREE.Vector3(0, (Math.random() < 0.5 ? -1 : 1) * d.spin, 0).addScaledVector(fwd, (Math.random() - 0.5) * 0.8) // без рулевого винта - волчком
+      : heli && d.name === 'rotor' ? new THREE.Vector3(0, 9, 0).addScaledVector(right, (Math.random() - 0.5) * 3)
+      : d.name === 'main' ? fwd.clone().multiplyScalar(d.spin * (Math.random() < 0.5 ? -1 : 1)).addScaledVector(right, -0.5)
       : new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(d.spin * (0.7 + Math.random() * 0.6));
     // очаги дыма - точки на изломе (в осях части): крутятся вместе с ней, след вьётся (Mark 2026-12-03: «след словно приклеен»)
     const at = (x, z) => new THREE.Vector3(x, cy, z).sub(d.c);
-    const src = (d.name === 'main' ? [at(s * r, (box.min.z + tz) / 2), at(0, tz)] : d.name === 'wing' ? [at(s * r, (box.min.z + tz) / 2 + len * 0.1)] : [at(0, tz)])
+    const src = (heli ? (d.name === 'main' ? [at(0, hz), at(0, box.min.z + len * 0.4)] : d.name === 'tail' ? [at(0, hz)] : []) : d.name === 'main' ? [at(s * r, (box.min.z + tz) / 2), at(0, tz)] : d.name === 'wing' ? [at(s * r, (box.min.z + tz) / 2 + len * 0.1)] : [at(0, tz)])
       .map((L) => ({ L, pos: new THREE.Vector3(), vel: new THREE.Vector3(), lp: null, ph: Math.random() * 10 }));
     pieces.push({ ...d, g, inner, world, v, w, src, alive: true, pos: g.position, vel: v, r: d.name === 'main' ? Math.max(4, len * 0.35) : 3, dead: false });
   }
@@ -77,15 +91,15 @@ export function createWreck({ scene, model, ship, vel, ground, fx, renderer, win
       if (fx && fx.wreckTrail) for (const q of p.src) { // своё: густой чёрный шлейф с огнём из очагов на изломе (части - тоньше, гаснут)
         q.pos.copy(q.L).applyMatrix4(p.g.matrixWorld); OM.copy(p.w).cross(R0.copy(q.pos).sub(p.g.position)); q.vel.copy(p.v).add(OM);
         if (!q.lp) q.lp = q.pos.clone();
-        fx.wreckTrail(q, dt, wind || W0, (p.name === 'main' ? 1 / p.src.length + 0.35 : Math.max(0, 0.45 - t * 0.05)) * (0.75 + 0.25 * Math.sin(t * 7 + q.ph)));
+        fx.wreckTrail(q, dt, wind || W0, (p.name === 'main' ? 1 / p.src.length + 0.35 : Math.max(0, 0.45 - t * 0.05)) * (0.75 + 0.25 * Math.sin(t * 7 + q.ph)) * (heli ? 0.4 : 1)); // вертолёт медленный - дым копится шаром, тоньше
         q.lp.copy(q.pos);
       }
       else if (fx && fx.damageSmoke) fx.damageSmoke(p, dt, 0.05, wind || W0);
       const gy = ground(p.g.position.x, p.g.position.z);
       if (p.g.position.y < gy + 1.5 || t > 14) { // удар о землю: взрыв, часть исчезает в огне
         p.alive = false; p.dead = true; p.g.visible = false;
-        if (t <= 14) pyres.push({ pos: new THREE.Vector3(p.g.position.x, gy, p.g.position.z), t: 0, k: p.name === 'main' ? 1 : 0.4 });
-        if (fx && t <= 14) fx.explosion(new THREE.Vector3(p.g.position.x, gy + 1, p.g.position.z), p.name === 'main' ? 30 : 5, p.name === 'main' ? 'plane' : 'air');
+        if (t <= 14) pyres.push({ pos: new THREE.Vector3(p.g.position.x, gy, p.g.position.z), t: 0, k: p.name === 'main' ? (heli ? 0.5 : 1) : 0.4 });
+        if (fx && t <= 14) fx.explosion(new THREE.Vector3(p.g.position.x, gy + 1, p.g.position.z), p.name === 'main' ? (heli ? 12 : 30) : 5, p.name === 'main' ? 'plane' : 'air');
       }
     }
     if (main.alive) look.lerp(main.pos, 1 - Math.exp(-8 * dt));

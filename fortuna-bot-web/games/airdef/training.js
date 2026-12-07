@@ -18,6 +18,8 @@ const thrTouch = (C) => (C.sens.thrMode === 'slider' ? tr('Ползунок га
 // сторона: pv - комплекс стороны ПВО (setup.side), av - оружие игрока-лётчика (другая сторона); пары - по паритету
 const pv = (C, east, west) => (C.setup.side === 'east' ? east : west), av = (C, east, west) => (C.setup.side === 'east' ? west : east);
 const objOf = (C, key) => (C.S ? C.S.objects : C.city.objects).find((o) => o.key === key); // до старта боя (урок из меню - боя на фоне нет) - объекты города: те же места
+const sOsa = (C) => { const [x, z] = near(C, objOf(C, 'gov'), 1500); return { x, z }; }; // урок ПРР: комплекс у командного пункта, заход - с юга
+const fTpp = (C) => { const t = objOf(C, 'tpp'); return [t.x, t.z, 0.09]; }; // обзор обороны - склад боеприпасов (на любой карте)
 // «АВТО» в уроке: показ - включено, «Теперь вы» - выключено (иначе практику делает помощник); выбор игрока вернётся после урока
 function autoSet(C, T, on) { if (T.d.auto0 === undefined) T.d.auto0 = C.auto; C.auto = on; for (const id of ['tAuto', 'opAuto']) { const b = document.getElementById(id); if (b) b.classList.toggle('on', on); } }
 
@@ -299,8 +301,8 @@ export const LESSONS = {
         tr('<b>Круг СПО</b> - откуда вас облучают РЛС (см. урок «Защита»). Тепловые ПЗРК и пушки с оптикой на нём не видны.'),
         tr('<b>Карта</b> ({0}) - весь район: цели, известные ПВО и их зоны.', [ctl(C, K('M'), tr('«⋯», затем «Карта»'))])],
         [tr('Смотреть только вперёд: угрозы сбоку и сзади видны лишь на СПО.'), tr('Принимать отсутствие меток за отсутствие ПВО - молчащие комплексы не видны, пока не начнут стрелять.')]),
-      air: (C) => ({ items: [[av(C, 'fab500', 'mk82'), 2]], targets: ['gov'], spawn: { x: 1150, y: 2500, z: 300 + 11000, yaw: 0 },
-        defense: (S) => { const u = S.addUnit(pv(C, 'osa', 'roland'), 1150 + 600, 300 + 2600, { skill: 0.5 }); u.emit = true; u.ambush = false; } }),
+      air: (C) => ({ items: [[av(C, 'fab500', 'mk82'), 2]], targets: ['gov'], spawn: approach(C, objOf(C, 'gov'), 11000, 2500, 0),
+        defense: (S) => { const u = S.addUnit(pv(C, 'osa', 'roland'), ...near(C, approach(C, objOf(C, 'gov'), 2650, 0, 0.2), 250), { skill: 0.5 }); u.emit = true; u.ambush = false; } }),
       tick(T, C) {
         const a = C.ctrl.inner, rw = C.S.rwr(a.craft), e = rw[0];
         if (T.s === 0) { T.hint(tr('Панель слева вверху: скорость, высота, топливо, оружие, цель контейнера, ловушки. Жёлтый ромб впереди - <b>цель задания</b> «Командный пункт». Летите к нему.')); if (T.st > 8) T.next(); }
@@ -330,7 +332,7 @@ export const LESSONS = {
         tr('<b>Окно ТВ</b> - {0}: картинка контейнера; тап по окну - увеличение. Ночью - тепловизор.', [ctl(C, K('G'), tr('«ТВ» в панели'))]),
         tr('Нужен лазерным и ТВ-бомбам и ракетам; спутниковым даёт точные координаты. Корпус самолёта может закрыть точку («Маскировка») - не отворачивайте круто.')],
         [tr('Заходить на 200-300 м - контейнер не захватит.'), tr('Ждать захват из-за высотки - нужна прямая видимость.')]),
-      air: (C) => ({ items: [[C.setup.side === 'east' ? 'gbu12' : 'kab500l', 2]], pod: true, targets: ['tv', 'stad'], defense: () => {}, spawn: { x: 2655, y: 3000, z: -2930 + 12000, yaw: 0 } }),
+      air: (C) => ({ items: [[C.setup.side === 'east' ? 'gbu12' : 'kab500l', 2]], pod: true, targets: ['tv', 'gov'], defense: () => {}, spawn: approach(C, objOf(C, 'tv'), 12000, 3000, 0) }),
       tick(T, C) {
         const a = C.ctrl.inner, p = a.pod;
         if (T.s === 0) { T.hint(tr('Строка «◎» в панели - цель контейнера. Ждём <b>Захват</b> ({0}).', [p.why || tr('захват…')])); if (p.lock) T.next(); }
@@ -347,7 +349,7 @@ export const LESSONS = {
         tr('<b>«Траверз»</b> - поставить станцию на 3 или 9 часов: для доплеровской РЛС вы почти неподвижны и пропадаете. <b>Дома и малая высота</b> рвут сопровождение у всех.'),
         tr('Командным и полуактивным ракетам РЛС нужна до попадания: сорвали сопровождение больше чем на ~2,5 с - ракета теряет вас.')],
         [tr('Ловушки по одной и поздно - сбрасывайте пачкой сразу по сигналу пуска.'), tr('Отворот слишком рано: ракета успевает довернуть. Резко - за 2-3 км.'), tr('Форсаж рядом с ПЗРК.')]),
-      air: (C) => ({ items: [['fab500', 2]], targets: ['tpp'], spawn: { x: 5900, y: 2500, z: 1500 + 12000, yaw: 0 },
+      air: (C) => ({ items: [['fab500', 2]], targets: ['tpp'], spawn: approach(C, objOf(C, 'tpp'), 12000, 2500),
         defense: (S, rnd) => { const t = objOf(C, 'tpp'); for (const [k, r0, r1, roof] of [[pv(C, 'kub', 'hawk'), 1500, 2500], [pv(C, 'osa', 'roland'), 400, 1200], [pv(C, 'zsu234', 'm163'), 300, 900], [pv(C, 'igla', 'stinger'), 300, 1200, true]]) { const kk = k; const [x, z, rf] = spotNear(C.city, rnd, t.x, t.z, r0, r1, roof); S.addUnit(kk, x, z, { roof: rf, skill: 0.7 }); } } }),
       tick(T, C) {
         const a = C.ctrl.inner, rw = C.S.rwr(a.craft), mw = C.S.mws(a.craft), d = T.d;
@@ -408,8 +410,8 @@ export const LESSONS = {
         tr('<b>С памятью</b> (Х-58У, HARM, Х-31П): запоминает место станции - выключение не спасает, только переезд. AARGM-ER с миллиметровой ГСН находит и выключенную машину.'),
         tr('Комплексы без РЛС (ПЗРК, «Стрела-10», оптика) ПРР не видит.')],
         [tr('Пуск по станции сбоку или сзади - вне поля ГСН ракета не захватит.'), tr('Shrike по расчёту, который «мигает» РЛС, - промах.')]),
-      air: (C) => ({ items: [[av(C, 'kh28', 'agm45'), 1], [av(C, 'kh58', 'agm88'), 2]], targets: [], spawn: { x: 0, y: 5000, z: 13000, yaw: 0 }, showUnits: true,
-        defense: (S) => { const u = S.addUnit(pv(C, 'osa', 'roland'), 600, 1200, { skill: 1 }); u.emit = true; u.ambush = false; } }),
+      air: (C) => ({ items: [[av(C, 'kh28', 'agm45'), 1], [av(C, 'kh58', 'agm88'), 2]], targets: [], spawn: approach(C, sOsa(C), 11800, 5000, 0), showUnits: true,
+        defense: (S) => { const u = S.addUnit(pv(C, 'osa', 'roland'), sOsa(C).x, sOsa(C).z, { skill: 1 }); u.emit = true; u.ambush = false; } }),
       tick(T, C) {
         const a = C.ctrl.inner, u = C.S.units[0], k0 = av(C, 'kh28', 'agm45'), k1 = av(C, 'kh58', 'agm88'), n0 = AG[k0].short || AG[k0].name, n1 = AG[k1].short || AG[k1].name, S = SAM[u.key];
         if (u.dead) { T.hint(T.s >= 3 ? tr('<b>«{0}» уничтожен{1}!</b> {2} запомнила место станции - выключение РЛС не спасло.', [S.short, u.key === 'osa' ? 'а' : '', n1]) : tr('<b>«{0}» уничтожен{1}.</b> Расчёт не успел выключить РЛС - {2} попала.', [S.short, u.key === 'osa' ? 'а' : '', n0])); if (T.st > 3) T.done(); return; }
@@ -451,7 +453,7 @@ export const LESSONS = {
         tr('Против современных (С-300, С-400, «Тор», NASAMS) - почти бесполезна. На тепловые ракеты, оптику и активные ГСН не действует.')],
         [tr('Надеяться на помехи против ПЗРК.'), tr('Лезть станцией помех на С-400 - он почти не заметит.')], tr('<p class="dim">Сейчас - два захода на один комплекс: без станции и с ней. Самолёт неуязвим.</p>')); },
       air: (C) => ({ items: [['mk82', 2]], targets: [], spawn: { x: 11000, y: 4000, z: 11000, yaw: Math.atan2(1, 1) }, showUnits: true,
-        defense: (S) => { const u = S.addUnit(C.setup.side === 'east' ? 's125' : 'hawk', -9000, -9000, { skill: 1 }); u.emit = true; u.ambush = false; } }),
+        defense: (S) => { const u = S.addUnit(C.setup.side === 'east' ? 's125' : 'hawk', ...near(C, { x: -9000, z: -9000 }, 300), { skill: 1 }); u.emit = true; u.ambush = false; } }),
       tick(T, C) {
         const a = C.ctrl.inner, u = C.S.units[0], d = T.d, e = C.S.rwr(a.craft).find((q) => q.u === u), dist = (a.craft.pos.distanceTo(u.pos) / 1000).toFixed(1);
         const run = (k) => { if (e && d['d' + k] === undefined) d['d' + k] = dist; if (e && e.state !== 'search' && d['t' + k] === undefined) d['t' + k] = T.t; };
@@ -486,7 +488,7 @@ export const LESSONS = {
         tr('Дальние комплексы - по краю, ближние (пушки, ПЗРК, «Оса», «Тор») - у ценных объектов; ПЗРК можно ставить на крыши.'),
         tr('В бою комплексы стреляют сами; приказы - излучение вкл/выкл и «Цели» (по каким видам стрелять); «Управлять» - вы - оператор.')],
         [tr('Всё в одну точку - один ПРР или удар по скоплению выбивает всё.'), tr('Дальний комплекс в глубине застройки - тени съедают зону.')]),
-      def: (C) => ({ budget: 450, waves: 1, focus: [5900, 1500, 0.09], allow: new Set(['osa']), wave: (raid, rnd, n, tg) => { const t = objOf(C, 'tpp'); raid.spawn('bomber', t, 0.3, 0, 9000); raid.spawn('bomber', t, -0.2, 6, 9500); } }),
+      def: (C) => ({ budget: 450, waves: 1, focus: fTpp(C), allow: new Set(['osa']), wave: (raid, rnd, n, tg) => { const t = objOf(C, 'tpp'); raid.spawn('bomber', t, 0.3, 0, 9000); raid.spawn('bomber', t, -0.2, 6, 9500); } }),
       tick(T, C) {
         const D = C.ctrl.inner.st;
         const osa = C.S.units.some((u) => u.key === 'osa');
@@ -622,7 +624,7 @@ export const LESSONS = {
       intro: () => card(tr('Станция подавления навигации'), [
         tr('Станция РЭБ не стреляет: в радиусе <b>9 км</b> она глушит спутниковую навигацию.'), tr('Спутниковые бомбы и ракеты (JDAM, КАБ-500С, SDB, УМПК) в этом радиусе уходят на <b>десятки метров</b> - «мимо - помехи навигации».'), tr('Против лазерного и ТВ-оружия, свободнопадающих бомб и ПРР не помогает. Самолёты её не видят на СПО, но могут найти и разбомбить.')],
         [tr('Ставить далеко от ценных объектов - радиус 9 км должен их накрывать.'), tr('Надеяться только на РЭБ против лазерных бомб.')]),
-      def: (C) => ({ budget: 900, waves: 1, focus: [5900, 1500, 0.09], wave: (raid) => { const t = objOf(C, 'tpp'); raid.spawn('bomber', t, 0.3, 0, 12000); raid.spawn('bomber', t, -0.4, 6, 12500); } }),
+      def: (C) => ({ budget: 900, waves: 1, focus: fTpp(C), wave: (raid) => { const t = objOf(C, 'tpp'); raid.spawn('bomber', t, 0.3, 0, 12000); raid.spawn('bomber', t, -0.4, 6, 12500); } }),
       tick(T, C) {
         const D = C.ctrl.inner.st, jam = C.S.units.find((u) => u.S.type === 'jammer'), d = T.d;
         for (const w of C.S.wpns) if (w.jammed) d.j = (d.j || 0) + (w.__j ? 0 : (w.__j = 1));
@@ -913,7 +915,7 @@ function resultSvg(u, A, B) {
 }
 // свободное место у объекта (для готовых комплексов в уроках)
 function near(C, t, r) {
-  for (let k = 0; k < 400; k++) { const a = k * 2.399, d = r * (0.7 + (k % 7) * 0.08), x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d; if (freeGround(C.city, x, z)) return [x, z]; }
+  for (let k = 0; k < 800; k++) { const a = k * 2.399, d = r * (0.7 + (k % 7) * 0.08) * (1 + Math.floor(k / 200) * 0.4), x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d; if (freeGround(C.city, x, z)) return [x, z]; }
   return [t.x + r, t.z];
 }
 

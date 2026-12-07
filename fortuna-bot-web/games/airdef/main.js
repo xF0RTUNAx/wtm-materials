@@ -241,9 +241,9 @@ function rerollMap() { nextM = RAND_MAPS[Math.floor(Math.random() * RAND_MAPS.le
 function wantMap(game, pmap, era, lo, evd, tside) {
   if (MAPS.includes(Q.get('map'))) return Q.get('map');
   pmap = LIVE_OF[pmap] || pmap; // «Съёмка»: сохранённый выбор старой карты - её замена
-  // обучение - пока на старых картах: уроки (training.js) стоят на целях и точках старого города и долины (gov, tv, stad, tpp, координаты заходов);
-  // перенос уроков на реальную землю - отдельная задача. Вертолёт - «Туманная топь», «Мульти-волна» - зимняя долина (Mark 2026-10-21)
-  if (game === 'training') return tside === 'heli' && !AUTUMN_OFF ? 'autumn' : tside === 'matk' || tside === 'mdef' ? 'winter' : 'city';
+  // обучение - на реальной земле (Mark 2026-12-07): самолёт и ПВО - «Речной узел» (те же ключи целей gov, tv, stad, tpp, oil, port; заходы в training.js - от целей),
+  // «Мульти-волна» - «Северный рубеж»; вертолёт - пока «Туманная топь» (её перенос на реальную землю идёт)
+  if (game === 'training') return tside === 'heli' && !AUTUMN_OFF ? 'autumn' : tside === 'matk' || tside === 'mdef' ? 'north' : 'river';
   if (!AUTUMN_OFF && game === 'air' && LOADOUTS[era] && LOADOUTS[era][lo] && LOADOUTS[era][lo].heli) return 'autumn';
   if (!AUTUMN_OFF && game === 'defense' && evd) return 'autumn'; // оборона события «Туманная топь» (event.js)
   if (game === 'photo') return pmap === 'river' || (pmap === 'autumn' && !AUTUMN_OFF) ? pmap : 'north';
