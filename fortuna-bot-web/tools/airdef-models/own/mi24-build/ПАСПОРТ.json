@@ -1,8 +1,8 @@
 {
  "key": "h_mi24",
- "weapon": null,
+ "weapon": "h_mi24",
  "name": "Ми-24В",
- "rev": 1,
+ "rev": 3,
  "files": {
   "glb": "mi24.glb",
   "blend": "mi24.blend",
@@ -20,11 +20,23 @@
    "../_вертолёты_восток/deliver_h.py",
    "../_вертолёты_восток/collide_h.py"
   ],
-  "gear_glb": "mi24_gear.glb",
-  "sketchfab_glb": "mi24_sketchfab.glb"
+  "sketchfab_glb": "mi24_sketchfab.glb",
+  "gear_glb": "mi24_gear.glb"
+ },
+ "glass": {
+  "rgb": [
+   0.064,
+   0.078,
+   0.072
+  ],
+  "alpha": 0.32,
+  "rough": 0.05,
+  "note": "лобовые бронестёкла и плоские боковые: слабый зеленовато-серый тон; в игре - шейдер стекла",
+  "material": "M24_glass",
+  "mode": "BLEND"
  },
  "tex": 2048,
- "nTex": 2048,
+ "nTex": 1024,
  "gear_key": "h_mi24_gear",
  "axes": "Координаты с окончанием _game - оси игры после prepare.js: нос -Z, верх +Y, центр по габаритам файла игры (сдвиг по высоте 3.0026 м и по длине -2.0512 м учтён); _gltf - оси файла до центровки.",
  "maps": "metallicRoughnessTexture: R затенение, G шероховатость, B металл; материалы M24_paint (один на всё) и M24_glass (BLEND, clearGlass). Текстуры собраны в 4096, в игре 2048.",
@@ -123,41 +135,8 @@
    1.6974
   ]
  },
- "prepare_entry": {
-  "own": true,
-  "scale": 1,
-  "nose": "-z",
-  "tex": 2048,
-  "nTex": 2048,
-  "rulesIn": "game",
-  "centerBody": "/^(rotor2?|trotor)(_b\\d+)?$/",
-  "groups": "/^rotor(_b\\d+)?$/ -> rotor, /^rotor2(_b\\d+)?$/ -> rotor2, /^trotor(_b\\d+)?$/ -> trotor, прочее -> body",
-  "hubs": {
-   "rotor": [
-    0.0,
-    1.547,
-    -1.641
-   ],
-   "trotor": [
-    -0.66,
-    1.547,
-    8.569
-   ]
-  },
-  "hubs_gltf": {
-   "rotor": [
-    0.0,
-    4.55,
-    0.41
-   ],
-   "trotor": [
-    -0.66,
-    4.55,
-    10.62
-   ]
-  },
-  "note": "hubs - в осях игры после центровки по габаритам файла (как hubs_game); hubs_gltf - до центровки"
- },
+ "prepare_entry": "  h_mi24: { src: new URL('./own/mi24.glb', import.meta.url).pathname, scale: 1, nose: '-z', rulesIn: 'game', tex: () => 2048, nTex: () => 1024, pickMesh: /./, own: true, axisX: 0, centerBody: /^(rotor2?|trotor)$/, hubs: { rotor: [0.0, 4.55, 0.41], trotor: [-0.66, 4.55, 10.62] }, groups: (c) => { const s = (c.path || '').split('/'); for (let i = s.length - 1; i >= 0; i--) { if (/^(scar|cut)_/.test(s[i])) return null; if (/^rotor2(_b\\d+)?$/.test(s[i])) return 'rotor2'; if (/^rotor(_b\\d+)?$/.test(s[i])) return 'rotor'; if (s[i] === 'swash') return 'rotor'; if (/^trotor(_b\\d+)?$/.test(s[i])) return 'trotor'; } return 'body'; } }, // Ми-24В: своя модель (Blender, own/mi24.glb)",
+ "prepare_note": "prepare_entry - готовая строка для prepare.js; hubs в осях glTF файла до центровки (как у запада); hubs_game - после центровки",
  "damage": {
   "zones": {
    "body": "body, det, ant, cockpit, steps, arm_*, win*/wfr*, cdoor_*, ndoor_*, bench_*, turret, gun, swash, lamp_*",
@@ -167,7 +146,7 @@
    "wing_l": "wing_l + wpyl_l; scar_wing_l, cut_wing_l",
    "eng_r": "eng_r (капоты, ПЗУ, выхлоп); дым - fx_eng_r",
    "eng_l": "eng_l; дым - fx_eng_l",
-   "cabin": "glass_g, frame_g, glass_p, frame_p, cockpit",
+   "cabin": "glass_g, frame_g, glass_p, frame_p, cdoor_g, cdoor_p, cockpit",
    "gear": "gear_n, gear_r, gear_l (файл шасси)"
   },
   "breaks_game": {
@@ -275,7 +254,54 @@
   },
   "note": "кадр 0 - выпущено (створки ниши прикрыты частично), последний - убрано: створки до конца открываются, стойки уходят (цилиндры телескопом), створки закрываются. Проверка столкновений по всему клипу - checks.касания.клип_уборки"
  },
+ "flight_pose": true,
  "parts": {
+  "cdoor_g": {
+   "pivot_gltf": [
+    0.3815,
+    1.8447,
+    -5.204
+   ],
+   "axis_gltf": [
+    0.2244,
+    0.3026,
+    0.9263
+   ],
+   "pivot_game": [
+    0.382,
+    -1.158,
+    -7.255
+   ],
+   "range_deg": [
+    0.0,
+    80.0
+   ],
+   "note": "правая часть пузыря оператора (передняя кабина): петли по кромке крыши; плюс - вверх-наружу. При аварийном покидании сбрасывается (отдельный объект)",
+   "kind": "door"
+  },
+  "cdoor_p": {
+   "pivot_gltf": [
+    0.5863,
+    2.3843,
+    -3.5439
+   ],
+   "axis_gltf": [
+    -0.1067,
+    0.9646,
+    0.2412
+   ],
+   "pivot_game": [
+    0.586,
+    -0.618,
+    -5.595
+   ],
+   "range_deg": [
+    0.0,
+    95.0
+   ],
+   "note": "дверь лётчика с блистером (правый борт, задняя кабина): петли по передней кромке; плюс - вперёд-наружу. При аварийном покидании сбрасывается (отдельный объект)",
+   "kind": "door"
+  },
   "rotor_b1": {
    "pivot_gltf": [
     0.2711,
@@ -1193,11 +1219,11 @@
    ]
   }
  },
- "tris_game": 73466,
+ "tris_game": 105711,
  "swap_notes": [
   "Рецепт prepare.js h_mi24 заменить на own: true, scale 1, nose -z, tex 2048, nTex 2048, hubs - из hubs_game; группы: /^rotor(_b\\d)?$/ -> rotor, /^trotor(_b\\d)?$/ -> trotor (лопасти - отдельные узлы в файле, крутятся с втулкой), остальное по зонам damage.zones (scar_/cut_ - скрытые меши кромок, fx_* - пустышки); рецепт h_mi24_gear (метки по 1 мм не удалять), клип - mi24_gear.anim.json (формат _gear_av.anim.json).",
   "models.js h_mi24: stations - mirror(order_left из stations_game); nozzles: [], pod: null; clearGlass: true. Части turret/gun - пушка (по желанию основного чата).",
   "Старую модель h_mi24 убрать из credits.js и CREDITS.md, если она чужая. После подмены - миниатюра, ktx, GLB_V."
  ],
- "motion_note": "rotor - втулка несущего винта (вращение вокруг вертикали через hub, по часовой сверху), rotor_b1..b5 - лопасти (родитель rotor, крутятся вместе; свой взмах и шаг - parts), trotor - рулевой винт (ось поперёк), trotor_b1..b3 - его лопасти (шаг); swash - тарелка автомата перекоса (наклон по axis и axis2); turret ±60° рысканье, gun -60…+20° тангаж (родитель turret); gear_* - шасси, клип уборки в <база>_gear.glb (NLA «gear») и <база>_gear.anim.json; gear_*_c / _r - корпус и шток цилиндров (телескоп, считаются от стойки); ndoor_* - створки ниши носовой стойки (в файле игры закрыты, в файле шасси - ndoor_*_g с клипом); cdoor_up_*, cdoor_dn_* - двери десантной кабины; lamp_* - выдвижные фары."
+ "motion_note": "rotor - втулка несущего винта (вращение вокруг вертикали через hub, по часовой сверху), rotor_b1..b5 - лопасти (родитель rotor, крутятся вместе; свой взмах и шаг - parts), trotor - рулевой винт (ось поперёк), trotor_b1..b3 - его лопасти (шаг); swash - тарелка автомата перекоса (наклон по axis и axis2); turret ±60° рысканье, gun -60…+20° тангаж (родитель turret); gear_* - шасси, клип уборки в <база>_gear.glb (NLA «gear») и <база>_gear.anim.json; gear_*_c / _r - корпус и шток цилиндров (телескоп, считаются от стойки); ndoor_* - створки ниши носовой стойки (в файле игры закрыты, в файле шасси - ndoor_*_g с клипом); cdoor_up_*, cdoor_dn_* - двери десантной кабины; cdoor_g - правая секция фонаря оператора (петли сверху), cdoor_p - дверь лётчика (петли спереди), обе kind door, eject; lamp_* - выдвижные фары."
 }
