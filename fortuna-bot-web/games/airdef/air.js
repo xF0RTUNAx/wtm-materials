@@ -432,6 +432,7 @@ export function createAir(C) {
   }
   // нос смотрит на точку p не дальше deg градусов (ПТУР сходит по оси носа: цель вне поля ГСН - ракета её не увидит)
   const noseOn = (p, deg) => angleBetween(fwdOf(craft, NV), LP.copy(p).sub(craft.pos)) < deg * D2R;
+  const noseAz = (p, deg) => { const f = fwdOf(craft, NV); let d = Math.atan2(p.x - craft.pos.x, p.z - craft.pos.z) - Math.atan2(f.x, f.z); d = Math.atan2(Math.sin(d), Math.cos(d)); return Math.abs(d) < deg * D2R; }; // только по курсу: цель в долине под гребнем (север) - нос «смотрит» выше неё, а ГСН её видит
   // видна ли цель с высоты dh над нынешней: луч из носа на высшую точку объекта (у вертолёта центр объекта закрыт его же постройками)
   function popSees(t, dh = 0) { const P = t.S ? tgtPos(t, TP) : hiPoint(t, TP); return city.los(craft.pos.x, craft.pos.y - 1.5 + dh, craft.pos.z, P.x, P.y + 2, P.z, 4); }
   function popNeed() { // «Про»: сколько метров вверх до видимости цели
@@ -475,7 +476,7 @@ export function createAir(C) {
       // видна с запасом (иначе подсвет гаснет сразу после пуска и ракета падает неуправляемой)
       // НАР - когда помощь довела нос до расчёта (< 2°: залп уйдёт точно по нему - fire, opts.dir) или круг по носу «в зоне». Круг по носу
       // с висения у земли гуляет на десятки метров (1° наклона - сотни метров по дальности): ждать «в зоне» вместе с расчётом - залпа не было
-      const ready = W && usable(l) && (W.kind === 'agm' ? !!pod.lock && pod.tgt === T && craft.pos.distanceTo(pod.lock) < W.rmax && noseOn(pod.lock, 12) && popSees(T, -1.5)
+      const ready = W && usable(l) && (W.kind === 'agm' ? !!pod.lock && pod.tgt === T && craft.pos.distanceTo(pod.lock) < W.rmax && noseAz(pod.lock, 12) && noseOn(pod.lock, (W.fov || 20) * 0.8) && popSees(T, -1.5)
         : W.kind === 'rocket' && nar.has && nar.hint !== tr('далеко - ближе к цели') && (narAligned() || nar.hint === tr('в зоне - залп')));
       if (ready) { fire(true); pop.fired = true; pop.t = 0; pop.st = W.kind === 'agm' ? 3 : 4; }
       else if (pop.t > 6) { pop.st = 4; pop.t = 0; say(W && W.kind === 'agm' ? tr('Подскок: нет захвата - вниз') : W && W.kind === 'rocket' ? tr('Подскок: круг не лёг на цель - вниз') : tr('Подскок: выберите ПТУР или НАР'), 2.5); }
