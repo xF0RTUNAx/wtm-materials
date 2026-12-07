@@ -2,7 +2,7 @@
  "key": "h_ah1",
  "weapon": "h_ah1",
  "name": "AH-1W SuperCobra",
- "rev": 1,
+ "rev": 2,
  "files": {
   "glb": "ah1.glb",
   "blend": "ah1.blend",

@@ -203,7 +203,7 @@ const META = {
   h_mi28: { side: 'east', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-2.47, -1.35, -2.3), V(-1.78, -1.35, -2.38)]), nozzles: [], nr: 0.3, pod: null, matte: true }, // Ми-28Н - Rukh3D
   h_ka52: { side: 'east', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-2.9, -0.79, -1.54), V(-2.1, -0.93, -1.26)]), nozzles: [], nr: 0.3, pod: null, matte: true }, // Ка-52 - maddex88, переделан (Свои/Ка-52): соосные винты rotor / rotor2, рулевого нет; станции - низ внешнего и внутреннего пилонов
   h_ah64: { side: 'west', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-2.474, -1.407, -2.24), V(-1.753, -1.407, -2.24)]) /* своя модель: ПАСПОРТ stations_gltf − сдвиг prepare.js (0; 2,469; 2,673) */, nozzles: [], nr: 0.3, pod: null, matte: true, clearGlass: true /* rev 2: кабина с экипажем */ }, // AH-64D Apache Longbow — собственная модель (tools/airdef-models/own/ah64)
-  h_ah1: { side: 'west', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-1.35, -0.852, -1.667, 0.3), V(-0.75, -0.852, -1.667, 0.3)]) /* своя модель: stations_gltf − сдвиг prepare.js (0; 2,002; 1,457) */, nozzles: [], nr: 0.3, pod: null, matte: true }, // AH-1W SuperCobra — собственная модель (tools/airdef-models/own/ah1)
+  h_ah1: { side: 'west', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-1.35, -0.47, -2.145, 0.3), V(-0.75, -0.47, -2.145, 0.3)]) /* своя модель: stations_gltf − сдвиг prepare.js (0; 1,620; 1,935) */, nozzles: [], nr: 0.3, pod: null, matte: true, clearGlass: true /* rev 2: кабина с экипажем */ }, // AH-1W SuperCobra — собственная модель (tools/airdef-models/own/ah1)
   h_uh1: { side: 'west', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-1.58, -1.06, -2.36)]) /* rev 2: низ держателей M156 по бортам */, nozzles: [], nr: 0.3, pod: null, matte: true, clearGlass: true /* кабина с экипажем */ }, // UH-1H Iroquois — собственная модель (tools/airdef-models/own/uh1)
   // ── 2026-10-21: четыре вертолёта manilov.ap (CC BY 4.0) ──
   h_ka50: { side: 'east', cls: 'heli', heli: true, lazy: true, stations: mirror([V(-2.8, -0.75, -0.9), V(-1.87, -0.95, -1.5)]), nozzles: [], nr: 0.3, pod: null, matte: true }, // Ка-50 «Чёрная акула» (перекрашен в чёрный; соосные винты rotor / rotor2, рулевого нет)
@@ -624,7 +624,7 @@ const GLB_V_OWN = {
   w_kh59mk2: '20261115h',
   w_kalibr: '20261115i',
   h_ah64: '20261127c',
-  h_ah1: '20261207b',
+  h_ah1: '20261207c',
   h_uh60: '20261207c',
   h_uh1: '20261207e',
   h_mi24: '20261207e', // своя модель (сборщик востока)

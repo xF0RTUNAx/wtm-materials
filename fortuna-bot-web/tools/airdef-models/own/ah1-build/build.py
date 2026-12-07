@@ -11,15 +11,21 @@ KIT = os.path.join(HERE, '..', '_вертолёты_запад'); sys.path.inser
 import bpy
 from mathutils import Vector as V, Matrix
 import hk; importlib.reload(hk)
+import hk_win; importlib.reload(hk_win)
+from hk_win import pilot, flip, scar, empties
+from hk import rpoly
 from hk import loft_keys, loft_xz, rrect, cyl, tube, box, wing, revolve, wheel, blade, mirror_x, join, set_origin, rotx, roty, rotz, transform
 
 PARK = os.environ.get('AH_PARK') == '1'
 MATS = hk.begin('AH1', {
     'skin': ((0.42, 0.45, 0.47), 0.55, 0.0), 'skin_d': ((0.30, 0.32, 0.33), 0.6, 0.0), 'metal': ((0.35, 0.35, 0.34), 0.4, 0.8), 'dark': ((0.03, 0.03, 0.03), 0.7, 0.0),
     'glass': ((0.55, 0.62, 0.66), 0.05, 0.0), 'cock': ((0.06, 0.065, 0.07), 0.7, 0.0), 'blade': ((0.08, 0.085, 0.09), 0.6, 0.0),
-    'sensor': ((0.02, 0.025, 0.03), 0.15, 0.3), 'light': ((0.6, 0.1, 0.08), 0.3, 0.0)})
+    'sensor': ((0.02, 0.025, 0.03), 0.15, 0.3), 'light': ((0.6, 0.1, 0.08), 0.3, 0.0), 'crew': ((0.24, 0.25, 0.20), 0.8, 0.0), 'helmet': ((0.28, 0.29, 0.26), 0.5, 0.0)})
 OBJ = {}
 PARTS = {}
+BREAK_Y = -3.60          # стык хвостовой балки за надстройкой: точка отрыва хвоста
+FX, ZONES, FLARES = {}, {}, {}
+FKEYS = []
 HUB = V((0, 0, 3.76)); R_MAIN = 7.315
 TR_HUB = V((0.46, -8.75, 2.82)); R_TAIL = 1.48
 
@@ -59,7 +65,11 @@ def fuselage():
         (4.20, S(0.94, 0.14, 0.08, 0.31, 1.05, 1.45, 0.20, 1.65, 0.08, 0.10, 1.68)),
         (4.40, S(1.00, 0.10, 0.06, 0.22, 1.12, 1.45, 0.12, 1.60, 0.06, 0.08, 1.62)),
     ]
-    keep(loft_keys('fuselage', keys, step=0.12, ne=3, na=4, mat='skin'))
+    FKEYS[:] = keys
+    keep(loft_keys('fuselage', [k for k in keys if k[0] >= BREAK_Y], step=0.12, ne=3, na=4, mat='skin'))
+    keep(loft_keys('boom', [k for k in keys if k[0] <= BREAK_Y], step=0.12, ne=3, na=4, mat='skin'))
+    sec = [(x, BREAK_Y, z) for x, z in rpoly(dict(keys)[BREAK_Y], 3, 4)]
+    keep(scar('scar_tail', sec, V((0, BREAK_Y, 0)), V((0, 1, 0)), 0.012)); keep(scar('cut_tail', sec, V((0, BREAK_Y, 0)), V((0, -1, 0)), 0.012, seed=2))
     # надстройка: редуктор, мачта, ИК-станция, гребень к балке
     ks = [(0.80, rrect(0, 2.28, 0.46, 0.36, 0.10)), (0.55, rrect(0, 2.60, 0.56, 0.76, 0.14)), (0.00, rrect(0, 2.62, 0.58, 0.75, 0.14)), (-0.90, rrect(0, 2.58, 0.58, 0.70, 0.14)),
           (-1.35, rrect(0, 2.40, 0.52, 0.50, 0.12)), (-1.90, rrect(0, 2.22, 0.44, 0.40, 0.10)), (-2.60, rrect(0, 2.05, 0.36, 0.40, 0.08)), (-3.15, rrect(0, 1.78, 0.20, 0.26, 0.05))]
@@ -114,6 +124,9 @@ def wings():
         o.append(box(f'pylon_rail_r{k}', (x, 0.21, 1.18), (0.09, 0.62, 0.05), 0.01, 'metal'))
         st[k] = V((x, 0.21, 1.15))
     w = join(o, 'wing_r'); keep(w); keep(mirror_x(w, 'wing_l'))
+    for sd, sg in (('r', 1), ('l', -1)):
+        ring = [(sg * 0.38, 0.75 - 1.20 * t, 1.46 + 0.07 * math.sin(math.pi * t) * (1 if k == 0 else -1)) for k in (0, 1) for t in ([i / 6 for i in range(7)] if k == 0 else [1 - i / 6 for i in range(1, 6)])]
+        keep(scar(f'scar_wing_{sd}', ring, V((sg * 0.38, 0.15, 1.46)), V((sg, 0, 0)), 0.006, seed=5 + sg))
     return st
 
 
@@ -123,7 +136,18 @@ def canopy_and_cockpit():
     keys = [(0.72, C(1.82, 0.43, 0.40, 2.20, 0.26, 2.55, 2.58)), (1.30, C(1.76, 0.44, 0.41, 2.18, 0.26, 2.50, 2.53)), (1.95, C(1.72, 0.45, 0.42, 2.12, 0.26, 2.43, 2.46)),
             (2.55, C(1.66, 0.45, 0.42, 2.06, 0.26, 2.37, 2.40)), (3.15, C(1.64, 0.44, 0.40, 2.00, 0.24, 2.28, 2.31)), (3.75, C(1.72, 0.40, 0.34, 1.92, 0.20, 2.02, 2.04)),
             (3.98, C(1.72, 0.34, 0.30, 1.76, 0.16, 1.78, 1.79))]
-    keep(loft_keys('canopy_glass', keys, ne=1, na=1, mat='glass', lin=True, smooth=10.0, ys=[k[0] for k in keys]))
+    keep(hk.loft('canopy_glass', [[(x, y, z) for x, z in rpoly(half, 1, 1)[1:]] for y, half in keys], True, True, 'glass', 10.0, closed=False))   # без донышка - видно кабину
+    def inset(half, d=0.04):
+        out = []
+        for i, h in enumerate(half):
+            x, z = h[0], h[1]; r = h[2] if len(h) > 2 else 0.0
+            z = z + d if i <= 1 else (z - d if i >= len(half) - 2 else z)
+            out.append((max(0.01, x - d), z, r) if i not in (0, len(half) - 1) else (0, z))
+        return out
+    ln = loft_keys('liner', [(y, inset(h)) for y, h in FKEYS if 0.75 <= y <= 3.95], step=0.15, ne=2, na=2, mat='cock')
+    for o in (OBJ['fuselage'], ln):
+        cb = box('cut_cock', (0, 2.275, 1.95), (0.76, 2.85, 0.70), 0.0, 'skin'); m = o.modifiers.new('B', 'BOOLEAN'); m.object = cb; m.operation = 'DIFFERENCE'; m.solver = 'EXACT'
+        bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier=m.name); bpy.data.objects.remove(cb)
     fr = []
     for sgn in (1, -1):
         for i, rr in ((1, 0.032), (2, 0.022), (3, 0.026)):
@@ -136,7 +160,7 @@ def canopy_and_cockpit():
     for y in (1.0, 2.0, 2.75, 3.4):
         fr.append(box(f'cf_hinge_{y}', (0.27, y, 2.47 - 0.05 * (y - 1)), (0.04, 0.08, 0.03), 0.008, 'metal'))
     keep(join(fr, 'canopy_frame'))
-    ck = []
+    ck = [flip(ln)]
     ck.append(box('cock_floor', (0, 2.0, 1.02), (0.80, 2.8, 0.04), 0.0, 'cock'))
     for y, z in ((1.35, 1.32), (2.70, 1.05)):
         ck.append(box(f'seat_pan_{y}', (0, y, z), (0.46, 0.46, 0.10), 0.03, 'cock'))
@@ -152,6 +176,9 @@ def canopy_and_cockpit():
     ck.append(box('panel_front', (0, 3.35, 1.55), (0.66, 0.12, 0.34), 0.02, 'cock', rot=rotx(20)))
     ck.append(box('tsu_sight', (0, 3.18, 1.70), (0.24, 0.36, 0.28), 0.03, 'cock'))
     ck.append(box('tsu_eyes', (0, 3.00, 1.76), (0.16, 0.04, 0.08), 0.01, 'sensor'))
+    ck.append(box('glare_rear', (0, 2.18, 2.16), (0.66, 0.22, 0.04), 0.01, 'cock'))
+    ck.append(pilot('crew_rear', (0, 1.35, 1.37), hands=[(0.18, 1.69, 1.72), (-0.30, 1.65, 1.64)]))     # лётчик сзади (выше)
+    ck.append(pilot('crew_front', (0, 2.70, 1.10), hands=[(0.18, 3.04, 1.45), (-0.30, 3.00, 1.37)]))    # оператор спереди у прицела
     keep(join(ck, 'cockpit'))
 
 
@@ -187,7 +214,7 @@ def gun():
     for y in (0.75, 1.30):
         e.append(cyl(f'gun_clamp_{y}', el + V((0, y, 0)), el + V((0, y + 0.05, 0)), 0.075, 14, mat='dark'))
     ge = join(e, 'gun_el'); set_origin(ge, el); ge.parent = ga; ge.matrix_parent_inverse = ga.matrix_world.inverted(); keep(ge)
-    PARTS['gun_az'] = dict(pivot=list(az), axis=[0, 0, 1], range=[-105, 105], note='турель M197: по курсу ±105° (дальше ствол упирается в борт)')
+    PARTS['gun_az'] = dict(pivot=list(az), axis=[0, 0, 1], range=[-100, 100], note='турель M197: по курсу ±100° (дальше турель задевает борт)')
     PARTS['gun_el'] = dict(pivot=list(el), axis=[1, 0, 0], range=[-50, 18], parent='gun_az', note='M197: качание, минус - стволы вниз')
     keep(tube('ammo_chute', [(0.10, 3.36, 0.60), (0.18, 3.10, 0.52), (0.22, 2.80, 0.50)], 0.045, 8, 'dark'))
 
@@ -210,6 +237,10 @@ def tail():
     secs = [((0, -7.00, 1.40), (0, -1, 0), (1, 0, 0), 1.45, 0.13), ((0, -7.43, 1.85), (0, -1, 0), (1, 0, 0), 1.30, 0.13), ((0, -7.73, 2.10), (0, -1, 0), (1, 0, 0), 1.20, 0.12),
             ((0, -8.04, 2.35), (0, -1, 0), (1, 0, 0), 0.99, 0.12), ((0, -8.36, 2.60), (0, -1, 0), (1, 0, 0), 0.66, 0.12), ((0, -8.48, 2.74), (0, -1, 0), (1, 0, 0), 0.50, 0.11)]
     o.append(wing('fin', secs, 12, 'skin', 30.0))
+    o.append(OBJ.pop('boom'))
+    for sg in (1, -1):
+        o.append(box(f'cm_disp_{sg}', (sg * 0.31, -4.25, 1.12), (0.06, 0.30, 0.18), 0.01, 'skin_d'))   # кассеты ловушек на балке
+        FLARES['r' if sg > 0 else 'l'] = [sg * 0.35, -4.25, 1.12]
     o.append(tube('tail_skid', [(0, -7.90, 1.10), (0, -8.10, 0.82), (0, -8.18, 0.70)], 0.025, 8, 'metal'))
     # редуктор рулевого винта на верху киля справа, вал вдоль передней кромки
     o.append(revolve('tgb_fair', [(0, 0.0), (0.08, 0.13), (0.24, 0.15), (0.38, 0.11), (0.44, 0.0)], (0.0, -8.75, 2.82), (1, 0, 0), 20, 'skin', 40.0, False, False))
@@ -226,20 +257,26 @@ def rotor():
     o = []; h = HUB
     o.append(cyl('mast', h + V((0, 0, -0.85)), h + V((0, 0, 0.16)), 0.10, 20, mat='metal'))
     sw = h + V((0, 0, -0.52))
-    o.append(revolve('swash', [(-0.04, 0.10), (-0.04, 0.32), (0.04, 0.32), (0.04, 0.10)], sw, (0, 0, 1), 28, 'metal', 40.0, False, False))
+    swo = revolve('swash', [(-0.04, 0.10), (-0.04, 0.32), (0.04, 0.32), (0.04, 0.10)], sw, (0, 0, 1), 28, 'metal', 40.0, False, False); set_origin(swo, sw); keep(swo)
+    PARTS['swash'] = dict(pivot=list(sw), axis=[0, 0, 1], range=[-0.03, 0.03], slide=True, tilt_deg=8, note='автомат перекоса: ход ±3 см (общий шаг) и наклон до 8°')
     o.append(box('hub_yoke', h, (0.26, 1.10, 0.13), 0.03, 'metal'))
     o.append(cyl('teeter_pin', h + V((-0.18, 0, 0.0)), h + V((0.18, 0, 0.0)), 0.035, 12, mat='metal'))
     o.append(box('hub_trunnion', h + V((0, 0, 0.0)), (0.30, 0.22, 0.20), 0.03, 'metal'))
     blades = []
     for k, az in enumerate((0, 180)):
         a = math.radians(az); rd = V((-math.sin(a), math.cos(a), 0)); ld = V((-math.cos(a), -math.sin(a), 0))
-        o.append(cyl(f'grip{k}', h + rd * 0.50, h + rd * 0.98, 0.09, 16, mat='metal'))
         horn = h + rd * 0.62 + ld * 0.22 + V((0, 0, -0.03))
-        o.append(box(f'horn{k}', horn, (0.06, 0.06, 0.05), 0.01, 'metal'))
         o.append(cyl(f'plink{k}', horn, sw + rd * 0.28 + ld * 0.22 + V((0, 0, 0.04)), 0.018, 8, mat='metal'))
-        o.append(box(f'blade_root{k}', h + rd * 1.05, (0.22, 0.14, 0.10), 0.02, 'metal', rot=rotz(az)))
-        blades.append(blade(f'blade{k}', h, az, 1.0, R_MAIN, 0.84, 0.095, 4.0, -6.0, droop=(0.30 if PARK else 0.0), nst=12, mat='blade', cone=(0.0 if PARK else 1.0)))
-    r = join(o + blades, 'rotor'); set_origin(r, h); keep(r)
+        b = [cyl(f'grip{k}', h + rd * 0.50, h + rd * 0.98, 0.09, 16, mat='metal'), box(f'horn{k}', horn, (0.06, 0.06, 0.05), 0.01, 'metal'),
+             box(f'blade_root{k}', h + rd * 1.05, (0.22, 0.14, 0.10), 0.02, 'metal', rot=rotz(az)),
+             blade(f'blade{k}', h, az, 1.0, R_MAIN, 0.84, 0.095, 4.0, -6.0, droop=(0.30 if PARK else 0.0), nst=12, mat='blade', cone=(0.0 if PARK else 1.0))]
+        bo = join(b, f'rotor_blade{k}'); set_origin(bo, h); keep(bo); blades.append(bo)
+        PARTS[bo.name] = dict(pivot=list(h), axis=[1, 0, 0], range=[-6, 6], parent='rotor', pitch_axis=list(rd), pitch_range=[-6, 16],
+                              note='лопасть качающейся втулки: качание вокруг оси X через втулку (обе лопасти вместе, противоположно), шаг вокруг своей оси; может отломиться (scar_blade)')
+        q = h + rd * 1.15; ring = [q + ld * (0.42 * math.cos(t)) + V((0, 0, 0.05 * math.sin(t))) for t in [2 * math.pi * i / 12 for i in range(12)]]
+        keep(scar(f'scar_blade{k}', ring, q, rd, 0.004, seed=k + 3)); blades.append(OBJ[f'scar_blade{k}'])
+    r = join(o, 'rotor'); set_origin(r, h); keep(r)
+    for c in blades: c.parent = r; c.matrix_parent_inverse = r.matrix_world.inverted()
 
 
 def tail_rotor():
@@ -259,6 +296,12 @@ def tail_rotor():
 
 fuselage(); nacelles(); STATIONS = wings(); canopy_and_cockpit(); nose(); gun(); skids(); tail(); rotor(); tail_rotor()
 SCALE = 1.0
+FX.update(fx_eng_r=[0.86, -3.18, 2.45], fx_eng_l=[-0.86, -3.18, 2.45], fx_fuel=[0, -1.0, 1.05], fx_gear=[0, -0.3, 2.75])
+empties(FX)
+ZONES.update(body=dict(objects=['body'], note='фюзеляж с надстройкой, турель, нос'), tail=dict(objects=['tail', 'trotor'], break_at=[0, BREAK_Y, 1.3], scar='scar_tail', cut='cut_tail', note='хвостовая балка с килем, стабилизатором и рулевым винтом отрывается целиком у стыка за надстройкой'),
+             eng_r=dict(objects=['nacelle_r'], fx='fx_eng_r'), eng_l=dict(objects=['nacelle_l'], fx='fx_eng_l'), cockpit=dict(objects=['cockpit', 'canopy_frame', 'glass']),
+             wing_r=dict(objects=['wing_r'], scar='scar_wing_r', note='крыло с пилонами 0, 1'), wing_l=dict(objects=['wing_l'], scar='scar_wing_l', note='крыло с пилонами 2, 3'),
+             blades=dict(objects=['rotor_blade0', 'rotor_blade1'], scar='scar_blade<k>', note='лопасть может отломиться у комля (r 1,15 м)'), skids=dict(objects=['skids'], note='полозья: отдельный объект, могут сломаться при грубой посадке'))
 if PARK:
     for nm in ('rotor', 'trotor'):
         o = bpy.data.objects.get(nm)
@@ -267,5 +310,7 @@ bpy.context.view_layer.update()
 for o in sorted(OBJ.values(), key=lambda q: -hk.tris(q))[:12]: print(f'{o.name:22s} {hk.tris(o):7d} тр.')
 hk.stats()
 json.dump(dict(prefix='AH1', key='h_ah1', base='ah1', parts=PARTS, stations={str(k): list(v) for k, v in STATIONS.items()}, hub=list(HUB), tr_hub=list(TR_HUB),
+               keep=['nacelle_r', 'nacelle_l', 'wing_r', 'wing_l', 'tail', 'cockpit', 'canopy_frame', 'skids'], scars=['scar_tail', 'cut_tail', 'scar_wing_r', 'scar_wing_l', 'scar_blade0', 'scar_blade1'],
+               fx=FX, flares=FLARES, zones=ZONES, break_y=BREAK_Y,
                r_main=R_MAIN, r_tail=R_TAIL, scale=SCALE, park=PARK, spin=['rotor', 'trotor']),
           open(os.path.join(HERE, '_build_meta%s.json' % ('_park' if PARK else '')), 'w'), ensure_ascii=False, indent=1)

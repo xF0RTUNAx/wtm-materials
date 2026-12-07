@@ -17,10 +17,12 @@ K.base(C, K.mat(C, 'cock'), (0.085, 0.09, 0.095), 0.75)
 K.base(C, K.mat(C, 'blade'), (0.11, 0.115, 0.115), 0.55)
 K.base(C, K.mat(C, 'sensor'), (0.03, 0.035, 0.04), 0.12, 0.4)
 K.base(C, K.mat(C, 'light'), (0.55, 0.10, 0.08), 0.25)
+K.base(C, K.mat(C, 'crew'), (0.24, 0.25, 0.20), 0.85)
+K.base(C, K.mat(C, 'helmet'), (0.30, 0.31, 0.28), 0.45)
 K.tone(C, SKIN, 0.06, 1.4, 1); K.tone(C, SKIN, 0.03, 0.25, 2, 3)
 
 # ---------- швы, люки, заклёпки ----------
-FUS = K.obj(C, '^fuselage$')
+FUS = K.obj(C, '^fuselage$') | (K.obj(C, '^tail$') & (C.P[:, 1] > -7.0) & (np.abs(C.P[:, 0]) < 0.40) & (C.P[:, 2] < 1.7))   # rev 2: балка в объекте tail
 RINGS = (4.05, 3.35, 2.40, 1.20, 0.55, -0.60, -1.80, -3.00, -4.20, -5.40, -6.60, -7.50)
 K.panel_tone(C, FUS, list(RINGS), [0.90, 1.40], 0.05, 1)
 for y in RINGS:
@@ -52,7 +54,7 @@ K.scratches(C, SKIN | K.mat(C, 'blade'), k=0.05)
 PRIMER = (0.36, 0.38, 0.35)
 K.chips(C, SKIN & ~K.obj(C, '^(tail|wing_[rl])$'), PRIMER, k=0.8, thr=0.62)
 K.chips(C, SKIN & K.obj(C, '^(tail|wing_[rl])$'), PRIMER, k=0.5, thr=0.72, seed=19)
-K.chips(C, SKIN & (C.P[:, 2] < 1.0) & K.obj(C, '^(fuselage|skids)$'), (0.55, 0.55, 0.53), k=0.7, thr=0.62, metal_under=0.7, rough_under=0.4, seed=17)
+K.chips(C, SKIN & (C.P[:, 2] < 1.0) & (FUS | K.obj(C, '^skids$')), (0.55, 0.55, 0.53), k=0.7, thr=0.62, metal_under=0.7, rough_under=0.4, seed=17)
 for sd in (1, -1):                                                                       # выхлоп вверх-назад-наружу: копоть по капоту и балке
     K.soot(C, ALL & ~K.mat(C, 'blade'), (0.82 * sd, -3.10, 2.40), (0.25 * sd, -1.0, -0.25), 3.4, 0.30, k=0.7)
 K.oil(C, ALL, (0, 0, 3.05), 0.40, run=1.1, k=0.55)
@@ -60,7 +62,7 @@ K.oil(C, ALL, (0.2, -8.75, 2.82), 0.22, run=0.8, k=0.5, seed=14)
 K.oil(C, ALL, (0, -6.95, 1.70), 0.15, run=0.5, k=0.35, seed=15)
 
 # ---------- лопасти: носок с истиранием, жёлтые законцовки ----------
-BL = K.obj(C, '^rotor$') & K.mat(C, 'blade')
+BL = K.obj(C, r'^(rotor|rotor_blade\d)$') & K.mat(C, 'blade')
 if BL.any():
     P = C.P[BL]; r = np.hypot(P[:, 0], P[:, 1]); az = np.arctan2(-P[:, 0], P[:, 1]); az2 = np.round(az / np.pi) * np.pi
     ld = np.stack([-np.cos(az2), -np.sin(az2)], 1)
