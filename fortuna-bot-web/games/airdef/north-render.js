@@ -118,7 +118,7 @@ export function createNorthScene({ scene, city, P, renderer, W, key, phone }) {
   return {
     terr, AU, ortho, orthoF, cover, get houses() { return houses; }, get forest() { return forest; },
     update(camera, t) {
-      renderer.state.buffers.stencil.setMask(0xff); // кольца земли пишут в трафарет свой бит (terrain.js)
+      renderer.state?.buffers.stencil.setMask(0xff); // кольца земли пишут в трафарет свой бит (terrain.js)
       terr.update(camera, t || 0); if (bm) bm.update(camera.position); if (forest) forest.update(camera); if (ortho) ortho.update(camera.position); if (orthoF) orthoF.update(camera.position); if (cover) cover.update(camera); if (nearT) nearT.update(camera); if (houses) houses.update(camera, t || 0);
     },
   };

@@ -167,16 +167,25 @@ def panes():
     return P
 
 
-def frame(fb, cast, n=7, w=0.065, th=0.022):
-    """Рама проёма: брусок по кромке выреза (закрывает кромку обшивки и край стекла), точки - лучом по ещё целой обшивке."""
-    uv = [(i / n, 0.0) for i in range(n)] + [(1.0, j / n) for j in range(n)] + [(1 - i / n, 1.0) for i in range(n)] + [(0.0, 1 - j / n) for j in range(n)]
-    pts = []; nrm = {}
-    for u, v in uv:
-        o_, d_ = cast(u, v); p, nn = h.ray(o_, d_)
-        if p is None: continue
-        q = p + nn * 0.002; pts.append(q); nrm[tuple(round(c, 5) for c in q)] = nn
-    if len(pts) < 4: return
-    h.bar(fb, pts, w, th, G_SKIN, nrm=lambda p: nrm.get(tuple(round(c, 5) for c in p), Vector((0, 0, 1))), closed=True)
+def frame(fb, cast, n=6):
+    """rev 3 (Mark 2026-12-07: дешёвые кабины - так же и у Ми-8): рамка каждого стекла по рецепту Ми-28 / Ка-52 rev 3 - наружная кромка
+    по контуру стекла на целой обшивке, внутренняя - окно со скруглёнными углами на 2-3 см внутри проёма, фаска к стеклу, уплотнитель, болты
+    прижимной планки. Участок - сетка точек лучом по обшивке, рамка прилипает к самой обшивке (ближайшая точка BVH, без граней сетки)."""
+    grid = []
+    for j in range(n + 1):
+        row = []
+        for i in range(n + 1):
+            o_, d_ = cast(i / n, j / n); p, nn = h.ray(o_, d_)
+            if p is None: return False
+            row.append(p)
+        grid.append(row)
+    def snap(p):
+        q, nn, _, _ = h.BVH['t'].find_nearest(p)
+        if nn.dot(q - Vector((0, 3.9, 1.6))) < 0: nn = -nn
+        return q, nn
+    sh = h.Sheet(grid=grid, axis=lambda p: (0.0, 3.9, 1.6), snap=snap)
+    h.pane(fb, sh, 0.050, 0.035, sink=0.0015)
+    return True
 
 
 def windows(body):
@@ -186,8 +195,8 @@ def windows(body):
     for nm, cast in panes():
         gl.append(h.patch('g_' + nm, cast, 10, 8, lift=-0.010, th=0.012, mat=G_GLASS))
         cuts.append(h.patch('c_' + nm, _shrink(cast, 0.035), 8, 6, lift=0.0, th=0.50, mat=G_COCK))
-        frame(fb, _shrink(cast, 0.035))
-    gl.append(h.outward(fb.finish('frames', sharp_deg=30)))
+        frame(fb, cast)
+    fr = h.outward(fb.finish('frame_ck', sharp_deg=30))
     # круглые окна грузовой кабины (4 на борт) и окна сдвижных дверей: стекло и обрез, по замеру референса
     cab = []
     for sx in (1, -1):
@@ -198,7 +207,7 @@ def windows(body):
             h.revolve(b, p + n * (lift + 0.001), n, [(0, 0.19), (0.006, 0.19), (0.008, 0.0)], G_GLASS, 24, cap0=G_GLASS)
             h.revolve(b, p + n * (lift - 0.004), n, [(0, 0.235), (0.012, 0.235), (0.016, 0.215), (0.016, 0.19), (0.0, 0.19)], G_SKIN, 24)   # обрез окна
             cab.append(h.outward(b.finish('w', sharp_deg=30)))
-    return h.join(gl, 'glass_ck'), cuts, h.join(cab, 'glass_cab')
+    return [h.join(gl, 'glass_ck'), fr], cuts, h.join(cab, 'glass_cab')
 
 
 WIN_Z = 1.91                                  # ось круглых окон грузовой кабины
@@ -250,7 +259,7 @@ def zones(out):
         'body': 'body, det, ant, cockpit, steps, lamp_*, gear_* (неубирающееся шасси), glass_cab, wpyl_* (фермы подвески)',
         'tail': 'boom (хвостовая и концевая балки), tail_det, ant_t, stab_r, stab_l, gear_t (хвостовая опора), trotor, trotor_b1..3; отрыв по y стыка, обрубок - scar_boom, срез на балке - cut_boom',
         'rotor': 'rotor (втулка) + rotor_b1..5 - каждая лопасть может отломиться у шарнира (точка - pivot лопасти)',
-        'eng_r': 'eng_r (правый двигатель: палуба, ПЗУ, ЭВУ); дым - fx_eng_r', 'eng_l': 'eng_l; дым - fx_eng_l', 'cabin': 'glass_ck, cockpit',
+        'eng_r': 'eng_r (правый двигатель: палуба, ПЗУ, ЭВУ); дым - fx_eng_r', 'eng_l': 'eng_l; дым - fx_eng_l', 'cabin': 'glass_ck, frame_ck, cockpit',
         'fuel': 'баки в корпусе (tank_r / tank_l слиты с body); огонь - fx_fuel, fx_fuel_l'}
     INFO['breaks'] = {'tail': Vector((0, YB, 3.10))}
     return out + new
@@ -259,7 +268,7 @@ def zones(out):
 def heli(stage=9):
     PARTS.clear(); STATIONS.clear(); h.FX.clear()
     sk, glass, cab = body_all()
-    out = [sk] + stab() + [glass, cab]
+    out = [sk] + stab() + glass + [cab]
     if stage >= 2:
         import m8_det as dt
         out += dt.details(out[0])

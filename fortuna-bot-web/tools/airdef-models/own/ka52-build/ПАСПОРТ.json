@@ -2,7 +2,7 @@
  "key": "h_ka52",
  "weapon": "h_ka52",
  "name": "Ка-52",
- "rev": 1,
+ "rev": 3,
  "files": {
   "glb": "ka52.glb",
   "blend": "ka52.blend",
@@ -22,6 +22,18 @@
   ],
   "sketchfab_glb": "ka52_sketchfab.glb",
   "gear_glb": "ka52_gear.glb"
+ },
+ "glass": {
+  "rgb": [
+   0.06,
+   0.078,
+   0.07
+  ],
+  "alpha": 0.34,
+  "rough": 0.05,
+  "note": "бронестёкла кабины ~4 см: зеленовато-серый тон, без голубизны; в игре - шейдер стекла",
+  "material": "K52_glass",
+  "mode": "BLEND"
  },
  "tex": 2048,
  "nTex": 1024,
@@ -265,11 +277,12 @@
   },
   "note": "кадр 0 - выпущено (створки ниши прикрыты частично), последний - убрано: створки до конца открываются, стойки уходят (цилиндры телескопом), створки закрываются. Проверка столкновений по всему клипу - checks.касания.клип_уборки"
  },
+ "flight_pose": true,
  "parts": {
   "cdoor_r": {
    "pivot_gltf": [
     0.13,
-    2.645,
+    2.6342,
     -2.45
    ],
    "axis_gltf": [
@@ -279,7 +292,7 @@
    ],
    "pivot_game": [
     0.13,
-    -0.195,
+    -0.206,
     -3.594
    ],
    "range_deg": [
@@ -292,7 +305,7 @@
   "cdoor_l": {
    "pivot_gltf": [
     -0.13,
-    2.645,
+    2.6342,
     -2.45
    ],
    "axis_gltf": [
@@ -302,7 +315,7 @@
    ],
    "pivot_game": [
     -0.13,
-    -0.195,
+    -0.206,
     -3.594
    ],
    "range_deg": [
@@ -1093,7 +1106,7 @@
    ]
   }
  },
- "tris_game": 69894,
+ "tris_game": 108288,
  "swap_notes": [
   "Рецепт prepare.js h_ka52 - prepare_entry из ПАСПОРТА (own, scale 1, nose -z, tex 2048, nTex 2048, hubs в осях glTF, группы rotor / rotor2 по имени узла, scar_/cut_ -> null).",
   "models.js h_ka52: stations - mirror(order_left из stations_game); nozzles: [], pod: null; clearGlass: true; два винта - rotor и rotor2 крутятся в разные стороны.",

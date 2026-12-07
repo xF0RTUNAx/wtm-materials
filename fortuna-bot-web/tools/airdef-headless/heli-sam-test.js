@@ -31,7 +31,7 @@ Object.assign(globalThis, {
   window: globalThis, devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720,
   document: { getElementById: byId, createElement: () => { const e = el('new'); made.push(e); return e; }, createElementNS: () => el('ns'), body: el('body'), documentElement: el('html'), addEventListener: noop, hidden: false },
   matchMedia: () => ({ matches: false }), addEventListener: noop, removeEventListener: noop,
-  location: { search: '?test=1&gfx=low&heli=h_mi28&go=air&weather=a_eve', href: 'http://x/airdef.html' },
+  location: { search: '?test=1&gfx=low&heli=h_mi28&go=air&weather=a_eve&map=swamp', href: 'http://x/airdef.html' },
 });
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } }, configurable: true, writable: true });
 let rafCb = null; globalThis.requestAnimationFrame = (f) => { rafCb = f; return 1; };
@@ -52,7 +52,7 @@ const C = globalThis.__a, A = C.ctrls.air, city = C.city;
 let now = 1000;
 function frames(n, dt = 1000 / 30) { for (let i = 0; i < n; i++) { now += dt; const f = rafCb; rafCb = null; C.paused = false; try { f(now); } catch (e) { errors.push(`кадр: ${e.stack}`); return false; } } return true; }
 const check = (name, ok) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}`); if (!ok) errors.push(name); };
-check(`вылет на вертолёте (${A.craft.hm && A.craft.hm.key}) на «Туманной топи», есть ПТУР и НАР`, A.craft.heli && city.kind === 'autumn' && A.loadout.some((l) => l.key === 'ataka') && A.loadout.some((l) => l.key === 's8'));
+check(`вылет на вертолёте (${A.craft.hm && A.craft.hm.key}) на «Туманной топи», есть ПТУР и НАР`, A.craft.heli && (city.kind === 'autumn' || !!city.swamp) && A.loadout.some((l) => l.key === 'ataka') && A.loadout.some((l) => l.key === 's8'));
 // свои комплексы: случайные ИИ-расстановки (часто в оврагах) - убрать; новые - у объектов карты, на ровном и открытом месте
 for (const u of [...C.S.units]) C.S.removeUnit(u);
 let sd = 7; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);

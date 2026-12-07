@@ -125,73 +125,185 @@ def wing():
     return out
 
 
-# ───── фонарь: кольца-многоугольники по y (полуширина у борта ws на высоте zs, плечо wsh/zsh, край крыши wr/zr) ─────
-# лобовое стекло (y 2.95 - 3.58) и две двери (y 1.95 - 2.95): двери откидываются вверх на петлях у хребта крыши
-CAN = [(3.58, 0.74, 1.90, 0.72, 2.08, 0.30, 2.17), (3.40, 0.76, 1.89, 0.74, 2.20, 0.30, 2.31), (3.20, 0.77, 1.88, 0.75, 2.32, 0.30, 2.45),
-       (2.95, 0.78, 1.88, 0.755, 2.38, 0.30, 2.565), (2.70, 0.785, 1.88, 0.76, 2.40, 0.30, 2.60), (2.40, 0.79, 1.88, 0.765, 2.41, 0.30, 2.625),
-       (2.15, 0.80, 1.88, 0.77, 2.42, 0.30, 2.645), (1.95, 0.81, 1.88, 0.775, 2.42, 0.30, 2.66)]
-Y_WS = 2.95                                  # стык лобового стекла и дверей
-RIDGE = 0.13                                 # полуширина хребта крыши (петли дверей)
+# ───── фонарь rev 3 (Mark 2026-12-07: «кабина дёшево, не так как на референсах; в корпус входит не очень органично») ─────
+# Фонарь - часть обшивки: сечения HULL - замер референса вместе с фонарём, поэтому стёкла и рамки лежат прямо на поверхности корпуса,
+# без ступеньки и торцевых накладок; кабина - полость внутрь от обшивки (стенка 6 см). Как у настоящего: лобовое - два больших стекла
+# по бокам средней стойки, загибаются на борт; двери «крыло чайки» - большое окно от подоконника до крыши, петли на хребте.
+# Рамки - окно со скруглёнными углами, фаска, резиновый уплотнитель, болты прижимной планки (набор hkit.pane, как у Ми-28 rev 3).
+Y_W0, Y_W1 = 3.56, 2.97        # лобовое: передняя (нижняя) и задняя кромки
+Y_D0, Y_D1 = 2.93, 1.97        # двери: передняя и задняя кромки
+Z_WLOW, Z_SILL = 1.95, 1.90    # низ лобового на борту, подоконник дверей
+POST, RIDGE = 0.05, 0.13       # полуширина средней стойки лобового и хребта крыши (петли дверей)
+WALL = 0.06                    # стенка кабины
+_TAB = []
 
 
-def can_half(r, sx, roof_x=0.0):
-    y, ws, zs, wsh, zsh, wr, zr = r
-    return [Vector((sx * x, y, z)) for x, z in ((ws, zs - 0.05), (ws, zs), (wsh, zsh), (wr, zr), (roof_x, zr + 0.012))]
+def _tab():
+    if not _TAB: _TAB.append(h.Table(HULL))
+    return _TAB[0]
 
 
-def ring_path(r, sx_list, roof_x=0.0):
-    """Полоса кольца: от борта через плечо к крыше (одна дверь) или от левого борта через крышу к правому (лобовое)."""
-    if len(sx_list) == 2: return can_half(r, -1) + list(reversed(can_half(r, 1)))[1:]
-    return can_half(r, sx_list[0], roof_x)
+def surf(y, th, sx=1):
+    """Точка верхней половины сечения корпуса (как h.sec_pts): th = 0 - борт на середине высоты, pi/2 - верх на оси."""
+    top, bot, hwt, hwb, nt, nb = _tab()(y)[:6]
+    zc = (top + bot) / 2; ht = (top - bot) / 2; c, s = max(math.cos(th), 0.0), max(math.sin(th), 0.0)
+    u = c ** (2 / nt); v = s ** (2 / nt); t = h.smooth01((v + 1) / 2); hw = hwb + (hwt - hwb) * t
+    return Vector((sx * hw * u, y, zc + ht * v))
 
 
-def shell(name, rows, sx_list, roof_x=0.0, th=0.012, mat=G_GLASS):
-    """Стекло тонкой оболочкой: наружная полоса и внутренняя (сдвиг к оси кабины), закрыта по контуру."""
-    b = B(); rings = []
-    for r in rows:
-        pts = ring_path(r, sx_list, roof_x); c = Vector((0, r[0], 1.95))
-        inner = [p + (c - p).normalized() * th for p in pts]
-        rings.append(pts + list(reversed(inner)))
-    b.loft(rings, mat, cap0=mat, cap1=mat)
-    return h.outward(b.finish(name, sharp_deg=25))
+def _solve(f, target, inc):
+    a, b_ = 0.0, math.pi / 2
+    for _ in range(40):
+        m = (a + b_) / 2
+        if (f(m) < target) == inc: a = m
+        else: b_ = m
+    return (a + b_) / 2
+
+
+def th_z(y, z): return _solve(lambda t: surf(y, t).z, z, True)
+def th_x(y, x): return _solve(lambda t: surf(y, t).x, x, False)
+def ax_(p): t = _tab()(p.y); return (0.0, p.y, (t[0] + t[1]) / 2)
+
+
+def nrm_at(p): return (p - Vector(ax_(p))).normalized()
+
+
+def patch(y0, y1, nr, a0, a1, nc, sx):
+    G = []
+    for i in range(nr):
+        y = y0 + (y1 - y0) * i / (nr - 1); t0, t1 = a0(y), a1(y)
+        G.append([surf(y, t0 + (t1 - t0) * j / (nc - 1), sx) for j in range(nc)])
+    return G
+
+
+def ws_patch(sx): return patch(Y_W0, Y_W1, 13, lambda y: th_z(y, Z_WLOW), lambda y: th_x(y, POST), 22, sx)
+def door_patch(sx): return patch(Y_D0, Y_D1, 13, lambda y: th_z(y, Z_SILL), lambda y: th_x(y, RIDGE), 22, sx)
+
+
+def snap(p):
+    """Ближайшая точка точной поверхности корпуса в том же сечении и нормаль: рамки ложатся по обшивке без граней сетки («лесенка» на пробе)."""
+    sx = 1 if p.x >= 0 else -1; y = p.y; f = lambda t: (surf(y, t, sx) - p).length_squared
+    k = min(range(33), key=lambda i: f(i * math.pi / 64)); a, b_ = max(0.0, (k - 1) * math.pi / 64), min(math.pi / 2, (k + 1) * math.pi / 64)
+    for _ in range(28):
+        m1 = a + (b_ - a) / 3; m2 = b_ - (b_ - a) / 3
+        if f(m1) < f(m2): b_ = m2
+        else: a = m1
+    t = (a + b_) / 2; q = surf(y, t, sx); e = 1e-3
+    n = (surf(y, min(t + e, math.pi / 2), sx) - surf(y, max(t - e, 0.0), sx)).cross(surf(y + e, t, sx) - surf(y - e, t, sx)).normalized()
+    n = -n if n.dot(q - Vector(ax_(q))) < 0 else n
+    # 2026-12-07: точка - на самой сетке обшивки (80 граней по кругу, хорда отходит от кривой на мм): иначе скос рамы то тонул под гранью,
+    # то выходил из-под неё, и запечённая тень ложилась зубцами по числу граней. Нормаль остаётся гладкой (точной).
+    hit = _hull_bvh().ray_cast(q + n * 0.03, -n, 0.08)[0]
+    return (hit if hit is not None else q), n
+
+
+_BVH = []
+SEAL = G_DARK   # уплотнитель стекла (опыт без него зубцы не убрал)
+SINK = 0.0015     # низ рамы под обшивкой: 1,5 мм (4 мм давали рваную линию ухода скоса под грани обшивки и тёмные зубцы в запечке)
+def onskin(G): return [[snap(Vector(p))[0] for p in row] for row in G]
+def _hull_bvh():
+    if not _BVH:
+        import bmesh
+        from mathutils.bvhtree import BVHTree
+        ob = hull(); bm = bmesh.new(); bm.from_mesh(ob.data); bm.transform(ob.matrix_world)
+        _BVH.append(BVHTree.FromBMesh(bm)); bm.free(); h.drop(ob)
+    return _BVH[0]
+
+
+def spine(y0, y1, nr, xw):
+    """Сетка через ось (от -xw до +xw по верху) - накладки средней стойки и хребта."""
+    G = []
+    for i in range(nr):
+        y = y0 + (y1 - y0) * i / (nr - 1); t0 = th_x(y, xw)
+        G.append([surf(y, t0 + (math.pi / 2 - t0) * j / 4, -1) for j in range(5)] + [surf(y, math.pi / 2 - (math.pi / 2 - t0) * j / 4, 1) for j in range(1, 5)])
+    return G
+
+
+def kwiper(b, sx):
+    """Стеклоочиститель: ось у низа стекла у стойки, рычаг и щётка вверх по стеклу (в покое)."""
+    def lp(y, x, hh):
+        p = surf(y, th_x(y, x), sx); n = nrm_at(p); return p + n * hh, n
+    p0, n0 = lp(3.47, 0.15, 0.0); p1, _ = lp(3.44, 0.155, 0.032); p2, _ = lp(3.14, 0.21, 0.030)
+    h.revolve(b, p0, n0, [(0, 0.019), (0.022, 0.017), (0.034, 0.0)], G_DARK, 12)
+    h.path_tube(b, [p0 + n0 * 0.024, p1, p2], 0.006, G_DARK, 6)
+    q0, _ = lp(3.40, 0.17, 0.020); q1, _ = lp(3.08, 0.225, 0.020)
+    h.path_tube(b, [q0, q1], 0.0055, G_DARK, 6)
 
 
 def canopy():
-    out = []
-    ws_rows = [r for r in CAN if r[0] >= Y_WS - 1e-6]; dr_rows = [r for r in CAN if r[0] <= Y_WS + 1e-6]
-    gl = shell('glass_f', ws_rows, (1, -1)); out.append(gl)
-    nrm = lambda p: (p - Vector((0, p.y, 1.95))).normalized()
-    fb = B()
-    rings = [ring_path(r, (1, -1)) for r in ws_rows]
-    for k in range(1, 8): h.bar(fb, [rg[k] for rg in rings], 0.07 if k == 4 else 0.05, 0.03, G_SKIN, nrm)                           # продольные: комингс, плечи, края крыши, середина
-    h.bar(fb, rings[-1][1:8], 0.06, 0.035, G_SKIN, nrm)                                                                              # передняя кромка (нижний ряд - впереди)
-    h.bar(fb, rings[0][1:8], 0.07, 0.035, G_SKIN, nrm)                                                                               # стойка лобового и дверей
+    out = []; fb = B(); gb = B()
+    for sx in (1, -1):
+        G = ws_patch(sx); sh = h.Sheet(grid=G, axis=ax_, mdev=0.0008, snap=snap)
+        h.pane(fb, sh, {'r0': 0.085, 'rN': 0.10, 'c0': 0.065, 'cN': 0.040}, 0.10, H=0.018, ch=0.012, skirt=0.014, sink=SINK, seal=SEAL)
+        h.plate(gb, onskin(G), ax_, top=-0.006, bot=0.030, mat=G_GLASS)
+        kwiper(fb, sx)
+    h.plate(fb, onskin(spine(Y_W0 + 0.004, Y_W1 - 0.004, 9, POST + 0.006)), ax_, top=0.016, bot=0.004)                                  # средняя стойка лобового
+    out.append(h.outward(gb.finish('glass_f', sharp_deg=25)))
     out.append(h.outward(fb.finish('frame_f', sharp_deg=30)))
-    # двери: стекло и рама своим объектом на борт (петли на хребте), хребет крыши - рама
     for sx in (1, -1):
         sn = 'r' if sx > 0 else 'l'
-        g_ = shell('dglass', dr_rows, (sx,), roof_x=sx * RIDGE)
-        db = B(); rings = [can_half(r, sx, sx * RIDGE) for r in dr_rows]
-        for k in range(5): h.bar(db, [rg[k] for rg in rings], 0.05, 0.028, G_SKIN, nrm)
-        for rg in (rings[0], rings[-1]): h.bar(db, rg, 0.06, 0.03, G_SKIN, nrm)
-        mid = [can_half(r, sx, sx * RIDGE) for r in dr_rows if abs(r[0] - 2.40) < 1e-6][0]; h.bar(db, mid[:3], 0.04, 0.025, G_SKIN, nrm)   # средняя стойка двери
-        fr = h.outward(db.finish('dframe', sharp_deg=30))
-        d = h.join([g_, fr], f'cdoor_{sn}'); out.append(d)
-        piv = Vector((sx * RIDGE, 2.45, CAN[5][6] + 0.02))
-        PARTS[d.name] = dict(pivot=piv, axis=Vector((0, sx, 0)), range=(0.0, 72.0), kind='door', eject=True,
+        G = door_patch(sx); sh = h.Sheet(grid=G, axis=ax_, mdev=0.0008, snap=snap); db = B()
+        h.pane(db, sh, {'r0': 0.065, 'rN': 0.075, 'c0': 0.13, 'cN': 0.075}, 0.12, H=0.018, ch=0.012, skirt=0.014, sink=SINK, seal=SEAL)
+        for y in (2.82, 2.45, 2.08):                                                                                                  # петли на хребте
+            p = surf(y, th_x(y, RIDGE + 0.012), sx) + nrm_at(surf(y, th_x(y, RIDGE + 0.012), sx)) * 0.016
+            h.tube(db, p + Vector((0, 0.045, 0)), p - Vector((0, 0.045, 0)), 0.012, G_METAL, 10)
+        pl = surf(2.10, th_z(2.10, Z_SILL + 0.07), sx); pn = nrm_at(pl)                                                              # ручка-замок у заднего нижнего угла
+        yv = (Vector((0, 1, 0)) - pn * pn.y).normalized(); rot = Matrix((yv.cross(pn), yv, pn)).transposed()
+        h.box(db, pl + pn * 0.020, 0.032, 0.080, 0.003, G_DARK, rot=rot); h.rbox(db, pl + pn * 0.032 + rot @ Vector((0, 0.01, 0)), 0.012, 0.062, 0.008, 0.006, G_METAL, rot=rot)
+        h.revolve(db, pl + pn * 0.020 + rot @ Vector((0, -0.065, 0)), pn, [(0, 0.011), (0.006, 0.010), (0.008, 0.0)], G_METAL, 10)
+        gl = B(); h.plate(gl, onskin(G), ax_, top=-0.006, bot=0.030, mat=G_GLASS)
+        fr = h.outward(db.finish('dframe', sharp_deg=30)); g_ = h.outward(gl.finish('dglass', sharp_deg=25))
+        d = h.join([fr, g_], f'cdoor_{sn}'); out.append(d)                # рама первой: иначе uv_h считает дверь стеклом
+        yp = (Y_D0 + Y_D1) / 2; pz = surf(yp, th_x(yp, RIDGE), sx)
+        piv = Vector((sx * RIDGE, yp, pz.z + 0.02))
+        PARTS[d.name] = dict(pivot=piv, axis=Vector((0, -sx, 0)), range=(0.0, 72.0), kind='door', eject=True,
                              note='дверь кабины («крыло чайки»): петли на хребте крыши вдоль y; плюс - вверх-наружу. При катапультировании сбрасывается (отдельный объект)')
-    hb = B()
-    h.bar(hb, [Vector((0, r[0], r[6] + 0.012)) for r in dr_rows], 2 * RIDGE + 0.03, 0.03, G_SKIN, lambda p: Vector((0, 0, 1)))   # хребет крыши (петли дверей)
+    hb = B(); h.plate(hb, onskin(spine(Y_D0 + 0.01, Y_D1 - 0.01, 9, RIDGE - 0.004)), ax_, top=0.012, bot=0.004)                           # хребет крыши (ответные петли)
+    for y in (2.82, 2.45, 2.08):
+        for dy in (0.06, -0.06):
+            p = surf(y + dy, th_x(y + dy, RIDGE - 0.01), 1); q = Vector((-p.x, p.y, p.z)); nn = nrm_at(p)
+            h.tube(hb, p + nn * 0.016 + Vector((0, 0.012, 0)), p + nn * 0.016 - Vector((0, 0.012, 0)), 0.012, G_METAL, 10)
+            h.tube(hb, q + nn * 0.016 + Vector((0, 0.012, 0)), q + nn * 0.016 - Vector((0, 0.012, 0)), 0.012, G_METAL, 10)
     out.append(h.outward(hb.finish('frame_r', sharp_deg=30)))
     return out
+
+
+def cavity():
+    """Полость кабины: сечения корпуса внутрь на WALL, низ - ниже пола (пол кабины - плита в cockpit)."""
+    t = _tab(); rows = []
+    for y in h.ys_range(3.62, 1.90, 0.08):
+        top, bot, hwt, hwb, nt, nb = t(y)[:6]
+        rows.append((y, top - WALL, 1.00, hwt - WALL, hwb - WALL, nt, 3.0))
+    return h.body('cut_cab', h.Table(rows), [r[0] for r in rows], n=72, mat=G_COCK)
+
+
+def slab(name, G, top, bot, mat):
+    """Плита по сетке участка: верх и низ по нормали, все стенки - линейчатые полосы (у h.plate торцы - неплоские n-угольники,
+    булева операция режет их треугольниками наискосок: у передней кромки лобового был серп-щель под рамкой, Mark 2026-12-07)."""
+    R, C = len(G), len(G[0]); b = B(); bm = b.bm
+    def nrm(i, j):
+        n = (G[min(i + 1, R - 1)][j] - G[max(i - 1, 0)][j]).cross(G[i][min(j + 1, C - 1)] - G[i][max(j - 1, 0)]).normalized()
+        return -n if n.dot(G[i][j] - Vector(ax_(G[i][j]))) < 0 else n
+    T = [[bm.verts.new(G[i][j] + nrm(i, j) * top) for j in range(C)] for i in range(R)]
+    D = [[bm.verts.new(G[i][j] - nrm(i, j) * bot) for j in range(C)] for i in range(R)]
+    def F(q): f = bm.faces.new(q); f.material_index = mat
+    for i in range(R - 1):
+        for j in range(C - 1): F((T[i][j], T[i][j + 1], T[i + 1][j + 1], T[i + 1][j])); F((D[i][j], D[i + 1][j], D[i + 1][j + 1], D[i][j + 1]))
+    rg = [(0, j) for j in range(C)] + [(i, C - 1) for i in range(1, R)] + [(R - 1, j) for j in range(C - 2, -1, -1)] + [(i, 0) for i in range(R - 2, 0, -1)]
+    for k in range(len(rg)):
+        a, c = rg[k], rg[(k + 1) % len(rg)]; F((T[a[0]][a[1]], D[a[0]][a[1]], D[c[0]][c[1]], T[c[0]][c[1]]))
+    return h.outward(b.finish(name, sharp_deg=30))
+
+
+def openings():
+    """Вырезы окон в обшивке - по участкам лобового и дверей (кромка выреза под рамкой)."""
+    return [slab('cut_win', G, 0.05, 0.11, G_COCK) for sx in (1, -1) for G in (ws_patch(sx), door_patch(sx))]
 
 
 def body_all():
     sk = hull(); naks = nacelles(); fn = fin(); mb = mast_base()
     h.unite(sk, naks + [fn, mb])
-    cuts = []
-    b = B(); h.rbox(b, (0, 2.77, 2.33), 0.72, 0.78, 0.47, 0.10, G_COCK); cuts.append(b.finish('cut', sharp_deg=30))   # кабина под фонарём
-    h.cut(sk, cuts)
+    h.cut(sk, [cavity()] + openings())
     h.resharp(sk, 50)
     return sk
 
@@ -227,7 +339,9 @@ def zones(out):
                 ring.append(Vector((sx * xx, p0.y - ch * f, p0.z + zz)))
             cc = Vector((sx * xx, p0.y - ch * 0.5, p0.z)); new.append(h.scar_disc(nm, ring, cc, (sx, 0, 0), seed=sd, inset=0.03))
     src = clean_src()
-    h.transfer_normals([o for o in [body] + new if o.name in ('body', 'boom', 'radome', 'eng_r', 'eng_l')], src); h.drop(src)
+    # rev 2 (2026-12-07): перенос нормалей только в полосе у плоских разрезов балки/обтекателя. У вогнутого стыка гондол с корпусом перенос
+    # брал нормаль с другой стороны складки - зубцы по границе eng_ (как «рваное пятно» Ми-28, зубья Ми-8); гондолы - со своими нормалями.
+    h.transfer_normals([o for o in [body] + new if o.name in ('body', 'boom', 'radome')], src, near=lambda co: abs(co.y - YB) < 0.08 or abs(co.y - Y_RAD) < 0.08); h.drop(src)
     h.fx_point('fx_fuel', (0.0, -1.60, 1.30)); h.fx_point('fx_gear', (0.0, 0.0, 2.95))
     INFO['zones'] = {
         'body': 'body, mbase, det, ant, cockpit, gun_mount, turret, gun, swash, lamp_*, steps',

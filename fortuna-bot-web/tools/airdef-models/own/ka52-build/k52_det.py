@@ -178,42 +178,104 @@ def tail(b, bd):
 
 
 def cockpits(b):
-    """Кабина рядом: лётчик слева, штурман справа. Кресла К-37-800, общая приборная доска с козырьком, ручки, шаг-газ, педали, пол над нишей носовой стойки."""
+    """Кабина рядом (rev 3, Mark 2026-12-07: «кабина дёшево»): лётчик слева, штурман-оператор справа. Общая доска с четырьмя МФИ и резервными
+    приборами, противобликовый козырёк, ИЛС у лётчика; катапультные кресла К-37-800 (чашка, бронеспинка, заголовник, направляющие, ручки
+    катапультирования жёлто-чёрные) с подвесной системой; у обоих ручка циклического шага и рычаг шаг-газ (у штурмана - на среднем пульте),
+    педали; средний и боковые пульты с тумблерами, блоки на задней стенке. Цвет кабины - тёмно-серый (hcfg.COCK_RGB), доска - чёрная."""
     FLOOR = 1.26
-    h.rbox(b, Vector((0, 2.76, FLOOR - 0.02)), 0.70, 0.76, 0.02, 0.01, G_COCK)
-    def seat(c, w=0.24):
-        c = Vector(c)
-        h.rbox(b, c + Vector((0, 0.20, 0.08)), w, 0.20, 0.06, 0.03, G_COCK)
-        rot = Matrix.Rotation(math.radians(-14), 3, 'X')
-        h.rbox(b, c + Vector((0, 0.0, 0.44)), w, 0.06, 0.38, 0.04, G_COCK, rot=rot)
-        h.rbox(b, c + Vector((0, 0.07, 0.60)), w * 0.9, 0.06, 0.22, 0.03, G_STRAP, rot=rot)
-        h.rbox(b, c + Vector((0, -0.06, 0.95)), w * 0.75, 0.07, 0.10, 0.03, G_COCK, rot=rot)
+    tilt = lambda deg: Matrix.Rotation(math.radians(deg), 3, 'X')
+    h.rbox(b, Vector((0, 2.76, FLOOR - 0.02)), 0.70, 0.76, 0.02, 0.01, G_COCK)                                               # пол
+
+    def mfd(c, rot, w=0.085, hh=0.105):
+        h.rbox(b, c + rot @ Vector((0, -0.014, 0)), w + 0.022, 0.010, hh + 0.022, 0.008, G_DARK, rot=rot)                  # рамка МФИ
+        h.box(b, c + rot @ Vector((0, -0.019, 0)), w, 0.0015, hh, G_SCREEN, rot=rot)                                       # экран (утоплен)
+        for i in range(5):
+            f = (i - 2) / 2.4
+            for s_ in (-1, 1): h.box(b, c + rot @ Vector((s_ * (w + 0.012), -0.026, f * hh * 0.9)), 0.005, 0.003, 0.007, G_SEAM, rot=rot)
+            h.box(b, c + rot @ Vector((f * w * 0.9, -0.026, -(hh + 0.012))), 0.007, 0.003, 0.005, G_SEAM, rot=rot)
+
+    def gauge(c, rot, r=0.026):
+        n = rot @ Vector((0, -1, 0))
+        h.revolve(b, c, n, [(0, r + 0.007), (0.010, r + 0.007), (0.012, r + 0.002), (0.006, r)], G_DARK, 16)
+        h.revolve(b, c + n * 0.005, n, [(0, r), (0.001, 0.0)], G_SCREEN, 16, cap0=G_SCREEN)
+
+    def console(xc, y0, y1, z, hx=0.055):
+        h.rbox(b, Vector((xc, (y0 + y1) / 2, z - 0.12)), hx, (y0 - y1) / 2, 0.12, 0.015, G_COCK)
+        h.box(b, Vector((xc, (y0 + y1) / 2, z + 0.002)), hx - 0.006, (y0 - y1) / 2 - 0.006, 0.003, G_SEAM)
+        n_ = int((y0 - y1) / 0.07)
+        for i in range(n_):
+            yy = y1 + (i + 0.5) * (y0 - y1) / n_
+            for k in (-1, 0, 1):
+                p = Vector((xc + k * hx * 0.55, yy, z + 0.005))
+                if (i + k) % 3 == 0: h.revolve(b, p, (0, 0, 1), [(0, 0.010), (0.012, 0.009), (0.014, 0.0)], G_DARK, 8)   # ручка
+                else: h.tube(b, p, p + Vector((0, 0.004, 0.020)), 0.0028, G_METAL, 6)                                      # тумблер
+
+    def seat(c, w=0.23, ang=14.0):
+        """К-37-800: чашка, бронеспинка, высокий заголовник с блоком парашюта, направляющие, ручки катапультирования."""
+        c = Vector(c); R = tilt(ang)
+        h.rbox(b, c + Vector((0, 0.24, 0.06)), w, 0.20, 0.05, 0.02, G_COCK)                                                  # чашка
+        h.rbox(b, c + Vector((0, 0.25, 0.13)), w - 0.03, 0.19, 0.026, 0.02, G_STRAP)                                         # подушка сиденья
+        h.rbox(b, c + R @ Vector((0, 0.06, 0.45)), w + 0.012, 0.045, 0.45, 0.02, G_COCK, rot=R)                               # спинка
+        h.rbox(b, c + R @ Vector((0, 0.145, 0.40)), w - 0.035, 0.035, 0.28, 0.025, G_STRAP, rot=R)                            # подушка спинки
+        h.rbox(b, c + R @ Vector((0, 0.07, 0.95)), w - 0.02, 0.07, 0.13, 0.03, G_COCK, rot=R)                                 # заголовник (блок парашюта)
+        h.rbox(b, c + R @ Vector((0, 0.15, 0.93)), 0.10, 0.03, 0.075, 0.025, G_STRAP, rot=R)                                  # подушка заголовника
         for sx in (1, -1):
-            h.tube(b, c + Vector((sx * (w - 0.03), -0.10, 0.05)), c + Vector((sx * (w - 0.03), -0.30, 1.05)), 0.018, G_METAL, 8)
-            h.box(b, c + Vector((sx * w * 0.45, 0.10, 0.50)), 0.025, 0.004, 0.24, G_BELT, rot=Matrix.Rotation(math.radians(-25), 3, 'X'))
-            h.rbox(b, c + Vector((sx * (w + 0.02), 0.12, 0.30)), 0.012, 0.16, 0.10, 0.008, G_HANDLE)
-        h.box(b, c + Vector((0, 0.36, 0.16)), 0.03, 0.004, 0.08, G_BELT)
-    for sx in (1, -1): seat((sx * 0.36, 2.20, FLOOR + 0.04), 0.23)
-    rot = Matrix.Rotation(math.radians(-16), 3, 'X'); c = Vector((0, 3.18, 1.92))
-    h.rbox(b, c, 0.66, 0.05, 0.22, 0.03, G_COCK, rot=rot)
-    for i in range(8):
-        for j in range(2):
-            p = c + rot @ Vector(((i - 3.5) * 0.16, -0.055, (j - 0.5) * 0.20))
-            if abs(i - 3.5) < 1.2: h.rbox(b, p, 0.065, 0.006, 0.075, 0.01, G_SCREEN, rot=rot); continue
-            h.revolve(b, p, rot @ Vector((0, -1, 0)), [(0, 0.045), (0.008, 0.045), (0.008, 0.037)], G_METAL, 12)
-            h.revolve(b, p + rot @ Vector((0, 0.002, 0)), rot @ Vector((0, -1, 0)), [(0, 0.037), (0.004, 0.0)], G_SCREEN, 12, cap0=G_SCREEN)
-    h.rbox(b, c + rot @ Vector((0, -0.12, 0.25)), 0.64, 0.13, 0.03, 0.02, G_COCK, rot=rot)
-    h.rbox(b, Vector((0, 2.80, FLOOR + 0.22)), 0.10, 0.45, 0.20, 0.03, G_COCK)
-    for sx in (1, -1):
-        h.tube(b, (sx * 0.36, 2.66, FLOOR + 0.05), (sx * 0.36, 2.74, FLOOR + 0.46), 0.016, G_DARK, 8); h.rbox(b, Vector((sx * 0.36, 2.75, FLOOR + 0.50)), 0.03, 0.03, 0.05, 0.015, G_DARK)
-        h.rbox(b, Vector((sx * 0.66, 2.30, FLOOR + 0.30)), 0.05, 0.40, 0.05, 0.02, G_COCK)
-        h.tube(b, (sx * 0.62, 2.10, FLOOR + 0.18), (sx * 0.62, 2.40, FLOOR + 0.32), 0.016, G_DARK, 8)
-        for dx in (-0.12, 0.12): h.rbox(b, Vector((sx * 0.36 + dx, 3.10, FLOOR + 0.08)), 0.05, 0.10, 0.02, 0.01, G_METAL)
-    h.rbox(b, Vector((0.36, 2.98, 2.14)), 0.07, 0.05, 0.06, 0.02, G_DARK)
-    for sx in (1, -1):
-        hands = [(sx * 0.62, 2.40, FLOOR + 0.34), (sx * 0.36, 2.75, FLOOR + 0.50)]
-        if sx > 0: hands.reverse()
-        h.crew(b, (sx * 0.36, 2.20, FLOOR + 0.04), hands, [(sx * 0.36 - 0.12, 3.08, FLOOR + 0.10), (sx * 0.36 + 0.12, 3.08, FLOOR + 0.10)], back_deg=14)
+            h.rbox(b, c + R @ Vector((sx * (w + 0.02), 0.13, 0.34)), 0.014, 0.085, 0.29, 0.01, G_COCK, rot=R)                 # боковины
+            h.rbox(b, c + Vector((sx * (w + 0.02), 0.24, 0.13)), 0.014, 0.20, 0.075, 0.01, G_COCK)
+            h.tube(b, c + R @ Vector((sx * 0.15, -0.01, -0.12)), c + R @ Vector((sx * 0.15, -0.01, 1.10)), 0.020, G_METAL, 8)  # направляющие
+            h.path_tube(b, [c + Vector((sx * 0.12, 0.43, 0.10)), c + Vector((sx * 0.12, 0.47, 0.03)), c + Vector((sx * 0.06, 0.47, 0.03))], 0.010, G_HANDLE, 6)  # ручки катапультирования
+        h.tube(b, c + R @ Vector((0, -0.04, 0.10)), c + R @ Vector((0, -0.04, 0.80)), 0.045, G_DARK, 12)                     # ракетный двигатель кресла
+
+    def harness(c, w=0.23, ang=14.0):
+        c = Vector(c); up = Vector((0, -math.sin(math.radians(ang)), math.cos(math.radians(ang)))); fw = Vector((0, math.cos(math.radians(ang)), math.sin(math.radians(ang))))
+        R = tilt(ang); hip = c + Vector((0, 0.27, 0.17)); sh = hip + up * 0.50; bk = hip + up * 0.12 + fw * 0.135
+        axis = lambda p: hip + up * (p - hip).dot(up)
+        nr = lambda p: ((p - axis(p)).normalized() if (p - axis(p)).length > 1e-4 else fw)
+        for sx in (1, -1):
+            pts = [c + R @ Vector((sx * 0.08, 0.17, 0.70)), sh + Vector((sx * 0.085, 0, 0)) + up * 0.072 - fw * 0.02, sh + Vector((sx * 0.09, 0, 0)) + fw * 0.07 + up * 0.02,
+                   hip + up * 0.36 + fw * 0.118 + Vector((sx * 0.08, 0, 0)), bk + Vector((sx * 0.025, 0, 0.03))]
+            h.bar(b, pts, 0.044, 0.006, G_BELT, nr)
+            h.bar(b, [c + Vector((sx * (w - 0.01), 0.20, 0.17)), hip + up * 0.05 + fw * 0.13 + Vector((sx * 0.13, 0, 0)), bk + Vector((sx * 0.03, 0, -0.02))], 0.05, 0.006, G_BELT, nr)
+        h.revolve(b, bk, fw, [(0, 0.042), (0.012, 0.040), (0.016, 0.0)], G_METAL, 16)                                        # замок
+
+    S = {sx: Vector((sx * 0.36, 2.20, FLOOR + 0.04)) for sx in (-1, 1)}                                                     # лётчик слева, штурман справа
+    for sx in (-1, 1): seat(S[sx]); harness(S[sx])
+    # доска: четыре МФИ (по два на рабочее место), резервные приборы в середине, козырёк во всю ширину
+    R = tilt(-18); c = Vector((0, 3.16, 1.93))
+    h.rbox(b, c, 0.66, 0.04, 0.19, 0.02, G_SEAM, rot=R); f = c + R @ Vector((0, -0.04, 0))
+    for sx in (-1, 1):
+        for xx in (0.20, 0.50): mfd(f + R @ Vector((sx * xx, 0, 0.01)), R)
+    for zz in (0.10, 0.02, -0.06): gauge(f + R @ Vector((0, 0, zz)), R, 0.024)
+    for sx in (-1, 1): gauge(f + R @ Vector((sx * 0.07, 0, 0.12)), R, 0.018); gauge(f + R @ Vector((sx * 0.07, 0, -0.10)), R, 0.018)
+    w_, z_, rise = 0.68, 2.14, 0.035
+    arc = lambda y, dz: [Vector((x, y, z_ + dz + rise * (1 - (x / w_) ** 2))) for x in [w_ * (2 * k / 16 - 1) for k in range(17)]]
+    b.loft([arc(y, 0.0) + list(reversed(arc(y, -0.018))) for y in (3.22, 2.97)], G_DARK, cap0=G_DARK, cap1=G_DARK)           # козырёк
+    h.path_tube(b, [p + Vector((0, 0, -0.004)) for p in arc(2.97, 0.0)], 0.012, G_DARK, 8)
+    h.rbox(b, Vector((-0.36, 3.02, 2.20)), 0.07, 0.06, 0.03, 0.012, G_DARK)                                                  # ИЛС лётчика: проектор
+    C_ = tilt(32); hc_ = Vector((-0.36, 3.04, 2.30))
+    h.box(b, hc_, 0.075, 0.002, 0.060, G_GLASS, rot=C_)                                                                     # стекло ИЛС
+    for sx in (1, -1): h.bar(b, [Vector((-0.36 + sx * 0.08, 3.00, 2.21)), hc_ + C_ @ Vector((sx * 0.08, 0, 0.062))], 0.008, 0.008, G_DARK, lambda p: Vector((0, -1, 0)))
+    h.bar(b, [hc_ + C_ @ Vector((-0.08, 0, 0.064)), hc_ + C_ @ Vector((0.08, 0, 0.064))], 0.008, 0.008, G_DARK, lambda p: Vector((0, -1, 0)))
+    console(0.0, 2.98, 2.42, FLOOR + 0.38, 0.085)                                                                            # средний пульт
+    for sx in (-1, 1):
+        x = sx * 0.36; console(sx * 0.62, 2.62, 1.98, FLOOR + 0.40, 0.055)                                                   # боковые пульты
+        h.revolve(b, Vector((x, 2.64, FLOOR + 0.005)), (0, 0, 1), [(0, 0.06), (0.03, 0.05), (0.10, 0.022)], G_DARK, 12)       # чехол ручки
+        h.path_tube(b, [Vector((x, 2.64, FLOOR + 0.08)), Vector((x, 2.66, FLOOR + 0.22)), Vector((x, 2.69, FLOOR + 0.27))], 0.014, G_DARK, 8)   # ручка циклического шага
+        h.rbox(b, Vector((x, 2.70, FLOOR + 0.32)), 0.022, 0.03, 0.05, 0.018, G_DARK, rot=tilt(-15))
+        h.rbox(b, Vector((x, 2.73, FLOOR + 0.31)), 0.006, 0.008, 0.012, 0.004, G_METAL); h.revolve(b, Vector((x, 2.70, FLOOR + 0.37)), (0, 0, 1), [(0, 0.008), (0.006, 0.0)], G_LENS_R, 8)
+        xc = x - 0.30                                                                                                         # шаг-газ слева от кресла
+        h.tube(b, (xc, 2.08, FLOOR + 0.16), (xc, 2.36, FLOOR + 0.28), 0.016, G_DARK, 8)
+        h.rbox(b, Vector((xc, 2.41, FLOOR + 0.30)), 0.024, 0.06, 0.026, 0.015, G_DARK, rot=tilt(26))
+        h.revolve(b, Vector((xc, 2.08, FLOOR + 0.16)), (1, 0, 0), [(-0.03, 0.035), (0.03, 0.035)], G_METAL, 10, cap0=G_METAL, cap1=G_METAL)
+        for k in (-1, 1):
+            h.rbox(b, Vector((x + k * 0.13, 2.98, FLOOR + 0.10)), 0.032, 0.065, 0.012, 0.008, G_METAL, rot=tilt(-50))      # педали
+            h.tube(b, (x + k * 0.13, 3.03, FLOOR + 0.02), (x + k * 0.13, 2.99, FLOOR + 0.10), 0.012, G_METAL, 8)
+        h.rbox(b, Vector((sx * 0.64, 2.75, FLOOR + 0.52)), 0.012, 0.055, 0.016, 0.008, G_HANDLE)                            # аварийный сброс двери
+    h.rbox(b, Vector((0, 1.95, FLOOR + 0.55)), 0.62, 0.04, 0.42, 0.02, G_COCK)                                               # задняя стенка: блоки
+    for xx, zz in ((-0.50, 1.70), (-0.15, 1.95), (0.18, 1.62), (0.50, 1.90), (0.0, 2.15)): h.rbox(b, Vector((xx, 2.00, zz)), 0.10, 0.03, 0.07, 0.01, G_SEAM)
+    for sx in (-1, 1):
+        x = sx * 0.36
+        h.crew(b, S[sx], [(x - 0.30, 2.41, FLOOR + 0.32), (x, 2.70, FLOOR + 0.30)], [(x - 0.13, 2.96, FLOOR + 0.11), (x + 0.13, 2.96, FLOOR + 0.11)], back_deg=14)
 
 
 def steps(body):
