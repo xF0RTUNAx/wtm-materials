@@ -6,7 +6,7 @@
 //   const nt = createNearTrees({ scene, AU: terr.uniforms, H: city.groundH, W: WJ, base: WD, phone }); каждый кадр: nt.update(camera); nt.R - радиус
 /* global THREE */
 import { wantModel, modelLoaded, anyModel, setModelBase } from '../models.js?v=20261206b';
-import { assetsBase } from '../offline.js?v=20261206b';
+import { assetsBase, cachedFetch } from '../offline.js?v=20261206b';
 import { coverMat } from './cover.js?v=20261206b';
 
 // [модель, высота модели м, вес]: в горах - ели и сосны, лиственных мало
@@ -62,7 +62,7 @@ export function createNearTrees({ scene, AU, H, W, base, phone = false, R = phon
   function tileData(dir, o, i, j, px) {
     const k = dir + i + '_' + j; let t = tiles.get(k); if (t) return t.d;
     tiles.set(k, t = { d: null });
-    fetch(`${base}${dir}/${i}_${j}.${o.fmt || 'webp'}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+    cachedFetch(`${base}${dir}/${i}_${j}.${o.fmt || 'webp'}${o.v ? '?b=' + o.v : ''}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); })
       .then((b) => createImageBitmap(b, { resizeWidth: px, resizeHeight: px, resizeQuality: 'medium' }))
       .then((bm) => { const cv = new OffscreenCanvas(px, px), cx = cv.getContext('2d'); cx.drawImage(bm, 0, 0); bm.close(); t.d = { px, a: cx.getImageData(0, 0, px, px).data }; dirty = true; })
       .catch(() => { t.d = { px: 0 }; });

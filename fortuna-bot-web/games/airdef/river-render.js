@@ -14,6 +14,7 @@ import { createCover } from './avia/cover.js?v=20261206b';
 import { createHouses } from './avia/houses.js?v=20261206b';
 import { ktxInit, ktxLoad, ktxLoadUrl } from './ktx.js?v=20261206b';
 import { GTILES_AV } from './ground-tiles-avia.js?v=20261206b';
+import { cachedFetch } from './offline.js?v=20261206b';
 
 const Q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
 const num = (k, d) => (Q.has(k) ? +Q.get(k) : d);
@@ -96,7 +97,7 @@ export function createRiverScene({ scene, city, P, renderer, W, key, phone }) {
   let houses = null;
   const PV = WJ.river && WJ.river.pv;
   if (PV && PV.n && P.bldNear > 0 && num('pv', 1) > 0) {
-    fetch(WD + 'pv.bin?b=' + PV.v).then((r) => { if (!r.ok) throw new Error('pv.bin ' + r.status); return r.arrayBuffer(); }).then((ab) => {
+    cachedFetch(WD + 'pv.bin?b=' + PV.v).then((r) => { if (!r.ok) throw new Error('pv.bin ' + r.status); return r.arrayBuffer(); }).then((ab) => {
       const v = new DataView(ab), N = Math.floor(ab.byteLength / 16), H = city.groundH;
       const pk = phone ? P.pvK || 1 : 1, lim = phone ? { n: [40, 500, 2500].map((v) => Math.round(v * pk * pk)), d: [150, 500, 1100].map((v) => Math.round(v * pk)) } : { n: [300, 2500, 9000], d: [250, 900, 2400] }; // телефон: по пресету (main.js P.pvK)
       return createHouses({ AU: terr.uniforms, W: WJ, cU8: D.cU8, H, sites: [], phone, lim, bright: num('pvk', 0.55), place: (add) => {

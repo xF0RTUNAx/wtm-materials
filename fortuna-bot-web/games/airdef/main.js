@@ -241,8 +241,8 @@ const MAPS = ['winter', 'city', 'autumn', 'river', 'north', 'swamp']; // river -
 // 2026-12-07 (Mark: «убери из игры и загрузок старые карты после готовности зимы»): бои, обучение, «Мульти-волна», «Съёмка» и онлайн - только на
 // реальной земле: город → «Речной узел» (river), зимняя долина → «Северный рубеж» (north). Старые city/winter/autumn остаются в архиве: открываются
 // адресом ?map=city|winter|autumn (проверки и стенды), в «Обучении» (уроки на целях старых карт) и в онлайне, если на сервере нет файлов реальной земли
-const LIVE_OF = { city: 'river', winter: 'north' }, OMAPS = ['river', 'north', 'city', 'winter'];
-const RAND_MAPS = ['river', 'north']; // держать равным ROLL_MAPS сервера (game-server/airdef-rooms.js)
+const LIVE_OF = { city: 'river', winter: 'north' }, OMAPS = ['river', 'north', 'swamp', 'city', 'winter'];
+const RAND_MAPS = ['river', 'north', 'swamp']; // 2026-12-08 Mark: топь - в бои; держать равным ROLL_MAPS сервера (game-server/airdef-rooms.js)
 let nextM = null; // без хранилища - на эту загрузку
 function nextMap() { const m = ls.get('fortuna_ad_map'); if (RAND_MAPS.includes(m)) return m; if (!nextM) rerollMap(); return nextM; }
 function rerollMap() { nextM = RAND_MAPS[Math.floor(Math.random() * RAND_MAPS.length)]; ls.set('fortuna_ad_map', nextM); }

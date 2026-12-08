@@ -16,6 +16,7 @@ import { assetsBase } from './offline.js?v=20261206b';
 import { createTalus } from './avia/talus.js?v=20261206b';
 import { ktxInit, ktxLoad, ktxLoadUrl } from './ktx.js?v=20261206b';
 import { GTILES_AV } from './ground-tiles-avia.js?v=20261206b';
+import { cachedFetch } from './offline.js?v=20261206b';
 
 const Q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
 const num = (k, d) => (Q.has(k) ? +Q.get(k) : d);
@@ -150,7 +151,7 @@ export function createSwampScene({ scene, city, P, renderer, W, key, phone }) {
   // дома: свои бретонские (сборщик «Бретань», avia/flora-bz: лонжеры, церкви, часовни, амбары, хлева, птичники; tools/swamp/houses.py → bz.bin)
   // и бонусом Прованса (высокие дома старых кварталов, pv.bin); ?pv=0 - без обоих, ?bz=0 - без бретонских
   const hs = [];
-  const loadSet = (name, I, base, lim) => fetch(WD + name + '.bin?b=' + I.v).then((r) => { if (!r.ok) throw new Error(name + '.bin ' + r.status); return r.arrayBuffer(); }).then((ab) => {
+  const loadSet = (name, I, base, lim) => cachedFetch(WD + name + '.bin?b=' + I.v).then((r) => { if (!r.ok) throw new Error(name + '.bin ' + r.status); return r.arrayBuffer(); }).then((ab) => {
     const v = new DataView(ab), N = Math.floor(ab.byteLength / 16), H = city.groundH;
     return createHouses({ AU: terr.uniforms, W: WJ, cU8: D.cU8, H, sites: [], phone, lim, base, bright: num('pvk', 0.55), snow: 0, place: (add) => {
       for (let i = 0, o = 0; i < N; i++, o += 16) {

@@ -9,13 +9,14 @@
 /* global THREE */
 import { ktxLoadUrl } from '../ktx.js?v=20261206b';
 import { coverMat } from './cover.js?v=20261206b';
+import { cachedFetch } from '../offline.js?v=20261206b';
 
 export function createTalus({ scene, AU, H, I, base, fbase, phone = false, lim = null }) {
   const L = lim || (phone ? { n: [20, 260, 1800], d: [80, 400, 1400] } : { n: [140, 1600, 7000], d: [140, 600, 2200] });
   const group = new THREE.Group(); group.name = 'talus'; scene.add(group);
   let D = null, IDX = null, G = null; const sfx = phone ? '_lo' : '';
   const CS = I.cs, GN = I.gn, HALF = I.half;
-  Promise.all([fetch(base + 'talus.bin?b=' + I.v).then((r) => r.arrayBuffer()), fetch(base + 'talus_idx.bin?b=' + I.v).then((r) => r.arrayBuffer()),
+  Promise.all([cachedFetch(base + 'talus.bin?b=' + I.v).then((r) => r.arrayBuffer()), cachedFetch(base + 'talus_idx.bin?b=' + I.v).then((r) => r.arrayBuffer()),
     fetch(fbase + 'tl.json').then((r) => r.json()), fetch(fbase + 'tl.bin').then((r) => r.arrayBuffer())]).then(([a, b, J, gb]) => {
     D = new DataView(a); IDX = new Int32Array(b);
     const tex = new Map(), texP = (n) => tex.get(n) || tex.set(n, ktxLoadUrl(`${fbase}tl_${n}${sfx}.ktx2`).then((t) => { t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })).get(n);
