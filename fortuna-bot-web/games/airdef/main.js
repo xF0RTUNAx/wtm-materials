@@ -23,7 +23,7 @@ import { buildWinter } from './map-winter.js?v=20261208a';
 import { WINTER_KEYS } from './winter-render.js?v=20261208a';
 import { buildAutumn } from './map-autumn.js?v=20261208a';
 import { AUTUMN_KEYS } from './autumn-render.js?v=20261208a';
-import { buildCityScene, updateCityScene, UPX, ENV, texStats, freezeTree, SITE_ANIMS, farFlat, unitSnow } from './city-render.js?v=20261208a';
+import { buildCityScene, updateCityScene, UPX, ENV, texStats, freezeTree, SITE_ANIMS, farFlat, unitSnow, meshTrim } from './city-render.js?v=20261208a';
 import { addBlast } from './blast.js?v=20261208a';
 import { mergeLocal } from './merge.js?v=20261208a';
 import { createPipeline } from '../drone/post.js?v=20261208a';
@@ -1332,7 +1332,7 @@ window.airdefLeave = C.leave; // для модулей без C (i18n.js: выб
 // пока старая (~1,5 ГБ) ещё в памяти, и iOS убивает процесс (Mark 2026-11-29, замер: каждый второй бой подряд падал на загрузке)
 addEventListener('pagehide', (e) => { if (e.persisted) return; try { const x = renderer.getContext().getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (_) { /* нет */ } });
 if (/^((?!chrome|crios|fxios|android).)*safari/i.test(navigator.userAgent)) addEventListener('unload', () => {}); // Safari: страница с unload в кэш переходов не попадает (Chrome такой обработчик запрещает)
-setInterval(() => { if (C.state === 'play' || C.state === 'menu') ktxTrim(); }, 10000); // память распаковщика текстур - вернуть, когда загрузки кончились (ktx.js); в меню тоже - после загрузки карты он держал ~40 МБ до боя
+setInterval(() => { if (C.state === 'play' || C.state === 'menu') { ktxTrim(); meshTrim(); } }, 10000); // память распаковщика текстур - вернуть, когда загрузки кончились (ktx.js); в меню тоже - после загрузки карты он держал ~40 МБ до боя
 // реальная земля (river, north, swamp): копии текстур земли (высоты, нормали, цвет, снимки - ~210 МБ на «Северном рубеже») освобождаются при отправке
 // в видеокарту (onUpdate в *-render.js, ktx.js), а она была только в первом кадре боя: в меню копии висели в памяти страницы, а вход в бой давал пик
 // (копия и видеокарта разом) - iPhone вылетал ровно на входе в «Вылет» (Mark 2026-12-08, замер). Земля в бою нужна всегда - отправить заранее, по одной;

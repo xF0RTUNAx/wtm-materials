@@ -1357,10 +1357,13 @@ function tiled(scene, list, baseGeo, mat, opts, drawK = 1) {
 // упрощённая копия сетки для средней дальности: те же вершины (нормали, текстура), меньше треугольников (meshoptimizer).
 // Сливаются только полные дубли (положение, текстура, нормаль); швы текстуры и острые грани - границы, они закреплены
 // (иначе текстура «течёт» полосами). err - допустимая ошибка в долях размера модели
+// память упрощателя (WASM, растёт под самую большую сетку до ~40 МБ и сама не сжимается) - вернуть, когда 8 с не упрощали (main.js, вне боя и в бою)
+let MO_T = 0;
+export function meshTrim() { if (MO_T && performance.now() - MO_T > 8000) { MO_T = 0; MeshoptSimplifier.reset(); return true; } return false; }
 export async function loIndex(geo, ratio, err) {
   const pos = geo.attributes.position, uv = geo.attributes.uv, nor = geo.attributes.normal, idx = geo.index;
   if (!idx || idx.count < 900) return null;
-  await MeshoptSimplifier.ready;
+  await MeshoptSimplifier.ready; MO_T = performance.now();
   const nv = pos.count, wid = new Uint32Array(nv), key = new Map(), wpos = [], rep = [], r = (x, k) => Math.round(x * k);
   for (let v = 0; v < nv; v++) {
     const x = pos.getX(v), y = pos.getY(v), z = pos.getZ(v);
@@ -1394,7 +1397,7 @@ function modelColor(group) {
 // схлопываются - вдали их не видно), err - крупно; форма, цвет и текстура остаются свои. k - доля треугольников, min - не меньше
 export async function farIndex(geo, k = 0.04, min = 16, err = 0.08) {
   const pos = geo.attributes.position, idx = geo.index; if (!idx) return null;
-  await MeshoptSimplifier.ready;
+  await MeshoptSimplifier.ready; MO_T = performance.now();
   const nv = pos.count, wid = new Uint32Array(nv), key = new Map(), wpos = [], rep = [];
   for (let v = 0; v < nv; v++) {
     const x = pos.getX(v), y = pos.getY(v), z = pos.getZ(v), kk = Math.round(x * 500) + ',' + Math.round(y * 500) + ',' + Math.round(z * 500);

@@ -13,14 +13,18 @@ var MeshoptSimplifier = (function() {
 		};
 	}
 
-	var instance;
+	var instance, ready;
 
-	var ready =
-		WebAssembly.instantiate(unpack(wasm), {})
+	// своя правка (Воздушное превосходство, 2026-12-08): память WASM растёт под самую большую сетку (~40 МБ) и не сжимается -
+	// reset() её отпускает, следующий ready создаёт модуль заново
+	function boot() {
+		return ready = WebAssembly.instantiate(unpack(wasm), {})
 		.then(function(result) {
 			instance = result.instance;
 			instance.exports.__wasm_call_ctors();
 		});
+	}
+	boot();
 
 	function unpack(data) {
 		var result = new Uint8Array(data.length);
@@ -159,7 +163,8 @@ var MeshoptSimplifier = (function() {
 	};
 
 	return {
-		ready: ready,
+		get ready() { return ready || boot(); },
+		reset: function() { instance = undefined; ready = undefined; },
 		supported: true,
 
 		// set this to true to be able to use simplifyPoints and simplifyWithAttributes

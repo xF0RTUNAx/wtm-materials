@@ -14,6 +14,8 @@ export function ktxInit(renderer) {
   if (L || !renderer || typeof Worker === 'undefined' || typeof WebAssembly === 'undefined') return;
   if (typeof location !== 'undefined' && /[?&]ktx=0/.test(location.search)) return;
   try { L = new KTX2Loader().setTranscoderPath(new URL('./vendor/basis/', import.meta.url).href).detectSupport(renderer); } catch (e) { L = null; console.warn('KTX2 недоступен:', e.message); }
+  // телефон: потоков распаковки 2, не 4 - у каждого своя память WASM под самую большую текстуру (4096 - десятки МБ), она сама не сжимается
+  if (L && TOUCH) L.setWorkerLimit(2);
 }
 export const ktxOn = () => !!L;
 // телефон: после загрузки на видеокарту копия уровней в памяти JS больше не нужна (как у моделей, models.js) - листы взрывов 4096 и земля
@@ -57,6 +59,7 @@ export async function ktxRestore(renderer) {
 }
 let PEND = 0, LAST = 0, USED = false; const track = (p) => { PEND++; USED = true; const f = () => { PEND--; LAST = performance.now(); }; p.then(f, f); return p; };
 // память распаковщика ZSTD (до 30+ МБ после атласов земли) - вернуть, когда 8 с ничего не грузится (main.js - раз в 10 с в бою)
+// (потоки Basis закрывать в простое пробовали 2026-12-08 - после этого в бою не догружались подробные модели и трава: не закрываем)
 export function ktxTrim() { if (USED && PEND === 0 && performance.now() - LAST > 8000) { zstdReset(); USED = false; return true; } return false; }
 const raw = (url) => track(new Promise((ok, no) => L.load(url, (t) => { t.encoding = THREE.LinearEncoding; ok(t); }, undefined, no)));
 // текстура tex/<name>.ktx2 (картинка - сверху вниз, как ImageBitmap без переворота); шейдеры игры сами переводят sRGB
