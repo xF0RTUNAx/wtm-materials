@@ -1222,7 +1222,9 @@ export function createDefense(C) {
     ppi.addEventListener('pointerdown', (e) => { // касание ИКО - ближайшая отметка
       e.stopPropagation(); const u = st.op; if (!u) return;
       const r = ppi.getBoundingClientRect(), W = ppi.width, x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * W / r.height; // в пикселях холста: у секторных экранов центр внизу (scopes.js geo)
-      const m = pickSamScope(W, u.key, ppiRange(u), ppiMarks.filter((q) => !q.ref.dead), x, y, 30 * W / r.width, { yaw: -op.yaw });
+      const live = ppiMarks.filter((q) => !q.ref.dead), R = ppiRange(u), c = W / 2, k = (c - 6) / R; let m = null;
+      if (ppiOk) m = pickSamScope(W, u.key, R, live, x, y, 30 * W / r.width, { yaw: -op.yaw });
+      else { let bd = 30 * W / r.width; for (const q of live) { const dd = Math.hypot(c + q.dx * k - x, c + q.dz * k - y); if (dd < bd) { bd = dd; m = q; } } } /* картинки экрана не загрузились - прежний круг, север вверх */
       if (m) designate(m.ref); else opSay(tr('Коснитесь отметки цели'));
     });
     const btn = (id, fn) => $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); fn(); });
@@ -1238,7 +1240,7 @@ export function createDefense(C) {
   }
   const ppiRange = (u) => (u.S.radar ? Math.min(u.S.radar.range, Math.max(u.S.rmax * 1.6, 8000)) : u.S.optical || 7000);
   // свой экран у каждой системы (Mark 2026-12-09): запечённое лицо + живые отметки (scopes.js); пока картинки грузятся - прежний простой круг
-  let ppiMarks = [];
+  let ppiMarks = [], ppiOk = false;
   function scopePpi(u, t, W, R) {
     const marks = [], acq = clamp(u.seeT / (u.S.radar ? u.S.radar.acq * (C.MODE().reactK || 1) : 2), 0, 1);
     for (const a of opT(u)) { if (!sees(u, a)) continue; const known = clsKnown(a); marks.push({ dx: a.pos.x - u.pos.x, dz: a.pos.z - u.pos.z, kind: !a.isMun ? 'air' : !known ? 'unk' : a.W && a.W.uav ? 'drn' : 'msl', st: a === u.track ? 'track' : a === u.desig ? 'desig' : '', acq, hd: a.vel && a.vel.lengthSq() > 1 ? Math.atan2(a.vel.x, -a.vel.z) : a.dir ? Math.atan2(a.dir.x, -a.dir.z) : null, /* курс - нос значка в «понятном» виде */ ref: a }); }
@@ -1263,7 +1265,7 @@ export function createDefense(C) {
   }
   function drawPpi(t) {
     const u = st.op, W = ppi.width, c = W / 2, R = ppiRange(u), k = (c - 6) / R;
-    if (scopePpi(u, t, W, R)) return;
+    ppiOk = !!scopePpi(u, t, W, R); if (ppiOk) return;
     pc.clearRect(0, 0, W, W);
     pc.fillStyle = 'rgba(0,22,10,.78)'; pc.beginPath(); pc.arc(c, c, c - 2, 0, 7); pc.fill();
     pc.strokeStyle = 'rgba(120,255,160,.3)'; pc.lineWidth = 2;

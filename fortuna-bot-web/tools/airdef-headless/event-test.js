@@ -1,4 +1,4 @@
-// Стенд события «Туманная топь» (games/airdef/event.js): страница на осенней карте (?map=autumn) в безголовом прогоне, как ui-test.js.
+// Стенд события «Туманная топь» (games/airdef/event.js): страница на «Туманной топи» (?map=swamp; до 2026-12-08 - осенняя карта) в безголовом прогоне, как ui-test.js.
 // Проверяет: меню без вертолётных подвесок, экран события (вкладки, замки «Про», «Взлёт» на каждом вертолёте), оборона на осенней
 // карте - все волны до конца боя (вертолёты со 2-й волны, последняя - «Мульти-волна»).
 //   deno run -A tools/airdef-headless/event-test.js
@@ -27,7 +27,7 @@ Object.assign(globalThis, {
   window: globalThis, devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720,
   document: { getElementById: byId, createElement: () => { const e = el('new'); made.push(e); return e; }, createElementNS: () => el('ns'), body: el('body'), documentElement: el('html'), addEventListener: noop, hidden: false },
   matchMedia: () => ({ matches: false }), addEventListener: noop, removeEventListener: noop,
-  location: { search: '?test=1&gfx=low&map=autumn&weather=a_dusk', href: 'http://x/airdef.html' },
+  location: { search: '?test=1&gfx=low&map=swamp&weather=a_dusk', href: 'http://x/airdef.html' },
 });
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } }, configurable: true, writable: true });
 let rafCb = null; globalThis.requestAnimationFrame = (f) => { rafCb = f; return 1; };
@@ -51,9 +51,9 @@ const check = (name, ok) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}`); if
 
 const C2 = C;
 const { HELI_LOADOUTS, PLANES, LOADOUTS } = await import('../../games/airdef/arsenal.js?v=20261208a');
-const { EVENT_END, eventLeft, AUTUMN_OFF } = await import('../../games/airdef/event.js?v=20261208a');
+const { EVENT_END, eventLeft, AUTUMN_OFF, HELI_ON } = await import('../../games/airdef/event.js?v=20261208a');
 check(`конец события - 2026-12-20 23:59:59 МСК (${EVENT_END.toISOString()}), осталось ${Math.round(eventLeft() / 864e5)} дн.`, EVENT_END.toISOString() === '2026-12-20T20:59:59.000Z');
-check(`карта «Туманная топь», погода ${C.W_KEY}`, C.MAP === 'autumn' && C.W_KEY === 'a_dusk');
+check(`карта «Туманная топь», погода ${C.W_KEY}`, C.MAP === 'swamp' && C.W_KEY === 'a_dusk');
 // 1. «Вылет» и «Съёмка» без вертолётных подвесок; сохранённая вертолётная подвеска заменяется самолётной
 { const hl = HELI_LOADOUTS[0]; const heliNames = new Set(Object.keys(PLANES).filter((k) => k.startsWith('h_')).map((k) => PLANES[k]));
   for (const era of [1, 2, 3, 4]) for (const game of ['air', 'photo']) {
@@ -66,7 +66,7 @@ check(`карта «Туманная топь», погода ${C.W_KEY}`, C.MAP
 const root = made.find((e) => e.id === 'event'), ev = C.event;
 const click = (dataset, par) => { const t = { dataset, parentNode: par || {}, closest: () => t }; root._ev.click({ target: t }); };
 Object.assign(C.setup, { game: 'air', diff: 'arcade' }); ev.open(); frames(2);
-if (AUTUMN_OFF) { // «Туманная топь» временно выключена (Mark 2026-11-29): экран события не открывается - остальное не проверяем
+if (AUTUMN_OFF && !HELI_ON) { // «Туманная топь» временно выключена (Mark 2026-11-29); вертолёты вернулись 2026-12-08 (HELI_ON) - экран открыт: экран события не открывается - остальное не проверяем
   check('событие выключено (AUTUMN_OFF): экран не открывается', !ev.isOpen());
   console.error = origErr; console.log(errors.length ? `\nОШИБКИ (${errors.length}):\n${errors.slice(0, 12).join('\n')}` : '\nошибок нет'); Deno.exit(errors.length ? 1 : 0);
 }

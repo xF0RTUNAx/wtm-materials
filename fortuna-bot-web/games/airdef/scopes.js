@@ -20,9 +20,9 @@ export const SAM_LOOK = {
   s125: { fam: 'crt', col: '#9dffd0', deep: '#020b09', mid: '#0a201b', step: 5000, clutter: 0.6 },
   kub: { fam: 'crt', col: '#b4ff8a', deep: '#050a02', mid: '#141f0a', step: 10000, clutter: 0.8 },
   osa: { fam: 'crt', col: '#8dffb8', deep: '#020a07', mid: '#0a1f16', step: 5000, clutter: 0.5 },
-  hawk: { fam: 'crt', col: '#ffb347', deep: '#0c0602', mid: '#21140a', step: 10000, clutter: 0.7 },
-  roland: { fam: 'crt', col: '#ffc870', deep: '#0b0703', mid: '#1f160b', step: 5000, clutter: 0.3 },
-  rapier: { fam: 'crt', col: '#ffd890', deep: '#0b0804', mid: '#1e180d', step: 5000, clutter: 0.3 },
+  hawk: { fam: 'crt', side: 'west', col: '#ffb347', deep: '#0c0602', mid: '#21140a', step: 10000, clutter: 0.7 },
+  roland: { fam: 'crt', side: 'west', col: '#ffc870', deep: '#0b0703', mid: '#1f160b', step: 5000, clutter: 0.3 },
+  rapier: { fam: 'crt', side: 'west', col: '#ffd890', deep: '#0b0804', mid: '#1e180d', step: 5000, clutter: 0.3 },
   zsu234: { fam: 'gun', col: '#86ff9e', deep: '#020a05', mid: '#0a1d10', step: 2000, strip: 4000 },
   gepard: { fam: 'gun', col: '#ffd48a', deep: '#0b0803', mid: '#1f170b', step: 5000, strip: 4000 },
   skyguard: { fam: 'gun', col: '#ffb85a', deep: '#0c0702', mid: '#21140a', step: 5000, strip: 5000 },
@@ -107,7 +107,7 @@ const bearing = (dx, dz) => Math.atan2(dx, -dz); // от севера по ча�
 // «Понятный» вид (проба 2026-12-09, Mark: «как ориентироваться в этих радарах?»): верх экрана - куда смотрит камера (как мини-карта в играх),
 // конус взгляда, зона поражения, значки целей по типу и с курсом, рамки выбора. Север - буква на ободе, крутится вместе с картой.
 let CLEAR = true; /* Mark 2026-12-09: «понятный» вид по умолчанию */ export function setScopeClear(v) { CLEAR = !!v; }
-const ROT = new Set(['crt', 'gun', 'digi', 'map', 'tablet', 'therm', 'tone']);
+const ROT = new Set(['crt', 'gun', 'digi', 'map', 'tablet', 'therm', 'tone', 'sector']); /* сектор - тоже за камерой: налёт идёт со всех сторон */
 export const scopeUp = (key, view) => (CLEAR && view && ROT.has(lookOf(key).fam) ? view.yaw : 0);
 const toXY = (cx, cy, s, dx, dz, up) => { if (!up) return [cx + dx * s, cy + dz * s]; const c = Math.cos(up), n = Math.sin(up); return [cx + (dx * c + dz * n) * s, cy + (dz * c - dx * n) * s]; };
 // значок цели носом вверх (локально), a - курс на экране; самолёт, ракета, дрон, неизвестная - пунктирный кружок
@@ -206,7 +206,8 @@ export function drawSamScope(g, W, key, D) {
 // касание экрана: отметка, ближайшая к точке (x, y в пикселях холста W), или null
 export function pickSamScope(W, key, R, marks, x, y, maxPx, view = null) {
   const G = geo(lookOf(key)), k = W / 512, cx = G.cx * k, cy = G.cy * k, s = (G.rr || G.R || 200) * k / R, up = scopeUp(key, view); let best = null, bd = maxPx;
-  for (const m of marks) { const [mx, my] = toXY(cx, cy, s, m.dx, m.dz, up), d = Math.hypot(mx - x, my - y); if (d < bd) { bd = d; best = m; } }
+  if (lookOf(key).fam === 'strip') return null; /* у полосы отметок нет */
+  for (const m of marks) { const [mx, my] = toXY(cx, cy, s, m.dx, m.dz, up), d = Math.hypot(mx - x, my - y); if (G.half && Math.abs(Math.atan2(mx - cx, cy - my)) > G.half) continue; /* вне сектора - не видна */ if (d < bd) { bd = d; best = m; } }
   return best;
 }
 

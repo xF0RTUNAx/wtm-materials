@@ -1666,7 +1666,7 @@ function frame(now) {
     renderer.shadowMap.autoUpdate = k < 2; if (k > 1 && (++shN >= k || (C.G && C.G.sunL && C.G.sunL.castShadow && !C.G.sunL.shadow.map))) { shN = 0; renderer.shadowMap.needsUpdate = true; } // карты теней ещё нет (первый кадр боя) - сразу
   }
   if (C.fx && C.fx.setView) C.fx.setView(camera.position.y); // порядок дыма и облаков - по высоте камеры (units-render)
-  if ((draw3D && !skip3) || (ctrl && ctrl.afterRender)) scene.updateMatrixWorld(); // scene.autoUpdate = false - здесь, раз за кадр (и для окна ТВ в afterRender)
+  if (!skip3 && (draw3D || (ctrl && ctrl.afterRender))) scene.updateMatrixWorld(); // scene.autoUpdate = false - здесь, раз за кадр (и для окна ТВ в afterRender)
   flashTick(C.paused ? 0 : dts); let shook = false;
   if (SHK.a > 0 && SHK.t > SHK.at) { const u = SHK.t - SHK.at, k = SHK.a * Math.exp(-u * 5) * Math.min(1, u * 30); SHK.q.copy(camera.quaternion); SHK.e.set(Math.sin(u * 61) * k, Math.sin(u * 47 + 1.3) * k * 0.7, Math.sin(u * 53 + 2.1) * k * 0.5); camera.quaternion.multiply(new THREE.Quaternion().setFromEuler(SHK.e)); camera.updateMatrixWorld(); shook = true; }
   if (C.perfHud) tq = performance.now(); if (draw3D && !skip3) { if (pipe) pipe.render(scene, camera, t3); else renderer.render(scene, camera); } if (C.perfHud) pf.rend += performance.now() - tq;
@@ -1793,17 +1793,19 @@ setInterval(() => {
       vertexShader: 'varying vec3 vN; varying vec3 vV; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }',
       fragmentShader: 'varying vec3 vN; varying vec3 vV; void main() { float f = abs(dot(normalize(vN), normalize(vV))); float c = 0.36 + 0.6 * pow(f, 0.8); gl_FragColor = vec4(vec3(c), 1.0); }' });
     const pick = (obj) => { if (obj === IR.obj) return; for (const o of IR.nodes) o.layers.disable(IR_L); IR.nodes = []; IR.obj = obj;
-      if (obj) obj.traverse((o) => { const m = o.material; if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !(m && (m.transparent || m.blending === THREE.AdditiveBlending))) { o.layers.enable(IR_L); IR.nodes.push(o); } }); };
+      if (obj) obj.traverse((o) => { const m = o.material; if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !(m && (m.transparent || m.blending === THREE.AdditiveBlending))) { o.layers.enable(IR_L); IR.nodes.push(o); } });
+      if (obj) scene.traverse((o) => { if (o.isLight) o.layers.enable(IR_L); }); }; /* свет на том же слое: иначе набор света в окне другой и three каждый кадр заново подбирает программы всех материалов */
     C.irRender = (r, eye, tg, len) => { // r - окно в css-пикселях экрана; tg - цель (или null - пустое окно)
       const obj = tg && !tg.dead ? (tg.isMun ? wpnMeshes.get(tg.id) : planeMeshes.get(tg.id)) || null : null; pick(obj);
       const VH = C.VH, y = VH - r.y - r.h; renderer.getClearColor(CC); const ca = renderer.getClearAlpha();
       renderer.setRenderTarget(null); renderer.setScissorTest(true); renderer.setScissor(r.x, y, r.w, r.h); renderer.setViewport(r.x, y, r.w, r.h);
       renderer.setClearColor(0x15181a, 1); renderer.clear(true, true, false);
-      if (obj) { const d = Math.max(30, eye.distanceTo(tg.pos)); irCam.fov = THREE.MathUtils.clamp(2 * Math.atan((len || 15) * 0.6 / d) /* цель вдоль - около 60 % ширины окна */ * 180 / Math.PI, 0.05, 25); irCam.aspect = r.w / r.h; irCam.updateProjectionMatrix();
+      if (obj) { const d = Math.max(30, eye.distanceTo(tg.pos)); irCam.fov = THREE.MathUtils.clamp(2 * Math.atan((len || 15) * 0.6 / d) /* цель вдоль - около 60 % ширины окна */ * 180 / Math.PI, 0.05, 25); irCam.aspect = r.w / r.h; const L2 = 2 * (len || 15); irCam.near = Math.max(2, d - L2); irCam.far = d + L2; /* глубина только вокруг цели - без ряби дальних граней */ irCam.updateProjectionMatrix();
         irCam.position.copy(eye); irCam.up.set(0, 1, 0); irCam.lookAt(tg.pos); irCam.updateMatrixWorld();
         const bg = scene.background, fog = scene.fog, ov = scene.overrideMaterial, au = renderer.autoClear, sa = renderer.shadowMap.autoUpdate;
         scene.background = null; scene.fog = null; scene.overrideMaterial = irMat; renderer.autoClear = false; renderer.shadowMap.autoUpdate = false;
-        renderer.render(scene, irCam);
+        const LD = obj.userData.lod, hv = LD && LD.hi.visible, lv = LD && LD.lo.visible; if (LD) { LD.hi.visible = true; LD.lo.visible = false; } /* дальше 2,5 км на экране - общий макет, в окне - своя модель */
+        renderer.render(scene, irCam); if (LD) { LD.hi.visible = hv; LD.lo.visible = lv; }
         scene.background = bg; scene.fog = fog; scene.overrideMaterial = ov; renderer.autoClear = au; renderer.shadowMap.autoUpdate = sa; }
       renderer.setClearColor(CC, ca); renderer.setScissorTest(false); renderer.setViewport(0, 0, C.VW, VH);
     }; }
