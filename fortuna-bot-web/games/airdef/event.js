@@ -17,7 +17,10 @@ export const eventLeft = () => Math.max(0, EVENT_END.getTime() - Date.now());
 // «Туманная топь» временно закрыта (Mark 2026-11-29: «временно отключим доступ к туманной топи… будем заниматься только двумя картами»):
 // событие скрыто, урок вертолёта и вертолётные вылеты не ведут на осеннюю карту (main.js wantMap, menu.js). Открыть - false; ?map=autumn работает всегда
 export const AUTUMN_OFF = true;
-export const eventOn = () => !AUTUMN_OFF && eventLeft() > 0;
+// вертолёты вернулись (Mark 2026-12-08: «Да, верни»): экран «Туманной топи» открыт без срока, вылеты, оборона от вертолётов и урок вертолёта -
+// на реальной «Туманной топи» (map-swamp.js: цели - ключи осенней карты, погода AUTUMN_KEYS); старая осенняя карта остаётся в архиве (?map=autumn)
+export const HELI_ON = true, HELI_MAP = 'swamp';
+export const eventOn = () => HELI_ON;
 // вкладка «Оборона от вертолётов»: false - видна с пометкой «скоро» и неактивна (проверено 2026-10-20: все 6 волн доходят до конца, см. defense.js, сторожок вертолётов)
 const DEF_READY = true;
 const WX = { a_eve: tr('Вечер'), a_dusk: tr('Поздний вечер'), a_fog: tr('Туман') };
@@ -112,7 +115,7 @@ export function createEvent(C) {
   function fixSel() { const l = list(), L = cur(); if (L && !open0(L)) { const o = l.find(open0); if (o) S.sel = idOf(o); } else if (L) S.sel = idOf(L); }
 
   const left = () => eventLeft();
-  const leftTxt = () => { const ms = left(), d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5); return d > 0 ? tr('ещё {0} д {1} ч', [d, String(h).padStart(2, '0')]) : tr('ещё {0} ч', [h]); };
+  const leftTxt = () => { if (HELI_ON) return ''; const ms = left(), d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5); return d > 0 ? tr('ещё {0} д {1} ч', [d, String(h).padStart(2, '0')]) : tr('ещё {0} ч', [h]); };
   const mapPane = () => `<div class="cap">${tr('Карта')}</div><img class="map" src="airdef/ui/${XL ? 'ev_map_en' : 'ev_map'}.jpg?v=20261202x" alt="${tr('Туманная топь')}">
     <div class="cap">${tr('Погода')}</div>${seg('wx', S.wx, AUTUMN_KEYS.map((k) => [k, WX[k]]))}`;
   const modePane = () => `<div class="cap">${tr('Режим')}</div>${seg('diff', setup.diff, Object.entries(MODES).map(([k, m]) => [k, trIf(m.name)]))}`;
@@ -151,13 +154,13 @@ export function createEvent(C) {
   // карта и погода строятся при загрузке: нужна осенняя карта и выбранная погода - иначе перезагрузка сразу в бой (go=…, weather=…)
   function launch(game) {
     setup.evd = game === 'defense'; C.saveSetup(); C.lastGame = game;
-    if (C.MAP === 'autumn' && C.W_KEY === S.wx) { C.doors.run(() => { api.hide(); C.start(game); }); return; }
+    if (C.MAP === HELI_MAP && C.W_KEY === S.wx) { C.doors.run(() => { api.hide(); C.start(game); }); return; }
     C.doors.run(() => { C.doors.carry('go'); go(game); }); // другая карта - перезагрузка за закрытыми створками
   }
   function go(game) {
     const u = new URL(location.href); u.searchParams.set('go', game); u.searchParams.set('weather', S.wx); if (game === 'air') u.searchParams.set('hlo', setup.lo); // подвеска вертолёта: меню на загрузке подменяет её самолётной
     for (const k of ['heli', 'mp', 'ad']) u.searchParams.delete(k);
-    if (u.searchParams.get('map') !== 'autumn') u.searchParams.delete('map');
+    if (u.searchParams.get('map') !== HELI_MAP) u.searchParams.delete('map');
     location.replace(u.href);
   }
   root.addEventListener('click', (e) => {
@@ -201,6 +204,6 @@ export function createEvent(C) {
   // кнопка входа на фоне меню рядом с «Исследованиями»; после конца события скрыта
   const btn = $('evtBtn');
   if ($('evtIco')) $('evtIco').innerHTML = ico('pumpkin'); // pumpkin-lantern - Lorc (game-icons.net, CC BY 3.0)
-  if (btn) { btn.style.display = eventOn() ? 'flex' : 'none'; if ($('evtLeft')) $('evtLeft').textContent = tr('событие · {0}', [eventLeft() >= 864e5 ? tr('ещё {0} дн.', [Math.floor(eventLeft() / 864e5)]) : leftTxt()]); btn.onclick = () => { snd.click(); api.open(); }; }
+  if (btn) { btn.style.display = eventOn() ? 'flex' : 'none'; if ($('evtLeft')) $('evtLeft').textContent = HELI_ON ? tr('Вылет на вертолёте') : tr('событие · {0}', [eventLeft() >= 864e5 ? tr('ещё {0} дн.', [Math.floor(eventLeft() / 864e5)]) : leftTxt()]); btn.onclick = () => { snd.click(); api.open(); }; }
   return api;
 }

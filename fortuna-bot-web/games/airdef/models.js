@@ -254,7 +254,7 @@ const META = {
   l_iskander_k: { ev: true, lazy: true, matte: true, stations: [] }, // 9П78-1 «Искандер-К» - своя (сборщик, Свои/Искандер-К, 2026-11-18): боевое положение, два контейнера 3М14 «Калибр» вертикально
   l_iskander: { ev: true, lazy: true, matte: true, stations: [] }, // 9П78-1 «Искандер-М» - своя (сборщик, Свои/Искандер-М, 2026-11-18): боевое положение, ракеты 9М723 стоят вертикально - tbm, tbm2
   l_tochka: { ev: true, lazy: true, matte: true, stations: [] }, // 9П129 «Точка-У» - своя (сборщик, Свои/Точка-У), боевое положение: ракета 9М79 вертикально (tbm)
-  l_scud: { ev: true, lazy: true, matte: true, stations: [] }, // Р-17 на МАЗ-543 - AlexDang (tbm)
+  l_scud: { ev: true, lazy: true, matte: true, paint: true, stations: [] }, // 9П117 с Р-17 «Скад» - своя (Свои/Р-17 Скад, 2026-12-08): боевое положение, ракета - часть tbm
   l_himars: { ev: true, lazy: true, matte: true, stations: [] }, // M142 HIMARS - своя модель (Свои/HIMARS, 2026-11-10): платформа, клетка, цилиндры, контейнеры и крышки - свои части (main.js himarsPose)
   l_lance: { ev: true, lazy: true, matte: true, stations: [] }, // M752 (Lance) - своя пусковая на гусеничном ходу (сборщик, tools/airdef-models/own); ракета поднимается стрелой (tbm)
   // оружие, взятое с моделей самолётов: на пилоне и в полёте вместо процедурного
@@ -343,8 +343,8 @@ const META = {
   mp_stinger: { launcher: ['stinger'], stations: [] }, crew_stinger: { units: ['stinger'], matte: true, stations: [] },
   mp_redeye: { launcher: ['redeye'], stations: [] }, crew_redeye: { units: ['redeye'], matte: true, stations: [] },
   // зенитные комплексы: корпус / башня / пакет (оси - LNCH в launchers.js, их печатает prepare.js)
-  bukm3: { units: ['bukm3'], matte: true, stations: [], camo: { scheme: 'soviet', size: 1.5 } }, // «Бук-М3» - Valera121 (CC BY; без текстур - камуфляж шейдером, колёса и ракеты в ТПК - свои цвета; гусеницы звеньями - prepare.js tracks)
-  msl_bukm3: { samMissile: ['bukm3'], matte: true, stations: [] }, // ракета 9М317М - из той же модели (Missile_1), светлая
+  bukm3: { units: ['bukm3'], matte: true, paint: true, stations: [] }, // «Бук-М3» - своя СОУ 9А317М (Свои/Бук-М3, 2026-12-08): окраска запечена; камуфляж шейдером не нужен
+  msl_bukm3: { samMissile: ['bukm3'], matte: true, paint: true, stations: [] }, // ракета 9М317М - своя (Свои/9М317М, 2026-12-08), 5,2 м, нос −Z
   buk: { units: ['buk'], matte: true, stations: [] }, // «Бук-М1» - своя СОУ 9А310М1 на ГМ-569 (сборщик, Свои/Бук-М1, 2026-11-03): пакет на гидроцилиндре, окраска - побелка потёртая
   msl_buk: { samMissile: ['buk'], lazy: true, onRail: true, matte: true, stations: [] }, // ракета 9М38М1 - своя (Свои/9М38М1), 6,2 м, нос −Z; onRail - четыре на направляющих пусковой (машина пересобирается, когда пришла)
   zu23: { units: ['zu23'], stations: [], matte: true, paint: true }, // ЗУ-23-2 - своя (Свои/ЗУ-23-2, 2026-11-27): окраска запечена, paint - карта ORM
@@ -371,7 +371,8 @@ const META = {
   roland: { units: ['roland'], matte: true, paint: true, stations: [] }, // Roland 2 на Marder - своя модель (Свои/Roland 2, 2026-11-25), трёхцветка НАТО запечена
   msl_roland: { samMissile: ['roland'], lazy: true, matte: true, stations: [] }, // ракета Roland - своя, 2,4 м, нос −Z
   tunguska: { units: ['tunguska'], matte: true, paint: true, stations: [] }, // 2К22 «Тунгуска» - своя модель, ревизия 2 (Свои/Тунгуска-2К22, 2026-12-08): окраска запечена, paint - карта ORM
-  msl_9m311: { samMissile: ['tunguska'], matte: true, stations: [] }, // ракета 9М311 - своя (Свои/Тунгуска), 2,56 м, нос −Z
+  msl_9m311: { samMissile: ['tunguska'], matte: true, paint: true, stations: [] }, // ракета 9М311 - своя (Свои/9М311, 2026-12-08), 2,56 м, нос −Z, ускоритель отделяется
+  msl_57e6: { samMissile: ['pantsir'], matte: true, paint: true, stations: [] }, // ракета 57Э6 «Панциря» - своя (Свои/57Э6, 2026-12-08), 3,16 м, нос −Z, ускоритель отделяется
   skyguard: { units: ['skyguard'], matte: true, paint: true, stations: [] }, // Skyguard 35 мм (Oerlikon GDF) - своя модель (Свои/Skyguard 35 мм, 2026-11-25), окраска и сети запечены, paint - карта ORM
   rapier: { units: ['rapier'], matte: true, stations: [] }, // Tracked Rapier - свой (сборщик, Свои/Rapier; раньше - stealth86 с шейдерным камуфляжем); маск-сети - вырез по альфе // Oerlikon GDF 35 мм - из сцены Skyguard (lm9241221) // 2К22 «Тунгуска» - usedm
   msl_rapier: { samMissile: ['rapier'], lazy: true, onRail: true, matte: true, stations: [] }, // ракета Rapier - своя (Свои/Rapier), на балках
@@ -422,6 +423,9 @@ const GLB_V = Object.fromEntries(['w_gbu10', 'gepard', 'gepard_lo', 'roland', 'r
 // версии файлов собственных моделей (Blender, tools/airdef-models/own): по строке на ключ; поднимает tools/airdef-models/integrate-own.js при каждом встраивании
 const GLB_V_OWN = {
   tunguska: '20261208a', tunguska_lo: '20261208a', pantsir: '20261208a', pantsir_lo: '20261208a', // свои «Тунгуска» и «Панцирь-С1», ревизия 2
+  msl_9m311: '20261208b', msl_57e6: '20261208b', // свои ракеты 9М311 и 57Э6
+  l_scud: '20261208b', // своя пусковая 9П117 с Р-17
+  bukm3: '20261208b', bukm3_lo: '20261208b', msl_bukm3: '20261208b', msl_bukm3_lo: '20261208b', // свои «Бук-М3» и 9М317М
   l_iskander: '20261118a', w_tbmdec: '20261118a', l_iskander_k: '20261118a', // свой «Искандер-М» 9П78-1 в боевом положении и ложная цель - ГЧ своей 9М723 (Свои/Искандер-М)
   bld_ii49: '20261117c', bld_hr_a: '20261117c', bld_hr_c: '20261117c', // свои дома: модули II-49, хрущёвки
   bld_d12_b: '20261117c', bld_d12_g: '20261117c', bld_d12_t: '20261117c', // 12-этажка (кондиционеры на стене)

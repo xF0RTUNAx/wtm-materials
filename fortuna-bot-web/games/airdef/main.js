@@ -53,7 +53,7 @@ import { createOnline } from './online.js?v=20261208a';
 import { createProgress } from './progress-net.js?v=20261208a';
 import { createDifficulty } from './difficulty.js?v=20261208a';
 import { createResearch } from './research.js?v=20261208a';
-import { createEvent, AUTUMN_OFF } from './event.js?v=20261208a';
+import { createEvent, AUTUMN_OFF, HELI_ON, HELI_MAP } from './event.js?v=20261208a';
 import { createAccount } from './account-ui.js?v=20261208a';
 import { createRating } from './rating-ui.js?v=20261208a';
 import { createSupport } from './support-ui.js?v=20261208a';
@@ -252,11 +252,11 @@ function wantMap(game, pmap, era, lo, evd, tside) {
   pmap = LIVE_OF[pmap] || pmap; // «Съёмка»: сохранённый выбор старой карты - её замена
   // обучение - на реальной земле (Mark 2026-12-07): самолёт и ПВО - «Речной узел» (те же ключи целей gov, tv, stad, tpp, oil, port; заходы в training.js - от целей),
   // «Мульти-волна» - «Северный рубеж»; вертолёт - пока «Туманная топь» (её перенос на реальную землю идёт)
-  if (game === 'training') return tside === 'heli' && !AUTUMN_OFF ? 'autumn' : tside === 'matk' || tside === 'mdef' ? 'north' : 'river';
-  if (!AUTUMN_OFF && game === 'air' && LOADOUTS[era] && LOADOUTS[era][lo] && LOADOUTS[era][lo].heli) return 'autumn';
-  if (!AUTUMN_OFF && game === 'defense' && evd) return 'autumn'; // оборона события «Туманная топь» (event.js)
+  if (game === 'training') return tside === 'heli' && HELI_ON ? HELI_MAP : tside === 'matk' || tside === 'mdef' ? 'north' : 'river';
+  if (HELI_ON && game === 'air' && LOADOUTS[era] && LOADOUTS[era][lo] && LOADOUTS[era][lo].heli) return HELI_MAP; // вертолёт - «Туманная топь» на реальной земле
+  if (HELI_ON && game === 'defense' && evd) return HELI_MAP; // «Оборона от вертолётов» (event.js)
   if (game === 'photo') return pmap === 'river' || (pmap === 'autumn' && !AUTUMN_OFF) ? pmap : 'north';
-  if (Q.get('heli') && !AUTUMN_OFF) return 'autumn';
+  if (Q.get('heli') && HELI_ON) return HELI_MAP;
   if (game === 'air' || game === 'defense') return nextMap();
   const online = game === 'online' || Q.get('ad') || Q.get('mp') === '1';
   // онлайн - карта комнаты как есть (online.js mapFix): сервер без файлов реальной земли даёт прежние city/winter - тогда и клиент на них
@@ -364,7 +364,7 @@ function normSens(s) {
 // NIGHT - темнота для правил боя (ТВ-головки не видят, контейнер в ИК, оптика ЗРК хуже): только у ночи. Ночь убрана (Mark 2026-10-18), а у заката
 // W.night 0,6 - вылет на закате запрещал захват ТВ-бомбой «ночь» (Mark 2026-10-29); вид неба и света (W.night) - как был; онлайн-сервер - тоже 0
 const C = {
-  $, Q, IS_TOUCH, ls, LIVE, P, W, W_KEY, weatherKey, gfxKey, NIGHT: W_KEY === 'night' ? W.night || 0 : 0, city, scene, camera, renderer, snd, setup, MAP, wantMap, RAND_MAPS, OMAPS, AUTUMN_OFF, GPU_NAME,
+  $, Q, IS_TOUCH, ls, LIVE, P, W, W_KEY, weatherKey, gfxKey, NIGHT: W_KEY === 'night' ? W.night || 0 : 0, city, scene, camera, renderer, snd, setup, MAP, wantMap, RAND_MAPS, OMAPS, AUTUMN_OFF, HELI_OFF: !HELI_ON, GPU_NAME,
   get pipe() { return pipe; }, get sceneTM() { return sceneTM; },
   SHARP, get fps() { return fps; }, get fpsCap() { return fpsCap; }, setFpsCap(v) { fpsCap = v === 'auto' ? 'auto' : +v; ls.set('fortuna_airdef_fps', String(fpsCap)); },
   VW: 1, VH: 1, fx: null, G: null, S: null, raid: null, player: null, ctrl: null, state: 'loading', paused: false, t: 0,
@@ -402,7 +402,7 @@ C.newBattle = function (o) {
     unitDmgK: () => C.hooks.unitDmgK ?? 1,
     laserSpot: (a) => (a === C.player ? (C.hooks.playerLaser ? C.hooks.playerLaser() : null) : raid.laserSpot(a)),
     spawnDecoy: (a, key, aim) => { const d = raid.spawnDecoy(a, key, aim); if (C.hooks.decoyOut) C.hooks.decoyOut(d); } });
-  const raid = createRaid(S, city, rnd, { side: o.defSide === 'east' ? 'west' : 'east', era: o.era, fx: raidFx, helis: city.kind === 'autumn' });
+  const raid = createRaid(S, city, rnd, { side: o.defSide === 'east' ? 'west' : 'east', era: o.era, fx: raidFx, helis: city.kind === 'autumn' || (!!city.swamp && !!setup.evd && setup.game === 'defense') }); // вертолёты в налёте - «Оборона от вертолётов»
   if (IS_TOUCH) { const as = o.defSide === 'east' ? 'west' : 'east'; for (const L of LOADOUTS[o.era] || []) if (L.side === as) for (const [k] of L.items) wantWeapon(k); } // телефон: оружие налёта - заранее, пока расстановка (models.js: оружие по требованию) // ИИ-вертолёты - только на «Туманной топи» (Mark 2026-10-21)
   if (C.diff && (setup.game === 'defense' || (setup.game === 'multi' && setup.mrole !== 'atk'))) raid.setHard(C.diff.knobs(setup.game, setup.diff)); // сложность: налёт против игрока за ПВО
   C.S = S; C.raid = raid; C.player = o.player || null; C.raidEra = o.era || 2;
@@ -1372,7 +1372,7 @@ C.start = function (game) {
     ls.set('fortuna_airdef_setup', JSON.stringify(C.setup)); C.doors.carry('go'); const u = new URL('avia.html', location.href); u.searchParams.set('plane', C.setup.avPlane || 'mig29'); u.searchParams.set('atmo', C.setup.avWx || 'clear'); u.searchParams.set('load', C.setup.avLoad || 'base'); u.searchParams.set('mode', C.setup.diff === 'real' ? 'real' : 'arcade'); const wp = !C.avLesson && C.avWarParams && C.avWarParams(); if (wp) for (const [q, v] of Object.entries(wp)) u.searchParams.set(q, v); /* «Штурмовка и ПВО»: набор 2 + 2 + 2 (menu.js awFix) - war, ar, plane, load, role, lo, set */ if (C.avLesson) { u.search = aviaLessonQuery(C.avLesson); C.avLesson = null; } /* урок «Авиа боя» из «Обучения» (menu.js, avia/lessons.js): МиГ-29, базовая подвеска, ясно, «Аркада»; «Смешанные» - свой самолёт и набор */ location.replace(u.href); return; }
   // самолёт ↔ вертолёт: у них разные карты (город / «Туманная топь») - карта строится при загрузке: перезагрузка сразу в вылет
   // «Ещё раз» после потери контекста WebGL (текстуры моделей не вернуть): новый бой - с перезагрузкой, адрес страницы тот же (карта, вертолёт - как были)
-  if (C.reloadAfterBattle && (game === 'air' || game === 'defense' || game === 'training' || game === 'multi')) { ls.set('fortuna_airdef_setup', JSON.stringify(C.setup)); C.doors.carry('go'); const u = new URL(location.href); u.searchParams.set('go', game); u.searchParams.set('weather', W_KEY); if (game === 'air' && MAP === 'autumn') u.searchParams.set('hlo', C.setup.lo); /* hlo и weather при загрузке из адреса убраны - вернуть: вертолёт «Топи» и её погода */ C.leave(u.href); return; }
+  if (C.reloadAfterBattle && (game === 'air' || game === 'defense' || game === 'training' || game === 'multi')) { ls.set('fortuna_airdef_setup', JSON.stringify(C.setup)); C.doors.carry('go'); const u = new URL(location.href); u.searchParams.set('go', game); u.searchParams.set('weather', W_KEY); if (game === 'air' && LOADOUTS[C.setup.era] && LOADOUTS[C.setup.era][C.setup.lo] && LOADOUTS[C.setup.era][C.setup.lo].heli) u.searchParams.set('hlo', C.setup.lo); /* hlo и weather при загрузке из адреса убраны - вернуть: вертолёт «Топи» и её погода */ C.leave(u.href); return; }
   const contOp = game === 'air' && C.op && C.op.next; // второй вылет «Операции» - на той же карте (цели и уцелевшая ПВО - оттуда)
   if ((game === 'air' || game === 'defense' || game === 'training' || game === 'multi') && !Q.get('map') && !contOp && wantMap(game, C.setup.pmap, C.setup.era, C.setup.lo, C.setup.evd, C.setup.tside) !== MAP) {
     ls.set('fortuna_airdef_setup', JSON.stringify(C.setup)); C.doors.carry('go'); /* створки закрыты - новая страница начнётся с них */ const u = new URL(location.href); u.searchParams.set('go', game); u.searchParams.delete('heli'); u.searchParams.delete('hlo'); u.searchParams.delete('weather'); C.leave(u.href); return;
@@ -1386,7 +1386,7 @@ C.start = function (game) {
   $('menu').classList.remove('on'); $('end').classList.remove('on'); $('pauseScr').classList.remove('on');
   document.body.classList.remove('menuing'); document.body.classList.add('playing');
   C.state = 'play'; C.camera.clearViewOffset(); C.shell.play(true);
-  C.nsBase = game === 'air' && MAP !== 'autumn' ? 0.5 : 1; C.lodK = 1; C.applyNS(); // вертолёт («Туманная топь») летает низко - полный радиус; за самолёт земля видна сверху и издали: деревья, мелочь, контейнеры и цеха вблизи - в половинном радиусе (ПВО - полный)
+  C.nsBase = game === 'air' && MAP !== 'autumn' && !(LOADOUTS[C.setup.era] && LOADOUTS[C.setup.era][C.setup.lo] && LOADOUTS[C.setup.era][C.setup.lo].heli) ? 0.5 : 1; C.lodK = 1; C.applyNS(); // вертолёт («Туманная топь») летает низко - полный радиус; за самолёт земля видна сверху и издали: деревья, мелочь, контейнеры и цеха вблизи - в половинном радиусе (ПВО - полный)
   C.ctrl = ctrls[game]; C.ctrl.start(); prewarm(); warmSoon(); // шейдеры сцены - сейчас, а не при первом взрыве или первом появлении техники
   if (C.progress) C.progress.runStart(game === 'multi' ? 'multi' : game, C.setup.diff === 'real' ? 'real' : 'arcade', C.setup.era); // опыт за бой (обучение, съёмка - без)
   resize();

@@ -39,15 +39,6 @@ export const CREDITS = [
   ]
  },
  {
-  "title": "Scud ( Ballistic missile )",
-  "author": "AlexDang",
-  "url": "https://sketchfab.com/3d-models/scud-ballistic-missile-30cf91617bad4a4bb07d0856ccd55ff0",
-  "license": "CC-BY-4.0",
-  "files": [
-   "l_scud"
-  ]
- },
- {
   "title": "Modular Road Bridge",
   "author": "VectorMan",
   "url": "https://sketchfab.com/3d-models/modular-road-bridge-f14e768fde1d4d4d9ef8886ca55cfc03",
@@ -64,15 +55,6 @@ export const CREDITS = [
   "files": [
    "strela1",
    "strela1_lo"
-  ]
- },
- {
-  "title": "Low poly 2k22 Tunguska (окраска и запекание текстур)",
-  "author": "SIpriv",
-  "url": "https://sketchfab.com/3d-models/low-poly-2k22-tunguska-0bea108df2434f779418e51af9597f5b",
-  "license": "CC-BY-4.0",
-  "files": [
-   "msl_9m311"
   ]
  },
  {
@@ -210,17 +192,6 @@ export const CREDITS = [
   "license": "CC-BY-4.0",
   "files": [
    "phalanx"
-  ]
- },
- {
-  "title": "Buk-M3",
-  "author": "Valera121",
-  "url": "https://sketchfab.com/3d-models/buk-m3-45c5b29bbdd24177911df65eb825eb28",
-  "license": "CC-BY-4.0",
-  "files": [
-   "bukm3",
-   "msl_bukm3",
-   "bukm3_lo"
   ]
  },
  {

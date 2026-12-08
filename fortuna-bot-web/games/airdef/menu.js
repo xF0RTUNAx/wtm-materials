@@ -117,12 +117,12 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
     if (g === 'training') {
       const done = lessonsDone(), list = LESSONS[setup.tside], sl = [...el.querySelectorAll('.trSecs, .seg')].map((n) => n.scrollLeft); // прокрутка вбок закладок и переключателей переживает перерисовку
       // учебник: уроки по разделам («Основы», «Системы», «Бомбы»… / «Оборона», «Комплексы»…), номер - сквозной
-      if (C.AUTUMN_OFF && setup.tside === 'heli') setup.tside = 'air'; // «Туманная топь» закрыта (event.js) - уроков вертолёта нет
+      if (C.HELI_OFF && setup.tside === 'heli') setup.tside = 'air'; // вертолёты закрыты (event.js HELI_ON) - уроков вертолёта нет
       const mw = setup.tside === 'matk' || setup.tside === 'mdef', av = setup.tside === 'avia'; // учебник «Мульти-волны» - свои две ветки; «Авиа бой» - одна, без выбора стороны
       // раздел (закладка) - тот, где выбранный урок; клик по закладке только переключает показ (trSec), урок не меняется
       const secs = [...new Set(list.map((l) => l.sec))], cur = secs.includes(trSec) ? trSec : (list[setup.tl] || list[0]).sec, L0 = list[setup.tl] || list[0];
       let h = `<p class="hint trWiz"><button class="fsl" data-fs="wiz"><b>${tr('Первые шаги')}</b><small>${tr('подобрать урок по ответам')}</small></button></p><div class="prow"><span>${tr('Учебник')}</span>${seg('tbook', av ? 'avia' : mw ? 'multi' : 'base', [['base', tr('Вылет и оборона')], ['multi', tr('Мульти-волна')], ['avia', tr('Авиа бой')]])}</div>${av ? '' : `
-        <div class="prow"><span>${tr('Сторона')}</span>${seg('tside', setup.tside, mw ? [['matk', tr('За волну')], ['mdef', tr('За ПВО')]] : (C.AUTUMN_OFF ? [['air', tr('За самолёт')], ['def', tr('За ПВО')]] : [['air', tr('За самолёт')], ['heli', tr('За вертолёт')], ['def', tr('За ПВО')]]))}</div>${mw ? '' : `
+        <div class="prow"><span>${tr('Сторона')}</span>${seg('tside', setup.tside, mw ? [['matk', tr('За волну')], ['mdef', tr('За ПВО')]] : (C.HELI_OFF ? [['air', tr('За самолёт')], ['def', tr('За ПВО')]] : [['air', tr('За самолёт')], ['heli', tr('За вертолёт')], ['def', tr('За ПВО')]]))}</div>${mw ? '' : `
         <div class="prow"><span>${tr('Чьей техникой')}</span>${seg('tnat', setup.tside !== 'def' ? (setup.side === 'east' ? 'west' : 'east') : setup.side, [['east', tr('Восток')], ['west', tr('Запад')]])}</div>`}`}`;
       // учебник: уроки по разделам («Основы», «Системы», «Бомбы»… / «Оборона», «Комплексы»…) - закладки с «пройдено k/n»; под ними карточки уроков раздела, номер - сквозной
       h += `<div class="trSecs">${secs.map((sec, j) => { const q = list.filter((l) => l.sec === sec); return `<button class="trSec ${sec === cur ? 'on' : ''}" data-trsec="${j}"><span>${trIf(sec)}</span><em>${q.filter((l) => done[l.id]).length}/${q.length}</em></button>`; }).join('')}</div><div class="trGrid">`;

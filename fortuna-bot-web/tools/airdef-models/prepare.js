@@ -387,8 +387,10 @@ const CONFIG = {
   // Метры, нос −Z, 10,9 м, 68 тыс. треугольников; ракета (tbm_*) — часть tbm: стоит до пуска, при пуске прячется, летит её копия (evPart), 6,95 м — как у сборщика
   l_tochka: { src: `${DL}/Свои/Точка-У_игра/tochka_combat.glb`, scale: 1, nose: '-z', rulesIn: 'game', unit: true, own: true, tex: () => 1024, nTex: () => 512, pickMesh: /./,
     groups: (c) => (/(^|\/)tbm_/.test(c.path) ? 'tbm' : 'body') },
-  l_scud: { src: `${DL}/scud__ballistic_missile.glb`, scale: 3.13, nose: '+z', rulesIn: 'game', unit: true, tex: () => 512, texVf: 'eq=gamma=1.7:brightness=0.04:saturation=0.9', /* текстура у автора очень тёмная */ // Р-17 на МАЗ-543 — 13,4 м, ракета на старте
-    groups: (c) => (Math.abs(c.ctr[0]) < 0.75 && c.ctr[2] > 4.6 && c.ctr[1] > 2.2 && c.size[0] < 1.4 && !(c.size[1] > 2 && c.size[0] < 0.6 && c.size[2] > 0.6) ? 'tbm' : 'body') }, /* без наклонной стойки пусковой (высокая и тонкая) */ // tbm — ракета на старте: при пуске прячется, улетает её копия
+  // 9П117 с ракетой Р-17 («Скад») - своя (сборщик, Свои/Р-17 Скад, 2026-12-08) вместо AlexDang: боевое положение (стрела 90°, стол на грунте, опоры выдвинуты),
+  // 13,35 м; ракета - узел tbm (начало - срез сопла): стоит до пуска, при пуске прячется, летит её копия
+  l_scud: { src: `${DL}/Свои/Р-17 Скад/l_scud.glb`, scale: 1, nose: '-z', rulesIn: 'game', unit: true, own: true, tex: () => 1024, nTex: () => 512, pickMesh: /./,
+    groups: (c) => (/(^|\/)tbm(\/|$)/.test(c.path) ? 'tbm' : 'body') },
   // M142 HIMARS - своя модель (сборщик himars-builder: Свои/HIMARS, 2026-11-10; ракета - w_atacms, Свои/ATACMS). Походное положение. Подвижные части - свои группы
   // (оси задаёт игра, sim/combined.js POD.l_himars и main.js): turn - поворотная платформа, turnCl / turnCr - корпуса цилиндров подъёма; pod - качающаяся клетка со стрелой,
   // podRl / podRr - штоки, podA - контейнер ATACMS (одна труба), podG - контейнер на шесть труб, podLA, podLG0…podLG5 - крышки труб (передняя и задняя вместе: при пуске прячутся)
@@ -510,8 +512,10 @@ const CONFIG = {
   // (цапфы (±0,8; 2,7; −0,4)), стволы TG_brl_* - bru (откат), TG_trk - dish (РЛС сопровождения), TG_srch_spin - radar (крутится), остальное башни - turret
   tunguska: { src: `${DL}/Свои/Тунгуска-2К22/tunguska.glb`, scale: 1, nose: '-z', rulesIn: 'game', unit: true, own: true, tex: () => 1024, nTex: () => 512, pickMesh: /./,
     axisX: 0, axisZ: 0, ground: 0, hinge: [0, 2.4, 0.4], tpFix: [0, 1.86, -0.91], pack0: 0, groups: (c) => tunguskaPart(c, true), pose: { TG_srch_mast: { t: [0, 0.4, 0] } } },
-  // ракета 9М311 «Тунгуски» — своя (Свои/Тунгуска/msl_9m311.glb, тот же автор SIpriv): 2,56 м, нос −Z, материал TG_msl; для полёта и ракет в слотах
-  msl_9m311: { src: `${DL}/Свои/Тунгуска/msl_9m311_game.glb`, scale: 1, nose: '-z', tex: () => 512, nTex: () => 512, pickMesh: /./, credit: 'окраска и запекание текстур' },
+  // ракеты «Тунгуски» и «Панциря» - свои (Свои/9М311, Свои/57Э6, 2026-12-08): ускоритель с переходником (узел M3_boost / E6_boost) - booster,
+  // отделяется в полёте; маршевая с рулями и крыльями - missile; начало - середина длины, нос −Z
+  msl_9m311: { src: `${DL}/Свои/9М311/msl_9m311.glb`, scale: 1, nose: '-z', own: true, tex: () => 512, nTex: () => 256, pickMesh: /./, groups: (c) => (/(^|\/)M3_boost/.test(c.path) ? 'booster' : 'missile') },
+  msl_57e6: { src: `${DL}/Свои/57Э6/msl_57e6.glb`, scale: 1, nose: '-z', own: true, tex: () => 512, nTex: () => 256, pickMesh: /./, groups: (c) => (/(^|\/)E6_boost/.test(c.path) ? 'booster' : 'missile') },
   // SAMP/T — Chenzoss: скан, вся машина — одна сетка; пакет из 8 контейнеров Aster лежит по-походному — делим по треугольникам,
   // в игре он поднимается вертикально (u.lel = 90°) вокруг оси у кормы
   // SAMP/T - своя пусковая на Renault Kerax 8×8 (сборщик С-300, Свои/SAMP-T, ревизия 1, 2026-11-18; Mark: «модель SAMP/T готова») вместо скана Chenzoss.
@@ -743,23 +747,14 @@ const CONFIG = {
   // её щёк: пушка, магазин и купол РЛС (как у настоящего). Правила — в осях автора (стволы в +z, цапфы y 2,39)
   phalanx: { src: `${DL}/phalanx_ciws_close-in_weapons_system.glb`, scale: 1.15, nose: '+z', unit: true, tex: () => 256, hinge: [0, 2.39, 0], pack0: 0, /* стволы у автора горизонтальны (ось пакета по куполу считалась бы вертикальной) */
     groups: (c) => (Math.abs(c.ctr[0]) < 0.45 && c.ctr[1] > 1.6 ? 'cradle' /* с барабаном магазина под пушкой */ : c.min[1] > 1.0 ? 'turret' : 'body') },
-  // 9К317М «Бук-М3» — Valera121 (CC BY 4.0; без текстур — один цвет; прежняя модель Jeyhun1985 — с признаками рипа): в файле лежат подложка (Plane) и две ракеты (Missile_1 — модель 9М317М: msl_bukm3 ниже).
-  // Вся верхняя часть (кабина, палуба, пакет 2×3 ТПК) повёрнута на −32° вокруг оси поворота (0; −0,94) и поднята на 26°: правила — в осях игры, turretYaw выравнивает башню, hinge — в исходных осях (до выравнивания),
-  // tpFix — ось башни в осях после центровки (земля — низ гусеницы, ground −0,56). Внутри ТПК — по две цилиндрические вставки (104 и 184 треугольника) — это 9М317М (группа missile, по ним считаются слоты);
-  // колёса — тёмные, остальное — камуфляж (шейдер игры). У автора гусениц нет (колёса 6 на борт: ведущее сзади z 2,0, четыре катка, переднее z −4,5; над ними — полка корпуса y 0,33–0,63): лента звеньями строится tracks
-  // (замкнутая оболочка окружностей по осевой линии, верх прижат под полку; bukm3_lo — гладкая лента без звеньев). Без отсева мелочи: все треугольники автора, кроме подложки и лежащих ракет
-  bukm3: { src: `${DL}/buk-m3_valera121.glb`, scale: 1, nose: '+z', rulesIn: 'game', unit: true, tex: () => 512, pickMesh: /Buk M3/, absorb: 0, ground: -0.56, hinge: [2.09, 2.94, 2.4], turretYaw: -0.5585, tpFix: [0, 1.92, 0.055], camo: { scheme: 'soviet' },
-    colors: { '#rubber$': [0.02, 0.02, 0.02], '#msl$': [0.55, 0.55, 0.5], '#track$': [0.10, 0.10, 0.09] },
-    tracks: { xc: 1.38, w: 0.54, t: 0.07, pitch: 0.16, top: 0.55, links: true, circles: [[2.0, 0.25, 0.6], [0.5, 0, 0.525], [-0.75, 0, 0.525], [-2.0, 0, 0.525], [-3.25, 0, 0.525], [-4.5, 0.25, 0.525]] },
-    groups: (c) => {
-      if (c.min[1] < 1.3) return c.size[0] > 0.3 && c.size[0] < 0.5 && c.size[1] > 0.9 && c.size[1] < 1.3 && c.size[2] > 0.9 && c.size[2] < 1.3 && c.min[1] < 0.6 ? 'body#rubber' : 'body'; // колёса
-      const Y = -0.5585, cy = Math.cos(Y), sy = Math.sin(Y), dx = c.ctr[0], dz = c.ctr[2] + 0.94, u = dx * cy + dz * sy, w = -0.94 - dx * sy + dz * cy, y = c.ctr[1]; // центр части в выровненных осях
-      const dw = w - 3.0, dy = y - 2.94, along = -0.899 * dw + 0.438 * dy, up = 0.438 * dw + 0.899 * dy;
-      if (!(Math.abs(u) < 1.18 && along > -0.8 && along < 5.5 && up > -0.85 && up < 1.0)) return 'turret';
-      return (c.tris === 104 || c.tris === 184) && Math.abs(u) < 1.0 && up > -0.7 && up < 0.8 && along > -0.1 && along < 5.3 ? 'missile#msl' : 'cradle';
-    } },
-  // ракета 9М317М для «Бука-М3» — Missile_1 из той же модели (Valera121): в размер msl.L = 5,2 м, светлая окраска
-  msl_bukm3: { src: `${DL}/buk-m3_valera121.glb`, scale: 5.2 / 5.25, nose: '-x', tex: () => 256, pickMesh: /Missile_1\//, colors: { '': [0.72, 0.72, 0.66] } },
+  // 9К317М «Бук-М3» - своя СОУ 9А317М (сборщик, Свои/Бук-М3, 2026-12-08) вместо Valera121: 10,3 м, нос −Z, земля y = 0, в файле поход (углы 0).
+  // Части - bukm3Part: turret_main и его дети (РЛС, ОЭС, мачта) - башня (ось tp (0; 1,974; −0,6)), cradle_frame с ТПК и крышками - пакет на шарнире
+  // (0; 2,88; 3,05), cyl_barrel / cyl_rod1 / cyl_rod2 → cyl0…2 - гидроцилиндр на башне (launchers.js bukm3.lift, как у «Бука-М1»). Мачта - поднята (бой).
+  // Ракеты в ТПК не видны (крышки закрыты) - 9М317М своя (msl_bukm3) летит из трубы
+  bukm3: { src: `${DL}/Свои/Бук-М3/bukm3.glb`, scale: 1, nose: '-z', rulesIn: 'game', unit: true, own: true, tex: () => 1024, nTex: () => 512, pickMesh: /./,
+    axisX: 0, axisZ: 0, ground: 0, hinge: [0, 2.88, 3.05], tpFix: [0, 1.974, -0.6], pack0: 0, pose: { mast: { t: [0, 1.1, 0] } }, groups: (c) => bukm3Part(c) },
+  // ракета 9М317М - своя (сборщик, Свои/9М317М): 5,2 м, Ø 0,33, нос −Z; дальняя - msl_bukm3_lo сборщика
+  msl_bukm3: { src: `${DL}/Свои/9М317М/msl_bukm3.glb`, scale: 1, nose: '-z', own: true, tex: () => 1024, nTex: () => 512, pickMesh: /./ },
   // ── вертолёты и вертолётное оружие (2026-10-20): лопасти — свои части rotor / rotor2 (несущий; вертикальная ось) и trotor (рулевой; поперечная ось), крутит models.js ──
   h_mi24: { src: new URL('./own/mi24.glb', import.meta.url).pathname, scale: 1, nose: '-z', rulesIn: 'game', tex: () => 2048, nTex: () => 1024, pickMesh: /./, own: true, axisX: 0, centerBody: /^(rotor2?|trotor)$/, hubs: { rotor: [0.0, 4.55, 0.41], trotor: [-0.66, 4.55, 10.62] }, groups: (c) => { const s = (c.path || '').split('/'); for (let i = s.length - 1; i >= 0; i--) { if (/^(scar|cut)_/.test(s[i])) return null; if (/^rotor(_b\d+)?$/.test(s[i]) || s[i] === 'swash') return 'rotor'; if (/^trotor(_b\d+)?$/.test(s[i])) return 'trotor'; } return 'body'; } }, // Ми-24В: своя модель (Blender, own/mi24.glb), сборщик вертолётов востока 2026-12-07; лопасти rotor_b* и автомат перекоса крутятся с втулкой, кромки повреждений scar_/cut_ - пока не в игре; шасси mi24_gear.glb + клип - в own/, в игру не подключено
   h_mi28: { src: new URL('./own/mi28.glb', import.meta.url).pathname, scale: 1, nose: '-z', rulesIn: 'game', tex: () => 2048, nTex: () => 1024, pickMesh: /./, own: true, axisX: 0, centerBody: /^(rotor2?|trotor)$/, hubs: { rotor: [0.0, 3.62, -0.0], trotor: [0.68, 3.8, 10.73] }, groups: (c) => { const s = (c.path || '').split('/'); for (let i = s.length - 1; i >= 0; i--) { if (/^(scar|cut)_/.test(s[i])) return null; if (/^rotor2(_b\d+)?$/.test(s[i])) return 'rotor2'; if (/^rotor(_b\d+)?$/.test(s[i])) return 'rotor'; if (s[i] === 'swash') return 'rotor'; if (/^trotor(_b\d+)?$/.test(s[i])) return 'trotor'; } return 'body'; } }, // Ми-28Н: своя модель (Blender, own/mi28.glb), сборщик вертолётов востока 2026-12-07; лопасти и автомат перекоса крутятся с втулкой, РЛС над втулкой в корпусе (неподвижна), X-рулевой винт; шасси неубирающееся
@@ -913,6 +908,11 @@ function gunSamPart(c, near, P) {
 }
 const tunguskaPart = (c, near) => gunSamPart(c, near, 'TG'), pantsirPart = (c, near) => gunSamPart(c, near, 'PS');
 // «Бук-М1», Chaparral, Hawk XXI: пакет и цилиндр — дети башни (turret_main/cradle_*, turret_main/cyl_*): сначала они, потом башня; штоки — по последнему узлу пути
+// «Бук-М3»: цилиндр - свои части; всё под cradle_frame (ТПК, крышки) - пакет; под turret_main - башня
+function bukm3Part(c) {
+  const p = c.path, Y = [...p.matchAll(/(?:^|\/)cyl_(barrel|rod1|rod2)/g)].pop(); if (Y) return 'cyl' + ['barrel', 'rod1', 'rod2'].indexOf(Y[1]);
+  return /(^|\/)(cradle_frame|tpk_|lid_)/.test(p) ? 'cradle' : /(^|\/)(turret_|eo_head|mast)/.test(p) ? 'turret' : 'body';
+}
 function bukPart(c) {
   const p = c.path, Y = [...p.matchAll(/(?:^|\/)cyl_(barrel|rod1|rod2)/g)].pop(); if (Y) return 'cyl' + ['barrel', 'rod1', 'rod2'].indexOf(Y[1]);
   return /(^|\/)cradle_/.test(p) ? 'cradle' : /(^|\/)turret_/.test(p) ? 'turret' : 'body';
@@ -940,9 +940,10 @@ function torm2Part(c, near, lidOrder) {
   return /(^|\/)turret/.test(p) ? 'turret' : 'body';
 }
 // ПВО: дальние копии (_lo) — main.js рисует их дальше 400 м (THREE.LOD по частям: корпус, башня, пакет)
-const SAM_LO = ['osa', 'bukm3', 's125', 'gepard', 'ew_e', 'pantsir', 'sampt', 'tunguska'];
+const SAM_LO = ['osa', 's125', 'gepard', 'ew_e', 'pantsir', 'sampt', 'tunguska'];
 for (const k of SAM_LO) CONFIG[k + '_lo'] = { ...CONFIG[k], target: k === 'pantsir' ? 15000 : 20000, simpErr: 0.05, tex: () => 256, nTex: null };
-CONFIG.bukm3_lo.tracks = { ...CONFIG.bukm3.tracks, links: false }; // дальняя копия: лента — гладкая, без звеньев
+CONFIG.bukm3_lo = { ...CONFIG.bukm3, src: `${DL}/Свои/Бук-М3/bukm3_lo.glb`, tex: () => 512, nTex: null }; // «Бук-М3»: дальняя сборщика
+CONFIG.msl_bukm3_lo = { ...CONFIG.msl_bukm3, src: `${DL}/Свои/9М317М/msl_bukm3_lo.glb`, tex: () => 256, nTex: null };
 // Гепард ревизии 2: дальняя копия сборщика (gepard_lo.glb, без мелочи), цвет 512, без нормалей; антенна сопровождения — в башне (вдали не качается).
 // На телефоне она видна и вблизи (грузится только _lo) — ходовая (материал GP_R: гусеницы, катки — 2/3 из 48,8 тыс.) упрощена до доли 0,2 с ошибкой
 // не больше 0,6 % размера, башня и корпус (GP_T, GP_H) — как у сборщика: 22,9 тыс.; стенд в режиме телефона — кадры совпадают с исходной копией до
