@@ -196,6 +196,21 @@ C.toMenu(); frames(3); C.setup.era = 3; C.setup.side = 'east'; C.start('defense'
   check(`камера: второе V - снова оператор, ${Math.round(C.camera.position.distanceTo(u0.pos))} м от «Тора»`, C.camera.position.distanceTo(u0.pos) < 12);
   C.setAuto(false); D3.leaveOp();
   check(`оборона эпоха III: сбито ${D3.st.downs}`, true); }
+// «Панцирь»: режим «Пушки» только у игрока (кнопка opGun, клавиша G; Mark 2026-12-08), расчёт ИИ - только ракеты
+C.toMenu(); frames(3); C.setup.era = 4; C.setup.side = 'east'; C.start('defense');
+{ const D4 = C.ctrl, t4 = C.S.objects[0];
+  C.S.addUnit('pantsir', t4.x + 500, t4.z - 300, {}); C.S.addUnit('pantsir', t4.x - 500, t4.z + 300, {}); C.syncUnits(); D4.startWave();
+  const [P, P2] = C.S.units.filter((u) => u.key === 'pantsir'), key = (c, dn = true) => D4.onKey({ code: c, repeat: false, preventDefault: noop }, dn);
+  D4.enterOp(P); key('KeyG'); frames(3);
+  check(`«Панцирь»: G - режим пушек (${P.gunMode}), снарядов ${P.shells}`, P.gunMode === true && P.shells === 1400);
+  const why = C.S.launch(P); check(`«Панцирь»: в режиме пушек ракета не пускается («${why}»)`, !!why);
+  key('Space'); frames(30 * 2); key('Space', false); frames(2);
+  check(`«Панцирь»: очередь 2 с - снарядов ${Math.round(P.shells)} (было 1400, темп 70/с)`, P.shells < 1400 && P.shells > 1100);
+  let aiGun = false; for (let i = 0; i < 30 * 60; i++) { frames(1); if (P2.gunOn) aiGun = true; }
+  check('«Панцирь» под ИИ: за 60 с боя пушками не стрелял', !aiGun);
+  key('KeyG'); frames(2); check(`«Панцирь»: снова G - ракеты (${P.gunMode})`, P.gunMode === false);
+  key('KeyG'); frames(2); D4.leaveOp(); check(`«Панцирь»: выход из пульта - режим ракет (${P.gunMode})`, !P.gunMode);
+}
 // «Мульти-волна» отдельно: за удар (восток, IV - план, пуск, камера за ракетой, время ×4) и за ПВО (запад атакует, IV)
 for (const role of ['atk', 'def']) {
   C.toMenu(); frames(3); C.setup.era = 4; C.setup.side = 'east'; C.setup.mrole = role; C.setup.game = 'multi'; C.start('multi');

@@ -1061,4 +1061,11 @@ export default {
   "Потери": "Losses",
   "<b>Tab</b> (держать) - таблица боя · <b>N</b> - бинокль · <b>H</b> - нужна помощь · <b>T</b> - ТВ": "<b>Tab</b> (hold) - scoreboard · <b>N</b> - binoculars · <b>H</b> - need help · <b>T</b> - TV camera",
   "<b>Пробел / F</b> - пуск · <b>Q</b> - оружие · <b>R</b> - захват, следующая цель · <b>X / C</b> (держать) - ловушки · <b>V</b> - камера · <b>Esc / P</b> - пауза": "<b>Space / F</b> - launch · <b>Q</b> - weapon · <b>R</b> - lock-on, next target · <b>X / C</b> (hold) - countermeasures · <b>V</b> - camera · <b>Esc / P</b> - pause",
+  "Режим: пушки": "Mode: guns",
+  "Режим: ракеты": "Mode: missiles",
+  "Огонь из пушек - переключить на ракеты (G)": "Firing guns - switch to missiles (G)",
+  "Пуск ракет - переключить на пушки (G)": "Missile launch - switch to guns (G)",
+  "режим пушек - переключите на ракеты": "guns mode - switch to missiles",
+  "Пушки": "Guns",
+  "Ракеты": "Missiles",
 };

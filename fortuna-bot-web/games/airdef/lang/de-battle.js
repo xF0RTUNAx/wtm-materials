@@ -1091,4 +1091,11 @@ export default {
   "Потери": "Verluste",
   "<b>Tab</b> (держать) - таблица боя · <b>N</b> - бинокль · <b>H</b> - нужна помощь · <b>T</b> - ТВ": "<b>Tab</b> (halten) - Punktetabelle · <b>N</b> - Fernglas · <b>H</b> - Hilfe nötig · <b>T</b> - TV-Kamera",
   "<b>Пробел / F</b> - пуск · <b>Q</b> - оружие · <b>R</b> - захват, следующая цель · <b>X / C</b> (держать) - ловушки · <b>V</b> - камера · <b>Esc / P</b> - пауза": "<b>Leertaste / F</b> - Start · <b>Q</b> - Waffe · <b>R</b> - Aufschaltung, nächstes Ziel · <b>X / C</b> (halten) - Täuschkörper · <b>V</b> - Kamera · <b>Esc / P</b> - Pause",
+  "Режим: пушки": "Modus: Kanonen",
+  "Режим: ракеты": "Modus: Raketen",
+  "Огонь из пушек - переключить на ракеты (G)": "Kanonenfeuer - auf Raketen umschalten (G)",
+  "Пуск ракет - переключить на пушки (G)": "Raketenstart - auf Kanonen umschalten (G)",
+  "режим пушек - переключите на ракеты": "Kanonenmodus - auf Raketen umschalten",
+  "Пушки": "Kanonen",
+  "Ракеты": "Raketen",
 };

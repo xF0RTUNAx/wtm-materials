@@ -1,3 +1,10 @@
 {
- "ЛАЗ": "LASER"
+ "ЛАЗ": "LASER",
+ "Режим: пушки": "Modus: Kanonen",
+ "Режим: ракеты": "Modus: Raketen",
+ "Огонь из пушек - переключить на ракеты (G)": "Kanonenfeuer - auf Raketen umschalten (G)",
+ "Пуск ракет - переключить на пушки (G)": "Raketenstart - auf Kanonen umschalten (G)",
+ "режим пушек - переключите на ракеты": "Kanonenmodus - auf Raketen umschalten",
+ "Пушки": "Kanonen",
+ "Ракеты": "Raketen"
 }

@@ -1141,7 +1141,8 @@ export function createDefense(C) {
     document.body.classList.remove('dmap'); document.body.classList.add('oper');
     $('opMethod').style.display = u.S.type === 'command' ? 'flex' : 'none';
     $('opRadar').style.display = u.S.radar ? 'flex' : 'none';
-    $('opFire').title = u.S.type === 'guns' ? tr('Огонь') : tr('Пуск'); ofb.s = ''; ofb.cool = 0; ofb.ammo = u.ammo;
+    $('opGun').style.display = u.S.gun && u.S.type !== 'guns' ? 'flex' : 'none';
+    $('opFire').title = isGun(u) ? tr('Огонь') : tr('Пуск'); ofb.s = ''; ofb.cool = 0; ofb.ammo = u.ammo;
     on('op', u); snd.click();
   }
   function leaveOp() {
@@ -1180,9 +1181,15 @@ export function createDefense(C) {
   }
   function aimAt(a) { TMP.copy(a.pos).sub(st.op.pos); op.yaw = Math.atan2(-TMP.x, -TMP.z); op.pitch = Math.atan2(TMP.y, Math.hypot(TMP.x, TMP.z)); }
   function opSay(t) { op.msg = t; op.msgT = 2.4; }
+  // пушки сейчас: ЗСУ всегда, «Панцирь» и «Тунгуска» - в режиме «Пушки» (кнопка opGun, клавиша G; Mark 2026-12-08). Онлайн режим уходит на сервер в сообщении aim
+  const isGun = (u) => !!u && (u.S.type === 'guns' || !!(u.S.gun && u.gunMode));
+  function gunToggle() {
+    const u = st.op; if (!u || !u.S.gun || u.S.type === 'guns') return;
+    C.S.setGunMode(u, !u.gunMode); op.fireHeld = false; snd.click(); opSay(u.gunMode ? tr('Режим: пушки') : tr('Режим: ракеты')); ofb.s = '';
+  }
   function opFire(down) {
     const u = st.op; if (!u) return;
-    if (u.S.type === 'guns') { op.fireHeld = down; u.gunFire = down; return; }
+    if (isGun(u)) { op.fireHeld = down; u.gunFire = down; return; }
     if (!down) return;
     const why = C.S.launch(u);
     if (why) { opSay(why); snd.deny(); } else { opSay(tr('ПУСК!')); on('launch', u); }
@@ -1228,6 +1235,7 @@ export function createDefense(C) {
     btn('opCam', () => cycleCam());
     btn('opBino', () => binoToggle());
     btn('opRadar', () => { const u = st.op; if (u && u.S.radar) { C.S.setEmit(u, !u.emit); snd.radarSw(); on('radar', u); } });
+    btn('opGun', gunToggle);
     btn('opMethod', () => { const u = st.op; if (u) { u.method = u.method === 'half' ? '3t' : 'half'; snd.click(); opSay(u.method === 'half' ? tr('Метод: половинное спрямление') : tr('Метод: три точки')); } });
     $('opFire').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); opFire(true); });
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('opFire').addEventListener(ev, () => opFire(false));
@@ -1266,7 +1274,7 @@ export function createDefense(C) {
   // захвата; после последней ракеты - тускло-жёлтая перезарядка и вместо ракет - секунды. Онлайн выдержки в снимке нет - считаем сами
   const ofb = { s: '', cool: 0, ammo: 0, t: 0 };
   function opFireBtn(u, dt) {
-    const b = $('opFire'), S = u.S, guns = S.type === 'guns';
+    const b = $('opFire'), S = u.S, guns = isGun(u), own = guns && S.type !== 'guns'; // own - снаряды ракетно-пушечного (u.shells)
     if (u.ammo < ofb.ammo - 0.5 && !guns) ofb.cool = 1.6; ofb.ammo = u.ammo; if (ofb.cool > 0) ofb.cool -= dt;
     if ((ofb.t -= dt) > 0) return; ofb.t = 0.08;
     if (u.reloadT > (u.reload0 || 0)) u.reload0 = u.reloadT; // онлайн: полное время - по наибольшему увиденному
@@ -1274,7 +1282,7 @@ export function createDefense(C) {
     let p, c, txt;
     if (u.reloadT > 0) { p = 1 - u.reloadT / Math.max(1, u.reload0 || u.reloadT); c = 'rgba(232,176,74,.32)'; txt = tr('{0}с', [Math.ceil(u.reloadT)]); }
     else {
-      txt = guns ? `${Math.round(100 * u.ammo / S.ammo)}%` : `${Math.round(u.ammo)}/${S.ammo}`;
+      txt = own && st.net ? '' : own ? (u.shells > 0 ? `${Math.round(100 * u.shells / (S.gun.shells || 1000))}%` : tr('{0}с', [Math.ceil(Math.max(0, (S.gun.reload || 40) - (u.shellT || 0)))])) : guns ? `${Math.round(100 * u.ammo / S.ammo)}%` : `${Math.round(u.ammo)}/${S.ammo}`;
       if (cool > 0 && !guns) { p = 1 - cool / 1.6; c = 'rgba(239,68,68,.6)'; }
       else if (u.desig && !u.track && !u.desig.dead) { p = clamp(u.seeT / acq, 0, 1); c = 'rgba(250,204,21,.6)'; }
       else { p = 1; c = 'rgba(74,222,128,.5)'; }
@@ -1306,7 +1314,7 @@ export function createDefense(C) {
     }
     for (const q of labs) { hx.fillStyle = q.col; hx.fillText(tr('{0}{1} · {2} км · {3} м', [q.name, q.n > 1 ? ' ×' + q.n : '', (q.a.pos.distanceTo(u.pos) / 1000).toFixed(1), Math.round(q.a.pos.y - city.groundH(q.a.pos.x, q.a.pos.z))]), q.x, q.y + q.s + 12); }
     // пушка: кружок упреждения для цели в секторе ствола
-    if (S.type === 'guns' && u.gunTgt) {
+    if (isGun(u) && u.gunTgt) {
       C.S.gunLead(u, u.gunTgt, LEAD); const p = C.proj(LEAD);
       if (p) { hx.strokeStyle = '#fde047'; hx.beginPath(); hx.arc(p[0], p[1], 9, 0, 7); hx.stroke(); hx.beginPath(); hx.arc(p[0], p[1], 1.5, 0, 7); hx.fill(); }
     }
@@ -1347,6 +1355,7 @@ export function createDefense(C) {
       hx.fillText(tr('Бинокль ×{0} · {1}{2}', [Math.max(2, Math.round(55 / (op.bf || 55))), asp, man]), VW / 2, Math.max(60, VH * 0.14)); hx.shadowBlur = 0;
     }
     $('opMethod').textContent = u.method === 'half' ? tr('Метод ½') : tr('Метод 3Т');
+    if (u.S.gun && u.S.type !== 'guns') { const g = $('opGun'); g.textContent = u.gunMode ? tr('Пушки') : tr('Ракеты'); g.classList.toggle('on', !!u.gunMode); g.title = u.gunMode ? tr('Огонь из пушек - переключить на ракеты (G)') : tr('Пуск ракет - переключить на пушки (G)'); }
     if (arm && !op.armWarned) { op.armWarned = true; snd.alarm(); on('arm', u, arm); } else if (!arm) op.armWarned = false;
     drawPpi(t);
     // звук: тон ГСН у ИК, тон захвата
@@ -1370,15 +1379,16 @@ export function createDefense(C) {
       zone = (a) => (a.isMun && a.W.kind === 'tbm') || (d(a) > (S.rmin || 0) && d(a) < S.rmax && (a.pos.y - C.city.groundH(a.pos.x, a.pos.z)) < S.hmax);
     const evOn = !!C.S.evOn || !!st.multi, vis = opT(st.op).filter((a) => (!f || f.has(tgtCat(a, evOn))) && sees(u, a) && d(a) < S.rmax * 1.3).sort((a, b) => (zone(b) - zone(a)) || d(a) - d(b));
     const tgt = vis[0];
-    if (S.type === 'guns' || S.type === 'ir') {
-      if (!tgt) { if (S.type === 'guns') { u.gunFire = false; op.fireHeld = false; } return; }
-      const aimP = S.type === 'guns' ? (C.S.gunLead(u, tgt, LEAD), LEAD) : tgt.pos;
+    const gm = isGun(u), gR = S.type === 'guns' ? S.rmax : S.gun ? S.gun.rmax : S.rmax;
+    if (gm || S.type === 'ir') {
+      if (!tgt) { if (gm) { u.gunFire = false; op.fireHeld = false; } return; }
+      const aimP = gm ? (C.S.gunLead(u, tgt, LEAD), LEAD) : tgt.pos;
       TMP.copy(aimP).sub(u.pos); const wy = Math.atan2(-TMP.x, -TMP.z), wp = Math.atan2(TMP.y, Math.hypot(TMP.x, TMP.z));
       let dy = wy - op.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
       const rate = 1.4 * dt, jit = 0.004 * Math.sin(C.t * 7.3);
       op.yaw += clamp(dy, -rate, rate) + jit; op.pitch += clamp(wp - op.pitch, -rate, rate) + jit * 0.7; op.follow = false;
       const err = Math.hypot(dy, wp - op.pitch);
-      if (S.type === 'guns') { const fire = err < 0.02 && tgt.pos.distanceTo(u.pos) < S.rmax * 0.95; u.gunFire = fire; op.fireHeld = fire; }
+      if (gm) { const fire = err < 0.02 && tgt.pos.distanceTo(u.pos) < gR * 0.95; u.gunFire = fire; op.fireHeld = fire; }
       else if (u.track && (AO.launchT += dt) > 0.5) { if (!C.S.launch(u)) on('launch', u); AO.launchT = 0; }
       return;
     }
@@ -1396,8 +1406,8 @@ export function createDefense(C) {
   function opCamera(dt) {
     const u = st.op;
     // радарные: камера ведёт сопровождаемую цель, пока игрок сам не повернул
-    const t = u.track || (u.S.type === 'guns' ? u.gunTgt : null);
-    if (op.follow && t && u.S.type !== 'guns') {
+    const t = u.track || (isGun(u) ? u.gunTgt : null);
+    if (op.follow && t && !isGun(u)) {
       TMP.copy(t.pos).sub(u.pos); const wy = Math.atan2(-TMP.x, -TMP.z), wp = Math.atan2(TMP.y, Math.hypot(TMP.x, TMP.z));
       let dy = wy - op.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
       op.yaw += dy * Math.min(1, dt * 4); op.pitch += (wp - op.pitch) * Math.min(1, dt * 4);
@@ -1719,7 +1729,7 @@ export function createDefense(C) {
     // сеть ПВО: кого видит хоть одна РЛС или расчёт
     if (C.ev) for (const w of C.S.wpns) if (w.ev && !w.dead) for (const u of C.S.units) { if (!u.dead && ((u.S.radar && u.emit && (u.track === w || C.S.radarSees(u, w))) || (!u.S.radar && C.S.eyesSee(u, w)))) { seen.set(w, C.t); break; } }
     for (const a of C.raid.alive()) for (const u of C.S.units) { if (!u.dead && ((u.S.radar && u.emit && u.track === a) || (u.S.radar && u.emit && a.pos.distanceTo(u.pos) < u.S.radar.range && C.S.radarSees(u, a)) || (!u.S.radar && C.S.eyesSee(u, a)))) { seen.set(a, C.t); break; } }
-    if (st.op && st.op.S.type === 'guns') st.op.gunFire = op.fireHeld || (op.keys && op.keys.has('Space'));
+    if (st.op && isGun(st.op)) st.op.gunFire = op.fireHeld || (op.keys && op.keys.has('Space'));
     if (st.op && C.auto) autoOp(dt);
     if (C.ev) C.ev.step(dt);
     if (st.addT > 0 && (st.addT -= dt) <= 0 && C.ev) { // докупленные - в расписание: по умолчанию пуск через 30 с
@@ -1812,6 +1822,7 @@ export function createDefense(C) {
     else if (e.code === 'KeyT') C.setAuto(!C.auto);
     else if (e.code === 'KeyV') cycleCam();
     else if (e.code === 'KeyB') binoToggle();
+    else if (e.code === 'KeyG') gunToggle();
     else if (e.code === 'KeyZ') op.fov = op.fov > 30 ? 20 : op.fov > 12 ? 8 : 55;
   }
   const api = {

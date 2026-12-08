@@ -230,8 +230,7 @@ export function createStrike(ctx) {
       if (!aiGuns(u, tr, dt, S.rmax, S.hmax)) u.reactT = Math.max(0, u.reactT - dt);
       return;
     }
-    // ракетно-пушечный комплекс («Панцирь»): вблизи работают и пушки
-    if (S.gun) aiGuns(u, tr, dt, S.gun.rmax, S.hmax, true);
+    // ракетно-пушечный комплекс («Панцирь», «Тунгуска»): расчёт ИИ работает только ракетами; пушки - режим игрока (gunMode, Mark 2026-12-08)
     // ракеты: время реакции в зоне, потом залп с интервалом
     if (inZone(u, tr) && u.ammo > 0 && u.reloadT <= 0) {
       u.reactT += dt;
@@ -314,6 +313,7 @@ export function createStrike(ctx) {
       return;
     }
     if (S.type === 'guns') { manualGuns(u, dt, targets); return; }
+    if (S.gun && u.gunMode) manualGuns(u, dt, targets); else if (u.gunOn) u.gunOn = false; // «Панцирь», «Тунгуска»: пушки по стволу, РЛС дальше сопровождает назначенную цель
     const t = u.desig && !u.desig.dead ? u.desig : null;
     if (!t) { if (u.track) { u.track = null; fx.radarState(u); } u.seeT = 0; return; }
     const sees = (S.radar && u.emit && radarSees(u, t)) || ((S.type === 'saclos' || S.optTrack) && eyesSee(u, t));
@@ -335,23 +335,30 @@ export function createStrike(ctx) {
     out.y += 0.5 * G0 * tof * tof;
     return tof;
   }
+  // пушки игрока: у ЗСУ - u.ammo, у ракетно-пушечных - свой боекомплект снарядов u.shells (S.gun.shells), перезарядка снарядов - S.gun.reload с
+  const gunsNow = (u) => u.S.type === 'guns' || !!(u.S.gun && u.gunMode && u.manual);
+  const gunR = (S) => S.type === 'guns' ? S.rmax : S.gun.rmax, gunH = (S) => S.type === 'guns' ? S.hmax : S.gun.hmax || 3000;
+  function setGunMode(u, on) { if (!u.S.gun || u.S.type === 'guns') return; u.gunMode = !!on; u.gunFire = false; u.gunOn = false; if (u.shells === undefined) u.shells = u.S.gun.shells || 1000; }
   function manualGuns(u, dt, targets) {
-    const S = u.S;
+    const S = u.S, own = S.type !== 'guns';
+    if (own) { if (u.shells === undefined) u.shells = S.gun.shells || 1000; if (u.shells <= 0) { u.shellT = (u.shellT || 0) + dt; if (u.shellT >= (S.gun.reload || 40)) { u.shells = S.gun.shells || 1000; u.shellT = 0; } } }
     // цель: сопровождаемая РЛС или ближайшая в секторе ствола (наводчик видит её глазом)
     let t = u.track && !u.track.dead ? u.track : null;
-    if (!t) { let ba = 0.3; for (const a of targets) { if (a.dead || a.pos.distanceTo(u.pos) > S.rmax * 1.3) continue; const ang = angleBetween(u.aimDir, TMP.copy(a.pos).sub(u.pos)); if (ang < ba) { ba = ang; t = a; } } }
+    if (!t) { let ba = 0.3; for (const a of targets) { if (a.dead || a.pos.distanceTo(u.pos) > gunR(S) * 1.3) continue; const ang = angleBetween(u.aimDir, TMP.copy(a.pos).sub(u.pos)); if (ang < ba) { ba = ang; t = a; } } }
     u.gunTgt = t;
-    if (!u.gunFire || u.ammo <= 0) { u.gunOn = false; return; }
-    u.gunOn = true; u.ammo -= dt * (S.gun.rof || 30); if (u.ammo <= 0) { u.gunOn = false; u.reloadT = u.reload0 = reloadOf(S); }
+    if (!u.gunFire || (own ? u.shells : u.ammo) <= 0) { u.gunOn = false; return; }
+    u.gunOn = true;
+    if (own) { u.shells = Math.max(0, u.shells - dt * (S.gun.rof || 30)); if (u.shells <= 0) { u.gunOn = false; u.shellT = 0; } }
+    else { u.ammo -= dt * (S.gun.rof || 30); if (u.ammo <= 0) { u.gunOn = false; u.reloadT = u.reload0 = reloadOf(S); } }
     let hits = 0;
     if (t) {
       gunLead(u, t, LEAD);
       const err = angleBetween(u.aimDir, TMP.copy(LEAD).sub(u.pos)), d = u.pos.distanceTo(t.pos);
-      const inEnv = d < S.rmax && aglOf(t) < S.hmax ? 1 : 0.15;
-      const p = S.gun.hitK * 1.8 * Math.exp(-Math.pow(err / 0.012, 2)) * Math.pow(Math.max(0, 1 - d / (S.rmax * 1.15)), 0.8) * inEnv;
+      const inEnv = d < gunR(S) && aglOf(t) < gunH(S) ? 1 : 0.15;
+      const p = S.gun.hitK * 1.8 * Math.exp(-Math.pow(err / 0.012, 2)) * Math.pow(Math.max(0, 1 - d / (gunR(S) * 1.15)), 0.8) * inEnv;
       hits = rnd() < p * dt * 8 ? 1 + Math.floor(rnd() * 3) : 0;
     }
-    FAR.pos.copy(u.pos).addScaledVector(u.aimDir, S.rmax);
+    FAR.pos.copy(u.pos).addScaledVector(u.aimDir, gunR(S));
     fx.gunFire(u, FAR, hits, dt);
     if (hits) { hurtAny(t, S.gun.dmg * hits, S.short, u.pos); fx.gunHit(u, t, hits); }
   }
@@ -359,6 +366,7 @@ export function createStrike(ctx) {
     const S = u.S;
     if (u.dead) return tr('комплекс уничтожен');
     if (S.type === 'guns') return null;
+    if (S.gun && u.gunMode && u.manual) return tr('режим пушек - переключите на ракеты');
     if (u.reloadT > 0) return tr('перезарядка {0} с', [Math.ceil(u.reloadT)]);
     if (u.ammo <= 0) return tr('нет ракет');
     if (u.cool > 0) return tr('пусковая не готова');
@@ -413,7 +421,7 @@ export function createStrike(ctx) {
     if (u.tgt && !u.manual && u.track && !u.tgt.has(tgtCat(u.track, evOn))) { u.track = null; u.reactT = 0; u.seeT = 0; fx.radarState(u); }
   }
   function setEmit(u, on) { u.emit = !!on; u.shutT = 0; u.ambush = false; if (!on) u.track = null; fx.radarState(u); }
-  function setManual(u, on) { u.manual = !!on; u.desig = null; u.gunFire = false; u.aimDir = u.aimDir || new THREE.Vector3(0, 0.2, -1).normalize(); u.method = u.method || '3t'; }
+  function setManual(u, on) { u.manual = !!on; u.desig = null; u.gunFire = false; if (!on) { u.gunMode = false; u.gunOn = false; } u.aimDir = u.aimDir || new THREE.Vector3(0, 0.2, -1).normalize(); u.method = u.method || '3t'; }
 
   // ═════════════ Ракеты ЗРК ═════════════
   // угол места для старта: горка над направлением на цель (большие ракеты - круче) и выше домов по азимуту (не больше 85°);
@@ -431,7 +439,7 @@ export function createStrike(ctx) {
   function aimLauncher(u, dt) {
     for (const k in u.slotT) u.slotT[k] -= dt;
     const LN = LNCH[u.key]; if (!LN || u.dead) return;
-    const S = u.S, man = u.manual && (S.type === 'guns' || S.type === 'ir');
+    const S = u.S, man = u.manual && (S.type === 'guns' || S.type === 'ir' || !!(S.gun && u.gunMode));
     const t = man ? null : u.manual ? (u.desig && !u.desig.dead ? u.desig : u.track) : u.track;
     if (LN.erect) erectStep(u, LN, dt);
     // «Тор», NASAMS, С-300: крышка следующей ячейки открывается, пока цель сопровождается и есть ракеты (как по команде на пуск), иначе закрывается; у С-300 - только у поднятого пакета
@@ -1064,7 +1072,7 @@ export function createStrike(ctx) {
   }
 
   return { units, sams, wpns, flares, objects, net, addUnit, release, spawnMun, dropCM, step, rwr, mws, radarSees, eyesSee, inZone, blast, aglOf, etaOf,
-    launch, forceLaunch, designate, setEmit, setTgt, setManual, gunLead, irSees, removeUnit, moveUnit, launcherReady, unitTilt,
+    launch, forceLaunch, designate, setEmit, setTgt, setManual, setGunMode, gunsNow, gunLead, irSees, removeUnit, moveUnit, launcherReady, unitTilt,
     get evOn() { return evOn; } }; // идёт удар (оружие «Мульти-волны») - как видит фильтр целей ложные цели (tgtCat)
 }
 

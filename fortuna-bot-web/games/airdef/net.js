@@ -404,7 +404,7 @@ export function createNet(C) {
     }
     // свой комплекс под ручным управлением: ствол / метод
     const u = S.units.find((q) => q.manual && q.owner === (N.me && N.me.id) && !q.dead);
-    if (u && (aimT -= dt) <= 0) { aimT = SEND_AIM; if (u.aimDir) N.send({ t: 'aim', id: u.id, d: [u.aimDir.x, u.aimDir.y, u.aimDir.z], f: u.gunFire ? 1 : 0 }); if (u.method !== lastMethod) { lastMethod = u.method; N.send({ t: 'method', id: u.id, m: u.method }); } }
+    if (u && (aimT -= dt) <= 0) { aimT = SEND_AIM; if (u.aimDir) N.send({ t: 'aim', id: u.id, d: [u.aimDir.x, u.aimDir.y, u.aimDir.z], f: u.gunFire ? 1 : 0, g: u.gunMode ? 1 : 0 /* режим «Пушки» у «Панциря», «Тунгуски» */ }); if (u.method !== lastMethod) { lastMethod = u.method; N.send({ t: 'method', id: u.id, m: u.method }); } }
   };
   N.selfCrash = () => N.send({ t: 'self' });
   N.help = (p) => N.send({ t: 'help', p: p || undefined }); // p - [x, z]: самолёт, свой комплекс или место на карте

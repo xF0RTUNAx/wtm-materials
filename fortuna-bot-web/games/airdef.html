@@ -1089,6 +1089,7 @@
   #netChat button .ic { width: 16px; height: 16px; display: block; margin: auto; }
   #evBtn .ic, #wNext .ic { width: 1.1em; height: 1.1em; vertical-align: -0.2em; margin: 0 5px 0 0; } #wNext .ic { margin: 0 0 0 5px; }
   #tPop .ic { width: 36px; height: 36px; } body.short #tPop .ic { width: 30px; height: 30px; } /* вертолёт тонкий - крупнее соседних, чтобы читался так же */
+  #opBtns #opGun.on { background: var(--th-ac); border-color: var(--th-ac); color: #17190f; } /* пушечный режим «Панциря», «Тунгуски» */
   #opBtns #opRadar.on { background: var(--th-ac); border-color: var(--th-ac); color: #17190f; } /* РЛС излучает - иконка закрашена */
   #opBtns .tb.off { opacity: .45; }
   #opFire { --fb: 360deg; --fc: rgba(74,222,128,.5); background: conic-gradient(var(--fc) var(--fb), rgba(16,20,15,.5) 0); }
@@ -1299,6 +1300,7 @@ body.lsnOpen.playing.training #lsnBtn { background-image: var(--tr-q-on); color:
     <div class="tb" id="opAuto">Авто</div>
     <div class="tb" id="opCam">Кам.</div>
     <div class="tb" id="opBino">Бинокль</div>
+    <div class="tb" id="opGun" style="display:none">Ракеты</div>
     <div class="tb" id="opMethod">Метод</div>
     <div class="tb" id="opRadar">РЛС</div>
     <div class="tb big" id="opFire">Пуск</div>

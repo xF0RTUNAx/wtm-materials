@@ -1,3 +1,10 @@
 {
- "ЛАЗ": "LÁSER"
+ "ЛАЗ": "LÁSER",
+ "Режим: пушки": "Modo: cañones",
+ "Режим: ракеты": "Modo: misiles",
+ "Огонь из пушек - переключить на ракеты (G)": "Fuego de cañones - cambiar a misiles (G)",
+ "Пуск ракет - переключить на пушки (G)": "Lanzamiento de misiles - cambiar a cañones (G)",
+ "режим пушек - переключите на ракеты": "modo cañones: cambia a misiles",
+ "Пушки": "Cañones",
+ "Ракеты": "Misiles"
 }

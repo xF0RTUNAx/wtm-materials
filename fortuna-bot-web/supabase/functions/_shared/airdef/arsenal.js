@@ -453,7 +453,7 @@ Object.assign(SAM, {
   pantsir: { name: '«Панцирь-С1»', short: 'Панцирь', side: 'east', era: 4, type: 'command', rwr: 'ПНЦ', hp: 45, channels: 3, antiMun: true, optTrack: 12000,
     radar: { range: 32000, acq: 2, doppler: true, clutter: 5, mast: 4, band: 'K' }, rmin: 1200, rmax: 15000, hmin: 5, hmax: 12000, react: 3, salvo: 2, ammo: 12, reload: 50, eccm: 0.75,
     msl: { acc: 300, burn: 2.4, kd: 1.3, g: 35, vmin: 250, life: 20, blast: 14, dmg: 70, L: 3.2, r: 0.09, color: 0xdcdcd0 },
-    gun: { burst: 0.5, pause: 0.8, hitK: 0.6, dmg: 8, v: 960, rmax: 4000 },
+    gun: { burst: 0.5, pause: 0.8, hitK: 0.6, dmg: 8, v: 960, rmax: 4000, hmax: 3000, rof: 70, shells: 1400, reload: 40 }, // две 2А38М; пушки - только у игрока (режим «Пушки»), ИИ стреляет ракетами
     guide: 'Ракеты и две 30-мм спарки на одной машине. Может вести ракету по оптико-электронному каналу без излучения - противорадиолокационной ракете не за что зацепиться. Сбивает летящее оружие.',
     specs: [['Страна', 'Россия'], ['Наведение', 'радиокомандное (РЛС или оптика)'], ['Ракеты', '1,2-20 км'], ['Пушки', '2 × 2 × 30 мм, до 4 км']] },
   verba: { name: 'ПЗРК «Верба»', short: 'Верба', side: 'east', era: 4, type: 'ir', rwr: null, hp: 12, optical: 8000,
@@ -501,7 +501,7 @@ Object.assign(SAM, {
   tunguska: { name: '2К22 «Тунгуска»', short: 'Тунгуска', side: 'east', era: 3, type: 'command', rwr: 'ТНГ', hp: 45, channels: 1, optTrack: 8000,
     radar: { range: 18000, acq: 2.5, doppler: true, clutter: 5, mast: 4, band: 'E' }, rmin: 2500, rmax: 8000, hmin: 15, hmax: 3500, react: 6, salvo: 1, ammo: 8, reload: 60, eccm: 0.55,
     msl: { acc: 250, burn: 2.6, kd: 1.3, g: 18, vmin: 300, life: 16, blast: 9, dmg: 55, L: 2.56, r: 0.085, color: 0xd8d8d0 },
-    gun: { burst: 0.5, pause: 0.8, hitK: 0.55, dmg: 8, v: 960, rmax: 4000 },
+    gun: { burst: 0.5, pause: 0.8, hitK: 0.55, dmg: 8, v: 960, rmax: 4000, hmax: 3000, rof: 70, shells: 1904, reload: 45 }, // две спарки 2А38; пушки - только у игрока (режим «Пушки»)
     guide: 'Пушечно-ракетный комплекс: РЛС обзора сзади на башне, сопровождения - спереди; по бокам две спарки 30 мм и восемь ракет 9М311 с наведением по линии визирования.',
     specs: [['Страна', 'СССР / Россия'], ['Наведение', 'радиокомандное по оптике'], ['Ракеты', '2,5-8 км, до 3,5 км высоты'], ['Пушки', '2 × 2 × 30 мм, до 4 км']] },
   skynex: { name: 'Skynex (35 мм, снаряды AHEAD)', short: 'Skynex', side: 'west', era: 4, type: 'guns', rwr: 'SKY', hp: 35, antiMun: true,

@@ -340,7 +340,7 @@ export function createMulti(ctx) {
       case 'launch': { const why = r.S.launch(u); if (why) send(c, { t: 'deny', msg: why }); return; }
       case 'emit': r.S.setEmit(u, !!m.on); return;
       case 'method': if (m.m === '3t' || m.m === 'half') u.method = m.m; return;
-      case 'aim': if (Array.isArray(m.d) && m.d.length === 3 && m.d.every(Number.isFinite)) { u.aimDir.set(m.d[0], m.d[1], m.d[2]).normalize(); u.gunFire = !!m.f; } return;
+      case 'aim': if (Array.isArray(m.d) && m.d.length === 3 && m.d.every(Number.isFinite)) { u.aimDir.set(m.d[0], m.d[1], m.d[2]).normalize(); u.gunFire = !!m.f; if (u.S.gun && u.S.type !== 'guns' && !!m.g !== !!u.gunMode) r.S.setGunMode(u, !!m.g); } return; // g - режим «Пушки» («Панцирь», «Тунгуска»)
     }
   }
   // вернувшийся в бой: раунд, комплексы (по туману своей команды)
