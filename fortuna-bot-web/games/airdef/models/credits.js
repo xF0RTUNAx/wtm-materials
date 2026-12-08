@@ -105,15 +105,6 @@ export const CREDITS = [
   ]
  },
  {
-  "title": "Phalanx CIWS (Close-in Weapons System)",
-  "author": "DenisGLabrecque",
-  "url": "https://sketchfab.com/3d-models/phalanx-ciws-close-in-weapons-system-6c038d4e66634fc4832be5b2d8697a0d",
-  "license": "CC-BY-4.0",
-  "files": [
-   "phalanx"
-  ]
- },
- {
   "title": "VAZ-2104 FREE",
   "author": "sMoKi",
   "url": "https://sketchfab.com/3d-models/vaz-2104-free-ba563a31b4754a66a5f0e7f893145922",

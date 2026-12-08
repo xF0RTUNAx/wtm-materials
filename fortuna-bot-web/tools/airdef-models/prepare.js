@@ -743,10 +743,12 @@ const CONFIG = {
   // (вблизи - dish: качается по углу места, launchers.js tdish gun), sight_link - тяга, на верхнем станке
   zu23: { src: `${DL}/Свои/ЗУ-23-2/zu23.glb`, scale: 1, nose: '-z', rulesIn: 'game', unit: true, own: true, tex: () => 2048, nTex: () => 1024, pickMesh: /./,
     axisX: 0, axisZ: 0, ground: 0, hinge: [0, 0.88, -0.25], tpFix: [0, 0.42, 0], pack0: 0, groups: (c) => zu23Part(c, true) },
-  // Phalanx (наземный C-RAM «Центурион») — DenisGLabrecque (CC BY; 2026-10-19): тумба — корпус, вилка — башня, качается всё между
-  // её щёк: пушка, магазин и купол РЛС (как у настоящего). Правила — в осях автора (стволы в +z, цапфы y 2,39)
-  phalanx: { src: `${DL}/phalanx_ciws_close-in_weapons_system.glb`, scale: 1.15, nose: '+z', unit: true, tex: () => 256, hinge: [0, 2.39, 0], pack0: 0, /* стволы у автора горизонтальны (ось пакета по куполу считалась бы вертикальной) */
-    groups: (c) => (Math.abs(c.ctr[0]) < 0.45 && c.ctr[1] > 1.6 ? 'cradle' /* с барабаном магазина под пушкой */ : c.min[1] > 1.0 ? 'turret' : 'body') },
+  // Phalanx C-RAM (LPWS) на грузовике 8×8 - своя модель (сборщик А, Свои/Phalanx, ПАСПОРТ.json, 2026-12-08) вместо тумбы DenisGLabrecque. Метры, кабина −Z,
+  // без центровки; в файле поход - стволы назад: pose поворачивает башню на 180° (как у «Панциря»), домкраты опущены на 0,53 м. Части - phalanxPart:
+  // barrels - блок стволов (крутится, spin), eo_head - оптика на боку обтекателя (качается за стволами, tdish gun), cradle_frame - люлька, turret_main - башня
+  phalanx: { src: `${DL}/Свои/Phalanx/phalanx.glb`, scale: 1, nose: '-z', rulesIn: 'game', unit: true, own: true, tex: () => 1024, nTex: () => 512, pickMesh: /./,
+    axisX: 0, axisZ: 0, ground: 0, hinge: [0, 3.17, -0.5], tpFix: [0, 1.7, 0], pack0: 0, groups: (c) => phalanxPart(c, true),
+    pose: { turret_main: { r: ['y', 180] }, jack_rl: { t: [0, -0.53, 0] }, jack_rr: { t: [0, -0.53, 0] }, jack_fl: { t: [0, -0.53, 0] }, jack_fr: { t: [0, -0.53, 0] } } },
   // 9К317М «Бук-М3» - своя СОУ 9А317М (сборщик, Свои/Бук-М3, 2026-12-08) вместо Valera121: 10,3 м, нос −Z, земля y = 0, в файле поход (углы 0).
   // Части - bukm3Part: turret_main и его дети (РЛС, ОЭС, мачта) - башня (ось tp (0; 1,974; −0,6)), cradle_frame с ТПК и крышками - пакет на шарнире
   // (0; 2,88; 3,05), cyl_barrel / cyl_rod1 / cyl_rod2 → cyl0…2 - гидроцилиндр на башне (launchers.js bukm3.lift, как у «Бука-М1»). Мачта - поднята (бой).
@@ -843,6 +845,13 @@ function gepardPart(c, near) {
   const p = c.path;
   if (/(^|\/)dish/.test(p)) return near ? 'dish' : 'turret';
   return /(^|\/)cradle/.test(p) ? 'cradle' : /(^|\/)radar/.test(p) ? 'radar' : /(^|\/)turret/.test(p) ? 'turret' : 'body';
+}
+// Phalanx: блок стволов - barrels, оптика eo_head - dish вблизи (вдали качается с люлькой)
+function phalanxPart(c, near) {
+  const p = c.path;
+  if (/(^|\/)barrels/.test(p)) return 'barrels';
+  if (/(^|\/)eo_head/.test(p)) return near ? 'dish' : 'cradle';
+  return /(^|\/)cradle_frame/.test(p) ? 'cradle' : /(^|\/)turret_main/.test(p) ? 'turret' : 'body';
 }
 // M163: стволы — своя часть barrels, тарелка дальномера — dish (вблизи; вдали — в башне)
 function m163Part(c, near) {
@@ -955,6 +964,7 @@ CONFIG.roland_lo = { ...CONFIG.roland, src: `${DL}/Свои/Roland 2/roland_lo.g
 CONFIG.skyguard_lo = { ...CONFIG.skyguard, src: `${DL}/Свои/Skyguard 35 мм (Oerlikon GDF)/skyguard_lo.glb`, tex: () => 512, nTex: null, groups: (c) => skyguardPart(c, false), simplify: 0.45, simpErr: 0.006, simpKeep: /^SG_(T|H|G|net|glassF)$/ };
 CONFIG.msl_roland_lo = { ...CONFIG.msl_roland, target: 900, simpErr: 0.01, tex: () => 256, nTex: null };
 CONFIG.zsu234_lo = { ...CONFIG.zsu234, src: new URL('./own/zsu234_lo.glb', import.meta.url).pathname, tex: () => 512, nTex: null, groups: (c) => zsu234Part(c, false), simplify: 0.4, simpErr: 0.006, simpKeep: /^SH_(T|H|glassF)$/ };
+CONFIG.phalanx_lo = { ...CONFIG.phalanx, src: `${DL}/Свои/Phalanx/phalanx_lo.glb`, tex: () => 512, nTex: null, groups: (c) => phalanxPart(c, false) }; // дальняя - сборщика
 CONFIG.m163_lo = { ...CONFIG.m163, src: new URL('./own/m163_lo.glb', import.meta.url).pathname, tex: () => 512, nTex: null, groups: (c) => m163Part(c, false), simplify: 0.4, simpErr: 0.006, simpKeep: /^VD_(T|H|glassF)$/ };
 // «Стрела-1» (основа 130 тыс., почти всё — колёса): дальняя копия — 15 тыс., цвет 512, без нормалей
 CONFIG.strela1_lo = { ...CONFIG.strela1, target: 15000, simpErr: 0.05, tex: () => 512, nTex: null };

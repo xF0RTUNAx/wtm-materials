@@ -14,5 +14,4 @@
 - "SK-5_NIVA" (https://sketchfab.com/3d-models/sk-5-niva-e76e04dced84428babcab4b712f4d169) by Vebis_V_stolb_GT — CC-BY-4.0 — `v_combine.glb`
 - "Tractor Low Poly" (https://sketchfab.com/3d-models/tractor-low-poly-6a585922ed344639824958d82d15d0f5) by bhagathgoud — CC-BY-4.0 — `v_tractor.glb`
 - "5G Telecommunications Mast" (https://sketchfab.com/3d-models/5g-telecommunications-mast-c9ea1b7b2e9043deb8c082e392deb4bc) by ThomasRedfern12 — CC-BY-4.0 — `m_5g.glb`
-- "Phalanx CIWS (Close-in Weapons System)" (https://sketchfab.com/3d-models/phalanx-ciws-close-in-weapons-system-6c038d4e66634fc4832be5b2d8697a0d) by DenisGLabrecque — CC-BY-4.0 — `phalanx.glb`
 - "VAZ-2104 FREE" (https://sketchfab.com/3d-models/vaz-2104-free-ba563a31b4754a66a5f0e7f893145922) by sMoKi — CC-BY-4.0 — `c_vaz.glb`

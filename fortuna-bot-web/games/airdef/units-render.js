@@ -119,7 +119,12 @@ export function unitModel(key, S) {
       T.push(part(new THREE.BoxGeometry(2.6, 1.0, 3), C, M(0, 0.5, 0)));
       for (const [x, y] of [[-0.25, -0.12], [0.25, -0.12], [-0.25, 0.16], [0.25, 0.16]]) K.push(part(new THREE.CylinderGeometry(0.06, 0.08, 2.4, 6), DARK, M(x, y, -1.3, Math.PI / 2)));
       dish = dishGeo(0.8, C); dishY = 3.4; break;
-    case 'gepard': case 'skyguard': case 'zu23': case 'phalanx':
+    case 'phalanx': // C-RAM на грузовике 8×8 (10,7 м): кабина спереди, башня с куполом над серединой, пушка на цапфах 1,47 м над осью башни
+      hull(P, 10.7, 2.5, 1.1, C, false);
+      T.push(part(new THREE.CylinderGeometry(0.9, 1.0, 1.2, 12), C, M(0, 0.6, 0)));
+      K.push(part(new THREE.CylinderGeometry(0.55, 0.55, 1.6, 12), C, M(0, 0.9, 0)), part(new THREE.CylinderGeometry(0.11, 0.13, 1.9, 8), DARK, M(0, 0, -1.4, Math.PI / 2)));
+      dish = null; break;
+    case 'gepard': case 'skyguard': case 'zu23':
       hull(P, 7.5, 3.3, 1.5, C);
       T.push(part(new THREE.BoxGeometry(2.8, 1.4, 3), C, M(0, 0.7, 0)), part(new THREE.BoxGeometry(1.4, 0.8, 0.3), C, M(0, 0.6, -1.65)));
       for (const s of [-1, 1]) K.push(part(new THREE.BoxGeometry(0.5, 0.7, 1.6), C, M(s * 1.6, 0, 0)), part(new THREE.CylinderGeometry(0.09, 0.12, 4, 8), DARK, M(s * 1.6, 0, -2.4, Math.PI / 2)));
