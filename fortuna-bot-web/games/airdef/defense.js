@@ -15,7 +15,7 @@ import { trFmt } from './i18n-fmt.js?v=20261208a';
 import { CITY, mulberry32 } from './city.js?v=20261208a';
 import { weaponHasModel } from './models.js?v=20261208a';
 import { LNCH, lnchToWorld, trainable, yawGoal } from './launchers.js?v=20261208a';
-import { drawSamScope, pickSamScope, preloadSam } from './scopes.js?v=20261208a';
+import { drawSamScope, pickSamScope, preloadSam, hasIr, drawIrFrame } from './scopes.js?v=20261208a';
 import { ico, iconize, capsHtml, tgtRowHtml, tgtLabel, tgtChoices } from './icons.js?v=20261208a';
 import { SAM, SAM_COST, SAM_TYPE, AG, eqOf, MULTI, CARRIERS, THREAT, COMBINED, DEFENSE, multiBudget, multiItems, MULTI_LINES, threatOf, multiCap, multiSamCost, multiSamCap, multiSamOk, multiSamFree } from './arsenal.js?v=20261208a';
 import { samClass, samCost, samCostFor, LIMIT1 } from './sim/online.js?v=20261208a';
@@ -1148,7 +1148,7 @@ export function createDefense(C) {
   }
   function leaveOp() {
     const u = st.op; if (u) { C.S.setManual(u, false); u.gunFire = false; }
-    binoOff(); st.op = null; st.view = 'map'; op.fireHeld = false;
+    binoOff(); irw.style.display = 'none'; irOn = false; st.op = null; st.view = 'map'; op.fireHeld = false;
     document.body.classList.remove('oper'); document.body.classList.add('dmap');
     C.setFov(62); renderSide();
   }
@@ -1246,7 +1246,20 @@ export function createDefense(C) {
     const jams = [], own = [], tg = new Set(u.track ? [u.track] : []);
     if (u.S.radar && u.emit) for (const a of C.raid.alive()) { if (!a.jam || sees(u, a) || a.pos.distanceTo(u.pos) > u.S.radar.range * 1.3) continue; jams.push(Math.atan2(a.pos.x - u.pos.x, -(a.pos.z - u.pos.z))); }
     for (const m of C.S.sams) { if (m.dead || m.unit !== u) continue; own.push([m.pos.x - u.pos.x, m.pos.z - u.pos.z]); if (m.target && !m.lost && !m.target.dead) tg.add(m.target); }
-    return drawSamScope(pc, W, u.key, { R, rmax: u.S.rmax, emit: !!(u.S.radar && u.emit), t, marks, jams, own, view: { yaw: -op.yaw, fov: op.fov * D2R }, ch: { n: u.S.channels || 1, used: Math.min(tg.size, u.S.channels || 1) }, seek: u.seek || 0, track: !!u.track, map: C.scopeMap ? C.scopeMap(u) : null });
+    return drawSamScope(pc, W, u.key, { irLive: !!C.irRender, R, rmax: u.S.rmax, emit: !!(u.S.radar && u.emit), t, marks, jams, own, view: { yaw: -op.yaw, fov: op.fov * D2R }, ch: { n: u.S.channels || 1, used: Math.min(tg.size, u.S.channels || 1) }, seek: u.seek || 0, track: !!u.track, map: C.scopeMap ? C.scopeMap(u) : null });
+  }
+  // тепловизор - отдельное окно справа от экрана (#irw), только при захвате: игра рисует модель цели прямо на экран под его прозрачным холстом
+  // (main.js C.irRender), здесь - прицел и рамка поверх. Только у систем с тепловизором (scopes.js hasIr)
+  const irw = $('irw'), ic = irw.getContext('2d'); let irBox = null, irN = 0, irEye = null, irV = null, irOn = false;
+  function irAfter() {
+    const u = st.op, tg0 = u && (u.track || u.desig), tg = tg0 && !tg0.dead ? tg0 : null, on = !!(u && st.view === 'op' && C.irRender && hasIr(u.key) && tg);
+    if (on !== irOn) { irOn = on; irw.style.display = on ? 'block' : 'none'; irBox = null; } if (!on) return;
+    if (!irBox || --irN <= 0) { irBox = irw.getBoundingClientRect(); irN = 30; } // место окна - раз в ~0,5 с (перекладка дорогая)
+    if (!irBox.width) return;
+    irEye = irEye || new THREE.Vector3(); irEye.copy(camera.position); /* смотрим из камеры игрока - ракурс тот же, что на экране */
+    const v = (irV = irV || V3()).copy(tg.pos).project(camera), back = v.z > 1, sx = back ? -v.x : v.x, sy = back ? -v.y : v.y, out = back || Math.abs(sx) > 1 || Math.abs(sy) > 1; /* где цель относительно взгляда */
+    C.irRender({ x: Math.round(irBox.left), y: Math.round(irBox.top), w: Math.round(irBox.width), h: Math.round(irBox.height) }, irEye, tg, binoLen(tg));
+    drawIrFrame(ic, irw.width, irw.height, !!u.track, out ? Math.atan2(sx, sy) : null);
   }
   function drawPpi(t) {
     const u = st.op, W = ppi.width, c = W / 2, R = ppiRange(u), k = (c - 6) / R;
@@ -1834,7 +1847,7 @@ export function createDefense(C) {
     else if (e.code === 'KeyZ') op.fov = op.fov > 30 ? 20 : op.fov > 12 ? 8 : 55;
   }
   const api = {
-    startNetMulti, chatSync, st, sim: true, confirmDraft, cancelDraft, onEsc: () => { if (kistOn() && (st.edKey || st.hand)) { if (st.edKey) { st.edKey = null; st.pick = null; } else st.hand = null; renderSide(); return true; } if (st.view !== 'op' && st.phase === 'plan' && (st.placing || st.moving)) { cancelDraft(); return true; } return false; }, mapAt: (x, z) => w2s(x, z), tapAt: (x, z) => { const [px, py] = w2s(x, z); mapTap(px, py); }, /* tapAt - касание карты в точке мира (проверки) */ forecast: (key) => forecast(key), idxOf: (k, key) => idxOf(k, key), tkeyOf: (k, i) => tkeyOf(k, i), setTkey: (k, i, key) => setTkey(k, i, key), start, stop, update, hud, onKey, enterOp, leaveOp, startWave, designate, renderSide, startNet, netSync,
+    startNetMulti, chatSync, st, sim: true, confirmDraft, cancelDraft, onEsc: () => { if (kistOn() && (st.edKey || st.hand)) { if (st.edKey) { st.edKey = null; st.pick = null; } else st.hand = null; renderSide(); return true; } if (st.view !== 'op' && st.phase === 'plan' && (st.placing || st.moving)) { cancelDraft(); return true; } return false; }, mapAt: (x, z) => w2s(x, z), tapAt: (x, z) => { const [px, py] = w2s(x, z); mapTap(px, py); }, /* tapAt - касание карты в точке мира (проверки) */ forecast: (key) => forecast(key), idxOf: (k, key) => idxOf(k, key), tkeyOf: (k, i) => tkeyOf(k, i), setTkey: (k, i, key) => setTkey(k, i, key), start, stop, update, hud, onKey, enterOp, leaveOp, afterRender: () => irAfter(), startWave, designate, renderSide, startNet, netSync,
     setNetRes(r) { st.netRes = r; renderSide(); },
     camera(dt) { if (st.view === 'op' && st.op) opCamera(dt); else if (st.view === 'watch') watchCamera(dt); else { camera.position.set(view.cx, 9000, view.cz + 1); camera.lookAt(view.cx, 0, view.cz); } },
     focus: () => (st.op ? st.op.pos : st.watch ? st.watch.pos : camera.position),

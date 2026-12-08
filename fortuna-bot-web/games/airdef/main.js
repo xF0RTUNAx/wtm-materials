@@ -1785,6 +1785,28 @@ setInterval(() => {
   if (!P.fxLo && !/[?&]flash=0/.test(location.search)) for (let i = 0; i < 2; i++) { const L = new THREE.PointLight(0xffc48a, 0, 1, 2); scene.add(L); FLASH.push({ L, t: 1e9, R: 30, dur: 0.2 }); }
   if (pipe && pipe.fx) { C.fx.setLayers(FX_LAYER, FX_ADD_LAYER); if (C.G.clouds) C.G.clouds.layers.set(FX_LAYER); } // облака и дым - в половине разрешения
   await ldStep(tr('Режимы игры: вылет, оборона, обучение…'), 0.7);
+  // живой тепловизор экрана оператора (Mark 2026-12-09: «чтобы можно было визуально понимать что это за юнит и как он летит при захвате»):
+  // в окне - только модель цели, светлое тепло на тёмном фоне, камера от оператора на цель. Рисуется прямо на экран под прозрачным окном
+  // холста экрана (scopes.js irLive), как окно ТВ в air.js; слой 7 включён только у непрозрачных узлов модели цели (пламя и дым не попадают).
+  { const IR_L = 7, irCam = new THREE.PerspectiveCamera(5, 1.4, 2, 90000), IR = { obj: null, nodes: [] }, CC = new THREE.Color(); irCam.layers.set(IR_L);
+    const irMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide,
+      vertexShader: 'varying vec3 vN; varying vec3 vV; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'varying vec3 vN; varying vec3 vV; void main() { float f = abs(dot(normalize(vN), normalize(vV))); float c = 0.36 + 0.6 * pow(f, 0.8); gl_FragColor = vec4(vec3(c), 1.0); }' });
+    const pick = (obj) => { if (obj === IR.obj) return; for (const o of IR.nodes) o.layers.disable(IR_L); IR.nodes = []; IR.obj = obj;
+      if (obj) obj.traverse((o) => { const m = o.material; if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !(m && (m.transparent || m.blending === THREE.AdditiveBlending))) { o.layers.enable(IR_L); IR.nodes.push(o); } }); };
+    C.irRender = (r, eye, tg, len) => { // r - окно в css-пикселях экрана; tg - цель (или null - пустое окно)
+      const obj = tg && !tg.dead ? (tg.isMun ? wpnMeshes.get(tg.id) : planeMeshes.get(tg.id)) || null : null; pick(obj);
+      const VH = C.VH, y = VH - r.y - r.h; renderer.getClearColor(CC); const ca = renderer.getClearAlpha();
+      renderer.setRenderTarget(null); renderer.setScissorTest(true); renderer.setScissor(r.x, y, r.w, r.h); renderer.setViewport(r.x, y, r.w, r.h);
+      renderer.setClearColor(0x15181a, 1); renderer.clear(true, true, false);
+      if (obj) { const d = Math.max(30, eye.distanceTo(tg.pos)); irCam.fov = THREE.MathUtils.clamp(2 * Math.atan((len || 15) * 0.6 / d) /* цель вдоль - около 60 % ширины окна */ * 180 / Math.PI, 0.05, 25); irCam.aspect = r.w / r.h; irCam.updateProjectionMatrix();
+        irCam.position.copy(eye); irCam.up.set(0, 1, 0); irCam.lookAt(tg.pos); irCam.updateMatrixWorld();
+        const bg = scene.background, fog = scene.fog, ov = scene.overrideMaterial, au = renderer.autoClear, sa = renderer.shadowMap.autoUpdate;
+        scene.background = null; scene.fog = null; scene.overrideMaterial = irMat; renderer.autoClear = false; renderer.shadowMap.autoUpdate = false;
+        renderer.render(scene, irCam);
+        scene.background = bg; scene.fog = fog; scene.overrideMaterial = ov; renderer.autoClear = au; renderer.shadowMap.autoUpdate = sa; }
+      renderer.setClearColor(CC, ca); renderer.setScissorTest(false); renderer.setViewport(0, 0, C.VW, VH);
+    }; }
   ctrls.air = createAir(C); ctrls.defense = createDefense(C);
   ctrls.multi = Object.assign(Object.create(ctrls.defense), { start: () => ctrls.defense.start({ multi: setup.mrole === 'atk' ? 'atk' : 'def', lastGame: 'multi' }) }); // «Мульти-волна» - та же карта обороны
   $('wNext').onclick = () => C.watchNext(); $('wMap').onclick = () => C.watchMap(); $('wSpeed').onclick = () => C.watchSpeed();

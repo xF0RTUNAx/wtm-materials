@@ -475,6 +475,9 @@
   #opDrag { position: absolute; inset: 0; pointer-events: auto; touch-action: none; cursor: grab; }
   #ppi { position: absolute; left: max(12px, var(--sa-l)); bottom: 14px; width: 210px; height: 210px; pointer-events: auto; cursor: pointer; }
   body.coarse #ppi { width: 150px; height: 150px; bottom: 8px; }
+  /* тепловизор (Mark 2026-12-09): справа от экрана, только при захвате; под прозрачным холстом игра рисует модель цели (main.js C.irRender) */
+  #irw { position: absolute; left: calc(max(12px, var(--sa-l)) + 218px); bottom: 14px; width: 168px; height: 118px; display: none; pointer-events: none; }
+  body.coarse #irw { left: calc(max(12px, var(--sa-l)) + 156px); bottom: 8px; width: 120px; height: 84px; }
   #opInfo { position: absolute; top: var(--top); left: max(12px, var(--sa-l)); font-size: 13px; line-height: 1.45; max-width: 52vw; }
   #opInfo b { color: #fde68a; } #opInfo .st { color: #fdba74; font-weight: 700; }
   /* ✓ / ✕ у выбранного места на карте обороны (defense.js placeOkAt) */
@@ -916,7 +919,7 @@
   body.layoutEdit .screen.on { visibility: hidden; }
   body.layoutEdit.ledAir #touch { display: block; z-index: 56; background: rgba(6,12,20,.62); }
   body.layoutEdit.ledOp #opHud { display: block; z-index: 56; background: rgba(6,12,20,.62); }
-  body.layoutEdit #opDrag, body.layoutEdit #ppi, body.layoutEdit #opInfo { display: none; }
+  body.layoutEdit #opDrag, body.layoutEdit #ppi, body.layoutEdit #irw, body.layoutEdit #opInfo { display: none !important; }
   body.layoutEdit .tb { cursor: grab; }
   body.layoutEdit .tb.ledOn { border-color: #fb923c; box-shadow: 0 0 0 3px rgba(251,146,60,.45); }
   body.layoutEdit #stickZone { outline: 2px dashed rgba(255,255,255,.18); outline-offset: -10px; pointer-events: none; }
@@ -1295,6 +1298,7 @@ body.lsnOpen.playing.training #lsnBtn { background-image: var(--tr-q-on); color:
   <div id="opDrag"></div>
   <div id="opInfo"></div>
   <canvas id="ppi" width="420" height="420"></canvas>
+  <canvas id="irw" width="336" height="236"></canvas>
   <div id="opBtns">
     <div class="tb" id="opMap">Карта</div>
     <div class="tb" id="opAuto">Авто</div>
