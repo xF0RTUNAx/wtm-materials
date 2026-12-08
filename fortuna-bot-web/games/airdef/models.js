@@ -246,7 +246,7 @@ const META = {
   w_tbmdec: { lazy: true, stations: [] }, // ложная цель «Искандера» - головная часть своей 9М723
   w_kinzhal: { weapon: 'kinzhal', lazy: true, stations: [] }, // Х-47М2 «Кинжал» - собственная модель (tools/airdef-models/own/kinzhal)
   w_slam: { weapon: 'slam', lazy: true, stations: [] }, // AGM-84E SLAM - своя модель (Свои/AGM-84E SLAM, 2026-11-23), 4,55 м
-  w_jsow: { weapon: 'jsow', lazy: true, wings: 'deploy', stations: [] }, // AGM-154 JSOW - RickSlash
+  w_jsow: { weapon: 'jsow', lazy: true, wings: 'deploy', wingAx: { wing_r: [0, 0.141, -0.27, 82.46], wing_l: [0, 0.168, -0.27, -82.46] }, stations: [] }, // AGM-154 JSOW - своя модель (Свои/AGM-154 JSOW, сборщик Б, 2026-12-08): серая, одна жёлтая полоса; крылья сложены под седлом, раскрываются на общей вертикальной оси
   w_kh101: { weapon: 'kh101', lazy: true, wings: 'deploy', wingAx: { wing1: [0.3004, -0.3252, -0.8642, 58], wing2: [-0.3004, -0.3252, -0.8642, -58] }, stations: [] }, // Х-101 — собственная модель (tools/airdef-models/own/kh101)
   w_gbu10: { weapon: 'gbu10', stations: [] }, // GBU-10 Paveway — собственная модель (tools/airdef-models/own/gbu10)
   w_ecm_w: { weapon: 'ecm_w', lazy: true, matte: true, stations: [] }, // станция помех AN/ALQ-131 - своя модель (Свои/ALQ-131, Mark 2026-11-24: вместо чужой ELTA 8222)
@@ -640,6 +640,7 @@ const GLB_V_OWN = {
   h_mi8: '20261207l',
   w_agm86: '20261208e',
   w_gbu24: '20261208d',
+  w_jsow: '20261208g',
 };
 GLB_V.trees_c = GLB_V.trees_w = GLB_V.trees_a = GLB_V.pr_oldtree = GLB_V.pr_deadtree = '20261125c'; GLB_V.trees_x = '20261125e'; for (const k of ['lo_fall_s', 'lo_fall_m', 'lo_fall_l', 'lo_talus', 'lo_col']) GLB_V[k] = '20261125e'; // деревья ревизии 2
 GLB_V.hg_jack = '20261104b'; // подъёмник, ревизия 2: матовый, с износом

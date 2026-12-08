@@ -1,0 +1,25 @@
+{
+ "key": "w_jsow",
+ "weapon": "jsow",
+ "name": "AGM-154 JSOW",
+ "rev": 1,
+ "files": {
+  "glb": "jsow.glb",
+  "blend": "jsow.blend",
+  "build": [
+   "build.py",
+   "hi.py",
+   "hikit.py",
+   "jswkit.py",
+   "jswhelp.py",
+   "_paint.py",
+   "jsw_paint.py",
+   "make_decals.py",
+   "bake2.py",
+   "deliver.py",
+   "_collide.py",
+   "_trial.py",
+   "_views.py"
+  ]
+ }
+}

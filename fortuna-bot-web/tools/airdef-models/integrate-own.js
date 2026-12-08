@@ -31,7 +31,12 @@ const oldGamePath = WEB + `games/airdef/models/${KEY}.glb`, oldGame = exists(old
 console.log(`Подмена модели: ${P.name} (${KEY}), ревизия ${P.rev || 1}${DRY ? '  [--dry]' : ''}`);
 
 // ── тексты новых версий файлов (ничего не пишем, пока всё не разобрано) ──
-const entry = `  ${KEY}: { src: new URL('./own/${base}.glb', import.meta.url).pathname, scale: 1, nose: '-z', tex: () => ${+P.tex || 256}, ${P.nTex ? `nTex: () => ${+P.nTex}, ` : ''}pickMesh: /./, own: true }, // ${P.name}: своя модель (Blender, own/${base}.glb)`;
+// подвижные части (раскрытие крыльев, шарниры из паспорта: meta_suggest.wingAx / hinge, parts с open_deg) - отдельными частями по именам узлов,
+// начало как в файле (оси шарниров - в координатах паспорта); без этого prepare.js сливает всё в body и шарниры META молчат (урок GBU-24 / AGM-86 2026-12-08)
+const MS = P.meta_suggest || {}, MOV = [...new Set([...Object.keys(MS.wingAx || {}), ...Object.keys(MS.hinge || {}), ...Object.entries(P.parts || {}).filter(([, v]) => v && v.open_deg != null).map(([k]) => k)])].filter((n) => /^[A-Za-z0-9_]+$/.test(n));
+const GRP = MOV.length ? `axisX: 0, axisZ: 0, centerY: 0 /* начало как в файле: оси шарниров из паспорта */, ` : '', GRP2 = MOV.length ? `, groups: (c) => { const m = /(^|\\/)(${MOV.join('|')})(\\/|$)/.exec(c.path); return m ? m[2] : 'body'; }` : '';
+const entry = `  ${KEY}: { src: new URL('./own/${base}.glb', import.meta.url).pathname, scale: 1, nose: '-z', ${GRP}tex: () => ${+P.tex || 256}, ${P.nTex ? `nTex: () => ${+P.nTex}, ` : ''}pickMesh: /./, own: true${GRP2} }, // ${P.name}: своя модель (Blender, own/${base}.glb)`;
+if (MOV.length) console.log('   подвижные части отдельно: ' + MOV.join(', ') + ' - шарниры и раскрытие в META models.js задать по паспорту');
 let pj = rd(WEB + 'tools/airdef-models/prepare.js'); const re = new RegExp(`^  ${KEY}: \\{.*$`, 'm'), pm = pj.match(re);
 if (pm) {
   if ((pm[0].match(/\{/g) || []).length !== (pm[0].match(/\}/g) || []).length) fail(`запись ${KEY} в prepare.js занимает несколько строк — замените вручную на:\n${entry}`);

@@ -12,15 +12,6 @@ export const CREDITS = [
   ]
  },
  {
-  "title": "AGM-154 JSOW missile",
-  "author": "RickSlash",
-  "url": "https://sketchfab.com/3d-models/agm-154-jsow-missile-03148c5054e54a1c99980aff68952c0f",
-  "license": "CC-BY-4.0",
-  "files": [
-   "w_jsow"
-  ]
- },
- {
   "title": "BRDM 2 armored reconnaissance vehicle (пусковая 9П31 и ракета 9М31 — свои)",
   "author": "zhek",
   "url": "https://sketchfab.com/3d-models/brdm-2-armored-reconnaissance-vehicle-065dc054914f40fdbfb25ad62d6696b7",
