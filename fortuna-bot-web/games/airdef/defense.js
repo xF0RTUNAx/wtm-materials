@@ -15,6 +15,7 @@ import { trFmt } from './i18n-fmt.js?v=20261208a';
 import { CITY, mulberry32 } from './city.js?v=20261208a';
 import { weaponHasModel } from './models.js?v=20261208a';
 import { LNCH, lnchToWorld, trainable, yawGoal } from './launchers.js?v=20261208a';
+import { drawSamScope, pickSamScope, preloadSam } from './scopes.js?v=20261208a';
 import { ico, iconize, capsHtml, tgtRowHtml, tgtLabel, tgtChoices } from './icons.js?v=20261208a';
 import { SAM, SAM_COST, SAM_TYPE, AG, eqOf, MULTI, CARRIERS, THREAT, COMBINED, DEFENSE, multiBudget, multiItems, MULTI_LINES, threatOf, multiCap, multiSamCost, multiSamCap, multiSamOk, multiSamFree } from './arsenal.js?v=20261208a';
 import { samClass, samCost, samCostFor, LIMIT1 } from './sim/online.js?v=20261208a';
@@ -1132,7 +1133,7 @@ export function createDefense(C) {
   const DIR = V3(), TMP = V3(), LEAD = V3(), EYE = V3();
   function enterOp(u) {
     if (st.op) leaveOp();
-    st.op = u; st.view = 'op'; C.S.setManual(u, true); op.camInit = false; obs.clear(); op.bino = false; $('opBino').classList.remove('on');
+    st.op = u; st.view = 'op'; C.S.setManual(u, true); preloadSam(u.key); op.camInit = false; obs.clear(); op.bino = false; $('opBino').classList.remove('on');
     const t = nearestTarget(u);
     TMP.copy(t ? t.pos : C.S.objects[0] ? new THREE.Vector3(C.S.objects[0].x, 400, C.S.objects[0].z) : TMP.set(0, 400, 0)).sub(u.pos);
     op.yaw = Math.atan2(-TMP.x, -TMP.z); op.pitch = clamp(Math.atan2(TMP.y, Math.hypot(TMP.x, TMP.z)), 0.02, 1.2); op.fov = u.S.hp <= 15 ? 40 : 55; op.follow = true;
@@ -1220,14 +1221,9 @@ export function createDefense(C) {
     d.addEventListener('wheel', (e) => { if (op.cam !== 'op') op.od = clamp(op.od * (e.deltaY > 0 ? 1.15 : 1 / 1.15), 0.4, 4); else op.fov = clamp(op.fov * (e.deltaY > 0 ? 1.15 : 1 / 1.15), 6, 70); e.preventDefault(); }, { passive: false });
     ppi.addEventListener('pointerdown', (e) => { // касание ИКО - ближайшая отметка
       e.stopPropagation(); const u = st.op; if (!u) return;
-      const r = ppi.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = ppiRange(u);
-      let best = null, bd = 30;
-      for (const a of opT(st.op)) {
-        if (!sees(u, a)) continue;
-        const dx = (a.pos.x - u.pos.x) / R * r.width / 2, dz = (a.pos.z - u.pos.z) / R * r.width / 2, dd = Math.hypot(cx + dx - e.clientX, cy + dz - e.clientY);
-        if (dd < bd) { bd = dd; best = a; }
-      }
-      if (best) designate(best); else opSay(tr('Коснитесь отметки цели'));
+      const r = ppi.getBoundingClientRect(), W = ppi.width, x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * W / r.height; // в пикселях холста: у секторных экранов центр внизу (scopes.js geo)
+      const m = pickSamScope(W, u.key, ppiRange(u), ppiMarks.filter((q) => !q.ref.dead), x, y, 30 * W / r.width);
+      if (m) designate(m.ref); else opSay(tr('Коснитесь отметки цели'));
     });
     const btn = (id, fn) => $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); fn(); });
     btn('opMap', () => leaveOp());
@@ -1241,8 +1237,20 @@ export function createDefense(C) {
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('opFire').addEventListener(ev, () => opFire(false));
   }
   const ppiRange = (u) => (u.S.radar ? Math.min(u.S.radar.range, Math.max(u.S.rmax * 1.6, 8000)) : u.S.optical || 7000);
+  // свой экран у каждой системы (Mark 2026-12-09): запечённое лицо + живые отметки (scopes.js); пока картинки грузятся - прежний простой круг
+  let ppiMarks = [];
+  function scopePpi(u, t, W, R) {
+    const marks = [], acq = clamp(u.seeT / (u.S.radar ? u.S.radar.acq * (C.MODE().reactK || 1) : 2), 0, 1);
+    for (const a of opT(u)) { if (!sees(u, a)) continue; const known = clsKnown(a); marks.push({ dx: a.pos.x - u.pos.x, dz: a.pos.z - u.pos.z, kind: !a.isMun ? 'air' : !known ? 'unk' : a.W && a.W.uav ? 'drn' : 'msl', st: a === u.track ? 'track' : a === u.desig ? 'desig' : '', acq, ref: a }); }
+    ppiMarks = marks;
+    const jams = [], own = [], tg = new Set(u.track ? [u.track] : []);
+    if (u.S.radar && u.emit) for (const a of C.raid.alive()) { if (!a.jam || sees(u, a) || a.pos.distanceTo(u.pos) > u.S.radar.range * 1.3) continue; jams.push(Math.atan2(a.pos.x - u.pos.x, -(a.pos.z - u.pos.z))); }
+    for (const m of C.S.sams) { if (m.dead || m.unit !== u) continue; own.push([m.pos.x - u.pos.x, m.pos.z - u.pos.z]); if (m.target && !m.lost && !m.target.dead) tg.add(m.target); }
+    return drawSamScope(pc, W, u.key, { R, rmax: u.S.rmax, emit: !!(u.S.radar && u.emit), t, marks, jams, own, view: { yaw: -op.yaw, fov: op.fov * D2R }, ch: { n: u.S.channels || 1, used: Math.min(tg.size, u.S.channels || 1) }, seek: u.seek || 0, track: !!u.track, map: C.scopeMap ? C.scopeMap(u) : null });
+  }
   function drawPpi(t) {
     const u = st.op, W = ppi.width, c = W / 2, R = ppiRange(u), k = (c - 6) / R;
+    if (scopePpi(u, t, W, R)) return;
     pc.clearRect(0, 0, W, W);
     pc.fillStyle = 'rgba(0,22,10,.78)'; pc.beginPath(); pc.arc(c, c, c - 2, 0, 7); pc.fill();
     pc.strokeStyle = 'rgba(120,255,160,.3)'; pc.lineWidth = 2;

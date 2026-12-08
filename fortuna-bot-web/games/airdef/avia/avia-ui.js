@@ -11,6 +11,7 @@ import { tr, L10N } from '../i18n.js?v=20261208a';
 import { useLayoutSet, openLayoutEditor } from '../layout.js?v=20261208a';
 import { endView } from './endview.js?v=20261208a'; // экран итогов боя - в стиле основной игры (endscr.js)
 import { aviaAccount } from './net.js?v=20261208a';
+import { drawRwrScope } from '../scopes.js?v=20261208a';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const $ = (id) => document.getElementById(id);
@@ -298,8 +299,10 @@ export function createAviaUI({ sens = {}, snd = null, hasAb = () => true, onPaus
 
   // ── СПО (как air.js drawRwr): список { b - азимут от носа, рад, + влево; state: 'search' | 'track' | 'launch'; code - метка }, ракеты mws: [{ b }] ──
   const rc = $('rwr'), rx2 = rc.getContext('2d');
-  function rwr(list, mws) {
-    const S2 = rc.width, c = S2 / 2, t = performance.now() / 1000; rx2.clearRect(0, 0, S2, S2);
+  function rwr(list, mws, plane, side) {
+    const S2 = rc.width, c = S2 / 2, t = performance.now() / 1000;
+    if (plane && drawRwrScope(rx2, S2, plane, side, list, mws, t)) return; /* свой экран СПО у самолёта (scopes.js); пока картинки грузятся - прежний круг */
+    rx2.clearRect(0, 0, S2, S2);
     rx2.fillStyle = 'rgba(0,18,8,.55)'; rx2.beginPath(); rx2.arc(c, c, c - 2, 0, 7); rx2.fill();
     rx2.strokeStyle = 'rgba(140,255,170,.45)'; rx2.lineWidth = 2; for (const r of [0.33, 0.66, 0.98]) { rx2.beginPath(); rx2.arc(c, c, (c - 4) * r, 0, 7); rx2.stroke(); }
     rx2.font = `700 ${Math.round(S2 * 0.09)}px "Golos Text", -apple-system, sans-serif`; rx2.textAlign = 'center'; rx2.textBaseline = 'middle';

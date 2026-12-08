@@ -744,7 +744,7 @@ const CONFIG = {
   // Phalanx C-RAM (LPWS) на грузовике 8×8 - своя модель (сборщик А, Свои/Phalanx, ПАСПОРТ.json, 2026-12-08) вместо тумбы DenisGLabrecque. Метры, кабина −Z,
   // без центровки; в файле поход - стволы назад: pose поворачивает башню на 180° (как у «Панциря»), домкраты опущены на 0,53 м. Части - phalanxPart:
   // barrels - блок стволов (крутится, spin), eo_head - оптика на боку обтекателя (качается за стволами, tdish gun), cradle_frame - люлька, turret_main - башня
-  phalanx: { src: `${DL}/Свои/Phalanx/phalanx.glb`, scale: 1, nose: '-z', rulesIn: 'game', unit: true, own: true, tex: () => 1024, nTex: () => 512, pickMesh: /./,
+  phalanx: { src: `${DL}/Свои/Phalanx/phalanx.glb`, scale: 1, nose: '-z', rulesIn: 'game', unit: true, own: true, tex: () => 2048, nTex: () => 1024, pickMesh: /./,
     axisX: 0, axisZ: 0, ground: 0, hinge: [0, 3.17, -0.5], tpFix: [0, 1.7, 0], pack0: 0, groups: (c) => phalanxPart(c, true),
     pose: { turret_main: { r: ['y', 180] }, jack_rl: { t: [0, -0.53, 0] }, jack_rr: { t: [0, -0.53, 0] }, jack_fl: { t: [0, -0.53, 0] }, jack_fr: { t: [0, -0.53, 0] } } },
   // 9К317М «Бук-М3» - своя СОУ 9А317М (сборщик, Свои/Бук-М3, 2026-12-08) вместо Valera121: 10,3 м, нос −Z, земля y = 0, в файле поход (углы 0).

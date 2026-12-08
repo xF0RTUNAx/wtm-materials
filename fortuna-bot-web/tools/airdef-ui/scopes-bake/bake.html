@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Запекание экранов РЛС и СПО</title>
+<style>
+@font-face { font-family: 'Oswald'; font-weight: 300 700; src: url(../../../games/airdef/fonts/oswald-cyrillic.woff2) format('woff2'); unicode-range: U+0400-045F; }
+@font-face { font-family: 'Oswald'; font-weight: 300 700; src: url(../../../games/airdef/fonts/oswald-latin.woff2) format('woff2'); unicode-range: U+0000-00FF; }
+@font-face { font-family: 'JB'; font-weight: 400 700; src: url(../../../games/airdef/fonts/jetbrains-mono-cyrillic.woff2) format('woff2'); unicode-range: U+0400-045F; }
+@font-face { font-family: 'JB'; font-weight: 400 700; src: url(../../../games/airdef/fonts/jetbrains-mono-latin.woff2) format('woff2'); unicode-range: U+0000-00FF; }
+body { margin: 0; background: #222; color: #ddd; font: 13px sans-serif; }
+</style></head><body><div id="log">запекаю…</div>
+<script type="module">
+// Запекание экранов РЛС (каждая система ПВО) и СПО (три поколения × сторона, силуэты всех самолётов) - Mark 2026-12-09 «да, для всех».
+// Всё дорогое (свечение люминофора, зерно, стекло, шкалы с цифрами под дальность юнита из arsenal.js, силуэт сверху с модели игры)
+// рисуется один раз в 3× размере и уменьшается; вид каждой системы - SAM_LOOK в games/airdef/scopes.js, там же живой слой.
+// Имена: sam_<ключ>_face|blip|strobe|sweep|box, glass_<форма>, ir_e|ir_w, rwr_early_*, rwr_classic_e|w_*, rwr_modern_e|w_*, sil_<самолёт>, silo_<самолёт>.
+// ?only=sam_s75,rwr - только часть. Итог - window.OUT { имя: dataURL webp } (пишет bake.mjs).
+import { SAM, PLANES } from '../../../games/airdef/arsenal.js';
+import { AV_PLANE } from '../../../games/airdef/avia/avia-data.js';
+import { SAM_LOOK, geo, glassKey, scopeRange } from '../../../games/airdef/scopes.js';
+try {
+await Promise.all(['600 10px JB', '700 10px JB', '500 10px Oswald', '600 10px Oswald'].map((f) => document.fonts.load(f, 'АБВ ABC 123')));
+const TAU = Math.PI * 2, N = 512, S = 3, B = N * S, U = S * N / 210, SP = Math.round(64 * N / 210), OUT = {}; // U - один пиксель экрана в игре (210 css), в пикселях запекания
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const cv = (w, h = w) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const P = (cx, cy, a, r) => [cx + Math.sin(a) * r, cy - Math.cos(a) * r];
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
+function add(dst, src, blur, a, op = 'lighter') { const g = dst.getContext('2d'); g.save(); g.globalCompositeOperation = op; g.globalAlpha = a; if (blur) g.filter = `blur(${blur}px)`; g.drawImage(src, 0, 0); g.restore(); }
+// свечение люминофора: узкое ядро + ореол + широкое рассеяние в стекле
+function bloom(dst, art, k = 1, wide = 1) { add(dst, art, 1.6 * S, 0.85 * k); add(dst, art, 7 * S * wide, 0.5 * k); add(dst, art, 24 * S * wide, 0.24 * k); add(dst, art, 0, 1); }
+function down(c, n) { let s = c; while (s.width / 2 >= n) { const d = cv(s.width / 2, s.height / 2), g = d.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, d.width, d.height); s = d; }
+  if (s.width !== n) { const d = cv(n, Math.round(n * s.height / s.width)), g = d.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, d.width, d.height); s = d; } return s; }
+function save(name, c, n = N) { const d = down(c, n); OUT[name] = d.toDataURL('image/webp', 0.9); }
+function grain(c, amt, tint = [255, 255, 255]) { const g = c.getContext('2d'), id = g.getImageData(0, 0, c.width, c.height), d = id.data;
+  for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const n = (rnd() - 0.5) * amt; d[i] += n * tint[0] / 255; d[i + 1] += n * tint[1] / 255; d[i + 2] += n * tint[2] / 255; } g.putImageData(id, 0, 0); }
+function clipCircle(g, cx, cy, R) { g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.clip(); }
+function text(g, t, x, y, col, px, w = 600, fam = 'JB', al = 'center') { if (/^[\d.]+$/.test(t) || t === 'N' || t === 'С') return; /* север рисует живой слой (scopes.js), чтобы крутиться за камерой */ /* цифры шкал (азимут, дальность) не рисуются - на телефоне это рябь, Mark 2026-12-09: убрать и на ПК, чтобы было честно */ g.fillStyle = col; g.font = `${w} ${px * U}px ${fam}`; g.textAlign = al; g.textBaseline = 'middle'; g.fillText(t, x, y); }
+
+// ── электронно-лучевая трубка: подложка люминофора и стекло ──
+function crtBase(c, cx, cy, R, deep, mid, spot) {
+  const g = c.getContext('2d'); g.save(); clipCircle(g, cx, cy, R);
+  const gr = g.createRadialGradient(cx, cy, 0, cx, cy, R); gr.addColorStop(0, mid); gr.addColorStop(1, deep); g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
+  for (let i = 0; i < 14; i++) { const [x, y] = P(cx, cy, rnd() * TAU, R * Math.sqrt(rnd()) * 0.9), r = R * (0.08 + rnd() * 0.2), q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, rgba(spot, 0.025 + rnd() * 0.03)); q.addColorStop(1, rgba(spot, 0)); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); } // неровность люминофора
+  g.strokeStyle = rgba(spot, 0.05); g.lineWidth = 7 * U; g.beginPath(); g.arc(cx, cy, R * 0.63, 0, TAU); g.stroke(); // выгоревшее кольцо - след многолетней развёртки
+  g.restore(); grain(c, 26);
+}
+function crtGlass(c, cx, cy, R, k = 1) {
+  const g = c.getContext('2d'); g.save(); clipCircle(g, cx, cy, R);
+  const v = g.createRadialGradient(cx, cy, R * 0.55, cx, cy, R); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(0.82, 'rgba(0,0,0,.18)'); v.addColorStop(1, 'rgba(0,0,0,.72)'); g.fillStyle = v; g.fillRect(0, 0, c.width, c.height); // выпуклое стекло темнеет к краю
+  g.filter = `blur(${R * 0.09}px)`; g.fillStyle = `rgba(255,255,255,${0.075 * k})`; g.beginPath(); g.ellipse(cx - R * 0.32, cy - R * 0.42, R * 0.42, R * 0.2, -0.55, 0, TAU); g.fill(); // мягкий блик окна
+  g.filter = `blur(${1.6 * U}px)`; g.strokeStyle = `rgba(255,255,255,${0.2 * k})`; g.lineWidth = 2.2 * U; g.beginPath(); g.arc(cx, cy, R * 0.9, -2.45, -1.35); g.stroke(); // тонкий блик кривизны
+  g.filter = 'none'; for (let i = 0; i < 70; i++) { const [x, y] = P(cx, cy, rnd() * TAU, R * Math.sqrt(rnd())); g.fillStyle = `rgba(255,255,255,${0.03 + rnd() * 0.05})`; g.beginPath(); g.arc(x, y, (0.4 + rnd()) * U, 0, TAU); g.fill(); } // пыль на стекле
+  g.restore(); g.strokeStyle = 'rgba(0,0,0,.85)'; g.lineWidth = 3 * U; g.beginPath(); g.arc(cx, cy, R - 1.5 * U, 0, TAU); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 1 * U; g.beginPath(); g.arc(cx, cy, R - 0.5 * U, -2.7, -0.6); g.stroke(); // кромка стекла
+}
+// развёртка: луч и послесвечение за ним (вращается в игре целиком)
+function sweepSprite(col, tail, k = 1) { const c = cv(B), art = cv(B), g = art.getContext('2d'), cx = B / 2, R = B / 2 - 4 * U;
+  for (let i = 0; i < 160; i++) { const a = -i / 160 * tail, al = (1 - i / 160) ** 2.6; g.fillStyle = rgba(col, 0.2 * al * k); g.beginPath(); g.moveTo(cx, cx); g.arc(cx, cx, R, a - Math.PI / 2 - tail / 160, a - Math.PI / 2); g.closePath(); g.fill(); }
+  g.strokeStyle = rgba(col, 0.95 * k); g.lineWidth = 2.2 * U; g.beginPath(); g.moveTo(cx, cx); g.lineTo(cx, cx - R); g.stroke(); bloom(c, art, 0.9); return c; }
+// засветка: дуга вдоль развёртки (ширина луча), с ореолом - поворачивается по пеленгу
+function blipSprite(col, w = 1) { const n = 64 * U, c = cv(n), art = cv(n), g = art.getContext('2d'); g.lineCap = 'round';
+  g.strokeStyle = rgba(col, 1); g.lineWidth = 4 * U; g.beginPath(); g.moveTo(n / 2 - 8 * U * w, n / 2); g.quadraticCurveTo(n / 2, n / 2 - 1.2 * U, n / 2 + 8 * U * w, n / 2); g.stroke(); g.strokeStyle = '#f2fff4'; g.lineWidth = 1.6 * U; g.stroke(); bloom(c, art, 1.4, 0.5); return c; }
+
+// ── силуэт своего самолёта сверху: треугольники модели игры, тень по нормали ──
+async function silhouette(file, px, flip) {
+  const buf = await (await fetch(`../../../games/airdef/models/${file}`)).arrayBuffer(), dv = new DataView(buf), jl = dv.getUint32(12, true);
+  const J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), bin = 20 + jl + 8;
+  const acc = (i) => { const a = J.accessors[i], bv = J.bufferViews[a.bufferView], off = bin + (bv.byteOffset || 0) + (a.byteOffset || 0), n = { SCALAR: 1, VEC3: 3 }[a.type] * a.count;
+    const T = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array, 5121: Uint8Array }[a.componentType]; return new T(buf.slice(off, off + n * T.BYTES_PER_ELEMENT)); };
+  const tris = []; let ext = 0;
+  for (const m of J.meshes) for (const p of m.primitives) { const pos = acc(p.attributes.POSITION), idx = acc(p.indices);
+    for (let i = 0; i < idx.length; i += 3) { const v = [0, 1, 2].map((j) => [pos[idx[i + j] * 3], pos[idx[i + j] * 3 + 1], pos[idx[i + j] * 3 + 2]]); tris.push(v); for (const q of v) ext = Math.max(ext, Math.abs(q[0]), Math.abs(q[2])); } }
+  tris.sort((a, b) => Math.max(a[0][1], a[1][1], a[2][1]) - Math.max(b[0][1], b[1][1], b[2][1]));
+  const n = px * S, c = cv(n), g = c.getContext('2d'), k = n / 2 / ext * 0.97, sz = flip ? -1 : 1;
+  for (const [a, b, d] of tris) { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
+    const sh = Math.round(255 * Math.min(1, Math.max(0.18, 0.25 + 0.6 * ny - 0.35 * nx - 0.2 * nz * sz))), col = `rgb(${sh},${sh},${sh})`; g.fillStyle = col; g.strokeStyle = col; g.lineWidth = 0.7;
+    g.beginPath(); g.moveTo(n / 2 + a[0] * k, n / 2 + a[2] * k * sz); g.lineTo(n / 2 + b[0] * k, n / 2 + b[2] * k * sz); g.lineTo(n / 2 + d[0] * k, n / 2 + d[2] * k * sz); g.closePath(); g.fill(); g.stroke(); }
+  return c;
+}
+function tint(src, col, a = 1) { const c = cv(src.width, src.height), g = c.getContext('2d'); g.drawImage(src, 0, 0); g.globalCompositeOperation = 'multiply'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'destination-in'; g.globalAlpha = a; g.drawImage(src, 0, 0); return c; }
+function edges(src, col) { const c = cv(src.width, src.height), g = c.getContext('2d'), w = 1.6 * U; for (const [dx, dy] of [[w, 0], [-w, 0], [0, w], [0, -w]]) g.drawImage(src, dx, dy); g.globalCompositeOperation = 'destination-out'; g.drawImage(src, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); return c; }
+const cx = B / 2, cy = B / 2, R = B / 2 - 3 * U;
+
+// ═════════ общие части ═════════
+const k3 = S; // единицы 512 → пиксели запекания
+const QS = new URLSearchParams(location.search), ONLY = QS.get('only'); // ?only=s75,f16 - только эти (проверка)
+const want = (n) => !ONLY || ONLY.split(',').some((q) => n.includes(q));
+const ringsAt = (Rk, step) => { const a = []; for (let r = step; r < Rk * 0.999; r += step) a.push(r); return a; };
+const kmTxt = (m) => (m >= 1000 ? String(Math.round(m / 100) / 10).replace(/\.0$/, '') : String(m));
+function dashRing(g, x, y, r, col, a = 0.55) { g.strokeStyle = rgba(col, a); g.setLineDash([7 * U, 6 * U]); g.lineWidth = 1.3 * U; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke(); g.setLineDash([]); }
+function ticksRing(g, x, y, r, col, n, major, len = 7, al = 0.55) { for (let i = 0; i < n; i++) { const a = i / n * TAU, big = !(i % major), [x0, y0] = P(x, y, a, r - (big ? len : len * 0.45) * U), [x1, y1] = P(x, y, a, r); g.strokeStyle = rgba(col, big ? al : al * 0.55); g.lineWidth = (big ? 1.3 : 0.8) * U; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); } }
+function flatGlass(c, cx, cy, R, shape) { const g = c.getContext('2d'); g.save(); if (shape) shape(g); else { g.beginPath(); g.arc(cx, cy, R, 0, TAU); } g.clip();
+  const sh = g.createLinearGradient(cx - R, cy - R, cx + R, cy + R); sh.addColorStop(0, 'rgba(255,255,255,.055)'); sh.addColorStop(0.42, 'rgba(255,255,255,0)'); g.fillStyle = sh; g.fillRect(0, 0, c.width, c.height);
+  const v = g.createRadialGradient(cx, cy, R * 0.7, cx, cy, R); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.28)'); g.fillStyle = v; g.fillRect(0, 0, c.width, c.height); g.restore(); }
+function lcd(c, shape) { const g = c.getContext('2d'); g.save(); shape(g); g.clip(); g.fillStyle = 'rgba(0,0,0,.15)'; for (let y = 0; y < c.height; y += 3) g.fillRect(0, y, c.width, 1); for (let x = 0; x < c.width; x += 3) g.fillRect(x, 0, 1, c.height); g.restore(); }
+// подписи поверх игры: тёмный ореол (рисуется тем же кодом чёрным и размывается)
+function withHalo(face, draw, k = 1) { const h = cv(face.width, face.height), q = h.getContext('2d'); q.haloW = 3.2 * U; draw(q, '#000000'); add(face, h, 2.5 * U, 0.85 * k, 'source-over'); add(face, h, 6 * U, 0.55 * k, 'source-over'); }
+
+// ── ламповый круг (С-75, С-125, Куб, Оса, Hawk, Roland, Rapier) ──
+function bakeCrt(key, L, Sd, G) {
+  const cx = G.cx * k3, cy = G.cy * k3, Rf = G.R * k3, rr = G.rr * k3, Rk = scopeRange(Sd), kp = rr / Rk, C = L.col, west = Sd.side === 'west', face = cv(B), art = cv(B), g = art.getContext('2d');
+  crtBase(face, cx, cy, Rf, L.deep, L.mid, C);
+  g.strokeStyle = rgba(C, 0.24); g.lineWidth = 1.1 * U; for (const r of ringsAt(Rk, L.step)) { g.beginPath(); g.arc(cx, cy, r * kp, 0, TAU); g.stroke(); }
+  ticksRing(g, cx, cy, Rf - 4 * U, C, west ? 24 : 36, west ? 2 : 3, 7);
+  if (west) for (let i = 0; i < 8; i++) { const [x, y] = P(cx, cy, i / 8 * TAU, Rf - 19 * U); text(g, String(i * 45).padStart(3, '0'), x, y, rgba(C, 0.36), 7); }
+  else for (let i = 1; i < 12; i++) { const [x, y] = P(cx, cy, i / 12 * TAU, Rf - 19 * U); text(g, String(i * 30), x, y, rgba(C, 0.34), 7); }
+  for (const r of ringsAt(Rk, L.step)) if (r % (L.step * (Rk / L.step > 5 ? 2 : 1)) === 0) text(g, kmTxt(r), cx + r * kp + 3 * U, cy - 6 * U, rgba(C, 0.38), 7, 600, 'JB', 'left');
+  g.strokeStyle = rgba(C, 0.1); g.lineWidth = 1 * U; g.beginPath(); g.moveTo(cx, cy - Rf); g.lineTo(cx, cy + Rf); g.moveTo(cx - Rf, cy); g.lineTo(cx + Rf, cy); g.stroke();
+  dashRing(g, cx, cy, Sd.rmax * kp, west ? '#fff1c0' : '#ffe27a', 0.5);
+  if (Sd.rmin > 500) { g.save(); clipCircle(g, cx, cy, Sd.rmin * kp); g.strokeStyle = rgba(C, 0.1); g.lineWidth = 1 * U; for (let d = -B; d < B; d += 7 * U) { g.beginPath(); g.moveTo(cx + d, cy - B); g.lineTo(cx + d + B, cy + B); g.stroke(); } g.restore(); }
+  const cl = (L.clutter || 0.5) * 700, cR = Math.max(3000, (Sd.radar.clutter || 30) * 40) * kp; for (let i = 0; i < cl; i++) { const r = cR * (0.3 + 1.6 * rnd() ** 1.2), [x, y] = P(cx, cy, rnd() * TAU, r); g.fillStyle = rgba(C, 0.03 + rnd() * 0.1); g.fillRect(x, y, (1 + rnd() * 3) * U, (0.8 + rnd()) * U); } // местники от земли
+  bloom(face, art, 0.8); save(`sam_${key}_face`, face); save(`sam_${key}_sweep`, sweepSprite(C, west ? 1.1 : 1.5)); save(`sam_${key}_blip`, blipSprite(C, west ? 1 : 1.3), SP);
+  const st = cv(64 * U), sa = cv(64 * U), q = sa.getContext('2d'); q.strokeStyle = west ? '#fff3dc' : '#e6ffe9'; q.lineWidth = 2 * U;
+  if (west) q.strokeRect(20 * U, 20 * U, 24 * U, 24 * U); else for (const s of [-1, 1]) { q.beginPath(); q.moveTo(8 * U, 32 * U + s * 9 * U); q.lineTo(56 * U, 32 * U + s * 9 * U); q.moveTo(8 * U, 32 * U + s * 9 * U); q.lineTo(8 * U, 32 * U + s * 4 * U); q.moveTo(56 * U, 32 * U + s * 9 * U); q.lineTo(56 * U, 32 * U + s * 4 * U); q.stroke(); }
+  bloom(st, sa, 0.8, 0.4); save(`sam_${key}_strobe`, st, SP);
+}
+// ── пушечный: малый круг + шкала дальности (Шилка, Gepard, Skyguard, Тунгуска) ──
+function bakeGun(key, L, Sd, G) {
+  const cx = G.cx * k3, cy = G.cy * k3, Rf = G.R * k3, rr = G.rr * k3, Rk = scopeRange(Sd), kp = rr / Rk, C = L.col, face = cv(B), art = cv(B), g = art.getContext('2d');
+  crtBase(face, cx, cy, Rf, L.deep, L.mid, C);
+  g.strokeStyle = rgba(C, 0.25); g.lineWidth = 1.1 * U; for (const r of ringsAt(Rk, L.step)) { g.beginPath(); g.arc(cx, cy, r * kp, 0, TAU); g.stroke(); }
+  ticksRing(g, cx, cy, Rf - 4 * U, C, 36, 3, 6); dashRing(g, cx, cy, Sd.rmax * kp, '#ffe27a', 0.55);
+  for (const r of ringsAt(Rk, L.step)) text(g, kmTxt(r), cx + r * kp + 3 * U, cy - 6 * U, rgba(C, 0.38), 7, 600, 'JB', 'left');
+  for (let i = 0; i < 300; i++) { const [x, y] = P(cx, cy, rnd() * TAU, rr * 0.2 * (0.2 + rnd())); g.fillStyle = rgba(C, 0.03 + rnd() * 0.08); g.fillRect(x, y, (1 + rnd() * 2) * U, U); }
+  bloom(face, art, 0.8);
+  stripArt(face, L, Sd, G.strip, false);
+  save(`sam_${key}_face`, face); save(`sam_${key}_sweep`, sweepSprite(C, 1.3)); save(`sam_${key}_blip`, blipSprite(C, 1), SP);
+  const st = cv(64 * U), sa = cv(64 * U), q = sa.getContext('2d'); q.strokeStyle = '#f4fff0'; q.lineWidth = 2 * U; q.strokeRect(20 * U, 20 * U, 24 * U, 24 * U); bloom(st, sa, 0.8, 0.4); save(`sam_${key}_strobe`, st, SP);
+}
+// шкала дальности: тёмная полоса, деления по 500 м, цифры в км, красная черта - дальность огня
+function stripArt(face, L, Sd, Sg, big) {
+  const x = Sg.x * k3, y0 = Sg.y0 * k3, y1 = Sg.y1 * k3, C = L.col, Dm = L.strip, f = face.getContext('2d'), art = cv(B), g = art.getContext('2d'), w = (big ? 60 : 34) * U;
+  f.fillStyle = L.digital ? 'rgba(8,12,18,.84)' : 'rgba(6,10,6,.82)'; f.beginPath(); f.roundRect(x - (big ? 14 : 8) * U, y0 - 10 * U, w, y1 - y0 + 20 * U, 4 * U); f.fill();
+  for (let d = 0; d <= Dm; d += Dm > 4000 ? 1000 : 250) { const y = y1 - (y1 - y0) * d / Dm, maj = !(d % 1000); g.strokeStyle = rgba(C, maj ? 0.7 : 0.4); g.lineWidth = (maj ? 1.4 : 0.9) * U; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (maj ? 10 : 5) * U, y); g.stroke();
+    if (maj || (big && !(d % 500))) text(g, big ? String(d) : kmTxt(d), x + 13 * U, y, rgba(C, 0.75), big ? 8 : 7, 600, 'JB', 'left'); }
+  const yk = y1 - (y1 - y0) * Math.min(1, Sd.rmax / Dm); g.strokeStyle = 'rgba(255,90,70,.9)'; g.setLineDash([3 * U, 3 * U]); g.lineWidth = 1.4 * U; g.beginPath(); g.moveTo(x - 6 * U, yk); g.lineTo(x + w - 10 * U, yk); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = rgba(C, 0.55); g.lineWidth = 1.2 * U; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); g.stroke();
+  bloom(face, art, L.digital ? 0.3 : 0.6, 0.4);
+}
+// ── только шкала (M163, Phalanx) ──
+function bakeStrip(key, L, Sd, G) { const face = cv(B); stripArt(face, L, Sd, G.strip, true); if (L.digital) lcd(face, (q) => { q.beginPath(); q.rect(G.strip.x * k3 - 14 * U, G.strip.y0 * k3 - 10 * U, 60 * U, (G.strip.y1 - G.strip.y0) * k3 + 20 * U); }); save(`sam_${key}_face`, face); }
+// ── сектор (С-300, Бук, Patriot): только сектор, подписи поверх игры с ореолом ──
+function bakeSector(key, L, Sd, G) {
+  const C = L.col, Rk = scopeRange(Sd), sx = G.cx * k3, sy = G.cy * k3, Rs = G.rr * k3, half = G.half, kp = Rs / Rk, face = cv(B), art = cv(B), g = art.getContext('2d'), f = face.getContext('2d'), west = L.num === 'west';
+  const sector = (q, r = Rs) => { q.beginPath(); q.moveTo(sx, sy); q.arc(sx, sy, r, -Math.PI / 2 - half, -Math.PI / 2 + half); q.closePath(); };
+  const bgS = f.createLinearGradient(0, sy - Rs, 0, sy); bgS.addColorStop(0, west ? 'rgba(9,16,24,.93)' : 'rgba(4,20,11,.92)'); bgS.addColorStop(1, west ? 'rgba(5,9,14,.95)' : 'rgba(2,12,6,.95)'); sector(f, Rs + 1.5 * U); f.fillStyle = bgS; f.fill();
+  if (!L.digital) { f.save(); sector(f); f.clip(); grain(face, 18); f.restore(); }
+  const step = Rk > 30000 ? 10000 : 5000, marks = (q, col) => { const lw = q.haloW || U; q.strokeStyle = rgba(col, 0.6); q.lineWidth = 1.2 * lw / U * U;
+    for (let i = -14; i <= 14; i++) { const a = i * 5 * Math.PI / 180; if (Math.abs(a) > half + 1e-6) continue; const [x0, y0] = P(sx, sy, a, Rs), [x1, y1] = P(sx, sy, a, Rs + (i % 2 ? 5 : 10) * U); q.lineWidth = q.haloW ? q.haloW : 1.2 * U; q.beginPath(); q.moveTo(x0, y0); q.lineTo(x1, y1); q.stroke(); if (!(i % 4)) { const [x, y] = P(sx, sy, a, Rs + 20 * U); text(q, String((360 + i * 5) % 360).padStart(3, '0'), x, y, rgba(col, 0.75), 8); } }
+    for (const r of ringsAt(Rk, step)) { const [x, y] = P(sx, sy, -half, r * kp); text(q, kmTxt(r), x - 4 * U, y, rgba(col, 0.65), 8, 600, 'JB', 'right'); } };
+  withHalo(face, marks);
+  g.save(); sector(g); g.clip(); g.strokeStyle = rgba(C, west ? 0.16 : 0.2); g.lineWidth = U; for (const r of ringsAt(Rk, step)) { g.beginPath(); g.arc(sx, sy, r * kp, 0, TAU); g.stroke(); }
+  for (let a = -Math.floor(half / 0.2) * 0.2; a <= half + 1e-6; a += 0.2) { const [x, y] = P(sx, sy, a, Rs); g.strokeStyle = rgba(C, Math.abs(a) < 0.01 ? 0.2 : 0.09); g.beginPath(); g.moveTo(sx, sy); g.lineTo(x, y); g.stroke(); }
+  dashRing(g, sx, sy, Sd.rmax * kp, west ? '#6fc4ff' : '#ffe27a', 0.75); g.restore();
+  g.strokeStyle = rgba(C, 0.55); g.lineWidth = 1.4 * U; sector(g); g.stroke(); marks(g, C);
+  bloom(face, art, L.digital ? 0.35 : 0.7, L.digital ? 0.35 : 0.6); if (L.digital) lcd(face, (q) => sector(q));
+  save(`sam_${key}_face`, face);
+  const box = cv(64 * U), ba = cv(64 * U), b = ba.getContext('2d'); b.strokeStyle = west ? '#ffb84a' : '#ffe36a'; b.lineWidth = 2 * U; if (west) b.strokeRect(21 * U, 21 * U, 22 * U, 22 * U); else { b.beginPath(); b.arc(32 * U, 32 * U, 12 * U, 0, TAU); b.stroke(); } bloom(box, ba, 0.5, 0.3); save(`sam_${key}_box`, box, SP);
+  if (!OUT[`glass_${glassKey(L)}`]) { const gl = cv(B); flatGlass(gl, sx, sy - Rs / 2, Rs, (q) => sector(q)); save(`glass_${glassKey(L)}`, gl); }
+}
+// ── цифровой круг (Тор) ──
+function bakeDigi(key, L, Sd, G) {
+  const cx = G.cx * k3, cy = G.cy * k3, Rf = G.R * k3, rr = G.rr * k3, Rk = scopeRange(Sd), kp = rr / Rk, C = L.col, face = cv(B), art = cv(B), g = art.getContext('2d'), f = face.getContext('2d');
+  f.save(); clipCircle(f, cx, cy, Rf); const bg = f.createRadialGradient(cx, cy, 0, cx, cy, Rf); bg.addColorStop(0, 'rgba(8,20,32,.9)'); bg.addColorStop(1, 'rgba(3,9,16,.94)'); f.fillStyle = bg; f.fillRect(0, 0, B, B); f.restore();
+  g.strokeStyle = rgba(C, 0.16); g.lineWidth = U; for (const r of ringsAt(Rk, L.step)) { g.beginPath(); g.arc(cx, cy, r * kp, 0, TAU); g.stroke(); }
+  for (let i = 0; i < 12; i++) { const [x, y] = P(cx, cy, i / 12 * TAU, rr); g.strokeStyle = rgba(C, 0.1); g.beginPath(); g.moveTo(cx, cy); g.lineTo(x, y); g.stroke(); }
+  g.strokeStyle = rgba(C, 0.5); g.lineWidth = 1.4 * U; g.beginPath(); g.arc(cx, cy, Rf - 2 * U, 0, TAU); g.stroke(); ticksRing(g, cx, cy, Rf - 2 * U, C, 72, 6, 6, 0.6);
+  for (let i = 0; i < 4; i++) { const [x, y] = P(cx, cy, i / 4 * TAU, Rf - 18 * U); text(g, String(i * 90).padStart(3, '0'), x, y, rgba(C, 0.55), 7); }
+  for (const r of ringsAt(Rk, L.step)) text(g, kmTxt(r), cx + 3 * U, cy - r * kp - 6 * U, rgba(C, 0.45), 7, 600, 'JB', 'left');
+  dashRing(g, cx, cy, Sd.rmax * kp, '#ffd24a', 0.8);
+  bloom(face, art, 0.35, 0.35); lcd(face, (q) => { q.beginPath(); q.arc(cx, cy, Rf, 0, TAU); }); save(`sam_${key}_face`, face);
+}
+// ── карта (С-400, Бук-М3, Тор-М2, Панцирь, PAC-3, NASAMS, SAMP/T, Hawk XXI…): лицо - только шкалы, карта - живая ──
+function bakeMap(key, L, Sd, G) {
+  const cx = G.cx * k3, cy = G.cy * k3, Rf = G.R * k3, rr = G.rr * k3, Rk = scopeRange(Sd), kp = rr / Rk, west = L.side === 'west', C = west ? '#cfe6ff' : '#7fd3ff', face = cv(B), art = cv(B), g = art.getContext('2d');
+  const marks = (q, col) => { for (const r of ringsAt(Rk, L.step)) text(q, kmTxt(r), cx + 5 * U, cy - r * kp - 7 * U, rgba(col, 0.8), 8, 600, 'JB', 'left'); text(q, west ? 'N' : 'С', cx, cy - Rf + 26 * U, rgba(col, 0.9), 11, 600, 'Oswald'); };
+  withHalo(face, marks, 0.8);
+  g.strokeStyle = rgba(C, 0.3); g.lineWidth = 1.1 * U; for (const r of ringsAt(Rk, L.step)) { g.beginPath(); g.arc(cx, cy, r * kp, 0, TAU); g.stroke(); }
+  dashRing(g, cx, cy, Sd.rmax * kp, west ? '#79c2ff' : '#ffc850', 0.9);
+  g.strokeStyle = rgba(C, 0.75); g.lineWidth = 1.6 * U; g.beginPath(); g.arc(cx, cy, Rf - 2 * U, 0, TAU); g.stroke(); ticksRing(g, cx, cy, Rf - 2 * U, C, 36, 9, 14, 0.75);
+  g.fillStyle = C; if (west) { g.fillRect(cx - 5 * U, cy - 5 * U, 10 * U, 10 * U); } else { g.beginPath(); g.moveTo(cx, cy - 7 * U); g.lineTo(cx + 6 * U, cy + 5 * U); g.lineTo(cx - 6 * U, cy + 5 * U); g.closePath(); g.fill(); }
+  marks(g, C); bloom(face, art, 0.3, 0.3); save(`sam_${key}_face`, face);
+}
+// ── планшет без РЛС (ЗУ-23, станции помех) и основа ПЗРК / тепловизорных ──
+function bakeTablet(key, L, Sd, G, fam) {
+  const cx = G.cx * k3, cy = G.cy * k3, Rf = G.R * k3, rr = G.rr * k3, Rk = scopeRange(Sd), kp = rr / Rk, west = L.side === 'west', C = west ? '#e8eef0' : '#e9f2dc', face = cv(B), art = cv(B), g = art.getContext('2d'), f = face.getContext('2d');
+  f.save(); clipCircle(f, cx, cy, Rf); const bg = f.createRadialGradient(cx, cy, 0, cx, cy, Rf); bg.addColorStop(0, west ? 'rgba(20,26,30,.86)' : 'rgba(22,27,20,.86)'); bg.addColorStop(1, west ? 'rgba(10,14,17,.9)' : 'rgba(11,14,10,.9)'); f.fillStyle = bg; f.fillRect(0, 0, B, B); f.restore(); grain(face, 10);
+  const step = Rk > 6000 ? 2000 : 1000; g.strokeStyle = rgba(C, 0.16); g.lineWidth = U; g.setLineDash([3 * U, 5 * U]); for (const r of ringsAt(Rk, step)) { g.beginPath(); g.arc(cx, cy, r * kp, 0, TAU); g.stroke(); } g.setLineDash([]);
+  for (const r of ringsAt(Rk, step)) text(g, kmTxt(r), cx + 4 * U, cy - r * kp - 6 * U, rgba(C, 0.42), 7, 600, 'JB', 'left');
+  g.strokeStyle = rgba(C, 0.55); g.lineWidth = 1.3 * U; g.beginPath(); g.arc(cx, cy, Rf - 2 * U, 0, TAU); g.stroke(); ticksRing(g, cx, cy, Rf - 2 * U, C, 36, 9, 9, 0.6);
+  text(g, west ? 'N' : 'С', cx, cy - Rf + 22 * U, rgba(C, 0.8), 10, 600, 'Oswald');
+  if (Sd.rmax) { g.strokeStyle = rgba('#ffd24a', 0.6); g.setLineDash([6 * U, 5 * U]); g.lineWidth = 1.3 * U; g.beginPath(); g.arc(cx, cy, Math.min(Sd.rmax, Rk) * kp, 0, TAU); g.stroke(); g.setLineDash([]); }
+  g.fillStyle = rgba(C, 0.85); g.beginPath(); g.arc(cx, cy, 3 * U, 0, TAU); g.fill();
+  bloom(face, art, 0.2, 0.2);
+  if (fam === 'tone') { const T = G.tone; f.fillStyle = 'rgba(8,10,8,.78)'; f.beginPath(); f.roundRect((T.x - 10) * k3, (T.y - 8) * k3, (T.w + 46) * k3, (T.h + 16) * k3, 4 * U); f.fill(); }
+  save(`sam_${key}_face`, face);
+}
+// окно тепловизора: серое небо с шумом матрицы и рамкой прицела (восток - белый-горячий, запад - с зелёным отливом)
+function bakeIr(name, west) {
+  const W2 = 200 * U, H2 = 140 * U, ir = cv(W2, H2), r2 = ir.getContext('2d'), sky = r2.createLinearGradient(0, 0, 0, H2); sky.addColorStop(0, west ? '#2f3a33' : '#3a3a3a'); sky.addColorStop(0.8, west ? '#1f2823' : '#262626'); sky.addColorStop(1, west ? '#4c5a50' : '#5a5a5a'); r2.fillStyle = sky; r2.fillRect(0, 0, W2, H2);
+  r2.filter = `blur(${10 * U}px)`; for (let i = 0; i < 9; i++) { r2.fillStyle = `rgba(80,${west ? 92 : 80},80,${0.2 + rnd() * 0.2})`; r2.beginPath(); r2.ellipse(rnd() * W2, rnd() * H2 * 0.7, 40 * U, 12 * U, 0, 0, TAU); r2.fill(); } r2.filter = 'none'; grain(ir, 30);
+  r2.strokeStyle = 'rgba(255,255,255,.75)'; r2.lineWidth = 1.2 * U; const m = 8 * U; for (const [x, y, dx, dy] of [[m, m, 1, 1], [W2 - m, m, -1, 1], [m, H2 - m, 1, -1], [W2 - m, H2 - m, -1, -1]]) { r2.beginPath(); r2.moveTo(x, y + dy * 14 * U); r2.lineTo(x, y); r2.lineTo(x + dx * 14 * U, y); r2.stroke(); }
+  r2.beginPath(); for (const [a, b, c2, d] of [[-14, 0, -5, 0], [5, 0, 14, 0], [0, -14, 0, -5], [0, 5, 0, 14]]) { r2.moveTo(W2 / 2 + a * U, H2 / 2 + b * U); r2.lineTo(W2 / 2 + c2 * U, H2 / 2 + d * U); } r2.stroke();
+  save(name, ir, Math.round(200 * N / 210));
+}
+
+// ═════════ СПО ═════════
+function bakeRwrEarly() {
+  const face = cv(B), f = face.getContext('2d'); f.save(); clipCircle(f, cx, cy, R); const bg = f.createRadialGradient(cx, cy, 0, cx, cy, R); bg.addColorStop(0, '#1d1f1e'); bg.addColorStop(1, '#0b0c0c'); f.fillStyle = bg; f.fillRect(0, 0, B, B); f.restore(); grain(face, 18);
+  const seg = (q, a, r0 = R * 0.5, r1 = R * 0.93, w = 0.66) => { q.beginPath(); q.arc(cx, cy, r1, a - Math.PI / 2 - w, a - Math.PI / 2 + w); q.arc(cx, cy, r0, a - Math.PI / 2 + w, a - Math.PI / 2 - w, true); q.closePath(); };
+  for (const a of [-0.785, 0.785, 2.356, -2.356]) { f.save(); seg(f, a); f.clip(); const gr = f.createRadialGradient(cx, cy, R * 0.5, cx, cy, R * 0.95); gr.addColorStop(0, '#2a0705'); gr.addColorStop(1, '#3c0b07'); f.fillStyle = gr; f.fillRect(0, 0, B, B);
+    f.strokeStyle = 'rgba(255,120,90,.07)'; f.lineWidth = 1.2 * U; for (let r = R * 0.52; r < R * 0.93; r += 5 * U) { f.beginPath(); f.arc(cx, cy, r, 0, TAU); f.stroke(); } f.restore();
+    f.strokeStyle = 'rgba(0,0,0,.9)'; f.lineWidth = 3 * U; seg(f, a); f.stroke(); f.strokeStyle = 'rgba(255,255,255,.08)'; f.lineWidth = U; seg(f, a); f.stroke(); }
+  const gl = cv(B); crtGlass(gl, cx, cy, R, 1.2); save('rwr_early_face', face); save('rwr_early_glass', gl);
+  const on = cv(B), oa = cv(B), o = oa.getContext('2d'); o.save(); seg(o, 0); o.clip(); const gr = o.createRadialGradient(cx, cy, R * 0.45, cx, cy, R); gr.addColorStop(0, 'rgba(255,40,28,.5)'); gr.addColorStop(1, 'rgba(255,64,44,.95)'); o.fillStyle = gr; o.fillRect(0, 0, B, B); o.restore(); bloom(on, oa, 0.55, 0.5); save('rwr_early_lamp', on);
+}
+function bakeRwrClassic(west) {
+  const C = west ? '#9dffb2' : '#b6ffc4', face = cv(B), art = cv(B), g = art.getContext('2d'), sd = west ? 'w' : 'e';
+  crtBase(face, cx, cy, R, west ? '#020a06' : '#030a07', west ? '#08180e' : '#0a1a10', C);
+  if (west) { g.strokeStyle = rgba(C, 0.3); g.lineWidth = 1.3 * U; for (const r of [0.33, 0.66]) { g.beginPath(); g.arc(cx, cy, R * r, 0, TAU); g.stroke(); }
+    g.strokeStyle = rgba(C, 0.5); g.lineWidth = 1.6 * U; g.beginPath(); g.arc(cx, cy, R * 0.92, 0, TAU); g.stroke();
+    for (let i = 0; i < 12; i++) { const [x0, y0] = P(cx, cy, i / 12 * TAU, R * 0.92), [x1, y1] = P(cx, cy, i / 12 * TAU, R * (i % 3 ? 0.86 : 0.82)); g.lineWidth = (i % 3 ? 1.3 : 2.2) * U; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); } }
+  else { g.strokeStyle = rgba(C, 0.26); g.lineWidth = 1.3 * U; for (const r of [0.45, 0.9]) { g.beginPath(); g.arc(cx, cy, R * r, 0, TAU); g.stroke(); }
+    for (let i = 0; i < 8; i++) { const [x0, y0] = P(cx, cy, i / 8 * TAU, R * 0.2), [x1, y1] = P(cx, cy, i / 8 * TAU, R * 0.9); g.strokeStyle = rgba(C, 0.12); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); } }
+  bloom(face, art, 0.85); const gl = cv(B); crtGlass(gl, cx, cy, R); save(`rwr_classic_${sd}_face`, face); save(`rwr_classic_${sd}_glass`, gl);
+  const lk = cv(64 * U), la = cv(64 * U), q = la.getContext('2d'); q.strokeStyle = '#ff6a5a'; q.lineWidth = 2.4 * U; q.beginPath();
+  if (west) { q.moveTo(32 * U, 15 * U); q.lineTo(49 * U, 32 * U); q.lineTo(32 * U, 49 * U); q.lineTo(15 * U, 32 * U); q.closePath(); } else q.rect(13 * U, 21 * U, 38 * U, 22 * U); q.stroke(); bloom(lk, la, 0.9, 0.4); save(`rwr_classic_${sd}_lock`, lk, SP);
+}
+function bakeRwrModern(west) {
+  const C = west ? '#9ee6ff' : '#9effd8', face = cv(B), art = cv(B), g = art.getContext('2d'), f = face.getContext('2d'), sd = west ? 'w' : 'e';
+  f.save(); clipCircle(f, cx, cy, R); const bg = f.createRadialGradient(cx, cy, 0, cx, cy, R); bg.addColorStop(0, west ? 'rgba(10,20,34,.92)' : 'rgba(8,24,22,.92)'); bg.addColorStop(1, west ? 'rgba(4,9,16,.95)' : 'rgba(3,11,10,.95)'); f.fillStyle = bg; f.fillRect(0, 0, B, B); f.restore();
+  g.strokeStyle = rgba(C, 0.14); g.lineWidth = U; for (const r of [0.34, 0.55, 0.74]) { g.beginPath(); g.arc(cx, cy, R * r, 0, TAU); g.stroke(); }
+  g.strokeStyle = rgba(C, 0.6); g.lineWidth = 1.4 * U; g.beginPath(); g.arc(cx, cy, R - 2 * U, 0, TAU); g.stroke(); ticksRing(g, cx, cy, R - 2 * U, C, 36, 3, 9, 0.7);
+  bloom(face, art, 0.3, 0.3); lcd(face, (q) => { q.beginPath(); q.arc(cx, cy, R, 0, TAU); }); const gl = cv(B); flatGlass(gl, cx, cy, R);
+  save(`rwr_modern_${sd}_face`, face); save(`rwr_modern_${sd}_glass`, gl);
+}
+
+// ═════════ запуск ═════════
+const LOG = document.getElementById('log'), say = (t) => { LOG.textContent = t; };
+for (const [key, L] of Object.entries(SAM_LOOK)) {
+  const Sd = SAM[key]; if (!Sd || !want(`sam_${key}`)) continue; const G = geo(L); say('ПВО: ' + key); await new Promise((r) => setTimeout(r, 0));
+  if (L.fam === 'crt') bakeCrt(key, L, Sd, G); else if (L.fam === 'gun') bakeGun(key, L, Sd, G); else if (L.fam === 'strip') bakeStrip(key, L, Sd, G);
+  else if (L.fam === 'sector') bakeSector(key, L, Sd, G); else if (L.fam === 'digi') bakeDigi(key, L, Sd, G); else if (L.fam === 'map') bakeMap(key, L, Sd, G); else bakeTablet(key, L, Sd, G, L.fam);
+}
+if (want('glass')) { // общее стекло по форме экрана
+  { const gl = cv(B); crtGlass(gl, cx, cy, R); save('glass_crt', gl); }
+  { const G = geo({ fam: 'gun' }), gl = cv(B); crtGlass(gl, G.cx * k3, G.cy * k3, G.R * k3); save('glass_gun', gl); }
+  { const gl = cv(B); flatGlass(gl, cx, cy, R); save('glass_flat', gl); }
+  { const G = geo({ fam: 'tone' }), gl = cv(B); flatGlass(gl, G.cx * k3, G.cy * k3, G.R * k3); save('glass_small', gl); }
+  save('glass_strip', cv(B), 64);
+}
+if (want('ir_')) { bakeIr('ir_e', false); bakeIr('ir_w', true); }
+if (want('rwr')) { bakeRwrEarly(); bakeRwrClassic(false); bakeRwrClassic(true); bakeRwrModern(false); bakeRwrModern(true); }
+// силуэты своих самолётов: тень (sil_) и контур (silo_) - с моделей игры
+const PL = [...new Set([...Object.keys(PLANES), ...Object.keys(AV_PLANE)])];
+for (const p of PL) { if (!want(`sil_${p}`)) continue; say('силуэт: ' + p); await new Promise((r) => setTimeout(r, 0));
+  try { const sil = await silhouette(`${p}.glb`, 160, false); /* модели игры летят носом к +z: так нос на экране вверху */ save(`sil_${p}`, sil, 160); save(`silo_${p}`, edges(sil, '#ffffff'), 160); } catch (e) { console.error('силуэт', p, e.message); } }
+window.OUT = OUT; window.DONE = true; say('готово: ' + Object.keys(OUT).length);
+} catch (e) { window.ERR = String(e.stack || e); document.getElementById('log').textContent = window.ERR; }
+</script></body></html>

@@ -681,7 +681,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     S_.rwrTick(0.1, rl, mw); // СПО: облучение, захват, пуск; датчик пуска - ракета ближе 7 км
     if (ui) { // игра: «Табло», СПО, сообщения и предупреждения - интерфейс в дизайне «Вылета» (avia-ui.js)
       const bearing = (p) => Math.atan2(-(p.x - P.pos.x), -(p.z - P.pos.z)) - P.yaw; // от носа, + - влево (как СПО основной игры)
-      ui.rwr(rl.map((r) => ({ b: bearing(r.e.pos), state: r.state, code: r.e.S.code || foe.code })), mw.map((m) => ({ b: bearing(m.pos) })));
+      ui.rwr(rl.map((r) => ({ b: bearing(r.e.pos), state: r.state, code: r.e.S.code || foe.code })), mw.map((m) => ({ b: bearing(m.pos) })), name, me.side);
       const grp = (kk) => { const ks = me.load.filter((x) => (kk === 'ir') === (kindOf(x) === 'ir')); if (!ks.length) return null; const cur = load.filter((x) => x && ks.includes(x)); const k0 = cur[0] || ks[0]; return { kind: kk, key: k0.replace(/^av_/, ''), name: MISSILES[k0].short, count: cur.length }; }; /* key - миниатюра thumbs/aam_<key>.webp */
       wlist = ['radar', 'ir'].map(grp).filter(Boolean); for (const a of new Set(AGL)) wlist.push({ kind: 'ag', key: a, img: `airdef/thumbs/wpn_${a}.webp?v=20261202x`, name: tr(AG[a].short || AG[a].name), count: agLoad.filter((x) => x === a).length });
       const sk = k ? (isAG(k) ? 'ag' : kindOf(k) === 'ir' ? 'ir' : 'radar') : sel; for (const g of wlist) g.sel = g.kind === sk && (sk !== 'ag' || g.key === k);

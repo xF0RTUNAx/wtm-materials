@@ -5,6 +5,7 @@
 import { makeBay } from './bay.js?v=20261208a';
 import { premById, drawWings, wingsW } from './prem.js?v=20261208a';
 import { tr } from './i18n.js?v=20261208a';
+import { drawRwrScope, preloadRwr } from './scopes.js?v=20261208a';
 import { CITY, ZONE_NAME, mulberry32, riverX, objAimXZ, objDist, waterTop } from './city.js?v=20261208a';
 import { strikerGeo, attachFlames, jetLight } from './units-render.js?v=20261208a';
 import { createAero } from './aero.js?v=20261208a';
@@ -1097,11 +1098,14 @@ export function createAir(C) {
     return null;
   }
   function drawRwr(list, mws, t) {
-    const S2 = rc.width, c = S2 / 2; rx2.clearRect(0, 0, S2, S2);
+    const S2 = rc.width, c = S2 / 2;
+    const brg = (p) => Math.atan2(-(p.x - craft.pos.x), -(p.z - craft.pos.z)) - craft.yaw;
+    // свой экран СПО у самолёта (Mark 2026-12-09): поколение и сторона - scopes.js; пока картинки грузятся - прежний круг
+    if (drawRwrScope(rx2, S2, craft.model, craft.cmSide, list.map((e) => ({ b: brg(e.u.ant), state: e.state, code: e.u.S.rwr || '?' })), mws.map((e) => ({ b: brg(e.m.pos) })), t)) return;
+    rx2.clearRect(0, 0, S2, S2);
     rx2.fillStyle = 'rgba(0,18,8,.55)'; rx2.beginPath(); rx2.arc(c, c, c - 2, 0, 7); rx2.fill();
     rx2.strokeStyle = 'rgba(140,255,170,.45)'; rx2.lineWidth = 2; for (const r of [0.33, 0.66, 0.98]) { rx2.beginPath(); rx2.arc(c, c, (c - 4) * r, 0, 7); rx2.stroke(); }
     rx2.font = `700 ${Math.round(S2 * 0.09)}px "Golos Text", -apple-system, sans-serif`; rx2.textAlign = 'center'; rx2.textBaseline = 'middle';
-    const brg = (p) => Math.atan2(-(p.x - craft.pos.x), -(p.z - craft.pos.z)) - craft.yaw;
     for (const e of list) {
       if (e.state === 'launch' && Math.floor(t * 6) % 2) continue;
       const b = brg(e.u.ant), rr = (c - 14) * (e.state === 'launch' ? 0.3 : e.state === 'track' ? 0.6 : 0.88);
@@ -1468,7 +1472,7 @@ export function createAir(C) {
     craft.jam = Math.max(0, ...loadout.map((l) => AG[l.key].jam || 0)); // станция помех на подвеске
     if (!usable(loadout[sel])) nextWeapon();
     // свои ТТХ самолёта (sim/flight.js): модель - из подвески; режим (Аркада/Про) - мягкость виража
-    craft.model = L.plane || (att === 'east' ? 'su30' : 'f16'); craft.inBay = loadInBay(L.plane, L.items); craft.revealT = 0; craft.cmSide = att; // ключ модели - точки ловушек (sim/cm.js)
+    craft.model = L.plane || (att === 'east' ? 'su30' : 'f16'); craft.inBay = loadInBay(L.plane, L.items); craft.revealT = 0; craft.cmSide = att; preloadRwr(craft.model, att); // ключ модели - точки ловушек (sim/cm.js)
     craft.fm = craft.heli ? null : flightModel(L.plane || (att === 'east' ? 'su30' : 'f16'), { ind: (C.MODE() || {}).ind });
     updLoad();
   }

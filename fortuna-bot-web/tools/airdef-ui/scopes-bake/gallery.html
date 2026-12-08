@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Экраны РЛС и СПО - все юниты</title>
+<style>
+@font-face { font-family: 'Oswald'; font-weight: 300 700; src: url(../../../games/airdef/fonts/oswald-cyrillic.woff2) format('woff2'); unicode-range: U+0400-045F; }
+@font-face { font-family: 'Oswald'; font-weight: 300 700; src: url(../../../games/airdef/fonts/oswald-latin.woff2) format('woff2'); unicode-range: U+0000-00FF; }
+@font-face { font-family: 'JB'; font-weight: 400 700; src: url(../../../games/airdef/fonts/jetbrains-mono-cyrillic.woff2) format('woff2'); unicode-range: U+0400-045F; }
+@font-face { font-family: 'JB'; font-weight: 400 700; src: url(../../../games/airdef/fonts/jetbrains-mono-latin.woff2) format('woff2'); unicode-range: U+0000-00FF; }
+body { margin: 0; background: #1b1f22 url(../_mock-bg.png) center / cover fixed; color: #f1eee2; font-family: Oswald, sans-serif; }
+.wrap { background: rgba(10,14,16,.2); min-height: 100vh; padding: 8px 16px; display: flex; flex-wrap: wrap; gap: 10px 14px; }
+.cell { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.cap { font-size: 14px; letter-spacing: .04em; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+canvas.sam { width: 210px; height: 210px; } canvas.rwr { width: 150px; height: 150px; }
+canvas.ph.sam { width: 150px; height: 150px; } canvas.ph.rwr { width: 88px; height: 88px; }
+</style></head><body><div class="wrap" id="w"></div>
+<script type="module">
+// Все экраны через живой слой игры (games/airdef/scopes.js) с придуманными отметками. ?keys=s75,f16 - только эти; ?phone=1 - размеры телефона; ?t= - время
+import { SAM, PLANES } from '../../../games/airdef/arsenal.js';
+import { setScopeClear, SAM_LOOK, drawSamScope, drawRwrScope, preloadSam, preloadRwr, scopeRange, rwrGen } from '../../../games/airdef/scopes.js';
+await Promise.all(['600 10px JB', '700 10px JB', '500 10px Oswald', '600 10px Oswald'].map((f) => document.fonts.load(f, 'АБВ ABC 123')));
+const q = new URLSearchParams(location.search), only = q.get('keys') ? q.get('keys').split(',') : null, phone = q.has('phone'), T = q.has('t') ? +q.get('t') : null;
+const cells = []; if (q.has('clear')) setScopeClear(true); /* ?clear=1 - «понятный» вид */
+function cell(cap, cls, W) { const d = document.createElement('div'); d.className = 'cell'; const c = document.createElement('canvas'); c.className = cls + (phone ? ' ph' : ''); c.width = c.height = W; const p = document.createElement('div'); p.className = 'cap'; p.textContent = cap; d.append(c, p); document.getElementById('w').append(d); return c.getContext('2d'); }
+const MK = (R) => [[0.62, 0.62, 'air', 'track', 1, 3.9], [0.35, 0.48, 'msl', '', 1, 3.6], [-0.5, 0.8, 'air', 'desig', 0.6, 1.2], [2.6, 0.4, 'drn', '', 1, -0.6], [-2.0, 0.85, 'unk', '', 1, null]].map(([a, r, kind, st, acq, hd]) => ({ dx: Math.sin(a) * r * R, dz: -Math.cos(a) * r * R, kind, st, acq, hd, ref: { a } }));
+for (const key of Object.keys(SAM_LOOK)) { const S = SAM[key]; if (!S || (only && !only.includes(key))) continue; preloadSam(key); const R = scopeRange(S), marks = MK(R);
+  cells.push({ g: cell(S.short || key, 'sam', 420), f: (g, t) => drawSamScope(g, 420, key, { R, rmax: S.rmax, emit: !!S.radar, t, marks, jams: [-1.4], own: [[Math.sin(0.5) * R * 0.3, -Math.cos(0.5) * R * 0.3]], view: { yaw: 0.3, fov: 0.6 }, ch: { n: S.channels || 1, used: 1 }, seek: 0.7, track: false, map: null }) }); }
+const RW = [{ b: -0.5, state: 'search', code: 'БУК' }, { b: 1.1, state: 'track', code: '300' }, { b: -2.4, state: 'search', code: 'ОСА' }, { b: 0.3, state: 'launch', code: 'ТОР' }];
+const RWW = [{ b: -0.5, state: 'search', code: 'P' }, { b: 1.1, state: 'track', code: 'HK' }, { b: -2.4, state: 'search', code: 'NS' }, { b: 0.3, state: 'launch', code: 'RO' }];
+for (const p of ['e_mig21n', 'e_f5', 'mig29', 'f16', 'e_su27', 'e_f15e', 'e_su57', 'e_f35', 'h_ka52', 'h_mi24']) { if (only && !only.includes(p)) continue; const side = p.startsWith('e_f') || ['f16', 'f18', 'h_ah64', 'h_uh1', 'e_gripen'].includes(p) ? 'west' : 'east'; preloadRwr(p, side);
+  cells.push({ g: cell(`${p} · ${rwrGen(p)}`, 'rwr', 300), f: (g, t) => drawRwrScope(g, 300, p, side, side === 'west' ? RW : RWW, [{ b: 2.0 }], t) }); }
+let ok = false; const loop = (ms) => { const t = T ?? ms / 1000; let all = true; for (const c of cells) if (!c.f(c.g, t)) all = false; if (all && !ok) { ok = true; window.READY = true; } requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+setTimeout(() => { window.READY = true; }, 8000);
+</script></body></html>
