@@ -2,27 +2,27 @@
 // лазер), прицел точки падения, СПО и датчик пуска, метки целей, итоги. start(opts) - опции для обучения:
 // { items, pod, targets: [ключи], defense(S, rnd), invuln, spawn: {x,y,z,yaw}, noEnd, onTick(dt) }.
 /* global THREE */
-import { makeBay } from './bay.js?v=20261206b';
-import { premById, drawWings, wingsW } from './prem.js?v=20261206b';
-import { tr } from './i18n.js?v=20261206b';
-import { CITY, ZONE_NAME, mulberry32, riverX, objAimXZ, objDist, waterTop } from './city.js?v=20261206b';
-import { strikerGeo, attachFlames, jetLight } from './units-render.js?v=20261206b';
-import { createAero } from './aero.js?v=20261206b';
-import { planeModel, classOf, weaponMesh, pylonMesh, seatStores, podModel, weaponHasModel, planeMeta, spinProps, wantWeapon, hiKnown, stOrder, stationsFor, setPose, tipPods } from './models.js?v=20261206b';
-import { ico, drawIco } from './icons.js?v=20261206b';
-import { applyLayout } from './layout.js?v=20261206b';
-import { clamp, makeCraft, pilotStep, fwdOf, D2R, angleBetween } from '../drone/sim/core.js?v=20261206b';
-import { DRONE } from '../drone/sim/modes.js?v=20261206b';
-import { AG, SAM, ERAS, LOADOUTS, HELI_LOADOUTS, loadoutsOf, loadoutRole, loadoutTargets, RETIRED_PLANES, loadInBay } from './arsenal.js?v=20261206b';
-import { predictBomb, predictRocket } from './sim/strike.js?v=20261206b';
-import { flightModel, loadOf } from './sim/flight.js?v=20261206b';
-import { heliModel, heliStep, heliInit, heliLand, touchVerdict, tmaxAcc, isHeli } from './sim/heli.js?v=20261206b';
-import { cmOf, cmKey } from './sim/cm.js?v=20261206b';
-import { initDamage, hitZones, dmgUnpack, burnRate, hullState, dmgBrief } from './sim/damage.js?v=20261206b';
-import { planeDamageVis } from './plane-damage.js?v=20261206b';
-import { createWreck } from './wreck.js?v=20261206b';
-import { placeDefense, pickTargets, entrySpawn } from './mission.js?v=20261206b';
-import { ZONE, newZone, zoneStep } from './sim/online.js?v=20261206b';
+import { makeBay } from './bay.js?v=20261208a';
+import { premById, drawWings, wingsW } from './prem.js?v=20261208a';
+import { tr } from './i18n.js?v=20261208a';
+import { CITY, ZONE_NAME, mulberry32, riverX, objAimXZ, objDist, waterTop } from './city.js?v=20261208a';
+import { strikerGeo, attachFlames, jetLight } from './units-render.js?v=20261208a';
+import { createAero } from './aero.js?v=20261208a';
+import { planeModel, classOf, weaponMesh, pylonMesh, seatStores, podModel, weaponHasModel, planeMeta, spinProps, wantWeapon, hiKnown, stOrder, stationsFor, setPose, tipPods } from './models.js?v=20261208a';
+import { ico, drawIco } from './icons.js?v=20261208a';
+import { applyLayout } from './layout.js?v=20261208a';
+import { clamp, makeCraft, pilotStep, fwdOf, D2R, angleBetween } from '../drone/sim/core.js?v=20261208a';
+import { DRONE } from '../drone/sim/modes.js?v=20261208a';
+import { AG, SAM, ERAS, LOADOUTS, HELI_LOADOUTS, loadoutsOf, loadoutRole, loadoutTargets, RETIRED_PLANES, loadInBay } from './arsenal.js?v=20261208a';
+import { predictBomb, predictRocket } from './sim/strike.js?v=20261208a';
+import { flightModel, loadOf } from './sim/flight.js?v=20261208a';
+import { heliModel, heliStep, heliInit, heliLand, touchVerdict, tmaxAcc, isHeli } from './sim/heli.js?v=20261208a';
+import { cmOf, cmKey } from './sim/cm.js?v=20261208a';
+import { initDamage, hitZones, dmgUnpack, burnRate, hullState, dmgBrief } from './sim/damage.js?v=20261208a';
+import { planeDamageVis } from './plane-damage.js?v=20261208a';
+import { createWreck } from './wreck.js?v=20261208a';
+import { placeDefense, pickTargets, entrySpawn } from './mission.js?v=20261208a';
+import { ZONE, newZone, zoneStep } from './sim/online.js?v=20261208a';
 
 export function createAir(C) {
   const { $, city, scene, camera, renderer, snd, IS_TOUCH, P, W } = C;
@@ -114,7 +114,7 @@ export function createAir(C) {
   function breakUp(onGround = false) {
     if (wreck || !shipModel || game.opts.photo) return false; // вертолёт - тоже (Mark 2026-12-07: механика вертолётов): балка, винт, корпус волчком
     ship.position.copy(craft.pos); ship.rotation.set(craft.pitch, craft.yaw, craft.roll, 'YXZ'); ship.updateMatrixWorld(true);
-    wreck = createWreck({ scene, model: shipModel, ship, vel: craft.vel, ground: gTop, fx: C.fx, renderer, wind: C.windV || null, onGround, heli: !!craft.heli, boom: !craft.heli }); // вертолёт: второй взрыв не нужен - и так шар дыма wreckT = 0; ship.visible = false; return true;
+    wreck = createWreck({ scene, model: shipModel, ship, vel: craft.vel, ground: gTop, fx: C.fx, renderer, wind: C.windV || null, onGround, heli: !!craft.heli, boom: !craft.heli }); wreckT = 0; ship.visible = false; return true; // вертолёт: второй взрыв не нужен - и так шар дыма
   }
   const dieThen = (f, kind) => { if (breakUp(kind === 'ground')) deathEnd = { t: kind === 'ground' ? 2.2 : 3.8, f }; else f(); }; // итоги - через пару секунд падения
   function wreckClear() { if (wreck) { wreck.dispose(); burnt.push(wreck); wreck = null; } deathEnd = null; }

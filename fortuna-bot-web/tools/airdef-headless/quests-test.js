@@ -10,7 +10,7 @@ const MON = '2026-11-02', WED = '2026-11-04', THU = '2026-11-05', NEXT = '2026-1
 ok(mskDay(Date.parse('2026-11-04T20:59:00Z')) === '2026-11-04' && mskDay(Date.parse('2026-11-04T21:00:00Z')) === '2026-11-05', 'сутки меняются в 00:00 МСК');
 ok(weekNo('2026-11-08') === weekNo(MON) && weekNo(NEXT) === weekNo(MON) + 1, 'неделя начинается в понедельник');
 let ids = true, gem = true, side = true, known = true;
-for (let i = 18000; i < 21000; i++) { const d = pickDaily(i); if (new Set(d).size !== 3) ids = false; if (DAILY[d[0]].g !== 'any' || DAILY[d[1]].g !== 'pvo' || DAILY[d[2]].g !== (i % 2 ? 'avia' : 'air')) side = false; // третье - «Вылет»/«Мульти-волна» или «Авиа бой» через день (2026-12-07) if (!d.every((k) => DAILY[k].c)) known = false;
+for (let i = 18000; i < 21000; i++) { const d = pickDaily(i); if (new Set(d).size !== 3) ids = false; if (DAILY[d[0]].g !== 'any' || DAILY[d[1]].g !== 'pvo' || DAILY[d[2]].g !== (i % 2 ? 'avia' : 'air')) side = false; if (!d.every((k) => DAILY[k].c)) known = false; // третье - «Вылет»/«Мульти-волна» или «Авиа бой» через день (2026-12-07)
   const w = pickWeekly(i); if (new Set(w).size !== 5) ids = false; if (w.filter((k) => WEEKLY[k].r.gem).length > 2) gem = false; if (!w.every((k) => WEEKLY[k].c)) known = false; }
 ok(ids, 'в наборе нет повторов: 3 в день, 5 в неделю'); ok(side, 'день: любая сторона, ПВО, авиация или «Авиа бой»'); ok(gem, 'с кристаллом не больше двух за неделю'); ok(known, 'у каждого задания есть счётчик');
 ok(!Object.values({ ...DAILY, ...WEEKLY }).some((q) => /вертол|аэродром|Победить/i.test(q.t)), 'снятых заданий нет');

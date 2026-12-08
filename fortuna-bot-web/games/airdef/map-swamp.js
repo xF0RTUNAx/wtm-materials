@@ -5,16 +5,16 @@
 // общий путь реальной земли (city-render, mission, air, сервер), swamp - своя сцена земли (swamp-render.js), autumn - осенний вид (погоды осени
 // AUTUMN_KEYS, туман над торфяником). Цели - ключи осенней карты (map-autumn.js: на них ссылаются задания и обучение), сцены *_a - на реальных
 // местах (tools/swamp/sites.py).
-import { ZONE, KIND, clamp, mapRuntime, siteParts, OBJ_HP } from './city.js?v=20261206b';
-import { tr } from './i18n.js?v=20261206b';
-import { cachedFetch } from './offline.js?v=20261206b'; // файлы мира - в постоянном кэше устройства (на сайте; ключ - адрес с версией ?b=)
+import { ZONE, KIND, clamp, mapRuntime, siteParts, OBJ_HP } from './city.js?v=20261208a';
+import { tr } from './i18n.js?v=20261208a';
+import { cachedFetch } from './offline.js?v=20261208a'; // файлы мира - в постоянном кэше устройства (на сайте; ключ - адрес с версией ?b=)
 
 export const SWAMP_WD = new URL('avia/world-arree/', import.meta.url);
 let ND = null;
 // файлы мира (браузер и сервер Deno - fetch; рядом с модулем); формат - как у world-avignon (раздел world.json river - формат карты на реальной земле)
 export async function loadSwamp(base = SWAMP_WD) {
   if (ND) return ND;
-  const W = await (await fetch(new URL('world.json', base))).json(), v = W.bv ? '?b=' + W.bv : ''; for (const k of ['orthoT', 'orthoF']) if (W[k] && W.bv) W[k].v = W.bv; // плитки снимка - в постоянном кэше устройства (offline.js cachedFetch) под версией мира
+  const W = await (await fetch(new URL('world.json?v=' + (new URL(import.meta.url).searchParams.get('v') || ''), base))).json(), v = W.bv ? '?b=' + W.bv : ''; for (const k of ['orthoT', 'orthoF']) if (W[k] && (W[k].v || W.bv)) W[k].v = W[k].v || W.bv; /* world.json - с версией модулей (R2 max-age сутки); слой снимка - своя версия, если ortho.py её пишет */ // плитки снимка - в постоянном кэше устройства (offline.js cachedFetch) под версией мира
   const get = async (f) => { const r = await cachedFetch(new URL(f + v, base).href); if (!r.ok) throw new Error('world-arree/' + f + ' ' + r.status); return r.arrayBuffer(); };
   const R = W.river || {}, opt = (f, q) => (q ? cachedFetch(new URL(f + '?b=' + q.v, base).href).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null) : null);
   const [hb, wb, cb, bb, pb] = await Promise.all([get('height.bin'), get('water.bin'), get('cover.bin'), opt('bld.bin', R.bld), opt('props.bin', R.props)]), n = W.n;

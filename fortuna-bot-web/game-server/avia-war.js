@@ -1,13 +1,13 @@
 // «Авиа бой» онлайн, режим «Прикрытие + Штурмовка + ПВО» (AVIA_DESIGN.md §2): набор 2+2+2 игрока, подвески вылета, упаковка наземной войны для клиента.
 // Сам бой наземной войны - games/airdef/avia/ground-core.js (тот же, что в одиночном бою), его ведёт avia-rooms.js (раздел «Наземная война»).
-import { AVIA_AC, loadReady } from '../games/airdef/avia/aam.js?v=20261206b';
-import { avPlaneAr, AV_STRIKE } from '../games/airdef/avia/avia-data.js?v=20261206b';
-import { COVER_KINDS, strikeLoads, sortieLoad, sortieIds, avRoles } from '../games/airdef/avia/strike-data.js?v=20261206b';
-import { samsForAr, SIDES, LONG_SAM, planFrom } from '../games/airdef/avia/ground-core.js?v=20261206b';
-import { WAR_PLANS } from '../games/airdef/avia/war-plans-data.js?v=20261206b';
-import { AV_POD_R, AV_CAP, avRange } from '../games/airdef/avia/ranges.js?v=20261206b';
-import { AG } from '../games/airdef/arsenal.js?v=20261206b';
-import { SPECS } from '../games/airdef/sim/flight.js?v=20261206b';
+import { AVIA_AC, loadReady } from '../games/airdef/avia/aam.js?v=20261208a';
+import { avPlaneAr, AV_STRIKE } from '../games/airdef/avia/avia-data.js?v=20261208a';
+import { COVER_KINDS, strikeLoads, sortieLoad, sortieIds, avRoles } from '../games/airdef/avia/strike-data.js?v=20261208a';
+import { samsForAr, SIDES, LONG_SAM, planFrom } from '../games/airdef/avia/ground-core.js?v=20261208a';
+import { WAR_PLANS } from '../games/airdef/avia/war-plans-data.js?v=20261208a';
+import { AV_POD_R, AV_CAP, avRange } from '../games/airdef/avia/ranges.js?v=20261208a';
+import { AG } from '../games/airdef/arsenal.js?v=20261208a';
+import { SPECS } from '../games/airdef/sim/flight.js?v=20261208a';
 
 export const WAR_SORTIES = 4;   // вылетов: каждый борт набора - один раз
 export const WAR_RESPAWN_T = 10; // с после потери до нового вылета (как в одиночном бою)

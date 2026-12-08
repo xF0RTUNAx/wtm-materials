@@ -236,15 +236,6 @@ export const CREDITS = [
   ]
  },
  {
-  "title": "Mi8",
-  "author": "manilov.ap",
-  "url": "https://sketchfab.com/3d-models/mi8-1bc2f674ad8345648710f16df847599a",
-  "license": "CC-BY-4.0",
-  "files": [
-   "pk_h_mi8"
-  ]
- },
- {
   "title": "VAZ-2104 FREE",
   "author": "sMoKi",
   "url": "https://sketchfab.com/3d-models/vaz-2104-free-ba563a31b4754a66a5f0e7f893145922",

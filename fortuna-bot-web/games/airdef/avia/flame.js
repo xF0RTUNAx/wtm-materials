@@ -11,7 +11,7 @@
 // тусклое свечение у среза (днём почти не видно). Днём на солнце пламя полупрозрачно, в сумерках и грозу - ярче (делится на свет сцены).
 // Сзади - светящееся нутро сопла (диск на срезе, видно, когда смотришь в сопло).
 /* global THREE */
-import { ktxLoadUrl } from '../ktx.js?v=20261206b';
+import { ktxLoadUrl } from '../ktx.js?v=20261208a';
 
 const VS = `
 uniform vec3 uCam; uniform float uLen, uR; attribute float aSide; varying vec2 vQ; varying float vView;

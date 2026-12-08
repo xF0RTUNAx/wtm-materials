@@ -8,12 +8,12 @@
 // Свой профиль (Mark 2026-10-29: «через профиль главного меню - то же окно, что в рейтинге, чтобы не нажимать сто раз»): ник в меню (account-ui.js)
 // открывает его сразу (openMe), «Назад» - к таблице рейтинга; в нём же «Аккаунт» - логин, смена ника, выход (что было в окне аккаунта).
 /* global CONFIG */
-import { ico } from './icons.js?v=20261206b';
-import { tr, trIf, LANG, LOCALE } from './i18n.js?v=20261206b';
-import { activeAcc, gameAcc, rating as fetchRating, profile as fetchProfile, transferOk } from './account.js?v=20261206b';
-import { avaSrc, ownAva } from './avatar.js?v=20261206b';
-import { NODE } from './progress.js?v=20261206b';
-import { nickMark } from './prem.js?v=20261206b';
+import { ico } from './icons.js?v=20261208a';
+import { tr, trIf, LANG, LOCALE } from './i18n.js?v=20261208a';
+import { activeAcc, gameAcc, rating as fetchRating, profile as fetchProfile, transferOk } from './account.js?v=20261208a';
+import { avaSrc, ownAva } from './avatar.js?v=20261208a';
+import { NODE } from './progress.js?v=20261208a';
+import { nickMark } from './prem.js?v=20261208a';
 
 const LOC = LOCALE;
 const nf = (v) => Math.round(v).toLocaleString(LOC);

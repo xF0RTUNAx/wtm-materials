@@ -7,10 +7,10 @@
 // Учебные боты: мишени и нападающий летят прямо (combat.trainBot / trainShoot / trainLock / trainFlares), противники с ИИ боя - combat.trainFoes.
 // Пройденный урок - localStorage fortuna_airdef_stats.lessons[id] = 1 (как menu.js lessonDone): в меню у урока галочка.
 /* global THREE */
-import { tr, LANG, L10N } from '../i18n.js?v=20261206b';
-import { ico, iconize } from '../icons.js?v=20261206b';
-import { dmgBrief } from '../sim/damage.js?v=20261206b';
-import { AVIA_LESSONS, aviaLessonQuery } from './lessons.js?v=20261206b';
+import { tr, LANG, L10N } from '../i18n.js?v=20261208a';
+import { ico, iconize } from '../icons.js?v=20261208a';
+import { dmgBrief } from '../sim/damage.js?v=20261208a';
+import { AVIA_LESSONS, aviaLessonQuery } from './lessons.js?v=20261208a';
 
 const STATS = 'fortuna_airdef_stats';
 const DEC = LANG === 'en' ? '.' : ',';

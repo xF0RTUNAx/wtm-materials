@@ -1919,4 +1919,5 @@ export default {
   "окно «ТВ», захват и смена цели, пуск по захвату, бомба по точке падения": "\"TV\" window, lock and target switching, firing on lock, bomb on the impact point",
   "свой ЗРК на карте и перестановка, облучение и ракета ЗРК противника": "your SAM on the map and moving it, illumination and an enemy SAM missile",
   "штурмовик против базы под ЗРК и истребителями противника": "an attack aircraft against a base defended by SAMs and enemy fighters",
+  "Карта не загрузилась. Проверьте соединение и перезапустите игру.": "The map failed to load. Check your connection and restart the game.",
 };

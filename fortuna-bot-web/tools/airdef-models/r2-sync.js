@@ -26,7 +26,7 @@ const scanTex = () => [...Deno.readDirSync(new URL('tex/', ROOT))].filter((e) =>
 // карты реальной земли основной игры (2026-12-07): «Речной узел» (world-avignon) и «Северный рубеж» (world-serre) - сетка, постройки, покров,
 // сжатые снимки и плитки аэрофото вокруг камеры (ortho - 1 м, ortho-f - 0,25 м у целей); orig/, summer/ и *.png - заготовки, не нужны
 const REAL = ['world-avignon', 'world-serre', 'world-arree'].flatMap((w) => [[`avia/${w}`, /\.(bin|ktx2)$|^world\.json$/], [`avia/${w}/ortho`, /\.webp$/], [`avia/${w}/ortho-f`, /\.webp$/]]);
-const AVIA = [...REAL, ['avia/world-provence', /\.(bin|ktx2)$|^world\.json$/], ['avia/airbase', /\.(glb|json|glsl)$/], ['avia/airbase-ktx', /\.ktx2$/], ['avia/aam', /\.glb$/], ['avia/flora', /\.(bin|json|ktx2)$/], ['avia/flora-bz', /\.(bin|json|ktx2)$/] /* насыпи и дома Бретани («Туманная топь»); папка не в git - только в R2 */, ['avia/flora-bz', /\.(bin|json|ktx2)$/], ['avia/flame', /\.(ktx2|webp|glsl|json)$/], ['avia/storm', /\.webp$/]]; // flora - растительность Прованса (tools/avia/flora-pack.js)
+const AVIA = [...REAL, ['avia/world-provence', /\.(bin|ktx2)$|^world\.json$/], ['avia/airbase', /\.(glb|json|glsl)$/], ['avia/airbase-ktx', /\.ktx2$/], ['avia/aam', /\.glb$/], ['avia/flora', /\.(bin|json|ktx2)$/], ['avia/flora-bz', /\.(bin|json|ktx2)$/] /* насыпи и дома Бретани («Туманная топь»); папка не в git - только в R2 */, ['avia/flame', /\.(ktx2|webp|glsl|json)$/], ['avia/storm', /\.webp$/]]; // flora - растительность Прованса (tools/avia/flora-pack.js)
 const avia = () => AVIA.flatMap(([d, re]) => { try { return [...Deno.readDirSync(new URL(d + '/', ROOT))].filter((e) => !e.isDirectory && re.test(e.name)).map((e) => `${d}/${e.name}`); } catch (_) { return []; } });
 const terrain = () => { try { return [...Deno.readDirSync(new URL('terrain/', ROOT))].filter((e) => /^tin.*\.(bin|json)$/.test(e.name)).map((e) => `terrain/${e.name}`); } catch (_) { return []; } }; // земля «по форме» (tools/airdef-terrain/tin-bake.js)
 const files = [...list(), ...scanTex(), ...terrain(), ...avia()].sort();
@@ -62,7 +62,8 @@ const save = () => Deno.writeTextFileSync(STATE, JSON.stringify(Object.fromEntri
 async function put(p) {
   const ext = p.split('.').pop();
   // сутки в кэше браузера, не «навсегда»: если файл пересоберут без новой версии, tidyModels выбросит запись и заново скачается свежий файл. Постоянный кэш - свой (offline.js)
-  const cmd = new Deno.Command('npx', { args: ['--yes', 'wrangler@4', 'r2', 'object', 'put', `${BUCKET}/${p}`, `--file=${decodeURIComponent(new URL(p, ROOT).pathname)}`, '--remote', `--content-type=${TYPE[ext]}`, '--cache-control=public, max-age=86400'], stdout: 'null', stderr: 'piped', env: { WRANGLER_SEND_METRICS: 'false', CI: '1' } });
+  const WJS = Deno.env.get('R2_WRANGLER_JS'); // путь к wrangler/bin/wrangler.js: node без npx - втрое меньше процессора на файл (тысячи плиток снимка)
+  const cmd = new Deno.Command(WJS ? 'node' : 'npx', { args: [...(WJS ? [WJS] : ['--yes', 'wrangler@4']), 'r2', 'object', 'put', `${BUCKET}/${p}`, `--file=${decodeURIComponent(new URL(p, ROOT).pathname)}`, '--remote', `--content-type=${TYPE[ext]}`, '--cache-control=public, max-age=86400'], stdout: 'null', stderr: 'piped', env: { WRANGLER_SEND_METRICS: 'false', CI: '1' } });
   const o = await cmd.output(); if (o.code) throw new Error(new TextDecoder().decode(o.stderr).trim().split('\n').slice(-3).join(' ').slice(0, 300));
 }
 let done = 0; const fail = [];

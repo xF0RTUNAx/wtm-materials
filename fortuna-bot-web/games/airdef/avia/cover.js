@@ -4,10 +4,10 @@
 // вода и крыши - пусто. Клетки 3 м в радиусе R (ПК 60 м, телефон 30 м), раскладка клетки считается один раз; пересчёт - сдвиг на 3 м или поворот.
 //   const cover = createCover({ scene, H, W, wU16, base: WD, phone }); каждый кадр: cover.update(camera)
 /* global THREE */
-import { wantModel, modelLoaded, anyModel, setModelBase } from '../models.js?v=20261206b';
-import { assetsBase, cachedFetch } from '../offline.js?v=20261206b';
-import { ATMO_GLSL } from './atmo.js?v=20261206b';
-import { CLOUD_GLSL } from './clouds.js?v=20261206b';
+import { wantModel, modelLoaded, anyModel, setModelBase } from '../models.js?v=20261208a';
+import { assetsBase, cachedFetch } from '../offline.js?v=20261208a';
+import { ATMO_GLSL } from './atmo.js?v=20261208a';
+import { CLOUD_GLSL } from './clouds.js?v=20261208a';
 
 // материал: свет и дымка - как у земли и леса (atmo.js: солнце по высоте, небо, воздушная перспектива; тень облаков); у травинок нормаль - почти вверх
 // (карточки иначе темнеют и светлеют пятнами), против солнца - просвет; край радиуса - тает штриховкой. uCvK - калибровка атласа под этот свет (?ck=)

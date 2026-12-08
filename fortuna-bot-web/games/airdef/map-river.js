@@ -4,16 +4,16 @@
 // avia/terrain.js, и высоты симуляции и сервера - одна сетка, одной формулой (terrain.js heightFn: билинейно, за краем - зеркально).
 // Тот же интерфейс, что у buildCity / buildWinter / buildAutumn. Загрузка асинхронная - loadRiver(), сборка - синхронная, buildRiver(D).
 // Вода с уровнем по точке: wyAt(x, z) - отметка воды (NaN - суша), waterAt(x, z) - вода над землёй.
-import { ZONE, KIND, clamp, mapRuntime, siteParts, OBJ_HP } from './city.js?v=20261206b';
-import { tr } from './i18n.js?v=20261206b';
-import { cachedFetch } from './offline.js?v=20261206b'; // файлы мира - в постоянном кэше устройства (на сайте; ключ - адрес с версией ?b=)
+import { ZONE, KIND, clamp, mapRuntime, siteParts, OBJ_HP } from './city.js?v=20261208a';
+import { tr } from './i18n.js?v=20261208a';
+import { cachedFetch } from './offline.js?v=20261208a'; // файлы мира - в постоянном кэше устройства (на сайте; ключ - адрес с версией ?b=)
 
 export const RIVER_WD = new URL('avia/world-avignon/', import.meta.url);
 let RD = null;
 // файлы мира (браузер и сервер Deno - fetch; рядом с модулем). Заголовок файла (если есть) - отбрасывается, берётся хвост n² значений
 export async function loadRiver(base = RIVER_WD) {
   if (RD) return RD;
-  const W = await (await fetch(new URL('world.json', base))).json(), v = W.bv ? '?b=' + W.bv : ''; for (const k of ['orthoT', 'orthoF']) if (W[k] && W.bv) W[k].v = W.bv; // плитки снимка - в постоянном кэше устройства (offline.js cachedFetch) под версией мира
+  const W = await (await fetch(new URL('world.json?v=' + (new URL(import.meta.url).searchParams.get('v') || ''), base))).json(), v = W.bv ? '?b=' + W.bv : ''; for (const k of ['orthoT', 'orthoF']) if (W[k] && (W[k].v || W.bv)) W[k].v = W[k].v || W.bv; /* world.json - с версией модулей (R2 max-age сутки); слой снимка - своя версия, если ortho.py её пишет */ // плитки снимка - в постоянном кэше устройства (offline.js cachedFetch) под версией мира
   const get = async (f) => { const r = await cachedFetch(new URL(f + v, base).href); if (!r.ok) throw new Error('world-avignon/' + f + ' ' + r.status); return r.arrayBuffer(); };
   const bv = W.river && W.river.bld ? '?b=' + W.river.bld.v : '';
   const pv = W.river && W.river.props ? '?b=' + W.river.props.v : '';

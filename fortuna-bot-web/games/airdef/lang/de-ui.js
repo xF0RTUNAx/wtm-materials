@@ -1883,4 +1883,5 @@ export default {
   "окно «ТВ», захват и смена цели, пуск по захвату, бомба по точке падения": "„TV“-Fenster, Aufschaltung und Zielwechsel, Abschuss nach Aufschaltung, Bombe auf den Fallpunkt",
   "свой ЗРК на карте и перестановка, облучение и ракета ЗРК противника": "das eigene SAM auf der Karte und Umsetzen, Bestrahlung und Rakete eines gegnerischen SAM",
   "штурмовик против базы под ЗРК и истребителями противника": "Bodenangreifer gegen eine Basis unter dem Schutz von SAMs und gegnerischen Jägern",
+  "Карта не загрузилась. Проверьте соединение и перезапустите игру.": "Die Karte konnte nicht geladen werden. Prüfe die Verbindung und starte das Spiel neu.",
 };
