@@ -18,7 +18,7 @@ import { SAM, PLANES } from '../../../games/airdef/arsenal.js';
 import { setScopeClear, SAM_LOOK, drawSamScope, drawRwrScope, preloadSam, preloadRwr, scopeRange, rwrGen } from '../../../games/airdef/scopes.js';
 await Promise.all(['600 10px JB', '700 10px JB', '500 10px Oswald', '600 10px Oswald'].map((f) => document.fonts.load(f, 'АБВ ABC 123')));
 const q = new URLSearchParams(location.search), only = q.get('keys') ? q.get('keys').split(',') : null, phone = q.has('phone'), T = q.has('t') ? +q.get('t') : null;
-const cells = []; if (q.has('clear')) setScopeClear(true); /* ?clear=1 - «понятный» вид */
+const cells = []; setScopeClear(q.get('clear') !== '0'); /* ?clear=0 - старый вид */
 function cell(cap, cls, W) { const d = document.createElement('div'); d.className = 'cell'; const c = document.createElement('canvas'); c.className = cls + (phone ? ' ph' : ''); c.width = c.height = W; const p = document.createElement('div'); p.className = 'cap'; p.textContent = cap; d.append(c, p); document.getElementById('w').append(d); return c.getContext('2d'); }
 const MK = (R) => [[0.62, 0.62, 'air', 'track', 1, 3.9], [0.35, 0.48, 'msl', '', 1, 3.6], [-0.5, 0.8, 'air', 'desig', 0.6, 1.2], [2.6, 0.4, 'drn', '', 1, -0.6], [-2.0, 0.85, 'unk', '', 1, null]].map(([a, r, kind, st, acq, hd]) => ({ dx: Math.sin(a) * r * R, dz: -Math.cos(a) * r * R, kind, st, acq, hd, ref: { a } }));
 for (const key of Object.keys(SAM_LOOK)) { const S = SAM[key]; if (!S || (only && !only.includes(key))) continue; preloadSam(key); const R = scopeRange(S), marks = MK(R);

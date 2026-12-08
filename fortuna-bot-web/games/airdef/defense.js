@@ -1222,7 +1222,7 @@ export function createDefense(C) {
     ppi.addEventListener('pointerdown', (e) => { // касание ИКО - ближайшая отметка
       e.stopPropagation(); const u = st.op; if (!u) return;
       const r = ppi.getBoundingClientRect(), W = ppi.width, x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * W / r.height; // в пикселях холста: у секторных экранов центр внизу (scopes.js geo)
-      const m = pickSamScope(W, u.key, ppiRange(u), ppiMarks.filter((q) => !q.ref.dead), x, y, 30 * W / r.width);
+      const m = pickSamScope(W, u.key, ppiRange(u), ppiMarks.filter((q) => !q.ref.dead), x, y, 30 * W / r.width, { yaw: -op.yaw });
       if (m) designate(m.ref); else opSay(tr('Коснитесь отметки цели'));
     });
     const btn = (id, fn) => $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); fn(); });
@@ -1241,7 +1241,7 @@ export function createDefense(C) {
   let ppiMarks = [];
   function scopePpi(u, t, W, R) {
     const marks = [], acq = clamp(u.seeT / (u.S.radar ? u.S.radar.acq * (C.MODE().reactK || 1) : 2), 0, 1);
-    for (const a of opT(u)) { if (!sees(u, a)) continue; const known = clsKnown(a); marks.push({ dx: a.pos.x - u.pos.x, dz: a.pos.z - u.pos.z, kind: !a.isMun ? 'air' : !known ? 'unk' : a.W && a.W.uav ? 'drn' : 'msl', st: a === u.track ? 'track' : a === u.desig ? 'desig' : '', acq, ref: a }); }
+    for (const a of opT(u)) { if (!sees(u, a)) continue; const known = clsKnown(a); marks.push({ dx: a.pos.x - u.pos.x, dz: a.pos.z - u.pos.z, kind: !a.isMun ? 'air' : !known ? 'unk' : a.W && a.W.uav ? 'drn' : 'msl', st: a === u.track ? 'track' : a === u.desig ? 'desig' : '', acq, hd: a.vel && a.vel.lengthSq() > 1 ? Math.atan2(a.vel.x, -a.vel.z) : a.dir ? Math.atan2(a.dir.x, -a.dir.z) : null, /* курс - нос значка в «понятном» виде */ ref: a }); }
     ppiMarks = marks;
     const jams = [], own = [], tg = new Set(u.track ? [u.track] : []);
     if (u.S.radar && u.emit) for (const a of C.raid.alive()) { if (!a.jam || sees(u, a) || a.pos.distanceTo(u.pos) > u.S.radar.range * 1.3) continue; jams.push(Math.atan2(a.pos.x - u.pos.x, -(a.pos.z - u.pos.z))); }

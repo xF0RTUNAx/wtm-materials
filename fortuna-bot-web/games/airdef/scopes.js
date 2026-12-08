@@ -106,7 +106,7 @@ function sym(g, x, y, kind, col, s, lw) { g.strokeStyle = col; g.lineWidth = lw;
 const bearing = (dx, dz) => Math.atan2(dx, -dz); // от севера по часовой; север - -z
 // «Понятный» вид (проба 2026-12-09, Mark: «как ориентироваться в этих радарах?»): верх экрана - куда смотрит камера (как мини-карта в играх),
 // конус взгляда, зона поражения, значки целей по типу и с курсом, рамки выбора. Север - буква на ободе, крутится вместе с картой.
-let CLEAR = false; export function setScopeClear(v) { CLEAR = !!v; }
+let CLEAR = true; /* Mark 2026-12-09: «понятный» вид по умолчанию */ export function setScopeClear(v) { CLEAR = !!v; }
 const ROT = new Set(['crt', 'gun', 'digi', 'map', 'tablet', 'therm', 'tone']);
 export const scopeUp = (key, view) => (CLEAR && view && ROT.has(lookOf(key).fam) ? view.yaw : 0);
 const toXY = (cx, cy, s, dx, dz, up) => { if (!up) return [cx + dx * s, cy + dz * s]; const c = Math.cos(up), n = Math.sin(up); return [cx + (dx * c + dz * n) * s, cy + (dz * c - dx * n) * s]; };
