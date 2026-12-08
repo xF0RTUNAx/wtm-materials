@@ -1213,7 +1213,6 @@ export default {
   "Онлайн за ПВО, «Мульти-волна» за ПВО": "En ligne en DCA, « Multi-vague » en DCA",
   "Онлайн, «Мульти-волна» за ПВО": "En ligne, « Multi-vague » en DCA",
   "Сбить 3 самолёта за один бой": "Abattre 3 avions en un combat",
-  // задания «Авиа боя» (quests-data.js, 2026-12-07)
   "Перехватить 20 крылатых ракет или бомб противника": "Intercepter 20 missiles de croisière ou bombes ennemis",
   "Сыграть 2 боя «Смешанных»": "Jouer 2 combats « Mixtes »",
   "Одержать 3 воздушные победы": "Remporter 3 victoires aériennes",
@@ -1784,7 +1783,7 @@ export default {
   "нет цели на радаре": "aucune cible au radar",
   "Ремонт - только на своей площадке, на земле и без движения": "Réparation uniquement sur votre aire, au sol et à l'arrêt",
   "Ремонт будет готов через {0} с": "Réparation prête dans {0} s",
-  "Итог сезона - 8 боёв: по 2 лучших за ПВО, за лётчика и в Мульти-волне, а в «Авиа бое» - 1 лучший бой истребителей и 1 лучший бой «Смешанных».": "Total de la saison - 8 combats : vos 2 meilleurs en DCA, 2 en pilote, 2 en Multi-vague et, en « Combat aérien », votre meilleur combat de chasseurs et votre meilleur combat mixte.",
+  "Итог сезона - 8 боёв: по 2 лучших за ПВО, за лётчика и в Мульти-волне, а в «Авиа бое» - 1 лучший бой истребителей и 1 лучший бой «Смешанных».": "Total de la saison - 8 combats : vos 2 meilleurs en DCA, 2 en pilote, 2 en Multi-vague et, en « Combat aérien », votre meilleur combat de chasseurs et votre meilleur combat « Mixte ».",
   "Звено на бой": "Vos trois appareils",
   "Истребители": "Chasseurs",
   "Смешанные": "Mixtes",

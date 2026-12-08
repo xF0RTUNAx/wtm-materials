@@ -470,6 +470,7 @@ export default {
   "УР": "AGM",
   "ПРР": "ARM",
   "КР": "MDC",
+  "ЛАЗ": "LASER",
   "Оружие": "Armes",
   "Самолёт": "Avion",
   "Нет целей в обзоре": "Aucune cible en vue",
