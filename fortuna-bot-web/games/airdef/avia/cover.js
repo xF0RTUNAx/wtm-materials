@@ -119,7 +119,7 @@ export function surfOf(r, g, b) {
   return L < 0.37 ? 'plough' : 'stubble';
 }
 
-export function createCover({ scene, AU, H, W, wU16, base, phone = false, R = phone ? 30 : 60, winter = false, autumn = false }) {
+export function createCover({ scene, AU, H, W, wU16, base, phone = false, R = phone ? 30 : 60, winter = false, autumn = false, dk = +(new URLSearchParams(location.search).get('cvd') || 1) }) { // dk - доля густоты (?cvd= - подбор на телефоне)
   const SETS = winter ? WSET : autumn ? ASET : SET, DENS = winter ? WDEN : autumn ? ADEN : DEN, surf = winter ? surfWinter : autumn ? surfAutumn : surfOf; // AU - uniforms земли (terr.uniforms: солнце, небо, облака, камера)
   const F = W.orthoF, T0 = W.orthoT;
   // фото под точкой: ближние плитки 0,25 м (уменьшены до 1 м), иначе плитки 2 м; загрузка по запросу, пока нет - null
@@ -158,7 +158,7 @@ export function createCover({ scene, AU, H, W, wU16, base, phone = false, R = ph
     const ctx = !ph || wet(cx, cz) ? null : surf(...ph), ent = { x: cx, z: cz, a: EMPTY }; cells.set(ck, ent); if (!ctx) return EMPTY;
     const rr = rnd(((i * 73856093) ^ (j * 19349663)) >>> 0), out = [];
     const clump = 0.35 + 1.5 * Math.min(1, Math.max(0, (hsh(Math.floor(cx / 9), Math.floor(cz / 9), 7) - 0.3) / 0.4)); // куртинами
-    const cnt = Math.round(DENS[ctx] * clump * C * C * (0.55 + 0.9 * rr()));
+    const cnt = Math.round(DENS[ctx] * dk * clump * C * C * (0.55 + 0.9 * rr()));
     for (let q = 0; q < cnt; q++) {
       const k = pick(SETS[ctx], rr()), x = i * C + rr() * C, z = j * C + rr() * C; if (wet(x, z)) continue;
       const p2 = photoAt(x, z); if (p2 && surf(...p2) === null) continue; // край асфальта, крыши - без травы
