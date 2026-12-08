@@ -1831,7 +1831,7 @@ export function createDefense(C) {
     camera(dt) { if (st.view === 'op' && st.op) opCamera(dt); else if (st.view === 'watch') watchCamera(dt); else { camera.position.set(view.cx, 9000, view.cz + 1); camera.lookAt(view.cx, 0, view.cz); } },
     focus: () => (st.op ? st.op.pos : st.watch ? st.watch.pos : camera.position),
     skip3D: () => st.view !== 'op' && st.view !== 'watch',
-    fpUnit: () => (st.view === 'op' ? st.op : null), // вид от первого лица - свой комплекс не рисуется (main.js; Mark 2026-11-29)
+    fpUnit: () => (st.view === 'op' && st.op && (op.cam === 'op' || op.bino || (LNCH[st.op.key] && LNCH[st.op.key].fp)) ? st.op : null), // вид от первого лица - свой комплекс не рисуется (main.js; Mark 2026-11-29); «снаружи» - рисуется (Mark 2026-12-08: «от 3 лица не появляется комплекс»)
     fps60: true, // оборона и «Мульти-волна» (одиночные и онлайн) - предел кадров как во всей игре (Mark 2026-10-25), без 30 к/с для 3D
     // сопровождение - ближняя плоскость по расстоянию до цели (камера в 15-140 м): с постоянным 1 м баллистика с высоты в десятки км теряла точность глубины - вода «Туманной топи» мерцала;
     // и не дальше половины высоты над крышей / склоном (камера проходит в 2 м над ними - край кадра не срезать)
