@@ -32,7 +32,9 @@ let R = null;
 export function ktxFree(t, again) { // ktxBytes - для замеров
   t.ktxBytes = (t.mipmaps || []).reduce((s, m) => s + (m.data ? m.data.byteLength : 0), 0);
   if (TOUCH) {
-    t.onUpdate = () => { t.mipmaps = []; }; if (again) KEEP.add({ t, again });
+    t.onUpdate = () => { t.mipmaps = []; };
+    // слабая ссылка: сильная держала каждую текстуру (и уровни ещё не показанных) до конца страницы, даже выброшенную - ~70 МБ в меню «Речного узла» (замер 2026-12-08)
+    if (again) { const k = { r: typeof WeakRef === 'function' ? new WeakRef(t) : { deref: () => t }, again }; KEEP.add(k); t.addEventListener('dispose', () => KEEP.delete(k)); }
     if (PRIME > 0) setTimeout(() => { if (R && R.initTexture && t.mipmaps && t.mipmaps.length && !(R.properties && R.properties.get(t).__webglTexture)) try { R.initTexture(t); } catch (_) { /* потеря контекста - three загрузит при показе */ } }, PRIME);
   }
   return t;
@@ -46,8 +48,9 @@ export async function ktxRestore(renderer) {
   if (restoring) { rerun = true; return; } restoring = true; // контекст потерян ещё раз, пока шла очередь, - пройти её снова после
   try {
     for (const k of KEEP) {
-      if (k.t.mipmaps && k.t.mipmaps.length) continue;
-      try { const n = await k.again(); k.t.mipmaps = n.mipmaps; k.t.needsUpdate = true; if (renderer && renderer.initTexture) renderer.initTexture(k.t); } catch (_) { /* нет сети и кэша - останется чёрной до конца боя */ }
+      const t = k.r.deref(); if (!t) { KEEP.delete(k); continue; } // текстура уже никому не нужна
+      if (t.mipmaps && t.mipmaps.length) continue;
+      try { const n = await k.again(); t.mipmaps = n.mipmaps; t.needsUpdate = true; if (renderer && renderer.initTexture) renderer.initTexture(t); } catch (_) { /* нет сети и кэша - останется чёрной до конца боя */ }
     }
   } finally { restoring = false; }
   if (rerun) { rerun = false; ktxRestore(renderer); }

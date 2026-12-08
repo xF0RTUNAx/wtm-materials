@@ -1332,7 +1332,28 @@ window.airdefLeave = C.leave; // для модулей без C (i18n.js: выб
 // пока старая (~1,5 ГБ) ещё в памяти, и iOS убивает процесс (Mark 2026-11-29, замер: каждый второй бой подряд падал на загрузке)
 addEventListener('pagehide', (e) => { if (e.persisted) return; try { const x = renderer.getContext().getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (_) { /* нет */ } });
 if (/^((?!chrome|crios|fxios|android).)*safari/i.test(navigator.userAgent)) addEventListener('unload', () => {}); // Safari: страница с unload в кэш переходов не попадает (Chrome такой обработчик запрещает)
-setInterval(() => { if (C.state === 'play') ktxTrim(); }, 10000); // память распаковщика текстур - вернуть, когда загрузки кончились (ktx.js)
+setInterval(() => { if (C.state === 'play' || C.state === 'menu') ktxTrim(); }, 10000); // память распаковщика текстур - вернуть, когда загрузки кончились (ktx.js); в меню тоже - после загрузки карты он держал ~40 МБ до боя
+// реальная земля (river, north, swamp): копии текстур земли (высоты, нормали, цвет, снимки - ~210 МБ на «Северном рубеже») освобождаются при отправке
+// в видеокарту (onUpdate в *-render.js, ktx.js), а она была только в первом кадре боя: в меню копии висели в памяти страницы, а вход в бой давал пик
+// (копия и видеокарта разом) - iPhone вылетал ровно на входе в «Вылет» (Mark 2026-12-08, замер). Земля в бою нужна всегда - отправить заранее, по одной;
+// снимки, что догружаются позже, - при следующем проходе
+let primeBusy = false;
+async function primeGround() {
+  const U = C.G && C.G.river && C.G.river.terr && C.G.river.terr.uniforms;
+  if (!U || primeBusy || !renderer.initTexture || renderer.getContext().isContextLost()) return;
+  primeBusy = true;
+  try {
+    for (const k in U) {
+      const t = U[k] && U[k].value;
+      if (!t || !t.isTexture || !t.onUpdate || t.isDataTexture3D || t.isDataTexture2DArray || t.isCubeTexture) continue; // только те, что сами освобождают копию
+      const has = (t.image && t.image.data) || (t.mipmaps && t.mipmaps.length && t.mipmaps[0] && t.mipmaps[0].data);
+      if (!has || renderer.properties.get(t).__webglTexture) continue;
+      try { renderer.initTexture(t); } catch (_) { /* потеря контекста - загрузится в первом кадре боя */ }
+      await new Promise((r) => setTimeout(r, 60));
+    }
+  } finally { primeBusy = false; }
+}
+setInterval(() => { if (C.state !== 'play') primeGround(); }, 3000);
 C.doors.onOpen = () => waitMusic.stop(); if (C.doors.held && C.doors.held.k === 'go') waitMusic.start(); // новая страница под карту: без нажатия Safari звук не даст - тогда тихо
 setPuffCam(camera); // клубы следов ракет: вдали от камеры - реже (plume.js)
 C.doors.gate = () => C.assetsDone === true; // после перезагрузки под карту створки расходятся, когда модели и текстуры пришли (не дольше 8 с)
