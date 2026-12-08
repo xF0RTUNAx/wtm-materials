@@ -1,0 +1,18 @@
+{
+ "key": "w_gbu24",
+ "weapon": "gbu24",
+ "name": "GBU-24 Paveway III",
+ "rev": 1,
+ "files": {
+  "glb": "gbu24.glb",
+  "blend": "gbu24.blend",
+  "build": [
+   "_mesh.py",
+   "build.py",
+   "_collide.py",
+   "bake_maps.py",
+   "paint.py",
+   "deliver.py"
+  ]
+ }
+}

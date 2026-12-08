@@ -1,15 +1,6 @@
 // Создано tools/airdef-models/prepare.js --credits — не править руками
 export const CREDITS = [
  {
-  "title": "Low Poly GBU-24 laser guided bomb (окраска и запекание)",
-  "author": "AnirudhRao",
-  "url": "https://sketchfab.com/3d-models/low-poly-gbu-24-laser-guided-bomb-8dcd4a634e924a52ab05d4e90b3e3e82",
-  "license": "CC-BY-4.0",
-  "files": [
-   "w_gbu24"
-  ]
- },
- {
   "title": "Dassault Rafale (из неё - часть носа корпуса; остальная модель своя)",
   "author": "CloudHub",
   "url": "https://sketchfab.com/3d-models/dassault-rafale-fce1a5076caf4710917c14624b4d7d22",

@@ -264,7 +264,7 @@ const META = {
   w_ofab250: { weapon: 'ofab250', stations: [], matte: true }, // ОФАБ-250-270 — собственная модель (tools/airdef-models/own/w_ofab250)
   w_fab250: { weapon: 'fab250', stations: [], matte: true }, // ФАБ-250 — собственная модель (tools/airdef-models/own/fab250)
   w_fab1000: { weapon: 'fab1000', stations: [], matte: true }, // ФАБ-1000 - собственная модель (tools/airdef-models/own/fab1000)
-  w_gbu24: { weapon: 'gbu24', stations: [] }, // GBU-24 Paveway III - AnirudhRao, своя окраска и запекание (Свои/GBU-24)
+  w_gbu24: { weapon: 'gbu24', hinge: { wing1: [0.1464, 0.1464, 1.1933, 0, 0, 1, 45], wing2: [-0.1464, 0.1464, 1.1933, 0, 0, 1, -45], wing3: [-0.1464, -0.1464, 1.1933, 0, 0, 1, 45], wing4: [0.1464, -0.1464, 1.1933, 0, 0, 1, -45] }, stations: [] }, // GBU-24 Paveway III - своя модель (Свои/GBU-24 своя, сборщик А, 2026-12-08): хвостовые крылья на подвеске сложены парами в горизонталь, после сброса раскрываются на продольных шарнирах крестом ×
   w_gbu57: { weapon: 'gbu57', stations: [] }, // GBU-57 - собственная модель (tools/airdef-models/own/gbu57)
   w_umpk: { weapon: 'umpk', wings: 'fold', flip: true, stations: [] }, // ФАБ-500 с УМПК - собственная модель (tools/airdef-models/own/umpk)
   w_kh29t: { weapon: 'kh29t', stations: [] }, // Х-29Т - собственная модель (tools/airdef-models/own/kh29t)
@@ -638,7 +638,8 @@ const GLB_V_OWN = {
   h_mi28: '20261207i',
   h_ka50: '20261207m',
   h_mi8: '20261207l',
-  w_agm86: '20261208c',
+  w_agm86: '20261208e',
+  w_gbu24: '20261208d',
 };
 GLB_V.trees_c = GLB_V.trees_w = GLB_V.trees_a = GLB_V.pr_oldtree = GLB_V.pr_deadtree = '20261125c'; GLB_V.trees_x = '20261125e'; for (const k of ['lo_fall_s', 'lo_fall_m', 'lo_fall_l', 'lo_talus', 'lo_col']) GLB_V[k] = '20261125e'; // деревья ревизии 2
 GLB_V.hg_jack = '20261104b'; // подъёмник, ревизия 2: матовый, с износом

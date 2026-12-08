@@ -18,7 +18,7 @@ try {
     const f = (v) => (v == null ? null : +v.toFixed(3)), ray = new THREE.Raycaster(), o = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), down = new THREE.Vector3(0, -1, 0);
     const out = { p: {}, w: {}, log: [] };
     // оружие: измерить модель, как её ставит игра
-    const AXIS0 = new Set(['jassm', 'pod', 'pod_e']); // начало модели на оси корпуса, а габариты сбивает сложенный киль
+    const AXIS0 = new Set(['jassm', 'agm86', 'pod', 'pod_e']); // начало модели на оси корпуса, а габариты сбивает сложенный киль
     const measure = (m, isPod, k) => {
       m.position.set(0, 0, 0); m.updateWorldMatrix(true, true); const b = new THREE.Box3().setFromObject(m), L = b.max.z - b.min.z, cx = AXIS0.has(k) ? 0 : (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2;
       const hit = (x, z) => { ray.set(o.set(x, b.max.y + 1, z), down); ray.far = 8; const h = ray.intersectObject(m, true)[0]; return h ? h.point.y : null; };
