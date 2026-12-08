@@ -39,15 +39,6 @@ export const CREDITS = [
   ]
  },
  {
-  "title": "Modular Road Bridge",
-  "author": "VectorMan",
-  "url": "https://sketchfab.com/3d-models/modular-road-bridge-f14e768fde1d4d4d9ef8886ca55cfc03",
-  "license": "CC-BY-4.0",
-  "files": [
-   "br_seg"
-  ]
- },
- {
   "title": "BRDM 2 armored reconnaissance vehicle (пусковая 9П31 и ракета 9М31 — свои)",
   "author": "zhek",
   "url": "https://sketchfab.com/3d-models/brdm-2-armored-reconnaissance-vehicle-065dc054914f40fdbfb25ad62d6696b7",
@@ -75,24 +66,6 @@ export const CREDITS = [
   "files": [
    "ew_e",
    "ew_e_lo"
-  ]
- },
- {
-  "title": "Approach lighting system / Runway lights",
-  "author": "TRYFIELD",
-  "url": "https://sketchfab.com/3d-models/approach-lighting-system-runway-lights-57b8e146fc1048b989f69f024b985dd8",
-  "license": "CC-BY-4.0",
-  "files": [
-   "af_appr"
-  ]
- },
- {
-  "title": "Low Poly Barn",
-  "author": "Periltek Games",
-  "url": "https://sketchfab.com/3d-models/low-poly-barn-fce7ec6e083e41d7b6e32f9bfcab6cd0",
-  "license": "CC-BY-4.0",
-  "files": [
-   "v_barn"
   ]
  },
  {
@@ -129,60 +102,6 @@ export const CREDITS = [
   "license": "CC-BY-4.0",
   "files": [
    "m_5g"
-  ]
- },
- {
-  "title": "Low-poly Brick House",
-  "author": "Vitalii.Sandula",
-  "url": "https://sketchfab.com/3d-models/low-poly-brick-house-ea82ea891829493aadeea889cd473e89",
-  "license": "CC-BY-4.0",
-  "files": [
-   "h_brick"
-  ]
- },
- {
-  "title": "House",
-  "author": "Mateusz Woliński",
-  "url": "https://sketchfab.com/3d-models/house-e70c4aebc911429ba9a894b38146892c",
-  "license": "CC-BY-4.0",
-  "files": [
-   "h_house"
-  ]
- },
- {
-  "title": "Cottage",
-  "author": "Arya",
-  "url": "https://sketchfab.com/3d-models/cottage-18a0c42859db4e358bdcfd6dae14e558",
-  "license": "CC-BY-4.0",
-  "files": [
-   "h_log"
-  ]
- },
- {
-  "title": "Thatched rural houses",
-  "author": "massive-graphisme",
-  "url": "https://sketchfab.com/3d-models/thatched-rural-houses-2c860d668b0f44689fe4de0cb4dd4af4",
-  "license": "CC-BY-4.0",
-  "files": [
-   "h_khata"
-  ]
- },
- {
-  "title": "Shanty | Mansion | Wooden",
-  "author": "Erroratten",
-  "url": "https://sketchfab.com/3d-models/shanty-mansion-wooden-cf93dfd6da1640f08ebe051ba280426d",
-  "license": "CC-BY-4.0",
-  "files": [
-   "h_shanty"
-  ]
- },
- {
-  "title": "LP Americans House Mobile",
-  "author": "spaceparmesan",
-  "url": "https://sketchfab.com/3d-models/lp-americans-house-mobile-bdd2465e5ff54fe09701cd55b9543b25",
-  "license": "CC-BY-4.0",
-  "files": [
-   "h_mobile"
   ]
  },
  {
