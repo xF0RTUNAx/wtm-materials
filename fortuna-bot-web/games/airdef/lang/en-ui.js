@@ -1286,8 +1286,8 @@ export default {
   "Разбитое в 1-м вылете остаётся разбитым · +300 за два возвращения": "What sortie 1 destroys stays destroyed · +300 for two returns",
   "Ф": "AB",
   "По удержанию: рули отклонены, пока палец на кнопке. По нажатию: нажали - рули отклонены и остаются, нажали ту же кнопку ещё раз - отпущены, противоположную - переключились; тап в середину крестовины - всё выключить.": "Hold: the controls stay deflected while your finger is on the button. Tap: press to deflect and keep them there, press the same button again to release, the opposite one to switch; tap the middle of the D-pad to release all.",
-  "Ещё (на телефоне): «Обзор», «Карта», «Бинокль» и «Авто» - ряд справа вверху; золотой уголок - «Авто» включён": "More (on a phone): \"View\", \"Map\", \"Binoculars\" and \"Auto\" - a row at the top right; a gold corner means \"Auto\" is on",
-  "Ещё: обзор, карта, бинокль, авто": "More: view, map, binoculars, auto",
+  "Ещё (на телефоне): «Карта», «Бинокль» и «Авто» - ряд справа вверху; золотой уголок - «Авто» включён": "More (on a phone): \"Map\", \"Binoculars\" and \"Auto\" - a row at the top right; a gold corner means \"Auto\" is on",
+  "Ещё: карта, бинокль, авто": "More: map, binoculars, auto",
   "Ещё": "More",
   // ── menu.js: «Обучение», набор Б (2026-11-18) ──
   "Первые шаги": "First steps",

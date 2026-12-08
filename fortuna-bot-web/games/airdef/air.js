@@ -225,7 +225,7 @@ export function createAir(C) {
     let x = VW - w - 14; pod.ackTop = null;
     if (IS_TOUCH) { // не ниже верха кнопок справа («ЕЩЁ», у вертолёта - «ПОДСКОК», онлайн - «ПОМОЩЬ»; свою раскладку слева не считаем)
       let lim = VH, xl = pb.width ? pb.left : VW - 50;
-      for (const id of ['tMore', 'tHelp', 'tPop']) { const r = $(id).getBoundingClientRect ? $(id).getBoundingClientRect() : null; if (r && r.height && r.left > VW / 2) { lim = Math.min(lim, r.top); xl = Math.min(xl, r.left); } }
+      for (const id of ['tMore', 'tLook', 'tHelp', 'tPop']) { const r = $(id).getBoundingClientRect ? $(id).getBoundingClientRect() : null; if (r && r.height && r.left > VW / 2) { lim = Math.min(lim, r.top); xl = Math.min(xl, r.left); } }
       const wl = Math.min(Math.min(VH * 0.32, 150) / 0.75, xl - 8 - (VW / 2 + 40)); // левее столбцов кнопок, но правее прицела
       if (lim - y - 6 >= 90 || wl < 120) { h = Math.max(90, Math.min(h, lim - y - 6)); w = h / 0.75; x = pb.width ? pb.left - w - 8 : VW - w - 58; }
       else { // над кнопками места нет (Telegram во весь экран: ряд паузы опущен под его кнопки)
@@ -853,10 +853,10 @@ export function createAir(C) {
   thrBuild(false); slDraw(); // ступени по настройке - сразу (ползунок виден и в редакторе кнопок до первого вылета)
   { const b = $('tFlare'); b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (mine()) cmPress('btn'); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => cmRelease('btn')); } // зажата - ловушки очередью
   tap('tHelp', () => { if (game.net && !craft.dead && C.askHelp) C.askHelp([craft.pos.x, craft.pos.z]); });
-  // «Ещё» (#tMore): «Обзор», «Карта», «Бинокль», «Авто» спрятаны в ряд справа вверху под рядом паузы (Mark 2026-11-14); нажатие на кнопку ряда - её действие, ряд остаётся
+  // «Ещё» (#tMore): «Карта», «Бинокль», «Авто» спрятаны (свободная камера «Обзор» - снова своя кнопка, Mark 2026-12-08) в ряд справа вверху под рядом паузы (Mark 2026-11-14); нажатие на кнопку ряда - её действие, ряд остаётся
   // открытым, пока игрок сам не закроет повторным нажатием на «Ещё» (Mark 2026-11-17); новый вылет - закрыт. В ряду - только доступные кнопки (бинокль - не у вертолёта и не выключенный в настройках)
   const moreB = $('tMore'), moreRow = $('tMoreRow'); let moreOn = false, moreTm = 0;
-  const rareIds = () => ['tAuto', ...(!craft.heli && C.sens.bino !== false ? ['tBino'] : []), 'tMap', 'tLook'];
+  const rareIds = () => ['tAuto', ...(!craft.heli && C.sens.bino !== false ? ['tBino'] : []), 'tMap'];
   function moreShow(on) {
     clearTimeout(moreTm); on = !!on && rareIds().length > 0;
     if (on) { // ряд прижат вправо под верхним рядом; на низком экране он налезал бы на «Ещё» - тогда сдвигается левее неё
@@ -868,7 +868,7 @@ export function createAir(C) {
   }
   tap('tMore', () => moreShow(!moreOn));
   const tapR = (id, fn) => tap(id, fn); // кнопка ряда: только действие, ряд не закрывается
-  tapR('tLook', () => freeLook(!free.on)); tapR('tBino', binoTap);
+  tap('tLook', () => freeLook(!free.on)); tapR('tBino', binoTap);
   tap('tPop', popToggle); tapR('tMap', () => toggleMap()); tapR('tAuto', () => C.setAuto(!C.auto)); tap('tCam', () => { if (game.net && craft.dead) { spec.i++; spec.init = false; } else nextCam(); });
   // панель: тап по строке оружия - выбрать его, «ЦЕЛЬ …» - следующая цель, «ТВ» - окно контейнера
   $('wpn').addEventListener('pointerdown', (e) => {
@@ -881,7 +881,7 @@ export function createAir(C) {
   // места по умолчанию: справа два столбца у края; «КАМ.» на сенсорных - только в онлайне, пока смотрите за союзником.
   // Низкий экран (телефон ~850×360 с кнопками Telegram, Mark 2026-10-23): верх столбцов налезал на «паузу» и «звук» - места по умолчанию
   // сжимаются: отступы и размер кнопок ×k (k = место под верхним рядом / высота столбца, не меньше 0,6); свои места игрока не трогаем
-  const COL_H = 248; // самый высокий столбец - «ПОДСКОК» / «ПОМОЩЬ»: 196 от низа + 52 высоты кнопки
+  const COL_H = 268; // самый высокий столбец - правый с «ОБЗОРОМ»: 216 от низа + 52 высоты кнопки
   let topProbe = null; // скрытый пробный элемент с теми же top и высотой, что у «паузы» / «звука» / «Игроков» (видны не всегда)
   function touchK() {
     try {
@@ -894,7 +894,7 @@ export function createAir(C) {
     if (!IS_TOUCH) return;
     const k = touchK(), px = (v) => Math.round(v * k);
     const R = (id, right, bottom) => { const e = $(id); e.dataset.r = `calc(${px(right)}px + var(--sa-r))`; e.dataset.b = px(bottom) + 'px'; e.dataset.k = k < 1 ? String(k) : ''; };
-    R('tFire', 12, 16); R('tFlare', 12, 96); R('tMore', 12, 156); /* «Ещё» - вместо «Карты»; «Обзор», «Карта», «Бинокль», «Авто» - в ряду под ней (moreShow) */ R('tThr', 102, 16); R('tThrS', 252, 16); /* ползунок газа: левее правого столбца */ R('tLock', 102, 76); R('tHelp', 102, 196); R('tPop', 102, 196); // «ПОДСКОК» - только у вертолёта, «ПОМОЩЬ» - только в онлайне (вертолётов в онлайне нет)
+    R('tFire', 12, 16); R('tFlare', 12, 96); R('tMore', 12, 156); R('tLook', 12, 216); /* «Ещё» - вместо «Карты»; «Карта», «Бинокль», «Авто» - в ряду под ней (moreShow); «Обзор» - над «Ещё», как до 2026-11-14 */ R('tThr', 102, 16); R('tThrS', 252, 16); /* ползунок газа: левее правого столбца */ R('tLock', 102, 76); R('tHelp', 102, 196); R('tPop', 102, 196); // «ПОДСКОК» - только у вертолёта, «ПОМОЩЬ» - только в онлайне (вертолётов в онлайне нет)
     const cam = $('tCam'); cam.style.right = `calc(${px(172)}px + var(--sa-r))`; cam.style.bottom = px(16) + 'px'; cam.style.transform = k < 1 ? `scale(${k})` : ''; cam.style.transformOrigin = 'right bottom';
     applyLayout(); // свои места кнопок игрока (Настройки → «Расположение кнопок»)
   }

@@ -1425,7 +1425,7 @@ $('againBtn').onclick = () => orientGate(() => C.doors.run(() => { C.ended = fal
 $('closeBtn').onclick = () => C.doors.run(() => { C.ended = false; C.toMenu(); });
 $('exit').onclick = () => C.doors.run(() => C.toMenu());
 // кнопки-иконки (games/airdef/icons.js): прежняя надпись - во всплывающей подсказке и для экранного диктора
-const ICO = { tMore: ['list', tr('Ещё: обзор, карта, бинокль, авто')], tBino: ['bino', tr('Бинокль: цель и своё оружие (B)')], tFlare: ['flares', tr('Ловушки')], tMap: ['map', tr('Карта')], tLock: ['target', tr('Цель')], tAuto: ['auto', tr('Авто - помощник')], tLook: ['camera', tr('Обзор - свободная камера')], tCam: ['camera', tr('Камера: следующий союзник')],
+const ICO = { tMore: ['list', tr('Ещё: карта, бинокль, авто')], tBino: ['bino', tr('Бинокль: цель и своё оружие (B)')], tFlare: ['flares', tr('Ловушки')], tMap: ['map', tr('Карта')], tLock: ['target', tr('Цель')], tAuto: ['auto', tr('Авто - помощник')], tLook: ['camera', tr('Обзор - свободная камера')], tCam: ['camera', tr('Камера: следующий союзник')],
   tHelp: ['help', tr('Нужна помощь')], tPop: ['popUp', tr('Подскок')], opMap: ['map', tr('Карта')], opAuto: ['auto', tr('Авто - расчёт сам')], opCam: ['camera', tr('Камера')], opBino: ['bino', tr('Бинокль')], opRadar: ['radar', tr('РЛС: включить / выключить')],
   pause: ['pause', tr('Пауза')], plBtn: ['players', tr('Игроки')], lsnBtn: ['lesson', tr('Урок: задание и подсказки')], askBtn: ['lesson', tr('Объяснение')], wMap: ['map', tr('Карта')],
   exit: ['close', tr('Выйти')], lsnX: ['close', tr('Свернуть')], msClose: ['close', tr('Закрыть')], lessonX: ['close', tr('Закрыть')] };
