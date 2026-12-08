@@ -57,16 +57,6 @@ export const CREDITS = [
   ]
  },
  {
-  "title": "Pantsir-S1 (окраска и запекание текстур)",
-  "author": "SanderWolf",
-  "url": "https://sketchfab.com/3d-models/pantsir-s1-3cb67b0bae10418190e7ce32142231e4",
-  "license": "CC-BY-4.0",
-  "files": [
-   "pantsir",
-   "pantsir_lo"
-  ]
- },
- {
   "title": "BRDM 2 armored reconnaissance vehicle (пусковая 9П31 и ракета 9М31 — свои)",
   "author": "zhek",
   "url": "https://sketchfab.com/3d-models/brdm-2-armored-reconnaissance-vehicle-065dc054914f40fdbfb25ad62d6696b7",
@@ -82,8 +72,6 @@ export const CREDITS = [
   "url": "https://sketchfab.com/3d-models/low-poly-2k22-tunguska-0bea108df2434f779418e51af9597f5b",
   "license": "CC-BY-4.0",
   "files": [
-   "tunguska",
-   "tunguska_lo",
    "msl_9m311"
   ]
  },

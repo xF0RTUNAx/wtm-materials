@@ -446,12 +446,13 @@ const CONFIG = {
     nTex: (m) => (m.name === 'TM_R' ? 512 : 1024), pickMesh: /./, axisX: 0, axisZ: 0, ground: 0, tpFix: [0, 1.95, 0.5], groups: (c) => torm2Part(c, true) },
   // ракета 9М338К — своя (сборщик, Свои/9М338К): 2,85 м, Ø 0,175, нос −Z; рули раскрыты (в ячейке не видна)
   msl_torm2: { src: `${DL}/Свои/9М338К/msl_torm2.glb`, scale: 1, nose: '-z', own: true, tex: () => 512, pickMesh: /./ },
-  // «Панцирь-С1» на КамАЗ-6560 — SanderWolf (CC BY 4.0), переделан в Blender (Свои/Панцирь, README.md): цвет и карта нормалей запечены в 2048 (материал PS_paint), 87 тыс. треугольников — без упрощения вблизи (pantsir_lo — дальняя);
-  // pantsir_game.glb = pantsir_baked.glb + asset.extras оригинала (для титров; python3 -I glb_extras.py). Метры, нос −Z, начало — ось симметрии, середина длины, низ колёс y = 0; части — по именам объектов:
-  // body — шасси и кунг, turret — башня (погон: ось x 0, y 2,805, z 2,218), cradle — две 2А38М и рамы люлек, missile — 12 ТПК 57Э6 (6 на борт: две колонки × 3 ряда; в игре — часть cradle: контейнеры остаются на месте после пуска, ракета вылетает из них, а «missile» у игры — модель самой ракеты), radar — антенна обзора на мачте (ось 0; 2,878; 3,419);
-  // цапфа люльки — (0; 3,472; 2,350), ось ТПК горизонтальна (pack0 0). Нижний безопасный угол возвышения ≈ 0…+5° (при −5° ТПК входят в кунг) — launchers.js elMin
-  pantsir: { src: `${DL}/Свои/Панцирь/pantsir_game.glb`, scale: 1, nose: '-z', rulesIn: 'game', unit: true, tex: () => 1024, nTex: () => 1024, pickMesh: /./, axisX: 0, ground: 0, hinge: [0, 3.472, 2.35], tpFix: [0, 2.805, 2.218], pack0: 0, tube: [0.15, 0.3], credit: 'окраска и запекание текстур',
-    groups: (c) => (/(^|\/)(cradle|missile)/.test(c.path) ? 'cradle' : /(^|\/)radar/.test(c.path) ? 'radar' : /(^|\/)turret/.test(c.path) ? 'turret' : 'body') },
+  // «Панцирь-С1» - своя модель, ревизия 2 (сборщик builder-buk, Свои/Панцирь-С1, ПАСПОРТ.json, 2026-12-08; Mark: «тунгуска и панцирь готовы»; раньше - SanderWolf).
+  // В файле поход (башня 0 - пакеты назад, антенна обнаружения сложена над кабиной, опоры подняты); pose ставит боевое: башня 180° (пакеты и пушки вперёд),
+  // антенна поднята на 78°, опоры вниз на 0,34 м. Части - pantsirPart: PS_pack_* - cradle (цапфы (±1,17; 3,56; 1,9) после разворота), PS_gun_* - cradle2
+  // (цапфы (±0,77; 3,56; 1,2)), стволы PS_brl_* - bru (откат), PS_trk - dish (РЛС сопровождения), PS_srch_spin - radar (крутится), остальное башни - turret
+  pantsir: { src: `${DL}/Свои/Панцирь-С1/pantsir.glb`, scale: 1, nose: '-z', rulesIn: 'game', unit: true, own: true, tex: () => 1024, nTex: () => 512, pickMesh: /./,
+    axisX: 0, axisZ: 0, ground: 0, hinge: [0, 3.56, 1.9], tpFix: [0, 2.76, 1.55], pack0: 0, groups: (c) => pantsirPart(c, true),
+    pose: { PS_turn: { r: ['y', 180] }, PS_srch_fold: { r: ['x', 78] }, PS_jack_FL: { t: [0, -0.34, 0] }, PS_jack_FR: { t: [0, -0.34, 0] }, PS_jack_RL: { t: [0, -0.34, 0] }, PS_jack_RR: { t: [0, -0.34, 0] } } },
   // С-300 и С-400 — своя пусковая 5П85 на МАЗ-543 (сборщик, Свои/С-300, 2026-10-28; Mark: «с-300 готова», «и для с-400 используй всё то же самое»)
   // вместо скана Chenzoss. Метры, нос −Z, земля y = 0, оси сборщика без центровки (axisX / axisZ / ground 0 — числа ПАСПОРТ.json те же, что в игре);
   // части — по именам узлов (s300Part): body_* — шасси, кабины, кузов; pack_* — пакет на шарнире PACK_PIVOT (0; 1,264; 5,694): в модели лежит
@@ -504,12 +505,11 @@ const CONFIG = {
   roland: { src: `${DL}/Свои/Roland 2/roland.glb`, scale: 1, nose: '-z', rulesIn: 'game', unit: true, own: true, tex: (m) => (/^RL_(R|net)$/.test(m.name) ? 1024 : 2048), nTex: (m) => (/^RL_(R|net)$/.test(m.name) ? 512 : 1024), pickMesh: /./,
     axisX: 0, axisZ: 0, ground: 0, hinge: [0, 2.985, 0.9594], tpFix: [0, 1.939, 1.0394], pack0: 0, groups: (c) => rolandPart(c, true) },
   msl_roland: { src: `${DL}/Свои/Roland 2/msl_roland.glb`, scale: 1, nose: '-z', own: true, tex: () => 1024, nTex: () => 512, pickMesh: /./ }, // ракета Roland - своя, 2,4 м, крылья раскрыты
-  // 2К22 «Тунгуска» — SIpriv (CC BY 4.0, Low poly 2k22 Tunguska), переделана в Blender (Свои/Тунгуска, README.md): цвет и карта нормалей запечены в 2048 (материал TG_paint); без упрощения (28,8 тыс. треугольников; tunguska_lo — дальняя);
-  // tunguska_game.glb = tunguska_baked.glb + asset.extras оригинала (для титров). Метры, нос −Z, начало — ось симметрии, середина длины корпуса, низ гусениц y = 0; части — по именам объектов:
-  // body — шасси, turret — башня с РЛС сопровождения (погон: ось x 0, y 1,674, z −0,439), cradle — 2×2 пушки 2А38 и рамы люлек, missile — 8 ТПК 9М311 (по 4 на борт; в игре — часть cradle: контейнеры остаются на месте после пуска, ракета вылетает из них, а «missile» у игры — модель самой ракеты), radar — антенна обзора сзади (ось 0; 2,681; 1,485);
-  // цапфа люльки — (0; 2,294; +0,360); ТПК лежат горизонтально (pack0 0)
-  tunguska: { src: `${DL}/Свои/Тунгуска/tunguska_game.glb`, scale: 1, nose: '-z', rulesIn: 'game', unit: true, tex: () => 1024, nTex: () => 1024, pickMesh: /./, axisX: 0, ground: 0, hinge: [0, 2.294, 0.36], tpFix: [0, 1.674, -0.4435], pack0: 0, tube: [0.15, 0.3], credit: 'окраска и запекание текстур',
-    groups: (c) => (/(^|\/)(cradle|missile)/.test(c.path) ? 'cradle' : /(^|\/)radar/.test(c.path) ? 'radar' : /(^|\/)turret/.test(c.path) ? 'turret' : 'body') },
+  // 2К22 «Тунгуска» - своя модель, ревизия 2 (сборщик builder-pantsir, Свои/Тунгуска-2К22, ПАСПОРТ.json, 2026-12-08; Mark: «тунгуска и панцирь готовы»; раньше - SIpriv).
+  // В файле поход; pose поднимает мачту РЛС обнаружения на 0,4 м. Части - tunguskaPart: TG_pack_* - cradle (цапфы (±1,22; 2,4; 0,4)), TG_gun_* - cradle2
+  // (цапфы (±0,8; 2,7; −0,4)), стволы TG_brl_* - bru (откат), TG_trk - dish (РЛС сопровождения), TG_srch_spin - radar (крутится), остальное башни - turret
+  tunguska: { src: `${DL}/Свои/Тунгуска-2К22/tunguska.glb`, scale: 1, nose: '-z', rulesIn: 'game', unit: true, own: true, tex: () => 1024, nTex: () => 512, pickMesh: /./,
+    axisX: 0, axisZ: 0, ground: 0, hinge: [0, 2.4, 0.4], tpFix: [0, 1.86, -0.91], pack0: 0, groups: (c) => tunguskaPart(c, true), pose: { TG_srch_mast: { t: [0, 0.4, 0] } } },
   // ракета 9М311 «Тунгуски» — своя (Свои/Тунгуска/msl_9m311.glb, тот же автор SIpriv): 2,56 м, нос −Z, материал TG_msl; для полёта и ракет в слотах
   msl_9m311: { src: `${DL}/Свои/Тунгуска/msl_9m311_game.glb`, scale: 1, nose: '-z', tex: () => 512, nTex: () => 512, pickMesh: /./, credit: 'окраска и запекание текстур' },
   // SAMP/T — Chenzoss: скан, вся машина — одна сетка; пакет из 8 контейнеров Aster лежит по-походному — делим по треугольникам,
@@ -903,6 +903,15 @@ function zsu234Part(c, near) {
   if (/(^|\/)dish/.test(p)) return near ? 'dish' : 'radar';
   return /(^|\/)(radar|rmast|rstrut)/.test(p) ? 'radar' : /(^|\/)turret/.test(p) ? 'turret' : 'body';
 }
+// «Тунгуска» и «Панцирь» (ревизия 2): пакеты - cradle, пушки - вторая люлька cradle2 на своих цапфах (как у «Шилки»), стволы - bru (откат, вдали - в пушке),
+// РЛС сопровождения - dish (вдали - башня), антенна обнаружения - radar
+function gunSamPart(c, near, P) {
+  const p = c.path, h = (n) => new RegExp(`(^|/)${P}_${n}`).test(p);
+  if (h('brl_')) return near ? 'bru' : 'cradle2'; if (h('gun_')) return 'cradle2'; if (h('pack_')) return 'cradle';
+  if (h('trk')) return near ? 'dish' : 'turret'; if (h('srch_spin')) return 'radar';
+  return h('turn') ? 'turret' : 'body';
+}
+const tunguskaPart = (c, near) => gunSamPart(c, near, 'TG'), pantsirPart = (c, near) => gunSamPart(c, near, 'PS');
 // «Бук-М1», Chaparral, Hawk XXI: пакет и цилиндр — дети башни (turret_main/cradle_*, turret_main/cyl_*): сначала они, потом башня; штоки — по последнему узлу пути
 function bukPart(c) {
   const p = c.path, Y = [...p.matchAll(/(?:^|\/)cyl_(barrel|rod1|rod2)/g)].pop(); if (Y) return 'cyl' + ['barrel', 'rod1', 'rod2'].indexOf(Y[1]);
@@ -961,6 +970,8 @@ CONFIG.zu23_lo = { ...CONFIG.zu23, src: `${DL}/Свои/ЗУ-23-2/zu23_lo.glb`, 
 CONFIG.pk_zu23 = { ...CONFIG.zu23_lo, tex: () => 256 }; // стоянки объектов-сцен: дальняя сборщика целиком (bld)
 CONFIG.s125_lo = { ...CONFIG.s125, src: `${DL}/Свои/С-125 (5П73) + 5В27/s125_lo.glb`, tex: () => 512, nTex: null }; // С-125: дальняя сборщика (10 тыс.)
 CONFIG.msl_s125_lo = { ...CONFIG.msl_s125, src: `${DL}/Свои/С-125 (5П73) + 5В27/ракета/msl_s125_lo.glb`, tex: () => 256, nTex: null };
+CONFIG.tunguska_lo = { ...CONFIG.tunguska, src: `${DL}/Свои/Тунгуска-2К22/tunguska_lo.glb`, tex: () => 512, nTex: null, groups: (c) => tunguskaPart(c, false) }; // дальняя сборщика (12 тыс.)
+CONFIG.pantsir_lo = { ...CONFIG.pantsir, src: `${DL}/Свои/Панцирь-С1/pantsir_lo.glb`, tex: () => 512, nTex: null, groups: (c) => pantsirPart(c, false) }; // дальняя сборщика (14 тыс.)
 CONFIG.kub_lo = { ...CONFIG.kub, src: `${DL}/Свои/2К12 Куб (2П25) + 3М9/kub_lo.glb`, tex: () => 512, nTex: null }; // «Куб»: дальняя сборщика (46 тыс.)
 CONFIG.osa_lo = { ...CONFIG.osa, src: `${DL}/Свои/9К33М3 Оса-АКМ/osa_lo.glb`, tex: () => 512, nTex: null, groups: (c) => osaPart(c, false) }; // «Оса»: дальняя сборщика
 CONFIG.msl_osa_lo = { ...CONFIG.msl_osa, src: `${DL}/Свои/9К33М3 Оса-АКМ/ракета/msl_osa_lo.glb`, tex: () => 256, nTex: null };
@@ -1133,8 +1144,19 @@ function buildTracks(T) {
   console.log(`  гусеницы: лента ${L.toFixed(2)} м, звеньев ${n} на борт${T.links ? '' : ' (гладкая)'}, ${out.reduce((q, m) => q + m.idx.length / 3, 0)} треугольников`);
   return out;
 }
+// pose - боевая поза из паспорта сборщика до сборки: { узел: { r: [ось узла 'x'|'y'|'z', градусы], t: [dx, dy, dz] в осях родителя } }
+function poseGlb(g, pose) {
+  if (!pose) return g;
+  for (const [name, P] of Object.entries(pose)) {
+    const n = g.json.nodes.find((q) => q.name === name); if (!n) throw new Error('pose: нет узла ' + name); if (n.matrix) throw new Error('pose: у узла ' + name + ' матрица');
+    if (P.r) { const h = P.r[1] * Math.PI / 360, s = Math.sin(h), b = [P.r[0] === 'x' ? s : 0, P.r[0] === 'y' ? s : 0, P.r[0] === 'z' ? s : 0, Math.cos(h)], [x, y, z, w] = n.rotation || [0, 0, 0, 1];
+      n.rotation = [w * b[0] + x * b[3] + y * b[2] - z * b[1], w * b[1] - x * b[2] + y * b[3] + z * b[0], w * b[2] + x * b[1] - y * b[0] + z * b[3], w * b[3] - x * b[0] - y * b[1] - z * b[2]]; }
+    if (P.t) n.translation = (n.translation || [0, 0, 0]).map((v, k) => v + P.t[k]);
+  }
+  return g;
+}
 async function prepare(name, views) {
-  let cfg = CONFIG[name], g = readGlb(Deno.readFileSync(srcOf(cfg.src))), J = g.json, prims = flatten(g, { raw: !!cfg.raw }).filter((p) => (!cfg.pickMesh || cfg.pickMesh.test(p.path)) && !(cfg.dropMat && cfg.dropMat.test(((J.materials || [])[p.material] || {}).name || ''))) /* dropMat — материалы долой (линии рёбер SketchUp) */, ax = cfg.axes || (cfg.fwd ? axFwd(cfg.fwd) : AX[cfg.nose]);
+  let cfg = CONFIG[name], g = poseGlb(readGlb(Deno.readFileSync(srcOf(cfg.src))), cfg.pose), J = g.json, prims = flatten(g, { raw: !!cfg.raw }).filter((p) => (!cfg.pickMesh || cfg.pickMesh.test(p.path)) && !(cfg.dropMat && cfg.dropMat.test(((J.materials || [])[p.material] || {}).name || ''))) /* dropMat — материалы долой (линии рёбер SketchUp) */, ax = cfg.axes || (cfg.fwd ? axFwd(cfg.fwd) : AX[cfg.nose]);
   if (cfg.skin) skinPrims(g, prims);
   // rulesIn: 'game' — правила частей (groups / remove), hinge и просмотр — в осях игры (метры, нос в −Z, без центровки)
   if (cfg.rulesIn === 'game') for (const p of prims) {
