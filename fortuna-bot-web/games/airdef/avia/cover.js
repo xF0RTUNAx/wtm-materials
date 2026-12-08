@@ -11,14 +11,30 @@ import { CLOUD_GLSL } from './clouds.js?v=20261208a';
 
 // материал: свет и дымка - как у земли и леса (atmo.js: солнце по высоте, небо, воздушная перспектива; тень облаков); у травинок нормаль - почти вверх
 // (карточки иначе темнеют и светлеют пятнами), против солнца - просвет; край радиуса - тает штриховкой. uCvK - калибровка атласа под этот свет (?ck=)
-export function coverMat(AU, map, card, R, snow = 0) { // snow > 0 (neartrees.js, зима): снег на верхних сторонах лап - по нормали до изгиба и рисунку атласа
+export function coverMat(AU, map, card, R, snow = 0, wind = 0) { // wind: 1 - клонится порывами по высоте над основанием (трава, деревья), 2 - только дрожь листвы (дуб на насыпи) // snow > 0 (neartrees.js, зима): снег на верхних сторонах лап - по нормали до изгиба и рисунку атласа
   const U = { ...AU, map: { value: map }, uR: { value: R }, uCvK: { value: +(new URLSearchParams(location.search).get('ck') || 0.62) } };
-  return new THREE.ShaderMaterial({ uniforms: U, side: card ? THREE.DoubleSide : THREE.FrontSide, defines: { ...(card ? { CARD: 1 } : {}), ...(snow > 0 ? { SNOW: snow.toFixed(2) } : {}) }, vertexShader: `
-uniform vec3 uCam; uniform float uR; varying vec2 vUv; varying vec3 vN, vNo, vAT, vAL, vSunC, vCol, vW; varying float vGF;
+  return new THREE.ShaderMaterial({ uniforms: U, side: card ? THREE.DoubleSide : THREE.FrontSide, defines: { ...(card ? { CARD: 1 } : {}), ...(snow > 0 ? { SNOW: snow.toFixed(2) } : {}), ...(wind ? { WIND: wind } : {}) }, vertexShader: `
+uniform vec3 uCam; uniform float uR; uniform vec4 uWind; varying vec2 vUv; varying vec3 vN, vNo, vAT, vAL, vSunC, vCol, vW; varying float vGF;
 ${ATMO_GLSL}
 ${CLOUD_GLSL}
 void main() {
-  vUv = uv; vCol = instanceColor; vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0); vW = wp.xyz;
+  vUv = uv; vCol = instanceColor; vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+  #ifdef WIND
+  { // ветер (uWind: x, y - направление, z - сила, w - время; карты с реальной землёй - river/north/swamp-render.js): порывы идут волнами (как forest.js),
+    // дерево клонится тем больше, чем выше точка над основанием; трава - на долю своей высоты; листва и травинки ещё дрожат
+    vec3 b = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float h = max(wp.y - b.y, 0.0); vec2 wd = uWind.xy;
+    float gst = 0.55 + 0.45 * sin(dot(b.xz, wd) / 70.0 - uWind.w * 1.6) * (0.6 + 0.4 * sin(dot(b.xz, vec2(-wd.y, wd.x)) / 230.0 + uWind.w * 0.37));
+    #if WIND == 1
+    float hs = h * h / (h + 2.0), bend = uWind.z * (0.03 + 0.07 * gst) * hs, sw = uWind.z * 0.4 * min(h, 1.5) * gst * (0.6 + 0.4 * sin(uWind.w * 2.1 + b.x * 0.5 + b.z * 0.4));
+    float fl = uWind.z * 0.05 * hs * sin(uWind.w * 2.6 + b.x * 0.37 + b.z * 0.29);
+    wp.xz += wd * (bend + sw) + vec2(-wd.y, wd.x) * fl; wp.y -= bend * 0.15 * min(1.0, h / 8.0);
+    #endif
+    #ifdef CARD
+    wp.xyz += uWind.z * 0.25 * min(h, 0.4) * (0.5 + gst) * sin(uWind.w * vec3(6.1, 7.3, 5.2) + position.yzx * 2.1 + b.x * 0.7);
+    #endif
+  }
+  #endif
+  vW = wp.xyz;
   vN = normalize(mat3(modelMatrix * instanceMatrix) * normal); vNo = vN;
   #ifdef CARD
   vN = normalize(mix(vN, vec3(0.0, 1.0, 0.0), 0.75));
@@ -111,6 +127,13 @@ const keep = (d, R) => d < 12 ? 1 : d < 30 ? 1 - 0.65 * (d - 12) / 18 : 0.35 - 0
 const hsh = (i, j, s) => { let h = (i * 374761393 + j * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 function rnd(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
+// ветер растительности на картах с реальной землёй (river / north / swamp-render.js): общий uniform земли - лес (forest.js), ближние деревья и покров
+// берут его из AU при создании, поэтому - до них. Направление - как ветер карты (main.js windV, дым сносит туда же), сила - по погоде. Вернёт tick(t)
+export function groundWind(U, key = '') {
+  if (!U.uWind) U.uWind = { value: new THREE.Vector4(0.96, 0.27, /rain|storm|overcast|snow/.test(key) ? 0.55 : /fog/.test(key) ? 0.12 : 0.3, 0) };
+  return (t) => { const W = U.uWind.value; W.w = t; const a = 0.275 + 0.2 * Math.sin(t * 0.013); W.x = Math.cos(a); W.y = Math.sin(a); };
+}
+
 // тип поверхности по цвету фото (sRGB 0…1, усреднение ~2 м) - как photoPick в terrain.js
 export function surfOf(r, g, b) {
   const L = 0.3 * r + 0.59 * g + 0.11 * b, mx = Math.max(r, g, b), sat = (mx - Math.min(r, g, b)) / Math.max(mx, 0.02);
@@ -184,7 +207,7 @@ export function createCover({ scene, AU, H, W, wU16, base, phone = false, R = ph
       K.im = new THREE.InstancedBufferAttribute(K.arr, 16).setUsage(THREE.DynamicDrawUsage); K.ic = new THREE.InstancedBufferAttribute(K.col, 3).setUsage(THREE.DynamicDrawUsage);
       part.traverse((c) => {
         if (!c.isMesh) return; const m0 = c.material, card = !!m0.alphaTest;
-        const m = coverMat(AU, m0.map, card, R); m.uniforms.uCvK.value *= BRIGHT[c.name.split('|gc_')[1] || ''] || 1;
+        const m = coverMat(AU, m0.map, card, R, 0, card ? 1 : 0); /* качается трава; камни и сучья - нет */ m.uniforms.uCvK.value *= BRIGHT[c.name.split('|gc_')[1] || ''] || 1;
         const im = new THREE.InstancedMesh(c.geometry, m, K.cap); im.instanceMatrix = K.im; im.instanceColor = K.ic; im.count = 0; im.visible = false; im.frustumCulled = false; im.name = 'cover_' + K.key;
         scene.add(im); K.meshes.push(im);
       });

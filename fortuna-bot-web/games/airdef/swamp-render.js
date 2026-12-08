@@ -9,7 +9,7 @@ import { createOrthoRing } from './avia/ortho-ring.js?v=20261208a';
 import { ATMO_PRESETS, atmoUniforms, setAtmo } from './avia/atmo.js?v=20261208a';
 import { cloudUniforms } from './avia/clouds.js?v=20261208a';
 import { createForest } from './avia/forest.js?v=20261208a';
-import { createCover } from './avia/cover.js?v=20261208a';
+import { createCover, groundWind } from './avia/cover.js?v=20261208a';
 import { createNearTrees } from './avia/neartrees.js?v=20261208a';
 import { createHouses } from './avia/houses.js?v=20261208a';
 import { assetsBase } from './offline.js?v=20261208a';
@@ -130,6 +130,7 @@ export function createSwampScene({ scene, city, P, renderer, W, key, phone }) {
   // вид от ЗРК (Mark: «около пво не было мыло», как на севере): деревья вблизи - осенние 3D-модели (neartrees.js autumn: trees_a по кронам на осеннем фото),
   // карточки forest.js в этом радиусе не ставятся; ?ntr=0 - без них
   // насыпи бокажа (talus.js: вал, изгородь, тетарды по живым изгородям IGN); ?tl=0 - без них
+  const windTick = groundWind(terr.uniforms, key); // ветер растительности - до леса, деревьев и покрова (берут uniform при создании)
   const TI = WJ.river && WJ.river.talus, talus = TI && TI.n && P.bldNear > 0 && num('tl', 1) > 0 ? createTalus({ scene, AU: terr.uniforms, H: city.groundH, I: TI, base: WD, fbase: assetsBase() + 'avia/flora-bz/', phone, lim: phone && (P.pvK || 1) < 1 ? { n: [20, 260, 1800].map((v) => Math.round(v * P.pvK * P.pvK)), d: [80, 400, 1400].map((v) => Math.round(v * P.pvK)) } : null }) : null; /* телефон, «Средний» (P.pvK 0,75): насыпи ближе и реже, как дома river-render.js - iPhone: насыпи ≈7 к/с */
   const holes = city.objects.filter((o) => o.site).map((o) => [o.x + (o.rx || 0), o.z + (o.rz || 0), o.w / 2 + 25, o.d / 2 + 25]);
   const nearT = P.trees > 0 && P.bldNear > 0 && num('ntr', 1) > 0 ? createNearTrees({ scene, AU: terr.uniforms, H: city.groundH, W: WJ, base: WD, phone, autumn: true, snow: 0,
@@ -174,7 +175,7 @@ export function createSwampScene({ scene, city, P, renderer, W, key, phone }) {
     terr, AU, ortho, orthoF, fog, cover, talus, get houses() { return hs.length ? houses : null; }, get forest() { return forest; },
     update(camera, t) {
       renderer.state?.buffers.stencil.setMask(0xff); // кольца земли пишут в трафарет свой бит (terrain.js)
-      terr.update(camera, t || 0); if (bm) bm.update(camera.position); if (forest) forest.update(camera, camera.position.y - city.groundH(camera.position.x, camera.position.z)); if (ortho) ortho.update(camera.position); if (orthoF) orthoF.update(camera.position); if (cover) cover.update(camera); if (nearT) nearT.update(camera); if (talus) talus.update(camera); houses.update(camera, t || 0); fog.update(camera, t || 0);
+      terr.update(camera, t || 0); windTick(t || 0); if (bm) bm.update(camera.position); if (forest) forest.update(camera, camera.position.y - city.groundH(camera.position.x, camera.position.z)); if (ortho) ortho.update(camera.position); if (orthoF) orthoF.update(camera.position); if (cover) cover.update(camera); if (nearT) nearT.update(camera); if (talus) talus.update(camera); houses.update(camera, t || 0); fog.update(camera, t || 0);
     },
   };
 }

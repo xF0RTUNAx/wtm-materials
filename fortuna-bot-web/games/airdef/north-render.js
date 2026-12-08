@@ -10,7 +10,7 @@ import { ATMO_PRESETS, atmoUniforms, setAtmo } from './avia/atmo.js?v=20261208a'
 import { cloudUniforms } from './avia/clouds.js?v=20261208a';
 import { createForest } from './avia/forest.js?v=20261208a';
 import { createHouses } from './avia/houses.js?v=20261208a';
-import { createCover } from './avia/cover.js?v=20261208a';
+import { createCover, groundWind } from './avia/cover.js?v=20261208a';
 import { createNearTrees } from './avia/neartrees.js?v=20261208a';
 import { ktxInit, ktxLoad, ktxLoadUrl } from './ktx.js?v=20261208a';
 import { GTILES_AV } from './ground-tiles-avia.js?v=20261208a';
@@ -87,6 +87,7 @@ export function createNorthScene({ scene, city, P, renderer, W, key, phone }) {
   // лес по снимку - зимний атлас (WINTER_FOREST: породы и роли - опции forest.js sp / conifer / edge)
   // деревья вблизи - 3D-модели (вид от ЗРК; neartrees.js), карточки forest.js в этом радиусе не ставятся
   const holes = city.objects.filter((o) => o.site).map((o) => [o.x + (o.rx || 0), o.z + (o.rz || 0), o.w / 2 + 25, o.d / 2 + 25]);
+  const windTick = groundWind(terr.uniforms, key); // ветер растительности - до леса, деревьев и покрова (берут uniform при создании)
   const nearT = P.trees > 0 && P.bldNear > 0 && num('ntr', 1) > 0 ? createNearTrees({ scene, AU: terr.uniforms, H: city.groundH, W: WJ, base: WD, phone,
     block: (x, z) => holes.some((h) => Math.abs(x - h[0]) < h[2] && Math.abs(z - h[1]) < h[3]) || (bm ? bm.at(x, z) : false) }) : null;
   let forest = null;
@@ -120,7 +121,7 @@ export function createNorthScene({ scene, city, P, renderer, W, key, phone }) {
     terr, AU, ortho, orthoF, cover, get houses() { return houses; }, get forest() { return forest; },
     update(camera, t) {
       renderer.state?.buffers.stencil.setMask(0xff); // кольца земли пишут в трафарет свой бит (terrain.js)
-      terr.update(camera, t || 0); if (bm) bm.update(camera.position); if (forest) forest.update(camera, camera.position.y - city.groundH(camera.position.x, camera.position.z)); if (ortho) ortho.update(camera.position); if (orthoF) orthoF.update(camera.position); if (cover) cover.update(camera); if (nearT) nearT.update(camera); if (houses) houses.update(camera, t || 0);
+      terr.update(camera, t || 0); windTick(t || 0); if (bm) bm.update(camera.position); if (forest) forest.update(camera, camera.position.y - city.groundH(camera.position.x, camera.position.z)); if (ortho) ortho.update(camera.position); if (orthoF) orthoF.update(camera.position); if (cover) cover.update(camera); if (nearT) nearT.update(camera); if (houses) houses.update(camera, t || 0);
     },
   };
 }

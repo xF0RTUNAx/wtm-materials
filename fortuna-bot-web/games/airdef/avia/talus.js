@@ -20,7 +20,7 @@ export function createTalus({ scene, AU, H, I, base, fbase, phone = false, lim =
     fetch(fbase + 'tl.json').then((r) => r.json()), fetch(fbase + 'tl.bin').then((r) => r.arrayBuffer())]).then(([a, b, J, gb]) => {
     D = new DataView(a); IDX = new Int32Array(b);
     const tex = new Map(), texP = (n) => tex.get(n) || tex.set(n, ktxLoadUrl(`${fbase}tl_${n}${sfx}.ktx2`).then((t) => { t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })).get(n);
-    const mats = new Map(), mat = (n, leaf) => { const k = n + leaf; let m = mats.get(k); if (m) return m; m = coverMat(AU, null, leaf, L.d[2], 0); mats.set(k, m); texP(n).then((t) => { m.uniforms.map.value = t; m.needsUpdate = true; }); return m; };
+    const mats = new Map(), mat = (n, leaf) => { const k = n + leaf; let m = mats.get(k); if (m) return m; m = coverMat(AU, null, leaf, L.d[2], 0, leaf ? 2 : 0); mats.set(k, m); texP(n).then((t) => { m.uniforms.map.value = t; m.needsUpdate = true; }); return m; };
     const tint = new THREE.Color(1 / 0.62, 1 / 0.62, 1 / 0.62), tintL = new THREE.Color(0.8 / 0.62, 0.78 / 0.62, 0.74 / 0.62); // листва чуть темнее атласа: вдали ряды тетардов не светились точками ярче леса
     G = Object.entries(J.keys).map(([key, lods]) => lods.map((parts, lod) => parts.map((p) => {
       const g = new THREE.BufferGeometry();

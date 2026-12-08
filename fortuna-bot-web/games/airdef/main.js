@@ -34,6 +34,7 @@ import { createStrike, MODES } from './sim/strike.js?v=20261208a';
 import { createRaid } from './sim/raid.js?v=20261208a';
 import { POD, RAIL, podLift } from './sim/combined.js?v=20261208a';
 import { unitModel, weaponGeo, samMissileMesh, mountWpnFlame, narMesh, flameOf, wpnNozzle, strikerGeo, createFx, attachFlames, loadJetAtlas, setJetEnv, jetLight } from './units-render.js?v=20261208a';
+import { gunMuzzles } from './gunfx.js?v=20261208a';
 import { slotCount, LNCH, lnchToWorld, cylPose, mslView } from './launchers.js?v=20261208a';
 import { makeBay, bayHold } from './bay.js?v=20261208a';
 import { spinProps as spinRotors, spinSails, tipPods, modelStats, loadModels, releaseAllModels, FLY, planeModel, heliModel, classOfRole, weaponMesh, pylonMesh, seatStores, unitModelGlb, unitMissileGlb, samMissileLo, samNose, launcherGlb, isUnitModel, isObjModel, objModel, wantUnit, wantUnitNear, bldModel, wantBuildings, wantModel, wantWeapon, weaponPending, anyModel, setWings, glideWings, spinVanes, planeMeta , stOrder } from './models.js?v=20261208a';
@@ -599,6 +600,7 @@ C.syncUnits = function () {
         if (F && gm.rfold) { const H = F.hinge, fp = new THREE.Group(); obj(gm.rfold, fp); fp.position.set(H[0] - ax[0], H[1], H[2] - ax[1]); gm.rfold.position.set(-H[0], -H[1], -H[2]); pv.add(fp); g.userData.rfold = fp; }
       }
       g.userData.tur = tur; g.userData.slots = slots; g.userData.nSlots = md.LN ? slotCount(md.LN) : 0;
+      if (md.LN && md.LN.mode === 'gun' || u.S.gun) g.userData.muz = muzzlesOf(u, g); // стрельба пушек: срезы стволов на подвижных частях (gunFx)
       addBlob(g, P.shadows ? (Q.get('blob') === '0' ? 0 : 0.75) : 1); // мягкое пятно под машиной: без карты теней - вместо тени, с ней - закрытое днищем небо (?blob=0)
       g.rotation.y = u.yaw; scene.add(g); unitMeshes.set(u.id, g); warmSoon(); // его ракета - собрать шейдеры заранее (оборона и онлайн ставят комплексы по ходу)
     }
@@ -691,6 +693,37 @@ function twinGun(u, g, dt) {
   const W = g.userData.twin, R = LNCH[u.key].twin.rec; W.up.rotation.x = u.lel; if (W.lk) W.lk.rotation.x = -u.lel;
   const on = u.gunOn && !u.dead; if (on) W.t += Math.max(0, dt) * 14;
   const a = on ? (W.t % 1 < 0.5 ? R : 0) : 0; if (W.rl) W.rl.position.z = a; if (W.ru) W.ru.position.z = on ? R - a : 0;
+}
+// срезы стволов (gunfx.js, в осях машины при башне и люльке в покое) → на ту подвижную часть, к которой ближе: откатный ствол («Шилка», Skyguard),
+// верхняя люлька, блок стволов M163, иначе люлька. Считается при сборке машины, пока всё в покое
+function muzzlesOf(u, g) {
+  const T = g.userData.tur[0]; if (!T) return null;
+  const M = gunMuzzles(u.key), W = g.userData.twin, R = g.userData.recoil, Sp = g.userData.spin;
+  const hosts = [W && W.rl, W && W.ru, ...(R ? R.b : []), Sp && Sp.o].filter(Boolean);
+  g.updateMatrixWorld(true); const B = new THREE.Box3(), list = [];
+  const pts = M.p || [[0, 0, 0]];
+  for (const q of pts) {
+    const wp = M.p ? g.localToWorld(new THREE.Vector3(...q)) : T.cg.localToWorld(new THREE.Vector3(0, 0, -2));
+    let host = T.cg, best = 0.6;
+    for (const h of hosts) { const d = B.setFromObject(h).distanceToPoint(wp); if (d < best) { best = d; host = h; } }
+    const wd = new THREE.Vector3(0, 0, -1).transformDirection(g.matrixWorld), inv = new THREE.Matrix4().copy(host.matrixWorld).invert();
+    list.push({ host, p: wp.applyMatrix4(inv), d: wd.transformDirection(inv), n: Math.floor(Math.random() * 12), slot: {} });
+  }
+  return { list, k: M.k, fl: M.fl, acc: 0, i: 0 };
+}
+// очередь: выстрелы по стволам по очереди с темпом комплекса; трассирующий - каждый 3-й снаряд ствола, клуб дыма - на каждый 4-й;
+// вспышка и дым - ближе 1,5 км, трассеры - до 7 км; из своей машины (вид оператора) - только трассеры
+const GP = new THREE.Vector3(), GD = new THREE.Vector3();
+function gunFx(u, g, dt, fp) {
+  const M = g.userData.muz, n0 = M.list.length, dc = camera.position.distanceTo(u.pos); if (u.dead || dc > 7000 || !n0) return;
+  const G = u.S.gun || {}; M.acc += Math.max(0, dt) * (G.rof || 30); let n = Math.min(6, Math.floor(M.acc)); M.acc -= n;
+  const near = dc < 1500 && !fp; // вид оператора: модели своей машины не видно - вспышка висела бы в воздухе
+  if (n) for (const b of M.list) b.host.updateWorldMatrix(true, false);
+  while (n-- > 0) {
+    const b = M.list[M.i++ % n0]; b.n++;
+    GP.copy(b.p).applyMatrix4(b.host.matrixWorld); GD.copy(b.d).transformDirection(b.host.matrixWorld);
+    C.fx.gun.shot(GP, GD, M.k, M.fl, b.slot, b.n % 3 === 0, !fp && b.n % 4 === 0, G.v || 950, near);
+  }
 }
 // антенна «Шилки»: секторный поиск ±S.sec от оси башни (сектор всегда смотрит туда же, куда башня; у РПК-2 - 30-80°), угол места при этом тоже меняется;
 // цель на сопровождении - поворачивается на неё в том же секторе, зеркало - по углу места; РЛС выключена - стоит
@@ -840,7 +873,7 @@ const simFx = {
   wpnEnd(w, res) { const g = wpnMeshes.get(w.id); if (g) { scene.remove(g); wpnMeshes.delete(w.id); } sfWpn(w, res); if (C.hooks.wpnEnd) C.hooks.wpnEnd(w, res); },
   explosion(p, R, kind) { if (kind !== 'air' && C.G && C.G.kitHit) C.G.kitHit(p, R); /* свои дома: разрушение от попадания и близкого разрыва */ C.fx.explosion(p, R, kind); C.fx.crater(p, R, kind, city.groundH(p.x, p.z), city.bldAt(p.x, p.z)); if (kind === 'air') snd.samBurst(dist(p), R / 12); else snd.explosion(dist(p), R / (kind === 'tbm' ? 13 : R >= 45 ? 16 : 20), kind); }, // в воздухе - подрыв ЗУР / перехват
   gunFire(u, t, hits, dt) {
-    C.fx.gunFire(u.pos, t.pos, hits, dt);
+    const gm = unitMeshes.get(u.id); if (!gm || !gm.userData.muz) C.fx.gunFire(u.pos, t.pos, hits, dt, u.S.gun && u.S.gun.v); // с моделью - трассеры из стволов (gunFx)
     if (snd.gunLoop(u.id, dist(u.pos), u.key)) return; // многоствольные - записанная очередь
     const k = (aaaT.get(u.id) || 0) - dt; if (k <= 0) { snd.aaa(dist(u.pos), /gepard|skyguard|skynex/.test(u.key) ? 35 : 23, u.S.gun && u.S.gun.rof); aaaT.set(u.id, 0.16); } else aaaT.set(u.id, k);
   },
@@ -1164,6 +1197,7 @@ function syncWorld(dt, t) {
     if (g.userData.spin) gunSpin(u, g, dt);
     if (g.userData.twin) twinGun(u, g, dt);
     if (g.userData.recoil) gunRecoil(u, g, dt);
+    if (u.gunOn && g.userData.muz && C.fx.gun) gunFx(u, g, dt, u === fpU);
     const d = g.userData.dish; if (!d) continue;
     if (u.track && u.emit) { LP.copy(u.track.pos).sub(u.pos); d.rotation.y = Math.atan2(-LP.x, -LP.z) - u.yaw; }
     else if (u.emit) d.rotation.y = t * 2.5 + u.id;
@@ -1738,7 +1772,7 @@ setInterval(() => {
   // (attachBridgeSegs, attachAirfield ставят их у аэродрома города - на зиме и осени они стояли в поле)
   for (const n of new Set([...city.objects.flatMap((o) => (o.models || []).map((q) => q.m)), ...(C.G.bldNames || []).filter(isObjModel),
     ...(city.kind === 'city' ? ['br_seg', 'af_appr'] : [])])) wantModel(n); // топливозаправщики у ангаров (af_fuel) не нужны - у сцены аэродрома свои
-  C.fx = createFx(scene, P); C.fx.wind = () => C.windV || null; C.fx.cam = () => C.camera; // ветер карты сносит дым взрывов (units-render)
+  C.fx = createFx(scene, P); C.fx.wind = () => C.windV || null; C.fx.cam = () => C.camera; C.fx.gun.setTone(W_KEY); /* вспышки и трассеры ночью ярче, дым темнее */ // ветер карты сносит дым взрывов (units-render)
   // цвет пыли взрыва - грунт под ним (линейный): снег, торф топи, бетон и асфальт в городе, суглинок (Mark 2026-11-26: взрыв «не взаимодействует с окружением»)
   C.fx.bldAt = (x, z) => (C.city ? C.city.bldAt(x, z) : 0); // клубы остатка облака не ставятся в дома и за стены (cloudpuffs)
   C.fx.groundCol = (p) => { const cy = C.city; if (!cy) return [0.18, 0.15, 0.11];

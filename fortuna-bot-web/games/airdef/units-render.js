@@ -9,6 +9,7 @@ import { createCmFx } from './cmfx.js?v=20261208a';
 import { createFireFx } from './firefx.js?v=20261208a';
 import { LNCH, mslView } from './launchers.js?v=20261208a';
 import { createBook } from './flipbook.js?v=20261208a';
+import { createGunFx } from './gunfx.js?v=20261208a';
 import { ktxOn } from './ktx.js?v=20261208a';
 import { createCloudPuffs } from './cloudpuffs.js?v=20261208a';
 import { makePuffs } from './puffs.js?v=20261208a';
@@ -594,12 +595,8 @@ export function createFx(scene, P) {
   // остаточный дым взрывов (живёт 45-65 с) - свой запас частиц: в общем его перезаписывали следы ракет и ЛТЦ, и облако пропадало разом (Mark:
   // «слишком резко уходит остаточный дым»); здесь тает линейно до конца жизни
   const LINGER_N = P.fxLo ? 600 : 1200, linger = makeParticles(scene, LINGER_N, false, softTex);
-  // трассы пушек: отрезки в одном буфере
-  const NT = 400, tPos = new Float32Array(NT * 6), tLife = new Float32Array(NT), tVel = new Float32Array(NT * 3);
-  const tGeo = new THREE.BufferGeometry(); tGeo.setAttribute('position', new THREE.BufferAttribute(tPos, 3).setUsage(THREE.DynamicDrawUsage));
-  const tracers = new THREE.LineSegments(tGeo, new THREE.LineBasicMaterial({ color: 0xffb070, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
-  tracers.frustumCulled = false; scene.add(tracers);
-  let tHead = 0;
+  // стрельба зениток: вспышки, трассеры, дым у среза (gunfx.js; листы - fx/gun_*, на слабых пресетах вдвое меньше)
+  const GF = createGunFx(scene, { lo: !!(P.fxLo || P.halfFx) });
   const burning = []; // постоянные пожары: { pos, r, t, col - столб дыма с пламенем у основания (свой лист ex_burn) }
   // раскадровки: огненный шар с дымом (ohyhei), вспышка с ударным кольцом (Explosion FX Free, heyheythere);
   // на слабых пресетах - вдвое меньше (P.fxLo)
@@ -774,7 +771,7 @@ export function createFx(scene, P) {
   const CMF = createCmFx(scene, P, PL); // ЛТЦ и облака диполей - запечённые спрайты (cmfx.js)
   const FFX = createFireFx(scene, P); // пожар двигателя / бака подбитого самолёта - лист из Blender (firefx.js)
   let hemi = null, sunL = null;
-  const V = new THREE.Vector3();
+  const V = new THREE.Vector3(), V2 = new THREE.Vector3();
   let api = null; // сам объект эффектов (explosion вызывают и через обёртки - без this)
   return api = {
     mats: [smoke.mat, fire.mat, linger.mat, ...CMF.mats], // пожар зон (FFX) - без uniforms.scale: размер в метрах // хозяин выставляет uniforms.scale по высоте кадра
@@ -1037,19 +1034,15 @@ export function createFx(scene, P) {
     cmDrop(a, type, made) {
       if (type === 'flare') { if (made) CMF.arm(made, a); else CMF.cosFlares(a); } else CMF.cloud(a);
     },
-    // очередь: несколько трасс от комплекса к цели с разбросом (попадания - ближе к цели)
-    gunFire(from, to, hits, dt) {
-      if (Math.random() > dt * 12) return;
-      for (let k = 0; k < 2; k++) {
-        const i = tHead = (tHead + 1) % NT, i6 = i * 6;
-        V.copy(to).sub(from); const d = V.length(); V.normalize();
-        const spread = hits > 0 && k === 0 ? 4 : 25 + d * 0.012;
-        V.x += (Math.random() - 0.5) * spread / d; V.y += (Math.random() - 0.5) * spread / d; V.z += (Math.random() - 0.5) * spread / d; V.normalize();
-        tPos[i6] = from.x; tPos[i6 + 1] = from.y + 2.5; tPos[i6 + 2] = from.z;
-        tPos[i6 + 3] = from.x + V.x * 18; tPos[i6 + 4] = from.y + 2.5 + V.y * 18; tPos[i6 + 5] = from.z + V.z * 18;
-        tVel[i * 3] = V.x * 950; tVel[i * 3 + 1] = V.y * 950; tVel[i * 3 + 2] = V.z * 950; tLife[i] = Math.min(3, (d + 400) / 950);
-      }
+    // очередь без модели комплекса (далеко или модель ещё не собрана): трассеры от точки над машиной к цели с разбросом (попадания - ближе к цели)
+    gunFire(from, to, hits, dt, v = 950) {
+      if (Math.random() > dt * 8) return;
+      V.copy(to).sub(from); const d = V.length(); V.normalize();
+      const spread = hits > 0 ? 4 : 25 + d * 0.012;
+      V.x += (Math.random() - 0.5) * spread / d; V.y += (Math.random() - 0.5) * spread / d; V.z += (Math.random() - 0.5) * spread / d; V.normalize();
+      GF.loose(V2.copy(from).setY(from.y + 2.5), V, 0.8, v);
     },
+    gun: GF, // выстрелы стволов с модели (main.js gunFx)
     // пожар: свой столб дыма с пламенем у основания (лист ex_burn - петля) + искры и клубы частицами (ветер, солнце, рост)
     burn(pos, r) {
       const b = { pos: pos.clone(), r, t: 0 }; if (CB) b.col = colAdd(b); burning.push(b);
@@ -1086,13 +1079,7 @@ export function createFx(scene, P) {
       CMF.update(dt, LT); FFX.update(dt, LT);
       CR.mat.uniforms.uLight.value.copy(LT).multiplyScalar(0.8); if (sunL) CR.mat.uniforms.uSun.value.copy(sunL.position).sub(sunL.target.position).normalize(); // свет ходит за камерой
       if (scene.fog) { CR.mat.uniforms.uFog.value.copy(scene.fog.color); CR.mat.uniforms.uFogD.value = scene.fog.density || 0; }
-      for (let i = 0; i < NT; i++) {
-        if (tLife[i] <= 0) continue;
-        tLife[i] -= dt; const i6 = i * 6, i3 = i * 3;
-        if (tLife[i] <= 0) { tPos[i6 + 1] = tPos[i6 + 4] = -9999; continue; }
-        for (let k = 0; k < 6; k += 3) { tPos[i6 + k] += tVel[i3] * dt; tPos[i6 + k + 1] += tVel[i3 + 1] * dt - 9.8 * dt * 0.5; tPos[i6 + k + 2] += tVel[i3 + 2] * dt; }
-      }
-      tGeo.attributes.position.needsUpdate = true;
+      GF.update(dt, CAM, LT, scene.fog, WD);
       // пожары: огонь и столб дыма, со временем слабее
       for (const b of burning) {
         b.t += dt; const k = Math.max(0.25, 1 - b.t / 240);
