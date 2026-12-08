@@ -21,15 +21,6 @@ export const CREDITS = [
   ]
  },
  {
-  "title": "AGM-86",
-  "author": "mahmadsaleem11111",
-  "url": "https://sketchfab.com/3d-models/agm-86-de64a3d9282249e39760a5fee425e7ae",
-  "license": "CC-BY-4.0",
-  "files": [
-   "w_agm86"
-  ]
- },
- {
   "title": "AGM-154 JSOW missile",
   "author": "RickSlash",
   "url": "https://sketchfab.com/3d-models/agm-154-jsow-missile-03148c5054e54a1c99980aff68952c0f",

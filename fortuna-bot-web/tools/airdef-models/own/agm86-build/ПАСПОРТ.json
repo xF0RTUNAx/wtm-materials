@@ -1,0 +1,26 @@
+{
+ "key": "w_agm86",
+ "weapon": "agm86",
+ "name": "AGM-86 ALCM",
+ "rev": 1,
+ "files": {
+  "glb": "agm86.glb",
+  "blend": "agm86.blend",
+  "build": [
+   "build.py",
+   "hi.py",
+   "hikit.py",
+   "a86kit.py",
+   "a86help.py",
+   "_paint.py",
+   "a86_paint.py",
+   "make_decals.py",
+   "bake2.py",
+   "deliver.py",
+   "_collide.py",
+   "_trial.py",
+   "_views.py",
+   "_compare.py"
+  ]
+ }
+}

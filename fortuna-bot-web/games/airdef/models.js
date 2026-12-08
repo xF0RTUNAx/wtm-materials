@@ -189,7 +189,7 @@ const META = {
   w_kh555: { weapon: ['kh555'], lazy: true, stations: [] }, // Х-555 - собственная модель (tools/airdef-models/own/kh555; прежняя - перезалив CC BY-NC модели, 2026-10-24)
   w_kh55: { weapon: ['kh55', 'kh55d'], lazy: true, stations: [] }, // Х-55 и ложная Х-55 (макетная часть - тот же корпус) - собственная модель (tools/airdef-models/own/kh55)
   w_kalibr: { weapon: 'kalibr', lazy: true, stations: [] }, // 3М14 «Калибр» — собственная модель (tools/airdef-models/own/w_kalibr)
-  w_agm86: { weapon: 'agm86', lazy: true, stations: [] }, // AGM-86 ALCM - mahmadsaleem11111
+  w_agm86: { weapon: 'agm86', lazy: true, wings: 'deploy', wingAx: { wing_r: [0, -0.252, -0.21, 69.52], wing_l: [0, -0.212, -0.21, -69.52] }, hinge: { fin: [0.016, 0.481, 2.565, 0, 0, -1, -90], stab_r: [0.2329, -0.115, 2.54, 0, 0, -1, 110.95], stab_l: [-0.2329, -0.115, 2.54, 0, 0, -1, -110.95], intake: [0, 0.472, 1.86, 1, 0, 0, 17.17] }, stations: [] }, // AGM-86 ALCM - своя модель (Свои/AGM-86, сборщик Б, 2026-12-08): белая, в файле всё сложено - крылья раскрываются после пуска, киль, стабилизаторы и заборник - на шарнирах
   w_storm: { weapon: 'storm', lazy: true, wings: 'deploy', wingAx: { wing_r: [0, 0.244, 0.305, 85], wing_l: [0, 0.277, 0.305, -85] }, hinge: { intake: [0, -0.254, -0.349, 1, 0, 0, -45] }, stations: [] }, // Storm Shadow / SCALP EG: своя модель (Свои/Storm Shadow своя, 2026-11-23), 5,1 м; крылья в файле сложены назад над корпусом на общей оси - раскрываются после сброса, крышка заборника снизу открывается вместе с ними; рули раскрыты всегда
   w_atacms: { weapon: 'atacms', lazy: true, matte: true, wings: 'deploy', hinge: { fin1: [0.2281, 0.2281, 0, 0, 0, -1, -90], fin2: [0.2281, -0.2281, 0, 0, 0, -1, -90], fin3: [-0.2281, -0.2281, 0, 0, 0, -1, -90], fin4: [-0.2281, 0.2281, 0, 0, 0, -1, -90] }, stations: [] }, // MGM-140 ATACMS - своя модель (Свои/ATACMS, 2026-11-10): в файле рули сложены (как в трубе), после пуска раскрываются
   w_prsm: { weapon: 'prsm', lazy: true, stations: [] }, // PrSM - собственная модель (tools/airdef-models/own/prsm)
@@ -638,6 +638,7 @@ const GLB_V_OWN = {
   h_mi28: '20261207i',
   h_ka50: '20261207m',
   h_mi8: '20261207l',
+  w_agm86: '20261208c',
 };
 GLB_V.trees_c = GLB_V.trees_w = GLB_V.trees_a = GLB_V.pr_oldtree = GLB_V.pr_deadtree = '20261125c'; GLB_V.trees_x = '20261125e'; for (const k of ['lo_fall_s', 'lo_fall_m', 'lo_fall_l', 'lo_talus', 'lo_col']) GLB_V[k] = '20261125e'; // деревья ревизии 2
 GLB_V.hg_jack = '20261104b'; // подъёмник, ревизия 2: матовый, с износом
