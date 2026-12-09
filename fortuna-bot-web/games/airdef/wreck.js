@@ -96,7 +96,7 @@ export function createWreck({ scene, model, ship, vel, ground, fx, renderer, win
         fx.wreckTrail(q, dt, wind || W0, kq);
         if (fx.zoneFlame && kq > 0.05) { /* пламя на изломе - наш пожар из Blender (firefx.js), как у горящего двигателя (Mark 2026-12-09: «можем использовать нами созданный пожар?»): язык сносит потоком назад по скорости очага */
           const sp = q.vel.length(); if (sp > 1) FD.copy(q.vel).multiplyScalar(-1 / sp); else FD.set(0, 1, 0);
-          const k1 = Math.min(1, kq * 1.15); fx.zoneFlame(q, q.pos, FD, FSZ * (0.9 + 0.45 * k1), FSZ * (0.6 + 0.6 * Math.min(1, sp / 220)) * (0.8 + 0.5 * k1), Math.min(1, 0.35 + k1), 1, q.ph, 0, 0.35 * FSZ); } // вертолёт медленный - дым копится шаром, тоньше
+          const k1 = Math.min(1, kq * 1.15); fx.zoneFlame(q, q.pos, FD, FSZ * (0.9 + 0.45 * k1), FSZ * (0.6 + 0.6 * Math.min(1, sp / 220)) * (0.8 + 0.5 * k1), Math.min(1, 0.35 + k1), 0, q.ph, 0, 0.35 * FSZ); } /* ks = 0: без серой копоти листа (на солнце она светлая и мешалась с чёрным шлейфом - Mark 2026-12-09), дым обломков - только чёрный шлейф wreckTrail */ // вертолёт медленный - дым копится шаром, тоньше
         q.lp.copy(q.pos);
       }
       else if (fx && fx.damageSmoke) fx.damageSmoke(p, dt, 0.05, wind || W0);
