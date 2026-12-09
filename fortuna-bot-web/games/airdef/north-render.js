@@ -49,6 +49,7 @@ export function createNorthScene({ scene, city, P, renderer, W, key, phone }) {
   terr.uniforms.uDK.value = num('dk', phone ? 11 : 31);
   // снег земли - своим цветом (terrain.js uSnw; ?snc=r,g,b): снимок давал пересвет и тёплый оттенок, зимняя карта - 0,8 / 0,83 / 0,88
   { const sc = (Q.get('snc') || '0.77,0.82,0.9').split(',').map(Number); terr.uniforms.uSnw.value.set(sc[0], sc[1], sc[2], num('snw', 1)); }
+  terr.uniforms.uTkG.value = num('tkg', 1); // лес вблизи - тем же цветом снимка, что вдали (Mark 2026-12-08: «дальняя зелёная, а вблизи снежная - почему нельзя оставить такую же зелёную?»); ?tkg=0 - снег под деревьями, как было
   scene.add(terr.group);
   ktxInit(renderer);
   const an = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -95,7 +96,7 @@ export function createNorthScene({ scene, city, P, renderer, W, key, phone }) {
     const sfx = phone ? '_lo' : '';
     Promise.all([ktxLoad(`tr_winter2_a${sfx}`), ktxLoad(`tr_winter2_n${sfx}`)]).then(([tA, tN]) => {
       for (const t of [tA, tN]) { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; }
-      forest = createForest(terr.uniforms, tA, tN, { rings: [[13.5, 90, 1.0, 0], [38, phone ? 64 : 80, 1.95, 607]], trc: [num('trr', 1.3), num('trg', 1.3), num('trb', 1.45)], satTone: num('trs', 0.35), snowEnv: num('tsn', 1), ...WINTER_FOREST, tgrid: num('tgr', 1) > 0 ? [num('s0', 16), num('G', 64), num('lv', 9)] : null, /* основание - по нарисованной земле (не висит) */ /* snowEnv: ели в снегу среди снега, зелёные - среди леса (Mark) */ // зимний атлас: без синей поправки летнего (river 2,36) - ели лиловели; оттенок по снимку слабее - на снегу кроны белели
+      forest = createForest(terr.uniforms, tA, tN, { rings: [[13.5, 90, 1.0, 0], [38, phone ? 64 : 80, 1.95, 607]], trc: [num('trr', 1.3), num('trg', 1.3), num('trb', 1.45)], satTone: num('trs', 0.85), snowEnv: num('tsn', 1), ...WINTER_FOREST, edge: num('ted', 1), satMax: num('tsm', 1), snowUnder: num('tsu', 0.9), /* Mark 2026-12-08 с iPhone: «деревья сильно выделяются по цветовой палитре» - тон кроны по снимку сильнее и не светлее его (satMax), на опушке низкая ель вместо голой берёзы (бежевые пятна), снег на лапах - если под самой елью на снимке не лес */ tgrid: num('tgr', 1) > 0 ? [num('s0', 16), num('G', 64), num('lv', 9)] : null, /* основание - по нарисованной земле (не висит) */ /* snowEnv: ели в снегу среди снега, зелёные - среди леса (Mark) */ // зимний атлас: без синей поправки летнего (river 2,36) - ели лиловели; оттенок по снимку слабее - на снегу кроны белели
         holes, bmask: bm, nearCut: nearT ? nearT.R : 0, tk: Q.has('tk') ? null : [0.05, 0.12, 0.95, 1.05] }); // зимние кроны на фото - тёмные на снегу, без летней зелени (treeK лета находил ~9 % леса)
       scene.add(forest.group);
     }).catch((e) => console.warn('север: лес не загрузился:', e.message));

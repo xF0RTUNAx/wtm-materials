@@ -19,7 +19,7 @@ const TKD = { TK_L0: TK[0].toFixed(4), TK_L1: TK[1].toFixed(4), TK_G0: TK[2].toF
 // облегчённые кроны (main.js: телефон ниже «Ультра», Mark 2026-12-07 «стабильные 60 кадров на среднем и высоком при 100%»): вблизи - один ближайший
 // кадр снимка и без карты нормалей, как вдали (8 выборок → 1; лес стоил ~3 мс кадра iPhone). ?fq=0/1 перекрывает
 const FQ = { value: 0 }; let FQ0 = 0; export function setForestLite(v) { FQ.value = FQ0 = +(typeof location !== 'undefined' && new URLSearchParams(location.search).get('fq') || v); } // упрощённые кроны - только с высоты (update agl): с земли (оборона, вид от ЗРК) деревья вблизи полные
-export function createForest(terrU, tA, tN, { rings = [[13.5, 90, 1.0, 0], [38, 80, 1.95, 607]], crowns = null, trc = [1, 1, 1], holes = [], bmask = null, sp = SP, conifer = CONIFER, edge = 3, tone = 4, albMax = 0.3, satTone = 0.9, snowEnv = 0, tgrid = null, nearCut = 0, tk = null } = {}) { // карточки: рядом до 600 м, дальше реже и крупнее до 1,5 км (кроны-«камни» и полог в земле Mark отверг) // карточки - до ~400 м, дальше до 1,5 км - объёмные кроны (замер iPhone: карточки до 1,5 км над лесом - 76 %)
+export function createForest(terrU, tA, tN, { rings = [[13.5, 90, 1.0, 0], [38, 80, 1.95, 607]], crowns = null, trc = [1, 1, 1], holes = [], bmask = null, sp = SP, conifer = CONIFER, edge = 3, tone = 4, albMax = 0.3, satTone = 0.9, satMax = 1.5, snowUnder = 0, snowEnv = 0, tgrid = null, nearCut = 0, tk = null } = {}) { // карточки: рядом до 600 м, дальше реже и крупнее до 1,5 км (кроны-«камни» и полог в земле Mark отверг) // карточки - до ~400 м, дальше до 1,5 км - объёмные кроны (замер iPhone: карточки до 1,5 км над лесом - 76 %)
   const group = new THREE.Group(), mats = [], ringM = [];
   // tgrid = [s0, G, levels] - сетка колец рельефа (terrain.js createTerrain): основание дерева - по высоте, как её рисует кольцо в этой точке
   // (шаг кольца и сглаживание по мипу), а не по точной: на 1-1,5 км кольцо 64 м по мипу 1 - на гребнях 12 % деревьев висели выше 3 м (до 35 м,
@@ -110,10 +110,10 @@ void main() {
   vec3 up = vec3(0.0, 1.0, 0.0) - Vl * Vl.y; up = dot(up, up) < 1e-6 ? vec3(0.0, 0.0, -1.0) : normalize(up);
   vec3 rt = normalize(cross(up, Vl)); up = cross(Vl, rt);
   { /* sc - снимок в точке (выше) */ /* реальная местность: оттенок кроны - по цвету леса на снимке в этой точке (выгоревший Прованс - оливковый, сосняк - тёмный) */
-    vSatK = mix(vec3(1.0), clamp(pow(sc / vec3(0.08, 0.105, 0.05), vec3(0.85)), vec3(0.35), vec3(1.5)), uSat * ${satTone === 0.9 ? '0.9' : satTone.toFixed(2)}); }${snowEnv > 0 ? `
+    vSatK = mix(vec3(1.0), clamp(pow(sc / vec3(0.08, 0.105, 0.05), vec3(0.85)), vec3(0.35), vec3(${satMax === 1.5 ? '1.5' : satMax.toFixed(2)})), uSat * ${satTone === 0.9 ? '0.9' : satTone.toFixed(2)}); }${snowEnv > 0 ? `
   { /* зима (north): ель в снегу - если вокруг на снимке снег (одиночки, редины, опушки), зелёная - в сплошном лесу (снимок в 8 точках за 32 м) */
     float sl = 0.0, fk = 0.0; for (int k = 0; k < 8; k++) { float an = float(k) * 0.7854 + r.x * 0.5; vec3 q = satAt(base + vec2(cos(an), sin(an)) * 28.0); sl += dot(q, vec3(0.3, 0.59, 0.11)); fk += treeK(q); }
-    vSnw = max(smoothstep(0.1, 0.3, sl * 0.125), 1.0 - smoothstep(0.55, 0.9, fk * 0.125)) * ${snowEnv.toFixed(2)}; } /* вокруг снег или лес редкий (земля под ним в игре белая) - в снегу; сплошной полог - зелёная */` : ''}
+    vSnw = max(smoothstep(0.1, 0.3, sl * 0.125), 1.0 - smoothstep(0.55, 0.9, fk * 0.125)) * ${snowEnv.toFixed(2)}${snowUnder > 0 ? ` * (1.0 - ${snowUnder.toFixed(2)} * tk)` : ''}; } /* snowUnder (north): под самой елью на снимке лес - снега на лапах меньше, ель в тон лесу на земле */ /* вокруг снег или лес редкий (земля под ним в игре белая) - в снегу; сплошной полог - зелёная */` : ''}
   vUv = position.xy + 0.5; vTone = r.y; vVy = Vl.y; vBack = pow(max(dot(-V, uSun), 0.0), 4.0); // против солнца - просвечивание листвы
   vec3 wp = ctr + (rt * position.x + up * position.y) * 2.0 * R;
   { // ветер (weather.js uWind): верх кроны клонится по ветру, низ стоит; порывы идут по лесу волнами (фронт ~70 м, ~9 м/с) с медленной
