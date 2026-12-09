@@ -5,9 +5,9 @@
 // общий путь реальной земли (city-render, mission, air, сервер), swamp - своя сцена земли (swamp-render.js), autumn - осенний вид (погоды осени
 // AUTUMN_KEYS, туман над торфяником). Цели - ключи осенней карты (map-autumn.js: на них ссылаются задания и обучение), сцены *_a - на реальных
 // местах (tools/swamp/sites.py).
-import { ZONE, KIND, clamp, mapRuntime, siteParts, OBJ_HP } from './city.js?v=20261209a';
-import { tr } from './i18n.js?v=20261209a';
-import { cachedFetch } from './offline.js?v=20261209a'; // файлы мира - в постоянном кэше устройства (на сайте; ключ - адрес с версией ?b=)
+import { ZONE, KIND, clamp, mapRuntime, siteParts, OBJ_HP } from './city.js?v=20261209b';
+import { tr } from './i18n.js?v=20261209b';
+import { cachedFetch } from './offline.js?v=20261209b'; // файлы мира - в постоянном кэше устройства (на сайте; ключ - адрес с версией ?b=)
 
 export const SWAMP_WD = new URL('avia/world-arree/', import.meta.url);
 let ND = null;

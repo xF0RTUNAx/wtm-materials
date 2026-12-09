@@ -3,7 +3,7 @@
 // город - крупными треугольниками, склоны и силуэты гор - с изгибами. В файле только форма (узлы густой сетки 1024² и треугольники),
 // высоты - формулой карты здесь же; формула разъехалась с файлом (контрольные точки) - null, остаётся прежняя сетка. ?tin=0 - без неё.
 /* global THREE */
-import { assetsBase, cachedFetch } from './offline.js?v=20261209a';
+import { assetsBase, cachedFetch } from './offline.js?v=20261209b';
 const TIN_ON = typeof location === 'undefined' || !/[?&]tin=0/.test(location.search);
 
 // загрузить форму для карты (lod: 'lo' - телефон, 'hi' - ПК); не пришла за ms - null

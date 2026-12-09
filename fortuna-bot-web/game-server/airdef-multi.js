@@ -5,17 +5,17 @@
 // Два раунда со сменой сторон, победа - по сумме разрушенной ценности. Туман войны - на сервере: атакующим уходят только
 // засечённые комплексы ПВО, обороне - только оружие, которое увидела её сеть РЛС (или глаза рядом); план - никому, кроме автора.
 /* global THREE */
-import { CITY, bldMask } from '../games/airdef/city.js?v=20261209a';
-import { createStrike, MODES } from '../games/airdef/sim/strike.js?v=20261209a';
-import { createRaid } from '../games/airdef/sim/raid.js?v=20261209a';
-import { createCombined, samKnown, levelIn } from '../games/airdef/sim/combined.js?v=20261209a';
-import { spotNear, freeGround, roofOk, buildingAt } from '../games/airdef/mission.js?v=20261209a';
-import { AG, SAM, DEFENSE, COMBINED, THREAT, multiItems, multiCap, multiSamCost, multiSamCap, multiSamFree } from '../games/airdef/arsenal.js?v=20261209a';
-import * as O from '../games/airdef/sim/online.js?v=20261209a';
-import * as M from '../games/airdef/sim/online-multi.js?v=20261209a';
-import { dmgPack } from '../games/airdef/sim/damage.js?v=20261209a';
+import { CITY, bldMask } from '../games/airdef/city.js?v=20261209b';
+import { createStrike, MODES } from '../games/airdef/sim/strike.js?v=20261209b';
+import { createRaid } from '../games/airdef/sim/raid.js?v=20261209b';
+import { createCombined, samKnown, levelIn } from '../games/airdef/sim/combined.js?v=20261209b';
+import { spotNear, freeGround, roofOk, buildingAt } from '../games/airdef/mission.js?v=20261209b';
+import { AG, SAM, DEFENSE, COMBINED, THREAT, multiItems, multiCap, multiSamCost, multiSamCap, multiSamFree } from '../games/airdef/arsenal.js?v=20261209b';
+import * as O from '../games/airdef/sim/online.js?v=20261209b';
+import * as M from '../games/airdef/sim/online-multi.js?v=20261209b';
+import { dmgPack } from '../games/airdef/sim/damage.js?v=20261209b';
 import { realDeny, samIds, strikeIds, useOf, useOut } from './airdef-own.js';
-import { battleParts } from '../games/airdef/rating.js?v=20261209a';
+import { battleParts } from '../games/airdef/rating.js?v=20261209b';
 
 const r1 = (v) => Math.round(v * 10) / 10;
 const opp = (s) => (s === 'east' ? 'west' : 'east');

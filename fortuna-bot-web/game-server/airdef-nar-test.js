@@ -33,7 +33,7 @@ try {
   A.send({ t: 'ready', on: true }); P.send({ t: 'ready', on: true });
   await A.wait('start'); await P.wait('room', (m) => m.state === 'plan');
   globalThis.THREE = await import('npm:three@0.128.0');
-  const { LOADOUTS, AG } = await import('../games/airdef/arsenal.js?v=20261209a');
+  const { LOADOUTS, AG } = await import('../games/airdef/arsenal.js?v=20261209b');
   const bi = LOADOUTS[2].findIndex((L) => L.side === 'west' && !L.heli && L.items.some(([k]) => k === 'hydra'));
   check('связка с НАР есть в онлайне (Viggen)', bi >= 0);
   A.send({ t: 'buyAir', i: bi });

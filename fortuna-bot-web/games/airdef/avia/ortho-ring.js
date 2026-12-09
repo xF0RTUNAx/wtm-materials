@@ -8,7 +8,7 @@
 // Ближний слой (вид от ЗРК): W.orthoF - плитки 256 м / 1024 пикс. (0,25 м) только в квадрате box; { fine: true } - без маски: «плитка на месте» -
 // альфа самого кольца (освободившиеся ячейки стираются в 0), окно кольца - uOrtF = (размер, x, z западного-северного угла окна, вкл.), uOrtFo - ячейка угла окна в кольце, текстура tOrtF.
 /* global THREE */
-import { cachedFetch } from '../offline.js?v=20261209a'; // плитки - в постоянном кэше устройства (на сайте), ключ с версией мира o.v
+import { cachedFetch } from '../offline.js?v=20261209b'; // плитки - в постоянном кэше устройства (на сайте), ключ с версией мира o.v
 
 export function createOrthoRing(renderer, U, o, base, { K = 8, par = 6, fine = false } = {}) {
   const T = o.tile, P = o.px, n = o.n, R = K * T, bx = o.box || [0, 0, n, n];

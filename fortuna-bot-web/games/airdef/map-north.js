@@ -4,9 +4,9 @@
 // («Речной узел»): тот же интерфейс buildCity, высоты - той же формулой и сеткой, что рисует avia/terrain.js; kind 'river' - общий путь реальной
 // земли (city-render, mission, air, сервер), north - своя сцена земли (north-render.js), snow - зимний вид (снег на моделях, зимние погоды). Цели - ключи зимней карты
 // (map-winter.js: на них ссылаются задания и обучение), сцены *_w - на реальных местах (tools/north/sites.py), ry - поворот сцены (кратно π/2).
-import { ZONE, KIND, clamp, mapRuntime, siteParts, OBJ_HP } from './city.js?v=20261209a';
-import { tr } from './i18n.js?v=20261209a';
-import { cachedFetch } from './offline.js?v=20261209a'; // файлы мира - в постоянном кэше устройства (на сайте; ключ - адрес с версией ?b=)
+import { ZONE, KIND, clamp, mapRuntime, siteParts, OBJ_HP } from './city.js?v=20261209b';
+import { tr } from './i18n.js?v=20261209b';
+import { cachedFetch } from './offline.js?v=20261209b'; // файлы мира - в постоянном кэше устройства (на сайте; ключ - адрес с версией ?b=)
 
 export const NORTH_WD = new URL('avia/world-serre/', import.meta.url);
 let ND = null;

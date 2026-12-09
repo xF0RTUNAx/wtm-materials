@@ -4,19 +4,19 @@
 // в листве, сосна, сухое дерево), дома Прованса без снега, свет земли atmo.js по осенней погоде игры (autumn-render.js AUTUMN_KEYS: a_eve,
 // a_dusk, a_fog) и туман над торфяником Йен-Элез - слои, что стелются в котловине ниже своей отметки (гуще в сумерках и в тумане).
 /* global THREE */
-import { worldTextures, createTerrain, setDetail, setWaves, setSat, setSatNear } from './avia/terrain.js?v=20261209a';
-import { createOrthoRing } from './avia/ortho-ring.js?v=20261209a';
-import { ATMO_PRESETS, atmoUniforms, setAtmo } from './avia/atmo.js?v=20261209a';
-import { cloudUniforms } from './avia/clouds.js?v=20261209a';
-import { createForest } from './avia/forest.js?v=20261209a';
-import { createCover, groundWind } from './avia/cover.js?v=20261209a';
-import { createNearTrees } from './avia/neartrees.js?v=20261209a';
-import { createHouses } from './avia/houses.js?v=20261209a';
-import { assetsBase } from './offline.js?v=20261209a';
-import { createTalus } from './avia/talus.js?v=20261209a';
-import { ktxInit, ktxLoad, ktxLoadUrl } from './ktx.js?v=20261209a';
-import { GTILES_AV } from './ground-tiles-avia.js?v=20261209a';
-import { cachedFetch } from './offline.js?v=20261209a';
+import { worldTextures, createTerrain, setDetail, setWaves, setSat, setSatNear } from './avia/terrain.js?v=20261209b';
+import { createOrthoRing } from './avia/ortho-ring.js?v=20261209b';
+import { ATMO_PRESETS, atmoUniforms, setAtmo } from './avia/atmo.js?v=20261209b';
+import { cloudUniforms } from './avia/clouds.js?v=20261209b';
+import { createForest } from './avia/forest.js?v=20261209b';
+import { createCover, groundWind } from './avia/cover.js?v=20261209b';
+import { createNearTrees } from './avia/neartrees.js?v=20261209b';
+import { createHouses } from './avia/houses.js?v=20261209b';
+import { assetsBase } from './offline.js?v=20261209b';
+import { createTalus } from './avia/talus.js?v=20261209b';
+import { ktxInit, ktxLoad, ktxLoadUrl } from './ktx.js?v=20261209b';
+import { GTILES_AV } from './ground-tiles-avia.js?v=20261209b';
+import { cachedFetch } from './offline.js?v=20261209b';
 
 const Q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
 const num = (k, d) => (Q.has(k) ? +Q.get(k) : d);

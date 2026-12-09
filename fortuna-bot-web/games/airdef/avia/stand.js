@@ -2,40 +2,40 @@
 // ПК: мышь - обзор (зажать), WASD - полёт, R/F - вверх/вниз, Shift - быстрее, колесо - скорость. Телефон: облёт сам, касание с протяжкой - обзор.
 // Параметры: ?auto=1 облёт, ?pr=1.5 плотность пикселей, ?aa=0 без MSAA, ?lv=9 колец, ?G=64 клеток, ?s0=16 шаг, ?spd=250 м/с.
 /* global THREE */
-import { worldTextures, createTerrain, heightFn, setDetail, setWaves, setSat, setSatNear } from './terrain.js?v=20261209a';
-import { createOrthoRing } from './ortho-ring.js?v=20261209a';
-import { ktxInit, ktxLoad, ktxLoadUrl } from '../ktx.js?v=20261209a';
-import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261209a';
-import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261209a';
-import { createForest } from './forest.js?v=20261209a';
-import { createCover } from './cover.js?v=20261209a';
-import { createFlora } from './flora.js?v=20261209a';
-import { createHouses } from './houses.js?v=20261209a';
-import { createAirbase } from './airbase.js?v=20261209a';
-import { createPlane } from './plane.js?v=20261209a';
-import { loadFlameAtlas } from './flame.js?v=20261209a';
-import { createAviaRun } from './avia-progress.js?v=20261209a';
-import { createWeather } from './weather.js?v=20261209a';
-import { createCombat } from './combat.js?v=20261209a';
-import { createAviaNet, aviaAccount, aviaTicket } from './net.js?v=20261209a';
-import { createNetUI } from './netui.js?v=20261209a';
-import { createTraining } from './training.js?v=20261209a';
-import { createAviaUI } from './avia-ui.js?v=20261209a';
-import { tr, trDom } from '../i18n.js?v=20261209a';
-import { assetsBase } from '../offline.js?v=20261209a';
-import { createSound } from '../sound.js?v=20261209a';
-import { GTILES_S } from '../ground-tiles-scan.js?v=20261209a';
-import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261209a';
-import { GTILES_AV } from '../ground-tiles-avia.js?v=20261209a';
-import { createAviaMap } from './avmap.js?v=20261209a';
-import { AV_PLANE, avAnyPlane, avPlaneAr } from './avia-data.js?v=20261209a';
-import { airsFor } from './online.js?v=20261209a';
-import { pickSams, samsForAr, planGround, flattenPlan, planFrom } from './ground.js?v=20261209a';
-import { WAR_PLANS } from './war-plans-data.js?v=20261209a';
-import { createSortieUI } from './sortie.js?v=20261209a';
-import { createPodView } from './pod.js?v=20261209a';
-import { avRoles, sortieLoad, sortieIds } from './strike-data.js?v=20261209a';
-import { ico } from '../icons.js?v=20261209a';
+import { worldTextures, createTerrain, heightFn, setDetail, setWaves, setSat, setSatNear } from './terrain.js?v=20261209b';
+import { createOrthoRing } from './ortho-ring.js?v=20261209b';
+import { ktxInit, ktxLoad, ktxLoadUrl } from '../ktx.js?v=20261209b';
+import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261209b';
+import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261209b';
+import { createForest } from './forest.js?v=20261209b';
+import { createCover } from './cover.js?v=20261209b';
+import { createFlora } from './flora.js?v=20261209b';
+import { createHouses } from './houses.js?v=20261209b';
+import { createAirbase } from './airbase.js?v=20261209b';
+import { createPlane } from './plane.js?v=20261209b';
+import { loadFlameAtlas } from './flame.js?v=20261209b';
+import { createAviaRun } from './avia-progress.js?v=20261209b';
+import { createWeather } from './weather.js?v=20261209b';
+import { createCombat } from './combat.js?v=20261209b';
+import { createAviaNet, aviaAccount, aviaTicket } from './net.js?v=20261209b';
+import { createNetUI } from './netui.js?v=20261209b';
+import { createTraining } from './training.js?v=20261209b';
+import { createAviaUI } from './avia-ui.js?v=20261209b';
+import { tr, trDom } from '../i18n.js?v=20261209b';
+import { assetsBase } from '../offline.js?v=20261209b';
+import { createSound } from '../sound.js?v=20261209b';
+import { GTILES_S } from '../ground-tiles-scan.js?v=20261209b';
+import { GTILES_SEASON } from '../ground-tiles-season.js?v=20261209b';
+import { GTILES_AV } from '../ground-tiles-avia.js?v=20261209b';
+import { createAviaMap } from './avmap.js?v=20261209b';
+import { AV_PLANE, avAnyPlane, avPlaneAr } from './avia-data.js?v=20261209b';
+import { airsFor } from './online.js?v=20261209b';
+import { pickSams, samsForAr, planGround, flattenPlan, planFrom } from './ground.js?v=20261209b';
+import { WAR_PLANS } from './war-plans-data.js?v=20261209b';
+import { createSortieUI } from './sortie.js?v=20261209b';
+import { createPodView } from './pod.js?v=20261209b';
+import { avRoles, sortieLoad, sortieIds } from './strike-data.js?v=20261209b';
+import { ico } from '../icons.js?v=20261209b';
 
 const Q = new URLSearchParams(location.search), num = (k, d) => (Q.has(k) ? +Q.get(k) : d);
 const TOUCH = matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).get('touch') === '1'; /* ?touch=1 - телефонные лимиты на ПК (замеры) */
@@ -64,7 +64,7 @@ const LW = TRAIN && num('war', 0) > 0; /* урок раздела «Смешан
 const ROOM = GAME && !TRAIN && Q.has('room'), NET = GAME && !TRAIN && (ROOM || Q.has('net')); let net = null, netFail = false;
 const netReady = NET ? (ROOM ? netResume() : netLobby()) : null;
 const WQ = new URLSearchParams(location.search).get('world') || (GAME ? 'provence' : ''), WD = WQ === 'provence' ? assetsBase() + 'avia/world-provence/' : /^[a-z]+$/.test(WQ) ? new URL('world-' + WQ + '/', import.meta.url).href : new URL('world/', import.meta.url).href; /* ?world=avignon - проба «Речного узла» на реальной земле (локальная папка world-avignon, tools/avia/world-real.py AV_PLACE=avignon) */ /* Прованс - на сайте из хранилища R2 (в git только world.json), локально - из папки */ /* от модуля, не от страницы: игра лежит в games/, стенд - в games/airdef/avia/ */ /* ?world=provence - реальная местность (tools/avia/world-real.py) */
-const W = await (await fetch(WD + 'world.json?v=20261209a')).json(); const WB = W.bv ? '?b=' + W.bv : ''; /* файлы мира - с версией: R2 отдаёт их с кэшем на сутки, телефон держал прежний height.bin (аэродромы «проваливались»); bv - tools/avia/world-ver.py */
+const W = await (await fetch(WD + 'world.json?v=20261209b')).json(); const WB = W.bv ? '?b=' + W.bv : ''; /* файлы мира - с версией: R2 отдаёт их с кэшем на сутки, телефон держал прежний height.bin (аэродромы «проваливались»); bv - tools/avia/world-ver.py */
 const prog = { h: 0, w: 0, c: 0 }, total = W.n * W.n * 5;
 const show = () => { hud.textContent = `загрузка мира… ${Math.round((prog.h + prog.w + prog.c) / total * 100)} %`; };
 const [hb, wb, cb] = await Promise.all([
@@ -233,7 +233,7 @@ let ui = null, sens = {};
 // «Сообщить об ошибке» из паузы: окно «Поддержка» основной игры (support-ui.js) с кадром боя; модуль - по первому нажатию
 let support = null;
 function openSupport() {
-  import('../support-ui.js?v=20261209a').then(({ createSupport }) => {
+  import('../support-ui.js?v=20261209b').then(({ createSupport }) => {
     if (!support) support = createSupport({ renderer, scene, camera, snd, state: 'avia', MAP: (W && W.name) || 'provence', setup: { game: 'avia', side: (avAnyPlane(planeName) || {}).side || '' },
       netc: net ? { get room() { return net.room; }, battle: { mode: 'avia-' + ((net.start && net.start.mode) || '') } } : null });
     support.open({ battle: true });
@@ -394,7 +394,7 @@ if (NET) netReady.then(async () => { /* кадр и створки идут, п�
   await flameReady; startPlane(); });
 else if (Q.has('plane')) { await flameReady; startPlane(); }
 // игра: страница начинается с закрытых створок (меню закрыло их и перешло сюда) - расходятся, когда самолёт загружен
-if (GAME) import('../doors.js?v=20261209a').then(({ createDoors }) => { doors = createDoors(); doors.gate = () => !!(plane && plane.ready) || netFail; doors.release(true); }).catch((e) => console.warn('створки:', e.message));
+if (GAME) import('../doors.js?v=20261209b').then(({ createDoors }) => { doors = createDoors(); doors.gate = () => !!(plane && plane.ready) || netFail; doors.release(true); }).catch((e) => console.warn('створки:', e.message));
 
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), tmp = new THREE.Vector3(), tan = new THREE.Vector3();
 let tBuild = 0;

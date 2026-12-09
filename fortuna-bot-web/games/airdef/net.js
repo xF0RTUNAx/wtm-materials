@@ -5,14 +5,14 @@
 // пуск, захват, РЛС, ручное наведение, покупки) уходят серверу - их перехватывает обёртка методов зеркала (wrapMirror).
 // Чужие самолёты и боты - «зеркальные» самолёты в C.raid.planes; свой самолёт игрок ведёт сам (C.player).
 /* global THREE, CONFIG */
-import * as O from './sim/online.js?v=20261209a';
-import * as MW from './sim/online-multi.js?v=20261209a';
-import { AG, SAM, loadInBay } from './arsenal.js?v=20261209a';
-import { dmgUnpack } from './sim/damage.js?v=20261209a';
-import { LNCH } from './launchers.js?v=20261209a';
-import { bldFromMask, bldKillMains } from './city.js?v=20261209a';
-import { cmOf, cmKey } from './sim/cm.js?v=20261209a';
-import { activeAcc, siteNoProgress, ensureSession, authBody, refreshSession } from './account.js?v=20261209a';
+import * as O from './sim/online.js?v=20261209b';
+import * as MW from './sim/online-multi.js?v=20261209b';
+import { AG, SAM, loadInBay } from './arsenal.js?v=20261209b';
+import { dmgUnpack } from './sim/damage.js?v=20261209b';
+import { LNCH } from './launchers.js?v=20261209b';
+import { bldFromMask, bldKillMains } from './city.js?v=20261209b';
+import { cmOf, cmKey } from './sim/cm.js?v=20261209b';
+import { activeAcc, siteNoProgress, ensureSession, authBody, refreshSession } from './account.js?v=20261209b';
 
 const PORT = 8787;
 export function adServerUrl() {

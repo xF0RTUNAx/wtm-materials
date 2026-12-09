@@ -6,12 +6,12 @@
 // (planeFire, по битам пожара из состояния хозяина: online.js F_FIRE_*).
 // Каждому игроку - постоянный «аппарат» (craft): его видят РЛС и ИК-ГСН своего самолёта (battle.js updateRadar, irCanSee), метки, СПО и карта.
 /* global THREE */
-import { planeModel, wantModel, modelLoaded, planeMeta, anyModel } from '../models.js?v=20261209a';
-import { createFlames, sceneLight, flameOf } from './flame.js?v=20261209a';
-import { createAero } from '../aero.js?v=20261209a';
-import { AVIA_AC } from './aam.js?v=20261209a';
-import { F_AB, F_GEAR, F_GROUND, PF_ALIVE, PF_GHOST, fireOfFlags } from './online.js?v=20261209a';
-import { planeFire } from '../plane-damage.js?v=20261209a';
+import { planeModel, wantModel, modelLoaded, planeMeta, anyModel } from '../models.js?v=20261209b';
+import { createFlames, sceneLight, flameOf } from './flame.js?v=20261209b';
+import { createAero } from '../aero.js?v=20261209b';
+import { AVIA_AC } from './aam.js?v=20261209b';
+import { F_AB, F_GEAR, F_GROUND, PF_ALIVE, PF_GHOST, fireOfFlags } from './online.js?v=20261209b';
+import { planeFire } from '../plane-damage.js?v=20261209b';
 
 const NEAR = 300, FAR = 8000, HYS = 1.15; // м; HYS - запас, чтобы модель не мигала на границе
 const SMOKE_D = 6000;                      // дым подбитого - ближе, м

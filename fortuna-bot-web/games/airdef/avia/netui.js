@@ -2,10 +2,10 @@
 // между вылетами (сбит - один из трёх самолётов звена на следующий вылет, таймер до вылета; AVIA_DESIGN.md §1 и §3), итоги онлайн-боя в окне
 // одиночного (#endScr: победа / поражение, счёт сторон, таблица игроков) и награда за бой (подписанный итог сервера → airdef-claim, avia-progress.js).
 // Связь - avia/net.js, сам бой - combat.js; самолёт сменился - страница боя перезагружается с ним (stand.js onPlane), место ждёт на сервере (resume).
-import { tr, trIf } from '../i18n.js?v=20261209a';
-import { AV_PLANE, AV_AAM, AV_RANK_NAME, avPlaneAr, avLoadOf, avCount } from './avia-data.js?v=20261209a';
-import { claimAvia } from './avia-progress.js?v=20261209a';
-import { endView } from './endview.js?v=20261209a'; // окно итогов в стиле основной игры (endscr.js «Табло команд»)
+import { tr, trIf } from '../i18n.js?v=20261209b';
+import { AV_PLANE, AV_AAM, AV_RANK_NAME, avPlaneAr, avLoadOf, avCount } from './avia-data.js?v=20261209b';
+import { claimAvia } from './avia-progress.js?v=20261209b';
+import { endView } from './endview.js?v=20261209b'; // окно итогов в стиле основной игры (endscr.js «Табло команд»)
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const $ = (id) => document.getElementById(id);

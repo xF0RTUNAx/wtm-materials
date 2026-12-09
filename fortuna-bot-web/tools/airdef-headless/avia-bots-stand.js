@@ -13,18 +13,18 @@ let seed = SEED; Math.random = () => ((seed = (seed * 16807) % 2147483647) - 1) 
 import * as THREE from 'npm:three@0.128.0';
 globalThis.THREE = THREE;
 const G_ = '../../games/';
-const BURL = OLD ? 'file://' + OLD + '/battle.js' : new URL(G_ + 'drone/sim/battle.js?v=20261209a', import.meta.url).href;
-const GURL = OLD ? 'file://' + OLD + '/ground-core.js' : new URL(G_ + 'airdef/avia/ground-core.js?v=20261209a', import.meta.url).href;
+const BURL = OLD ? 'file://' + OLD + '/battle.js' : new URL(G_ + 'drone/sim/battle.js?v=20261209b', import.meta.url).href;
+const GURL = OLD ? 'file://' + OLD + '/ground-core.js' : new URL(G_ + 'airdef/avia/ground-core.js?v=20261209b', import.meta.url).href;
 const { createBattle, AC } = await import(BURL);
 const GC = await import(GURL);
-const { setGround } = await import(G_ + 'drone/sim/core.js?v=20261209a');
-const { MISSILES } = await import(G_ + 'drone/missiles.js?v=20261209a');
-const { AVIA_AC, loadReady } = await import(G_ + 'airdef/avia/aam.js?v=20261209a');
-const { aviaFM } = await import(G_ + 'airdef/avia/hilift.js?v=20261209a');
-const { avPlaneAr, AV_STRIKE } = await import(G_ + 'airdef/avia/avia-data.js?v=20261209a');
-const { SPECS } = await import(G_ + 'airdef/sim/flight.js?v=20261209a');
-const O = await import(G_ + 'airdef/avia/online.js?v=20261209a');
-const { WAR_PLANS } = await import(G_ + 'airdef/avia/war-plans-data.js?v=20261209a');
+const { setGround } = await import(G_ + 'drone/sim/core.js?v=20261209b');
+const { MISSILES } = await import(G_ + 'drone/missiles.js?v=20261209b');
+const { AVIA_AC, loadReady } = await import(G_ + 'airdef/avia/aam.js?v=20261209b');
+const { aviaFM } = await import(G_ + 'airdef/avia/hilift.js?v=20261209b');
+const { avPlaneAr, AV_STRIKE } = await import(G_ + 'airdef/avia/avia-data.js?v=20261209b');
+const { SPECS } = await import(G_ + 'airdef/sim/flight.js?v=20261209b');
+const O = await import(G_ + 'airdef/avia/online.js?v=20261209b');
+const { WAR_PLANS } = await import(G_ + 'airdef/avia/war-plans-data.js?v=20261209b');
 const WR = await import('../../game-server/avia-war.js');
 
 // ── карта: рельеф (height.bin из папки игры), пара аэродромов АР 4, план наземной войны ──
