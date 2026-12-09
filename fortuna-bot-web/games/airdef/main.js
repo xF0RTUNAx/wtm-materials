@@ -310,7 +310,7 @@ const MILLS = city.objects.filter((o) => (o.models || []).some((m) => m.m === 'o
 setGround(city.groundH);
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
-if (Q.get('test') !== '1') renderer.debug.checkShaderErrors = false; // без синхронного ожидания сборки каждого шейдера (рывки при первом показе; three r128 WebGLProgram) - ошибки шейдеров ловят проверки (?test=1)
+if (Q.get('test') !== '1' && !Q.get('diag')) renderer.debug.checkShaderErrors = false; /* ?diag - ошибки сборки шейдеров нужны в отчёте (diag.js) */ // без синхронного ожидания сборки каждого шейдера (рывки при первом показе; three r128 WebGLProgram) - ошибки шейдеров ловят проверки (?test=1)
 diagEarly(renderer, Q.get('diag')); ktxInit(renderer); // сжатые текстуры (ktx.js): нужен рендерер - какие форматы есть у устройства
 loadJetAtlas(assetsBase() + 'avia/flame/', IS_TOUCH).catch((e) => console.warn('пламя сопел (атлас) не загрузилось, процедурное:', e.message)); // пламя сопел - как в «Авиа бое» (units-render attachFlames); телефон - лёгкий атлас
 // телефон: текстуры после загрузки на видеокарту освобождаются (models.js, ktx.js) - в бою (онлайн и одиночном) не выбрасывать игрока: сжатые

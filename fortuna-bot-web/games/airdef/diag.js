@@ -22,6 +22,8 @@ export function diagEarly(renderer, q) {
   c.addEventListener('webglcontextlost', () => { note('contextlost'); tick(true); });
   c.addEventListener('webglcontextrestored', () => note('contextrestored'));
   addEventListener('error', (e) => { note('error', String((e && e.message) || e).slice(0, 300) + (e && e.filename ? ` @${String(e.filename).split('/').pop()}:${e.lineno}` : '')); tick(true); });
+  // ошибки сборки шейдеров (three r128 пишет их в console.error при checkShaderErrors - main.js включает его с ?diag): на iPhone объект с несобранным шейдером просто не рисуется (Mark 2026-12-09: пропал самолёт)
+  for (const lv of ['error', 'warn']) { const f = console[lv].bind(console); console[lv] = (...a) => { try { const s = a.map((x) => (typeof x === 'string' ? x : x && x.message ? x.message : String(x))).join(' '); note('c' + lv, s.replace(/\n\s*\d+:.*(?=\n)/g, '').slice(0, 1500)); } catch (_) { /* не мешаем игре */ } return f(...a); }; }
   addEventListener('unhandledrejection', (e) => { note('reject', String(e && e.reason && (e.reason.message || e.reason)).slice(0, 300)); });
   document.addEventListener('visibilitychange', () => { note('vis', document.visibilityState); tick(true); });
   addEventListener('pagehide', () => { note('pagehide'); tick(true); });
