@@ -3,10 +3,10 @@
 // итог после (claim): ev.akills - воздушные победы, ev.back - ни разу не сбит, «Смешанные» - avObj / sams / avInt (объекты базы, ЗРК, перехват); used - на чём играли (в «Про» всё должно быть куплено, иначе - как «Аркада»).
 // Самолёт АР I - стартовый набор режима (avia-data.js avPlaneFree): в used не идёт. Без аккаунта игры - строка «войдите», как в основной игре.
 /* global CONFIG */
-import { activeAcc, callFn, authBody, siteNoProgress } from '../account.js?v=20261209c';
-import { ico } from '../icons.js?v=20261209c';
-import { tr, trIf, LOCALE } from '../i18n.js?v=20261209c';
-import { avPlaneAr, avLoadOf, avPlaneFree } from './avia-data.js?v=20261209c';
+import { activeAcc, callFn, authBody, siteNoProgress } from '../account.js?v=20261209d';
+import { ico } from '../icons.js?v=20261209d';
+import { tr, trIf, LOCALE } from '../i18n.js?v=20261209d';
+import { avPlaneAr, avLoadOf, avPlaneFree } from './avia-data.js?v=20261209d';
 
 const n2 = (v) => Math.round(v).toLocaleString(LOCALE);
 // опыт и серебро - экрану итогов (endview.js): счётчики сверху «Разбора» и в плашке онлайна

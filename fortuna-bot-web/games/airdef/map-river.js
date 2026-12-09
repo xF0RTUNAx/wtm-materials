@@ -4,9 +4,9 @@
 // avia/terrain.js, и высоты симуляции и сервера - одна сетка, одной формулой (terrain.js heightFn: билинейно, за краем - зеркально).
 // Тот же интерфейс, что у buildCity / buildWinter / buildAutumn. Загрузка асинхронная - loadRiver(), сборка - синхронная, buildRiver(D).
 // Вода с уровнем по точке: wyAt(x, z) - отметка воды (NaN - суша), waterAt(x, z) - вода над землёй.
-import { ZONE, KIND, clamp, mapRuntime, siteParts, OBJ_HP } from './city.js?v=20261209c';
-import { tr } from './i18n.js?v=20261209c';
-import { cachedFetch } from './offline.js?v=20261209c'; // файлы мира - в постоянном кэше устройства (на сайте; ключ - адрес с версией ?b=)
+import { ZONE, KIND, clamp, mapRuntime, siteParts, OBJ_HP } from './city.js?v=20261209d';
+import { tr } from './i18n.js?v=20261209d';
+import { cachedFetch } from './offline.js?v=20261209d'; // файлы мира - в постоянном кэше устройства (на сайте; ключ - адрес с версией ?b=)
 
 export const RIVER_WD = new URL('avia/world-avignon/', import.meta.url);
 let RD = null;

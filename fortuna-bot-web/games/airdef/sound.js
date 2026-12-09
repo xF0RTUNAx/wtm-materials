@@ -1,7 +1,7 @@
 // Звук «Воздушного превосходства»: движок и синтез - из «Летки» (drone/audio.js: двигатель, объёмные голоса самолётов
 // и ракет, взрывы с задержкой по скорости звука, «гарнитура» для бортовых сигналов). Здесь - звуки этой игры из тех же
 // кирпичей (A.noise / A.tone): старт ЗУР, очереди зениток, сброс бомб, тоны СПО и датчика пуска, пульт оператора ПВО.
-import { createAudio } from '../drone/audio.js?v=20261209c';
+import { createAudio } from '../drone/audio.js?v=20261209d';
 const SND = new URL('./sounds/', import.meta.url).href; // от модуля, а не от страницы: «Авиа бой» (games/avia.html) и стенд (airdef/avia/stand.html) лежат в других папках
 
 export function createSound() {

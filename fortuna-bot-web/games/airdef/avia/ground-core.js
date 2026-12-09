@@ -6,12 +6,12 @@
 // половины (cover.bin: луг, поле, кустарник, песок), зона огня не заходит за середину карты (запас 10 %).
 // Расстановка по паре аэродромов - заранее (tools/avia/war-plans.js → world-provence/war_plans.json): одна и та же у клиента и сервера.
 /* global THREE */
-import { createStrike, MODES, predictBomb } from '../sim/strike.js?v=20261209c';
-import { AV_GLIDE, AV_CAP, avRange } from './ranges.js?v=20261209c';
-import { siteParts, OBJ_HP } from '../city.js?v=20261209c';
-import { SAM, AG } from '../arsenal.js?v=20261209c';
-import { fwdOf, angleBetween, D2R } from '../../drone/sim/core.js?v=20261209c';
-import { tr } from '../i18n.js?v=20261209c';
+import { createStrike, MODES, predictBomb } from '../sim/strike.js?v=20261209d';
+import { AV_GLIDE, AV_CAP, avRange } from './ranges.js?v=20261209d';
+import { siteParts, OBJ_HP } from '../city.js?v=20261209d';
+import { SAM, AG } from '../arsenal.js?v=20261209d';
+import { fwdOf, angleBetween, D2R } from '../../drone/sim/core.js?v=20261209d';
+import { tr } from '../i18n.js?v=20261209d';
 
 export const SIDES = ['east', 'west'];
 export const other = (s) => (s === 'east' ? 'west' : 'east');

@@ -6,9 +6,9 @@
 // ниже LOW_AGL дальше LOW_R (складки местности) - прижаться к земле. Своих не трогают; «призрак» и самолёт на своей площадке - не цель (targetable).
 // Чистый модуль (без DOM; THREE - глобальный, как в battle.js): одиночный бой (combat.js) и сервер (game-server/avia-rooms.js) считают одинаково.
 /* global THREE */
-import { MISSILES } from '../../drone/missiles.js?v=20261209c';
-import { irCanSee } from '../../drone/sim/core.js?v=20261209c';
-import { padWorld } from './online.js?v=20261209c';
+import { MISSILES } from '../../drone/missiles.js?v=20261209d';
+import { irCanSee } from '../../drone/sim/core.js?v=20261209d';
+import { padWorld } from './online.js?v=20261209d';
 
 // ракеты комплексов (каталог «Летки» + свои поля): кинематика по образцу авиационных, но зона и урон меньше; model - похожая модель «Авиа боя» (avia/aam)
 const from = (k, o) => ({ ...MISSILES[k], cat: 'sam', mounts: [], ...o });

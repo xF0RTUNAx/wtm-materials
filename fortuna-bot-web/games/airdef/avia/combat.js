@@ -4,34 +4,34 @@
 // игрока), правила AVIA_DESIGN.md: без пушек, «призрак» 15 с после отрыва (нельзя захватывать и пускать, по нему - тоже), одна перезарядка в воздухе
 // через 10 с после последней ракеты. Картинка: дымные следы, факел двигателя, вспышки ловушек, взрывы; прицельные метки, СПО, строка оружия.
 /* global THREE */
-import { AVIA_AC, loadReady } from './aam.js?v=20261209c';
-import { avPlaneAr, AV_STRIKE } from './avia-data.js?v=20261209c';
-import { strikeLoads, sortieLoad, COVER_KINDS } from './strike-data.js?v=20261209c';
-import { tr, trIf, LANG } from '../i18n.js?v=20261209c';
-import { MISSILES } from '../../drone/missiles.js?v=20261209c';
-import { createBattle, AC } from '../../drone/sim/battle.js?v=20261209c';
-import { setGround, fwdOf, irCanSee, irWhy, angleBetween, dlz, closingOf, D2R } from '../../drone/sim/core.js?v=20261209c';
-import { flightModel, SPECS } from '../sim/flight.js?v=20261209c';
-import { planeModel, wantModel, modelLoaded, planeMeta, wantUnit, unitModelGlb, wantWeapon, weaponPending, pylonMesh, seatStores, stOrder } from '../models.js?v=20261209c';
-import { weaponGeo } from '../units-render.js?v=20261209c';
-import { LNCH } from '../launchers.js?v=20261209c';
-import { initDamage, hitZones, applyDamage, burnRate, dmgBrief } from '../sim/damage.js?v=20261209c';
-import { planeDamageVis, planeFire, updateDebris } from '../plane-damage.js?v=20261209c';
-import { createFx } from '../units-render.js?v=20261209c';
-import { createFlames, sceneLight, flameOf } from './flame.js?v=20261209c';
-import { createAero } from '../aero.js?v=20261209c';
-import { surfRig } from './rig.js?v=20261209c';
-import { aviaFM, hlStep } from './hilift.js?v=20261209c';
-import { assetsBase } from '../offline.js?v=20261209c';
-import { aamModel, mslR, hangAAM } from './aam-mesh.js?v=20261209c';
-import { createRemotes } from './remote.js?v=20261209c';
-import { createSAMs, SAM_R, SAM_MSL } from './sam.js?v=20261209c';
-import { createGround, createGroundMirror } from './ground.js?v=20261209c';
-import { strikeMission, samThreat } from './ground-core.js?v=20261209c';
-import { AG } from '../arsenal.js?v=20261209c';
-import { AV_POD_R, avRange, avNear } from './ranges.js?v=20261209c';
+import { AVIA_AC, loadReady } from './aam.js?v=20261209d';
+import { avPlaneAr, AV_STRIKE } from './avia-data.js?v=20261209d';
+import { strikeLoads, sortieLoad, COVER_KINDS } from './strike-data.js?v=20261209d';
+import { tr, trIf, LANG } from '../i18n.js?v=20261209d';
+import { MISSILES } from '../../drone/missiles.js?v=20261209d';
+import { createBattle, AC } from '../../drone/sim/battle.js?v=20261209d';
+import { setGround, fwdOf, irCanSee, irWhy, angleBetween, dlz, closingOf, D2R } from '../../drone/sim/core.js?v=20261209d';
+import { flightModel, SPECS } from '../sim/flight.js?v=20261209d';
+import { planeModel, wantModel, modelLoaded, planeMeta, wantUnit, unitModelGlb, wantWeapon, weaponPending, pylonMesh, seatStores, stOrder } from '../models.js?v=20261209d';
+import { weaponGeo } from '../units-render.js?v=20261209d';
+import { LNCH } from '../launchers.js?v=20261209d';
+import { initDamage, hitZones, applyDamage, burnRate, dmgBrief } from '../sim/damage.js?v=20261209d';
+import { planeDamageVis, planeFire, updateDebris } from '../plane-damage.js?v=20261209d';
+import { createFx } from '../units-render.js?v=20261209d';
+import { createFlames, sceneLight, flameOf } from './flame.js?v=20261209d';
+import { createAero } from '../aero.js?v=20261209d';
+import { surfRig } from './rig.js?v=20261209d';
+import { aviaFM, hlStep } from './hilift.js?v=20261209d';
+import { assetsBase } from '../offline.js?v=20261209d';
+import { aamModel, mslR, hangAAM } from './aam-mesh.js?v=20261209d';
+import { createRemotes } from './remote.js?v=20261209d';
+import { createSAMs, SAM_R, SAM_MSL } from './sam.js?v=20261209d';
+import { createGround, createGroundMirror } from './ground.js?v=20261209d';
+import { strikeMission, samThreat } from './ground-core.js?v=20261209d';
+import { AG } from '../arsenal.js?v=20261209d';
+import { AV_POD_R, avRange, avNear } from './ranges.js?v=20261209d';
 const SAM_LBL = 25000; // подпись своего ПВО на земле - ближе, м
-import { createWreck } from '../wreck.js?v=20261209c';
+import { createWreck } from '../wreck.js?v=20261209d';
 
 const EVN = { consL: tr('оторвало левую консоль'), consR: tr('оторвало правую консоль'), tailL: tr('повреждён хвост'), tailR: tr('повреждён хвост'), tailAll: tr('оторвало хвост'), fire: tr('ПОЖАР') };
 const DEC = LANG === 'en' ? '.' : ','; // десятичный знак на языке игры
@@ -506,7 +506,7 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
       const t = agPick(W); if (!t) { S_.deny(); say(tr('нет излучающего ЗРК впереди')); return; }
       aim = t.pos.clone(); target = t.u || null;
     }
-    GW.release(P, k, { aim, target, dir }); agLoad[i] = null; showMounts(); S_.launch && S_.launch(); say(tr('{0}: сброс', [tr(W.short || W.name)]), 1.2); emit('agFire', { k, W, target: podOn(W) ? pod.tgt : null });
+    GW.release(P, k, { aim, target, dir }); agLoad[i] = null; showMounts(); S_.release(W.kind === 'agm' || W.kind === 'arm' || W.kind === 'cruise'); /* звук отделения, у ракет - запись пуска, как в «Вылете» (main.js); был S_.launch - такого звука нет (Mark 2026-12-09: «у пуска ракет по ПВО нет звука») */ say(tr('{0}: сброс', [tr(W.short || W.name)]), 1.2); emit('agFire', { k, W, target: podOn(W) ? pod.tgt : null });
   }
   const t0dead = (t) => (t.u ? t.u.dead || t.u.gone : t.o ? t.o.dead : false);
   function updateSeeker(dt) {
@@ -962,23 +962,38 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     const o = bino.o, t = performance.now() / 1000;
     if (P.dead || over || netDown || threat() || (o.dead && !bino.init)) { binoOff(); return false; }
     if (o.dead && !bino.endT) bino.endT = t;
-    if (bino.endT && t - bino.endT > 2) { binoOff(); return false; }
+    if (bino.endT && t - bino.endT > 2.5) { binoOff(); return false; }
     if (!o.dead) { // сзади-сбоку и чуть сверху, взгляд - вперёд по траектории (air.js weaponCamera)
       if (o.vel && o.vel.lengthSq() > 1) BV.copy(o.vel); else BV.copy(o.dir).multiplyScalar(Math.max(1, o.speed || 0)); const spd = BV.length(); BV.normalize();
-      // Mark 2026-12-06: «камера около юнита постоянно дрожит, и слишком далеко от него». Дрожь - от рывков вектора скорости (наведение ракеты каждый шаг
-      // чуть доворачивает) и от шага боя: оружие двигается скачками, камера - с ним. Направление - сглаженное (bino.dir, ~0,4 с), положение - между
-      // шагами боя по скорости (bino.p0 - где оружие было на прошлом шаге, bino.ts - когда оно сдвинулось); камера - ближе (~2 длины сзади)
-      if (!bino.init) { bino.dir = BV.clone(); bino.p0 = o.pos.clone(); bino.ts = t; bino.ip = o.pos.clone(); }
-      else bino.dir.lerp(BV, 1 - Math.exp(-dt * 2.5)).normalize();
-      if (!bino.p0.equals(o.pos)) { bino.p0.copy(o.pos); bino.ts = t; }
-      bino.ip.copy(o.pos).addScaledVector(BV, spd * Math.min(0.1, t - bino.ts)); // где оружие сейчас между шагами боя
-      const D = bino.dir, L = (o.W && o.W.vis && o.W.vis.L) || (o.M && o.M.L) || 4, back = L * 1.8 + 5;
-      BP.copy(D).multiplyScalar(-back); BP.x += -D.z * L * 0.45; BP.z += D.x * L * 0.45; BP.y += L * 0.35 + 1.4; BL.copy(D).multiplyScalar(60); bino.last.copy(o.pos);
+      // Mark 2026-12-09: «камера до сих пор далеко и дёргается». Камера держится за видимую модель: её положение и поворот сглажены (ground.js follow:
+      // снимки сервера и шаг боя не дёргают), направление - сглаженное (~0,4 с); ближе - ~1 длина оружия сзади
+      const vm = o.mesh || (GW && GW.visOf ? GW.visOf(o) : null), op = vm && vm.parent ? vm.position : o.pos;
+      if (!bino.init) { bino.dir = BV.clone(); bino.side = null; bino.sk = 0; } else bino.dir.lerp(BV, 1 - Math.exp(-dt * 2.5)).normalize();
+      const D = bino.dir, L = (o.W && o.W.vis && o.W.vis.L) || (o.M && o.M.L) || 4, back = L * 1.15 + 2.5;
+      BP.copy(D).multiplyScalar(-back); BP.x += -D.z * L * 0.3; BP.z += D.x * L * 0.3; BP.y += L * 0.22 + 0.7; BL.copy(D).multiplyScalar(60); bino.last.copy(op);
       if (!bino.init) { bino.init = true; bino.off.copy(BP); bino.lk.copy(BL); } else { bino.off.lerp(BP, 1 - Math.exp(-dt * 3)); bino.lk.lerp(BL, 1 - Math.exp(-dt * 3)); }
-      cam.position.copy(bino.ip).add(bino.off); bino.look.copy(bino.ip).add(bino.lk);
+      cam.position.copy(op).add(bino.off); bino.look.copy(op).add(bino.lk);
+      // Mark 2026-12-09: «в момент подлёта сам удар показывает немного сбоку, чтобы видеть импакт». За ~1,8 с до удара камера за 0,7 с уходит в точку
+      // сбоку от цели (с той же стороны, где была) и смотрит на место удара, чуть навстречу оружию; после разрыва - стоит и смотрит на взрыв
+      if (!bino.side) { const h = impactOf(o, op, spd); if (h && h.tti < 1.8) { const S = h.air ? 55 : Math.max(38, L * 9), hx = Math.hypot(D.x, D.z) || 1, px = -D.z / hx, pz = D.x / hx;
+        bino.anchor = h.ref || h.p.clone(); bino.side = new THREE.Vector3(px * S - D.x / hx * S * 0.3, S * 0.32, pz * S - D.z / hx * S * 0.3); bino.sk = 0; } }
+      if (bino.side) { bino.sk = Math.min(1, bino.sk + dt / 0.7); const k = bino.sk * bino.sk * (3 - 2 * bino.sk), A = bino.anchor;
+        BP.copy(A).add(bino.side); BP.y = Math.max(BP.y, ground(BP.x, BP.z) + 3); BL.copy(op).sub(A); if (BL.length() > 40) BL.setLength(40); BL.multiplyScalar(0.3).add(A);
+        cam.position.lerp(BP, k); bino.look.lerp(BL, k); }
     } else bino.look.lerp(bino.last, 1 - Math.exp(-dt * 4)); // разрыв: камера замерла и смотрит на место
     cam.up.set(0, 1, 0); cam.lookAt(bino.look); cam.updateMatrixWorld(); return true;
   }
+  // точка удара и время до неё: цель с точкой прицеливания (aim) или объект (самолёт, машина), иначе - пересечение траектории с землёй (онлайн-зеркало без aim)
+  const IMP = new THREE.Vector3();
+  function impactOf(o, p, spd) {
+    const T = o.aim || (o.target && o.target.pos) || null, air = !!(T && o.target && o.target.vel && !o.aim && T.y - ground(T.x, T.z) > 60);
+    let best = T ? { p: T, ref: air ? T : null, tti: p.distanceTo(T) / Math.max(spd, 50), air } : null;
+    if (air) return best; /* по самолёту - только цель; по земле - и встреча траектории с землёй (ракета может удариться раньше точки прицеливания) */
+    const vy = BV.y * spd, h = p.y - ground(p.x, p.z); if (vy > -5 || h <= 0) return best;
+    const tt = h / -vy; if (best && best.tti <= tt) return best;
+    IMP.copy(p).addScaledVector(BV, spd * tt); IMP.y = ground(IMP.x, IMP.z); return { p: IMP, ref: null, tti: tt, air: false };
+  }
+
   // «Нужна помощь» (как в «Вылете» и «Мульти-волне»): не чаще раза в HELP_CD с; союзные боты летят к игроку (battle.callHelp), союзникам - строка ленты (и метка карты: helps)
   const HELP_CD = 30, HELP_T = 8, HELPS = []; let helpAt = -1e9;
   const helpLeft = () => Math.max(0, HELP_CD - (performance.now() / 1000 - helpAt));
@@ -1005,5 +1020,5 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
   // масштаб клубов эффектов основной игры (точки: размер в метрах → пиксели) - по высоте кадра; без него клубы были в 2-3 раза мельче и след
   // подбитого распадался на «бусины» (Mark 2026-12-04; в основной игре это делает main.js resize). Зовёт stand.js каждый кадр (плотность пикселей плавает)
   const fxScale = (v) => { for (const m of FX.mats) if (m.uniforms.scale) m.uniforms.scale.value = v; };
-  return { table, binoToggle, binoState, binoCam, askHelp, helpLeft, helps, abandon, canLeave, /* таблица боя, «Бинокль», «Нужна помощь», «Покинуть технику» (Mark 2026-12-06) */ pod, get aamMax() { return me.load.length; }, agLeft: () => agLoad.filter((x) => x).length, agFlying: () => !!GW && ['east', 'west'].some((sd) => GW.def[sd].wpns.some((w) => !w.dead && w.owner === P)), fxScale, get aero() { return pAero; }, /* свой aero.js (стенды) */ deathCam: (cam, dt) => !!wreck && wreck.camera(cam, dt), get sams() { return SAMS; }, get ground() { return GW; }, get allies() { return NET ? R_.allies : allies; }, samInfo, samMissiles, warMap, mapPick, get hold() { return (NET && cdT > 0) || (!!SET && sortieOpen); }, sortiePick, sortieGo, sortieInfo, get net() { return net; }, get remotes() { return R_; }, get missiles() { return NET ? NM : B.missiles; }, restart, on(n, f) { (EV[n] = EV[n] || []).push(f); }, trainBot, trainShoot, trainLock, trainFlares, trainFoes, trainHurt, get zone() { return zone; }, clearTrain, ammo, refill, weaponName, selected, say, seeker, get repairT() { return repairT; }, finish: (why) => { if (NET) net.leave(); end(why); }, get score() { return score; }, get over() { return over; }, voices, update, setActive(v) { active = v; }, get enemies() { return enemies; }, battle: B, fire: fire1, lock, selectWeapon, cmHold, smoke, fx: fire };
+  return { table, binoToggle, binoState, binoCam, binoOn: () => bino.on, askHelp, helpLeft, helps, abandon, canLeave, /* таблица боя, «Бинокль», «Нужна помощь», «Покинуть технику» (Mark 2026-12-06) */ pod, get aamMax() { return me.load.length; }, agLeft: () => agLoad.filter((x) => x).length, agFlying: () => !!GW && ['east', 'west'].some((sd) => GW.def[sd].wpns.some((w) => !w.dead && w.owner === P)), fxScale, get aero() { return pAero; }, /* свой aero.js (стенды) */ deathCam: (cam, dt) => !!wreck && wreck.camera(cam, dt), get sams() { return SAMS; }, get ground() { return GW; }, get allies() { return NET ? R_.allies : allies; }, samInfo, samMissiles, warMap, mapPick, get hold() { return (NET && cdT > 0) || (!!SET && sortieOpen); }, sortiePick, sortieGo, sortieInfo, get net() { return net; }, get remotes() { return R_; }, get missiles() { return NET ? NM : B.missiles; }, restart, on(n, f) { (EV[n] = EV[n] || []).push(f); }, trainBot, trainShoot, trainLock, trainFlares, trainFoes, trainHurt, get zone() { return zone; }, clearTrain, ammo, refill, weaponName, selected, say, seeker, get repairT() { return repairT; }, finish: (why) => { if (NET) net.leave(); end(why); }, get score() { return score; }, get over() { return over; }, voices, update, setActive(v) { active = v; }, get enemies() { return enemies; }, battle: B, fire: fire1, lock, selectWeapon, cmHold, smoke, fx: fire };
 }

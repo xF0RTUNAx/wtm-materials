@@ -3,16 +3,16 @@
 // поворотом носовой стойки, подъём носа на скорости отрыва, отрыв, касание (мягкое - пробег, жёсткое - сначала), уборка и выпуск шасси.
 // Свет модели - солнце и небо из atmo.js (направленный + полусферический свет three для материалов моделей игры).
 /* global THREE */
-import { tr } from '../i18n.js?v=20261209c';
-import { assetsBase } from '../offline.js?v=20261209c';
-import { setModelBase, wantModel, modelLoaded, anyModel, planeModel, planeMeta } from '../models.js?v=20261209c';
-import { SPECS, accel } from '../sim/flight.js?v=20261209c';
-import { aviaFM, hlStep } from './hilift.js?v=20261209c';
-import { deckSun } from './atmo.js?v=20261209c';
-import { cloudShadowJS } from './clouds.js?v=20261209c';
-import { createFlames, sceneLight } from './flame.js?v=20261209c';
-import { makeCraft, pilotStep, fwdOf, clamp } from '../../drone/sim/core.js?v=20261209c';
-import { gearRig, surfRig } from './rig.js?v=20261209c';
+import { tr } from '../i18n.js?v=20261209d';
+import { assetsBase } from '../offline.js?v=20261209d';
+import { setModelBase, wantModel, modelLoaded, anyModel, planeModel, planeMeta } from '../models.js?v=20261209d';
+import { SPECS, accel } from '../sim/flight.js?v=20261209d';
+import { aviaFM, hlStep } from './hilift.js?v=20261209d';
+import { deckSun } from './atmo.js?v=20261209d';
+import { cloudShadowJS } from './clouds.js?v=20261209d';
+import { createFlames, sceneLight } from './flame.js?v=20261209d';
+import { makeCraft, pilotStep, fwdOf, clamp } from '../../drone/sim/core.js?v=20261209d';
+import { gearRig, surfRig } from './rig.js?v=20261209d';
 
 const G = 9.81, KMH = 3.6;
 

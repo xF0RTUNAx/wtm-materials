@@ -3,10 +3,10 @@
 // числа подобраны так, чтобы дальности относились как у настоящих ракет (≈ 0,5–0,6 от реальных - масштаб скоростей игры 0,8 и
 // карта 192 км; стенд: dlz на высотах 1/6/10 км). model - наша модель (Свои/…, avia/aam/<model>.glb).
 // Дальность пуска «в лоб» на 6 км: Р-73 20, AIM-9M 17, MICA 31, Р-27Р/Т 29, AIM-7M 34, Р-77-1 42, AIM-120B 44, AIM-120C 47, Р-27ЭР/ЭТ 48 км.
-import { MISSILES } from '../../drone/missiles.js?v=20261209c';
-import { D2R } from '../../drone/sim/core.js?v=20261209c';
-import { trIf } from '../i18n.js?v=20261209c';
-import { AV_PLANE, AV_AAM, AV_STRIKE, avLoadOf } from './avia-data.js?v=20261209c';
+import { MISSILES } from '../../drone/missiles.js?v=20261209d';
+import { D2R } from '../../drone/sim/core.js?v=20261209d';
+import { trIf } from '../i18n.js?v=20261209d';
+import { AV_PLANE, AV_AAM, AV_STRIKE, avLoadOf } from './avia-data.js?v=20261209d';
 
 const from = (k, o) => ({ ...MISSILES[k], ...o });
 export const AAM = {

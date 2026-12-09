@@ -5,8 +5,8 @@
 //   'sead'  - «Подавление ПВО»: 2 ПРР + «воздух-воздух» без двух ракет самого многочисленного типа;
 //   'mixed' - «Смешанная»: ПРР + 2 ударных + «воздух-воздух» так же без двух.
 // Ключи «воздух-воздух» - как в avia-data.js (без av_), ударные - ключи AG.
-import { AG, LOADOUTS } from '../arsenal.js?v=20261209c';
-import { AV_PLANE, AV_STRIKE, avLoadOf, avPlaneAr, avPlaneFree } from './avia-data.js?v=20261209c';
+import { AG, LOADOUTS } from '../arsenal.js?v=20261209d';
+import { AV_PLANE, AV_STRIKE, avLoadOf, avPlaneAr, avPlaneFree } from './avia-data.js?v=20261209d';
 
 // оружие, которое игрок сбрасывает и пускает сам (без РЭБ-контейнеров и ложных целей)
 const AG_OK = new Set(['bomb', 'lgb', 'tvb', 'agm', 'gps', 'arm', 'cruise', 'rocket']);

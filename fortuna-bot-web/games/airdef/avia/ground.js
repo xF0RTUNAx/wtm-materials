@@ -3,15 +3,17 @@
 // машины ЗРК, ракеты и оружие в полёте, готовые взрывы, воронки и пожары основной игры (units-render.js createFx).
 // createGround - одиночный бой (свой расчёт); createGroundMirror - онлайн: расчёт на сервере, здесь - его события и снимки (avia-rooms.js «Наземная война»).
 /* global THREE */
-import { createGroundCore, SIDES, BASE_OBJS, other, interceptable } from './ground-core.js?v=20261209c';
-import { predictBomb } from '../sim/strike.js?v=20261209c';
-import { siteParts, siteBld, bldFromMask } from '../city.js?v=20261209c';
-import { SAM, AG } from '../arsenal.js?v=20261209c';
-import { LNCH } from '../launchers.js?v=20261209c';
-import { wantModel, anyModel, unitModelGlb, wantUnit, wantWeapon, weaponMesh, unitMissileGlb } from '../models.js?v=20261209c';
-import { weaponGeo, samMissileMesh } from '../units-render.js?v=20261209c';
-import { tr } from '../i18n.js?v=20261209c';
-export { SIDES, BASE_OBJS, SAM_POOL, LONG_SAM, samsForAr, pickSams, planGround, flattenPlan, planFrom, WAR_PTS, interceptable, strikeMission } from './ground-core.js?v=20261209c';
+import { createGroundCore, SIDES, BASE_OBJS, other, interceptable } from './ground-core.js?v=20261209d';
+import { predictBomb } from '../sim/strike.js?v=20261209d';
+import { siteParts, siteBld, bldFromMask } from '../city.js?v=20261209d';
+import { SAM, AG } from '../arsenal.js?v=20261209d';
+import { LNCH } from '../launchers.js?v=20261209d';
+import { wantModel, anyModel, unitModelGlb, wantUnit, wantWeapon, weaponMesh, unitMissileGlb, glideWings, spinVanes, weaponPending } from '../models.js?v=20261209d';
+import { weaponGeo, samMissileMesh, narMesh, mountWpnFlame, flameOf } from '../units-render.js?v=20261209d';
+import { mslView } from '../launchers.js?v=20261209d';
+import { motorOf } from '../plume.js?v=20261209d';
+import { tr } from '../i18n.js?v=20261209d';
+export { SIDES, BASE_OBJS, SAM_POOL, LONG_SAM, samsForAr, pickSams, planGround, flattenPlan, planFrom, WAR_PTS, interceptable, strikeMission } from './ground-core.js?v=20261209d';
 
 // ── вид: сцены базы, машины ЗРК, ракеты и оружие в полёте ──
 function groundVis({ scene, FX, H, rnd = Math.random }) {
@@ -19,16 +21,22 @@ function groundVis({ scene, FX, H, rnd = Math.random }) {
   const wMat = new THREE.MeshStandardMaterial({ color: 0x8a8f86, roughness: 0.6, metalness: 0.3 });
   const deadMat = new THREE.MeshStandardMaterial({ color: 0x1b1a18, roughness: 1 });
   for (const b of BASE_OBJS) { wantModel(b.site); wantModel(b.site + '_lo'); }
+  // оружие в полёте - как relMesh «Вылета» (main.js): НАР - своя модель одной ракеты (w_nar_<ключ>), остальное - модель оружия; пока модель грузится -
+  // временная фигура (stub), её подменяет настоящая, как только загрузится; факел двигателя у среза сопла (units-render mountWpnFlame)
+  function wpnMesh(w) {
+    if (w.W.kind === 'rocket') { const own = anyModel('w_nar_' + w.key); if (!own) wantModel('w_nar_' + w.key); const g = own || narMesh(w.key, w.W, wMat); if (!own) g.userData.stub = 'nar'; mountWpnFlame(w, g, false); return g; }
+    const g = weaponMesh(w.key, w.W, weaponGeo, wMat); if (weaponPending(w.key)) { g.userData.stub = true; wantWeapon(w.key); } mountWpnFlame(w, g, false); return g;
+  }
   const hooks = {
     samLaunch(m) { const LN = m.ln, big = (m.M.mass || 100) > 400;
       if (LN && (LN.mode === 'cold' || LN.mode === 'tube')) FX.launchCold && FX.launchCold(m.pos, m.dir, big); else FX.launchHot && FX.launchHot(m.pos, m.dir, big, true);
       const gm = unitMissileGlb(m.unit.key); const g = samMissileMesh(m, gm, wMat); scene.add(g); vis.msl.set(m, g); },
     samTrail(m) { FX.samTrail(m); },
     samStage(m) { const g = vis.msl.get(m); if (g && g.userData.booster) g.userData.booster.visible = false; },
-    samEnd(m) { const g = vis.msl.get(m); if (g) { scene.remove(g); vis.msl.delete(m); } FX.explosion(m.pos, Math.min(20, m.M.blast || 10), 'air'); },
-    wpnRelease(w) { wantWeapon(w.key); const g = weaponMesh(w.key, w.W, weaponGeo, wMat); scene.add(g); vis.wpn.set(w, g); },
+    samEnd(m) { const g = vis.msl.get(m); if (g) { if (g.userData.flame) g.userData.flame.set(0); scene.remove(g); vis.msl.delete(m); } FX.explosion(m.pos, Math.min(20, m.M.blast || 10), 'air'); },
+    wpnRelease(w) { const g = wpnMesh(w); scene.add(g); vis.wpn.set(w, g); },
     wpnTrail(w) { if (w.W.kind !== 'bomb' && w.W.kind !== 'lgb' && w.W.kind !== 'gps' && w.W.kind !== 'tvb') FX.wpnTrail(w); },
-    wpnEnd(w) { const g = vis.wpn.get(w); if (g) { scene.remove(g); vis.wpn.delete(w); } },
+    wpnEnd(w) { const g = vis.wpn.get(w); if (g) { if (g.userData.flame) g.userData.flame.set(0); scene.remove(g); vis.wpn.delete(w); } },
     explosion(p, R, kind) { FX.explosion(p, R, kind); if (kind !== 'air') FX.crater(p, R, kind, H(p.x, p.z), 0); },
     objectDestroyed(o) { FX.burn(new THREE.Vector3(o.x, H(o.x, o.z) + 5, o.z), 60); },
     bldDestroyed(o) { const v = vis.objs.get(o); if (v) v.dirty = true; const q = o.parts && o.parts[Math.floor(rnd() * o.parts.length)]; if (q) FX.burn(new THREE.Vector3(q.x, H(q.x, q.z) + 3, q.z), 25); },
@@ -57,11 +65,48 @@ function groundVis({ scene, FX, H, rnd = Math.random }) {
     const used = u.S.ammo - u.ammo; v.ms.forEach((q, i) => { q.visible = u.reloadT > 0 ? false : i >= used; });
   }
   const Q = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, -1), DIR = new THREE.Vector3();
-  function place(g, p, d) { g.position.copy(p); DIR.copy(d).normalize(); if (DIR.lengthSq() > 0.5) g.quaternion.copy(Q.setFromUnitVectors(Z, DIR)); }
+  // ракеты ЗРК и оружие в полёте: модель плавно идёт за расчётом - по скорости и подтягивается к точке (снимки сервера в онлайне и шаг боя не дёргают её,
+  // бинокль combat.js держится за модель), поворот - сглаженный; отстала больше чем на 30 м - сразу на место (Mark 2026-12-09: «камера дёргается»)
+  const MB = new THREE.Matrix4(), O0 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  function follow(g, w, dt, up = UP) {
+    const u = g.userData; DIR.copy(w.dir || w.vel).normalize(); if (DIR.lengthSq() > 0.5) { DIR.negate(); Q.setFromRotationMatrix(MB.lookAt(DIR, O0, up)); } else Q.copy(u.q || g.quaternion); /* как lookAt «Вылета»: +Z - к хвосту, «верх» - up (крен) */
+    if (!u.q || dt <= 0 || g.position.distanceToSquared(w.pos) > 900) { g.position.copy(w.pos); u.q = (u.q || new THREE.Quaternion()).copy(Q); }
+    else { if (w.vel) g.position.addScaledVector(w.vel, dt); g.position.lerp(w.pos, 1 - Math.exp(-dt * 8)); u.q.slerp(Q, 1 - Math.exp(-dt * 10)); }
+    g.quaternion.copy(u.q);
+  }
+  // крен крылатого оружия в повороте - как wingBank «Вылета» (main.js): крылатые, ложные цели, планирующие с крыльями; «верх» - по подъёмной силе
+  // (вес + боковое ускорение), сглажено ~0,25 с, не больше ~70°; ракеты с крестовыми рулями и бомбы - без крена
+  const BK_A = new THREE.Vector3(), BK_V = new THREE.Vector3(), BK_U = new THREE.Vector3();
+  function bankUp(w) {
+    if (w.bk === undefined) { const W = w.W || {}; w.bk = W.kind === 'cruise' || W.kind === 'decoy' || !!W.glide; }
+    if (!w.bk || !w.vel) return UP;
+    const tw = w.t || 0;
+    if (!w.bkU) { w.bkU = new THREE.Vector3(0, 1, 0); w.bkV = w.vel.clone(); w.bkT = tw; }
+    const ds = tw - w.bkT;
+    if (ds > 1e-4 && !w.vel.equals(w.bkV)) {
+      BK_A.subVectors(w.vel, w.bkV).divideScalar(ds); BK_A.y = 0; w.bkV.copy(w.vel); w.bkT = tw;
+      BK_V.set(w.vel.x, 0, w.vel.z); const l2 = BK_V.lengthSq();
+      if (l2 > 1) BK_A.addScaledVector(BK_V, -BK_A.dot(BK_V) / l2); else BK_A.set(0, 0, 0);
+      if (BK_A.lengthSq() > 27 * 27) BK_A.setLength(27);
+      BK_U.set(0, 9.81, 0).add(BK_A).normalize(); w.bkU.lerp(BK_U, Math.min(1, ds * 4)).normalize();
+    } else if (ds > 0.5) { w.bkT = tw; w.bkU.lerp(UP, Math.min(1, ds * 4)).normalize(); }
+    return w.bkU;
+  }
+  // факел ракеты ЗРК - как в «Вылете» (main.js syncWorld): стартовый, потом маршевый, гаснет по выгорании
+  function samFlame(g, m) {
+    const f = g.userData.flame; if (!f || !m.M) return; const M = m.M, tb = m.tb ?? 0;
+    const on = tb >= 0 && (tb < (M.burn || 3) || (M.sustain && tb < (M.burn || 3) + M.sustain.t));
+    if (tb >= (M.burn || 3) && !m.susM && m.unit) { m.susM = true; f.motor(motorOf(m.unit.key, 'sam', true)); }
+    const V = mslView(m); f.set(on ? (tb < (M.burn || 3) && (V.L > 2.5 || g.userData.booster) ? 2 : 1) : 0, g.userData.booster && m.ln ? V.r * m.ln.stageR : V.r, m.pos.y);
+  }
+  let lastT = 0;
   function update(def) {
+    const now = performance.now(), dt = lastT ? Math.min(0.1, (now - lastT) / 1000) : 0; lastT = now;
     for (const side of SIDES) { for (const o of def[side].objects) objVis(o); for (const u of def[side].units) unitVis(u); }
-    for (const [m, g] of vis.msl) { if (m.dead) { scene.remove(g); vis.msl.delete(m); continue; } place(g, m.pos, m.dir); }
-    for (const [w, g] of vis.wpn) { if (w.dead) { scene.remove(g); vis.wpn.delete(w); continue; } place(g, w.pos, w.dir || w.vel); }
+    for (const [m, g] of vis.msl) { if (m.dead) { if (g.userData.flame) g.userData.flame.set(0); scene.remove(g); vis.msl.delete(m); continue; } follow(g, m, dt); samFlame(g, m); }
+    for (let [w, g] of vis.wpn) { if (w.dead) { if (g.userData.flame) g.userData.flame.set(0); scene.remove(g); vis.wpn.delete(w); continue; }
+      if (g.userData.stub && (w.stubT = (w.stubT || 0) - dt) <= 0) { w.stubT = 1; const g2 = wpnMesh(w); if (!g2.userData.stub) { if (g.userData.flame) g.userData.flame.set(0); g2.position.copy(g.position); g2.userData.q = g.userData.q; scene.remove(g); scene.add(g2); vis.wpn.set(w, g2); g = g2; } } /* модель пришла - подменить временную */
+      follow(g, w, dt, bankUp(w)); if (g.userData.flame) flameOf(g, w); if (g.userData.wings) glideWings(g, dt, true); if (g.userData.vanes) spinVanes(g, dt); } /* УМПК и планирующие: крылья раскрываются после сброса, крыльчатки взрывателей крутятся - как в «Вылете» (main.js; Mark 2026-12-09) */
   }
   function dispose() { for (const M of [vis.objs, vis.units]) for (const v of M.values()) scene.remove(v.L || v.g); for (const M of [vis.msl, vis.wpn]) for (const g of M.values()) scene.remove(g); }
   return { hooks, update, dispose, vis };
@@ -73,7 +118,7 @@ function groundVis({ scene, FX, H, rnd = Math.random }) {
 export function createGround({ scene, FX, H, rnd = Math.random, ...o }) {
   const GV = groundVis({ scene, FX, H, rnd });
   const G = createGroundCore({ ...o, H, rnd, vis: GV.hooks }); if (!G) return null;
-  return Object.assign(G, { tick(dt) { G.step(dt); GV.update(G.def); }, dispose: GV.dispose });
+  return Object.assign(G, { tick(dt) { G.step(dt); GV.update(G.def); }, dispose: GV.dispose, visOf: (w) => GV.vis.wpn.get(w) || GV.vis.msl.get(w) || null }); /* visOf - модель в полёте (бинокль) */
 }
 
 // ═════════════ Онлайн: зеркало наземной войны сервера ═════════════
@@ -176,5 +221,5 @@ export function createGroundMirror({ scene, FX, H, plan, craftOf = () => null, a
   function relocate(side, u, s) { if (!u || !s) return tr('Позиция занята'); if (act.reloc) act.reloc(u.id, spots[side].indexOf(s)); return null; } /* решает сервер: отказ - deny, согласие - gg и gw */
   function release(a, key, opts) { if (act.ag) act.ag(key, opts || {}); return null; } /* сброс - команда серверу; оружие появится по wl */
   const baseDead = (side) => def[side].objects.every((o) => o.dead);
-  return { def, bases: PL.bases, spots, plan: PL, mirror: true, apply, snap, tick, movingOf, targets, bombPoint, rwr, mws, relocWhy, relocate, release, baseDead, unitById, toMid: PL.toMid, interceptable, dispose: GV.dispose };
+  return { def, bases: PL.bases, spots, plan: PL, mirror: true, apply, snap, tick, movingOf, targets, bombPoint, rwr, mws, relocWhy, relocate, release, baseDead, unitById, toMid: PL.toMid, interceptable, dispose: GV.dispose, visOf: (w) => GV.vis.wpn.get(w) || GV.vis.msl.get(w) || null };
 }

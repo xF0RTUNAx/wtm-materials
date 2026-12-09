@@ -4,9 +4,9 @@
 //   endView.single(info) - одиночный бой: info = { why, score, kills, deaths, sorties, sortiesMax } (avia-ui.js over); null - скрыть
 //   endView.online(m, { myId, team, keep }) - итоги онлайн-боя: m - сообщение сервера 'end' (win, why, score, players); keep - награда уже пришла (не стирать)
 //   награда (опыт и серебро) приходит событием document 'avia-reward' ({ xp, silver, prem }) из avia-progress.js; место для строк награды и рейтинга - #endNote
-import { tr, trIf, LOCALE } from '../i18n.js?v=20261209c';
-import { ico } from '../icons.js?v=20261209c';
-import { AV_PLANE } from './avia-data.js?v=20261209c';
+import { tr, trIf, LOCALE } from '../i18n.js?v=20261209d';
+import { ico } from '../icons.js?v=20261209d';
+import { AV_PLANE } from './avia-data.js?v=20261209d';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (v) => Math.round(v).toLocaleString(LOCALE);

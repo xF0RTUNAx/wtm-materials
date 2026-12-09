@@ -6,7 +6,7 @@
 // рисует прежний простой экран.
 // Геометрия всех экранов - в единицах 512 (лицо запекается 512×512; U5 - один css-пиксель экрана 210 px на рабочем столе).
 
-const VER = '?v=20261209c';
+const VER = '?v=20261209d';
 const BASE = typeof location !== 'undefined' ? new URL('./ui/scopes/', import.meta.url).href : '';
 export const U5 = 512 / 210;
 const TAU = Math.PI * 2;
