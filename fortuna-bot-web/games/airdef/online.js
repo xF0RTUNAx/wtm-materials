@@ -3,21 +3,21 @@
 // переход в бой (лётчик - air.js, ПВО - defense.js в режиме онлайна), итоги волн и боя, журнал сбитий (6 с) и
 // «Мне нужна помощь!» союзникам (метка в кадре и на карте). Связь и зеркало боя - net.js.
 /* global THREE, CONFIG */
-import { tr, trIf, XL, LOCALE, L10N } from './i18n.js?v=20261209b';
-import { trFmt } from './i18n-fmt.js?v=20261209b';
-import { createNet } from './net.js?v=20261209b';
-import * as O from './sim/online.js?v=20261209b';
-import * as MW from './sim/online-multi.js?v=20261209b';
-import { AG, SAM, CARRIERS, LOADOUTS, PLANES, ERAS, loadoutRole, ROLE_NAME, AVA_SHOP } from './arsenal.js?v=20261209b';
-import { retiredHidden } from './progress.js?v=20261209b';
-import { MODES } from './sim/strike.js?v=20261209b';
-import { ICON, ico } from './icons.js?v=20261209b';
-import { activeAcc, siteAcc, siteNoProgress, authBody, RMOCK } from './account.js?v=20261209b';
-import { lobbyMark, nickMark, premById, premByName, drawWings, wingsW } from './prem.js?v=20261209b';
-import { avaSrc } from './avatar.js?v=20261209b';
-import { boardOl, boardMw } from './endscr.js?v=20261209b';
-import { createMM } from './mm.js?v=20261209b';
-import { podBuiltIn } from './models.js?v=20261209b';
+import { tr, trIf, XL, LOCALE, L10N } from './i18n.js?v=20261209c';
+import { trFmt } from './i18n-fmt.js?v=20261209c';
+import { createNet } from './net.js?v=20261209c';
+import * as O from './sim/online.js?v=20261209c';
+import * as MW from './sim/online-multi.js?v=20261209c';
+import { AG, SAM, CARRIERS, LOADOUTS, PLANES, ERAS, loadoutRole, ROLE_NAME, AVA_SHOP } from './arsenal.js?v=20261209c';
+import { retiredHidden } from './progress.js?v=20261209c';
+import { MODES } from './sim/strike.js?v=20261209c';
+import { ICON, ico } from './icons.js?v=20261209c';
+import { activeAcc, siteAcc, siteNoProgress, authBody, RMOCK } from './account.js?v=20261209c';
+import { lobbyMark, nickMark, premById, premByName, drawWings, wingsW } from './prem.js?v=20261209c';
+import { avaSrc } from './avatar.js?v=20261209c';
+import { boardOl, boardMw } from './endscr.js?v=20261209c';
+import { createMM } from './mm.js?v=20261209c';
+import { podBuiltIn } from './models.js?v=20261209c';
 
 // значки «Своей комнаты» (Mark 2026-11-17, макет «Ангарные таблички»): сторона авиации звездой, бот - робот
 const STAR_E = '<svg class="ic star" viewBox="0 0 24 24"><path fill="#d8332a" stroke="#f3e7c8" stroke-width="1.2" d="M12 1.8l2.9 7.2 7.6.4-5.9 4.9 2 7.5L12 17.6l-6.6 4.2 2-7.5-5.9-4.9 7.6-.4z"/></svg>';

@@ -4,34 +4,34 @@
 // игрока), правила AVIA_DESIGN.md: без пушек, «призрак» 15 с после отрыва (нельзя захватывать и пускать, по нему - тоже), одна перезарядка в воздухе
 // через 10 с после последней ракеты. Картинка: дымные следы, факел двигателя, вспышки ловушек, взрывы; прицельные метки, СПО, строка оружия.
 /* global THREE */
-import { AVIA_AC, loadReady } from './aam.js?v=20261209b';
-import { avPlaneAr, AV_STRIKE } from './avia-data.js?v=20261209b';
-import { strikeLoads, sortieLoad, COVER_KINDS } from './strike-data.js?v=20261209b';
-import { tr, trIf, LANG } from '../i18n.js?v=20261209b';
-import { MISSILES } from '../../drone/missiles.js?v=20261209b';
-import { createBattle, AC } from '../../drone/sim/battle.js?v=20261209b';
-import { setGround, fwdOf, irCanSee, irWhy, angleBetween, dlz, closingOf, D2R } from '../../drone/sim/core.js?v=20261209b';
-import { flightModel, SPECS } from '../sim/flight.js?v=20261209b';
-import { planeModel, wantModel, modelLoaded, planeMeta, wantUnit, unitModelGlb, wantWeapon, weaponPending, pylonMesh, seatStores, stOrder } from '../models.js?v=20261209b';
-import { weaponGeo } from '../units-render.js?v=20261209b';
-import { LNCH } from '../launchers.js?v=20261209b';
-import { initDamage, hitZones, applyDamage, burnRate, dmgBrief } from '../sim/damage.js?v=20261209b';
-import { planeDamageVis, planeFire, updateDebris } from '../plane-damage.js?v=20261209b';
-import { createFx } from '../units-render.js?v=20261209b';
-import { createFlames, sceneLight, flameOf } from './flame.js?v=20261209b';
-import { createAero } from '../aero.js?v=20261209b';
-import { surfRig } from './rig.js?v=20261209b';
-import { aviaFM, hlStep } from './hilift.js?v=20261209b';
-import { assetsBase } from '../offline.js?v=20261209b';
-import { aamModel, mslR, hangAAM } from './aam-mesh.js?v=20261209b';
-import { createRemotes } from './remote.js?v=20261209b';
-import { createSAMs, SAM_R, SAM_MSL } from './sam.js?v=20261209b';
-import { createGround, createGroundMirror } from './ground.js?v=20261209b';
-import { strikeMission, samThreat } from './ground-core.js?v=20261209b';
-import { AG } from '../arsenal.js?v=20261209b';
-import { AV_POD_R, avRange, avNear } from './ranges.js?v=20261209b';
+import { AVIA_AC, loadReady } from './aam.js?v=20261209c';
+import { avPlaneAr, AV_STRIKE } from './avia-data.js?v=20261209c';
+import { strikeLoads, sortieLoad, COVER_KINDS } from './strike-data.js?v=20261209c';
+import { tr, trIf, LANG } from '../i18n.js?v=20261209c';
+import { MISSILES } from '../../drone/missiles.js?v=20261209c';
+import { createBattle, AC } from '../../drone/sim/battle.js?v=20261209c';
+import { setGround, fwdOf, irCanSee, irWhy, angleBetween, dlz, closingOf, D2R } from '../../drone/sim/core.js?v=20261209c';
+import { flightModel, SPECS } from '../sim/flight.js?v=20261209c';
+import { planeModel, wantModel, modelLoaded, planeMeta, wantUnit, unitModelGlb, wantWeapon, weaponPending, pylonMesh, seatStores, stOrder } from '../models.js?v=20261209c';
+import { weaponGeo } from '../units-render.js?v=20261209c';
+import { LNCH } from '../launchers.js?v=20261209c';
+import { initDamage, hitZones, applyDamage, burnRate, dmgBrief } from '../sim/damage.js?v=20261209c';
+import { planeDamageVis, planeFire, updateDebris } from '../plane-damage.js?v=20261209c';
+import { createFx } from '../units-render.js?v=20261209c';
+import { createFlames, sceneLight, flameOf } from './flame.js?v=20261209c';
+import { createAero } from '../aero.js?v=20261209c';
+import { surfRig } from './rig.js?v=20261209c';
+import { aviaFM, hlStep } from './hilift.js?v=20261209c';
+import { assetsBase } from '../offline.js?v=20261209c';
+import { aamModel, mslR, hangAAM } from './aam-mesh.js?v=20261209c';
+import { createRemotes } from './remote.js?v=20261209c';
+import { createSAMs, SAM_R, SAM_MSL } from './sam.js?v=20261209c';
+import { createGround, createGroundMirror } from './ground.js?v=20261209c';
+import { strikeMission, samThreat } from './ground-core.js?v=20261209c';
+import { AG } from '../arsenal.js?v=20261209c';
+import { AV_POD_R, avRange, avNear } from './ranges.js?v=20261209c';
 const SAM_LBL = 25000; // подпись своего ПВО на земле - ближе, м
-import { createWreck } from '../wreck.js?v=20261209b';
+import { createWreck } from '../wreck.js?v=20261209c';
 
 const EVN = { consL: tr('оторвало левую консоль'), consR: tr('оторвало правую консоль'), tailL: tr('повреждён хвост'), tailR: tr('повреждён хвост'), tailAll: tr('оторвало хвост'), fire: tr('ПОЖАР') };
 const DEC = LANG === 'en' ? '.' : ','; // десятичный знак на языке игры

@@ -2,8 +2,8 @@
 // дождь (струи вокруг камеры - с учётом её скорости, полосы ливня под мощными облаками поля clouds.js), молнии (разряд облако-земля с ветвями,
 // вспышка подсвечивает низ слоя, облака и всё освещение). Включается погодой «Гроза» (atmo.js: uOvc > 0). Свет и даль - atmo.js.
 /* global THREE */
-import { ATMO_GLSL } from './atmo.js?v=20261209b';
-import { CLOUD_GLSL } from './clouds.js?v=20261209b';
+import { ATMO_GLSL } from './atmo.js?v=20261209c';
+import { CLOUD_GLSL } from './clouds.js?v=20261209c';
 
 const DECK_TH = 700; // толщина слоя, м: внутри - мгла
 

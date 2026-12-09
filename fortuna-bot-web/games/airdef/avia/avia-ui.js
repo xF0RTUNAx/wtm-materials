@@ -6,12 +6,12 @@
 //   tab() - таблица боя (combat.js table), extra() - { bino: { can, on }, help (с до новой помощи), helpOff, leave } (Mark 2026-12-06: бинокль, помощь, «Покинуть технику»)
 //   state() → { rx, ry, rz, thr (0…1, абсолютный), ab, brake, gear }: gear - одноразовый запрос (читается один раз); update(dt, { ground, gear }) - каждый кадр;
 //   hud(data) - «Табло», строка сообщения и предупреждение (10 раз в секунду); rwr(list, mws) - СПО; over(info, h) - итоги боя; reset(air) - новый вылет.
-import { ico } from '../icons.js?v=20261209b';
-import { tr, L10N } from '../i18n.js?v=20261209b';
-import { useLayoutSet, openLayoutEditor } from '../layout.js?v=20261209b';
-import { endView } from './endview.js?v=20261209b'; // экран итогов боя - в стиле основной игры (endscr.js)
-import { aviaAccount } from './net.js?v=20261209b';
-import { drawRwrScope } from '../scopes.js?v=20261209b';
+import { ico } from '../icons.js?v=20261209c';
+import { tr, L10N } from '../i18n.js?v=20261209c';
+import { useLayoutSet, openLayoutEditor } from '../layout.js?v=20261209c';
+import { endView } from './endview.js?v=20261209c'; // экран итогов боя - в стиле основной игры (endscr.js)
+import { aviaAccount } from './net.js?v=20261209c';
+import { drawRwrScope } from '../scopes.js?v=20261209c';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const $ = (id) => document.getElementById(id);
