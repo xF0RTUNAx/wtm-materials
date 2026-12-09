@@ -76,7 +76,7 @@ export function createWreck({ scene, model, ship, vel, ground, fx, renderer, win
   SIDE.set(-DIR.z, 0, DIR.x); if (Math.random() < 0.5) SIDE.negate();
   const dist = Math.max(60, len * 4.5), camPos = new THREE.Vector3(), look = main.pos.clone(); let camInit = false, t = 0;
   const W0 = new THREE.Vector3(), pyres = [], PYRE_T = 25;
-  const FD = new THREE.Vector3(), FSZ = (heli ? 1.1 : 1.9) * Math.min(1.6, Math.max(0.8, len / 17)); // пожар обломков (firefx.js): размер - по длине самолёта, как у пожара двигателя (plane-damage.js), почти вдвое крупнее (Mark 2026-12-09: «масштабировать побольше на обломок»)
+  const FD = new THREE.Vector3(), FSZ = (heli ? 1.7 : 3.2) * Math.min(1.6, Math.max(0.8, len / 17)); // пожар обломков (firefx.js): размер - по длине самолёта, как у пожара двигателя (plane-damage.js), втрое крупнее (Mark 2026-12-09: «масштабировать побольше на обломок», «ещё сильнее»)
   function update(dt) {
     t += dt;
     for (const p of pieces) {
