@@ -241,6 +241,16 @@ try {
   const qs1 = await Q1.wait((m) => m.t === 'start', 6000), qr = await Q1.wait((m) => m.t === 'room' && m.quick && m.players.length === 12, 3000);
   check('быстрый поиск: комната 6 × 6, боты на пустых местах, бой начался', qs1 && qr && qr.players.filter((q) => q.bot).length === 10 && qr.players.filter((q) => q.side === 'east').length === 6,
     qr && qr.players.filter((q) => q.bot).map((q) => q.plane).join(','));
+  // одиночка: «Отменить» - ответ «поиск остановлен»; снова в очередь - через минуту (AV_FAST: 4 с) бой с ботами без «Принять» (Mark 2026-12-09)
+  const S = await client('Одиночка', 'pid-solo'); await S.wait((m) => m.t === 'welcome');
+  S.send({ t: 'queue', mode: 'real', plane: 'f16' }); await S.wait((m) => m.t === 'queued', 3000);
+  const mU = S.mark(); S.send({ t: 'unqueue' });
+  check('отмена поиска: сервер отвечает «поиск остановлен»', !!await S.wait((m) => m.t === 'unqueued', 3000, mU));
+  const mS = S.mark(); S.send({ t: 'queue', mode: 'real', plane: 'f16' });
+  const sr = await S.wait((m) => m.t === 'room' && m.quick && m.players.length === 12, 9000, mS), ss = await S.wait((m) => m.t === 'start', 6000, mS);
+  check('один в поиске дольше минуты - бой 6 × 6 с ботами, без «Принять»', sr && ss && sr.players.filter((q) => q.bot).length === 11 && !S.msgs.slice(mS).some((m) => m.t === 'found'),
+    sr && `ботов ${sr.players.filter((q) => q.bot).length}`);
+  S.ws.close();
 
   // ── вылеты кончились у стороны ──
   const wp = await wipe;

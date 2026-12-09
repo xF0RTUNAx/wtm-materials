@@ -79,6 +79,7 @@ export function createAviaLobby(C, h) {
     n.on('conn', rerender);
     n.on('welcome', () => { if (inv && !L.joined && !n.resumed) { L.joined = true; n.join(O.cleanCode(inv), joinOpts()); } rerender(); }); // resumed - сервер сам вернул в комнату (итоги ещё идут)
     n.on('room', (r) => {
+      if (r.quick && L.queued && !L.found) L.found = { n: 1, acc: true, got: 1, of: 1, T: 0, t0: L.queued.t0 }; /* бой с ботами после минуты ожидания - без «Бой найден»: экран поиска показывает взлёт, как после «Принять» */
       L.queued = null; L.sub = null; const p = me(); if (!p) return; // в комнате - экран комнаты (после выхода - главный экран онлайна, не «по коду»)
       if (!r.quick) { mmHide(); L.found = null; }
       if (L.fillOff && r.host === n.me.id) { L.fillOff = false; n.fill(false); } // своя комната без ботов
@@ -116,7 +117,7 @@ export function createAviaLobby(C, h) {
   // ═════════════ Поиск: экран подбора основной игры (mm.js) с «Принять» ═════════════
   let mm = null;
   function mmShow() {
-    if (!L.queued && !L.found) return; mm = mm || createMM(C, () => { if (L.found && !L.found.acc) L.N.decline(); else L.N.unqueue(); });
+    if (!L.queued && !L.found) return; mm = mm || createMM(C, () => { if (room()) L.N.leave(); else if (L.found && !L.found.acc) L.N.decline(); else L.N.unqueue(); L.queued = null; L.found = null; mmHide(); rerender(); }); /* отмена - сразу: сервер до 20261209d ответа не присылал */
     const f = L.found, left = f ? Math.max(0, Math.ceil(f.T - (performance.now() - f.t0) / 1000)) : 0;
     const info = room() ? tr('Бой найден - взлёт…') : !f ? tr('Ждём соперников · АР {0} ±1', [AV_RANK_NAME[(L.queued && L.queued.ar) || avPlaneAr(setup.avSet[0][0])]])
       : f.acc ? tr('Бой найден · подтвердили <b>{0}</b> из {1}', [f.got, f.of]) : `${tr('Бой найден · игроков: <b>{0}</b>', [f.n])}<br><button class="avAcc" data-avacc="1">${tr('Принять')} · ${left}</button>`;

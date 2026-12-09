@@ -16,6 +16,7 @@ export const REARM_T = 10;       // перезарядка в воздухе - �
 export const COUNTDOWN_T = 5;    // отсчёт перед боем, с
 export const RESULTS_T = 20;     // экран итогов, потом - снова лобби, с
 export const SIZES = [1, 2, 3, 4, 5, 6]; // комнаты до 6 × 6
+export const QUICK_BOTS_T = 60;  // быстрый поиск: один дольше минуты - бой сразу, остальные места - боты (Mark 2026-12-09, как в «Вылете» и «Обороне»)
 export const QUICK_SIZE = 6;     // быстрый бой - 6 × 6, недостающих добивают боты (AVIA_DESIGN.md §2)
 export const ONLINE_MODES = ['arcade', 'real'];
 export const SIDES = ['east', 'west']; // команда 0 - восток, 1 - запад

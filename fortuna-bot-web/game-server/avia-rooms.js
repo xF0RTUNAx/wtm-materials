@@ -81,7 +81,7 @@ const usedIds = (k, modern) => [...(avPlaneFree(k) ? [] : ['air:' + k]), ...[...
 export function createAviaRooms({ log = () => {}, auth, sign = async () => null, seal = async () => null, journal = () => {}, opts = {} }) {
   const F = !!opts.fast;
   const T = { match: opts.matchT || O.MATCH_T, respawn: F ? 2 : O.RESPAWN_T, warRespawn: F ? 3 : WR.WAR_RESPAWN_T, repair: F ? 3 : O.REPAIR_T, ghost: F ? 2 : O.GHOST_T, cd: F ? 1 : O.COUNTDOWN_T,
-    results: F ? 3 : O.RESULTS_T, rearm: F ? 2 : O.REARM_T, quickWait: F ? 2 : 8, autoGo: F ? 5 : AUTO_GO_T };
+    results: F ? 3 : O.RESULTS_T, rearm: F ? 2 : O.REARM_T, quickWait: F ? 2 : 8, quickBots: F ? 4 : O.QUICK_BOTS_T, autoGo: F ? 5 : AUTO_GO_T };
   const J = (r, ev, d = {}) => journal('av_' + ev, r ? { room: r.code, mode: r.mode, st: r.state, t: r.state === 'play' ? r1(r.t) : undefined, ...d } : d);
   const nm = (o) => (o ? o.name || '?' : null);
   const rooms = new Map(), clients = new Set();
@@ -665,6 +665,7 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
       for (const a of free) {
         const cnt = [0, 0], sel = [];
         for (const e of free) if (Math.abs(e.ar - a.ar) <= 1 && cnt[e.team] < O.QUICK_SIZE) { cnt[e.team]++; sel.push(e); }
+        if (sel.length < 2 && now - a.t >= T.quickBots) { startQuick({ mode, key: qk, war, ar: a.ar, members: [a.c], entries: [a], accepted: new Set([a.c]), until: now, done: false }); break; } /* ждёт один дольше минуты - бой с ботами сразу, без «Принять» (как в основной игре) */
         if (sel.length < 2 || !(sel.length >= 2 * O.QUICK_SIZE || now - sel[1].t >= T.quickWait)) continue;
         const pm = { mode, key: qk, war, ar: a.ar, members: sel.map((e) => e.c), entries: sel, accepted: new Set(), until: now + FOUND_T, done: false };
         for (const c of pm.members) { c.match = pm; send(c, { t: 'found', mode, war: war ? 1 : 0, n: sel.length, ar: a.ar, T: FOUND_T }); }
@@ -678,6 +679,9 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
     pm.accepted.add(c);
     for (const m of pm.members) send(m, { t: 'accepted', n: pm.accepted.size, of: pm.members.length });
     if (pm.accepted.size < pm.members.length) return;
+    startQuick(pm);
+  }
+  function startQuick(pm) {
     pm.done = true;
     for (const m of pm.members) { const q = queues[pm.key], i = q.findIndex((e) => e.c === m); if (i >= 0) q.splice(i, 1); m.queued = null; m.match = null; }
     const [first, ...rest] = pm.entries;
@@ -820,7 +824,7 @@ export function createAviaRooms({ log = () => {}, auth, sign = async () => null,
     },
     fill(c, m) { const r = c.room; if (!r || r.host !== c.id || r.state !== 'lobby') return; r.fill = !!m.on; pushRoom(r); },
     queue(c, m) { queue(c, m); },
-    unqueue(c) { unqueue(c); },
+    unqueue(c) { unqueue(c, trIf('Поиск отменён')); }, /* ответ «unqueued» обязателен: без него у игрока висел экран поиска (Mark 2026-12-09: «не могу отменить подбор») */
     accept(c) { accept(c); },
     decline(c) { unqueue(c, trIf('Поиск отменён')); },
     st(c, m) {
