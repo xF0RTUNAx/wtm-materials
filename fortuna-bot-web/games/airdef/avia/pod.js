@@ -3,8 +3,8 @@
 // Логика контейнера (цель, захват, «закрыта корпусом / рельефом») - combat.js pod; окно открыто, пока выбрано управляемое ударное (pod.show).
 // createPodView({ renderer, scene, hide }) → { update(pod, craft, name), render(pod) }; hide() → вернуть видимость (свой самолёт на время кадра окна скрыт)
 /* global THREE */
-import { tr } from '../i18n.js?v=20261208a';
-import { ico } from '../icons.js?v=20261208a';
+import { tr } from '../i18n.js?v=20261209a';
+import { ico } from '../icons.js?v=20261209a';
 
 export const POD_ZOOMS = [24, 10, 4, 1.6];
 const TOUCH = new URLSearchParams(location.search).get('touch') === '1' || matchMedia('(pointer: coarse)').matches; // ?touch=1 - как телефон (как avia-ui.js IS_TOUCH: кнопки и окно - одной раскладки)

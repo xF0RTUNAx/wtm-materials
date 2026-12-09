@@ -2,7 +2,7 @@
 // трассер (голова + полоса послесвечения), дым у среза. Калибр съёмки - 30 мм; другие калибры - множитель размеров (CAL).
 // Вспышка и трассер - предумноженная альфа (One / OneMinusSrcAlpha), дым - обычная альфа; рисуются после непрозрачного: дым → трассеры → вспышки.
 /* global THREE */
-import { ktxOn, ktxLoadUrl } from './ktx.js?v=20261208a';
+import { ktxOn, ktxLoadUrl } from './ktx.js?v=20261209a';
 
 // установки: срезы стволов в осях машины (нос −Z, стволы в покое горизонтальны; из узлов TG_muz_* / PS_muz_* и по геометрии стволов),
 // k - калибр / 30 мм, fl - вид вспышки: A - дульный тормоз (боковые языки), B - пламегаситель
@@ -91,8 +91,8 @@ export function createGunFx(scene, { lo = false, maxTr = 600, maxSmoke = 320, ma
   const fx = (n) => new URL(`./fx/${n}${lo ? '_lo' : ''}`, import.meta.url).href;
   const sheet = (n) => { // KTX2 (сырые значения) или WebP; шейдер сам переводит sRGB
     const U = { value: new THREE.Texture() }; if (!web) return U;
-    const webp = () => { U.value = new THREE.TextureLoader().load(fx(n) + '.webp?v=20261208a'); };
-    if (ktxOn()) ktxLoadUrl(fx(n) + '.ktx2?v=20261208a').then((t) => { U.value = t; }).catch(webp); else webp();
+    const webp = () => { U.value = new THREE.TextureLoader().load(fx(n) + '.webp?v=20261209a'); };
+    if (ktxOn()) ktxLoadUrl(fx(n) + '.ktx2?v=20261209a').then((t) => { U.value = t; }).catch(webp); else webp();
     return U;
   };
   const fogU = { uFog: { value: new THREE.Color() }, uFogD: { value: 0 } }, tone = { ...TONE.day };

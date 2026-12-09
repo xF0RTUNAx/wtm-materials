@@ -7,9 +7,9 @@
 //   const tl = createTalus({ scene, AU: terr.uniforms, H: city.groundH, I: WJ.river.talus, base: WD, fbase: assetsBase() + 'avia/flora-bz/', phone });
 //   каждый кадр: tl.update(camera); tl.near(x, z, r) - есть ли звено ближе r (neartrees.js block: свои деревья на насыпь не ставить)
 /* global THREE */
-import { ktxLoadUrl } from '../ktx.js?v=20261208a';
-import { coverMat } from './cover.js?v=20261208a';
-import { cachedFetch } from '../offline.js?v=20261208a';
+import { ktxLoadUrl } from '../ktx.js?v=20261209a';
+import { coverMat } from './cover.js?v=20261209a';
+import { cachedFetch } from '../offline.js?v=20261209a';
 
 export function createTalus({ scene, AU, H, I, base, fbase, phone = false, lim = null }) {
   const L = lim || (phone ? { n: [20, 260, 1800], d: [80, 400, 1400] } : { n: [140, 1600, 7000], d: [140, 600, 2200] });

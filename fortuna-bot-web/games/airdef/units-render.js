@@ -1,18 +1,18 @@
 // Модели и эффекты «Воздушного превосходства»: зенитные комплексы (процедурные, по мотивам реальных машин),
 // бомбы и ракеты, взрывы, дымные следы ЗУР, трассы зенитных пушек, ловушки, пожары на разрушенных объектах.
 /* global THREE */
-import { part, mergeParts, M, latheZ, plateXZ, plateZY, buildMissileGeo } from '../drone/models.js?v=20261208a';
-import { makeParticles, radialTex } from '../drone/world.js?v=20261208a';
-import { createPlumes, makeFlame, flameTick, motorOf, setFlameLayer, setTrailPuffs, trailPuffsOn, PUFF_MIN, setIgnition } from './plume.js?v=20261208a';
-import { createFlames, loadFlameAtlas } from './avia/flame.js?v=20261208a'; // пламя сопел - то же, что в «Авиа бое» (jetflame.js игра больше не грузит)
-import { createCmFx } from './cmfx.js?v=20261208a';
-import { createFireFx } from './firefx.js?v=20261208a';
-import { LNCH, mslView } from './launchers.js?v=20261208a';
-import { createBook } from './flipbook.js?v=20261208a';
-import { createGunFx } from './gunfx.js?v=20261208a';
-import { ktxOn } from './ktx.js?v=20261208a';
-import { createCloudPuffs } from './cloudpuffs.js?v=20261208a';
-import { makePuffs } from './puffs.js?v=20261208a';
+import { part, mergeParts, M, latheZ, plateXZ, plateZY, buildMissileGeo } from '../drone/models.js?v=20261209a';
+import { makeParticles, radialTex } from '../drone/world.js?v=20261209a';
+import { createPlumes, makeFlame, flameTick, motorOf, setFlameLayer, setTrailPuffs, trailPuffsOn, PUFF_MIN, setIgnition } from './plume.js?v=20261209a';
+import { createFlames, loadFlameAtlas } from './avia/flame.js?v=20261209a'; // пламя сопел - то же, что в «Авиа бое» (jetflame.js игра больше не грузит)
+import { createCmFx } from './cmfx.js?v=20261209a';
+import { createFireFx } from './firefx.js?v=20261209a';
+import { LNCH, mslView } from './launchers.js?v=20261209a';
+import { createBook } from './flipbook.js?v=20261209a';
+import { createGunFx } from './gunfx.js?v=20261209a';
+import { ktxOn } from './ktx.js?v=20261209a';
+import { createCloudPuffs } from './cloudpuffs.js?v=20261209a';
+import { makePuffs } from './puffs.js?v=20261209a';
 
 const OLIVE = 0x4f5c3c, OLIVE_D = 0x3c4630, SAND = 0x6e6a4c, NATO = 0x3f4a35, DARK = 0x1d2024, WHITE = 0xd8d8d0, STEEL = 0x707478;
 

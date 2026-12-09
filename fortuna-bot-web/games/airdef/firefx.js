@@ -10,7 +10,7 @@
 // поверх сопла - круглый очаг (третий набор, ball): тот же лист, развёрнутый по кругу (радиус - вниз по потоку, угол - поперёк с колыханием),
 // радиус 2,4 сопла, вынесен к камере; сбоку его нет, сзади лист пламени притушен - переход плавный по тому, насколько поток виден сбоку.
 /* global THREE */
-import { FOG_LIN, FOG_U, FXU, SOFT_GLSL } from '../drone/world.js?v=20261208a';
+import { FOG_LIN, FOG_U, FXU, SOFT_GLSL } from '../drone/world.js?v=20261209a';
 
 const url = (f) => new URL(`./fx/${f}`, import.meta.url).href;
 const WEB = typeof document !== 'undefined' && !!document.createElementNS && typeof Image !== 'undefined'; // стенды Deno - без картинок

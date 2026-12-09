@@ -5,9 +5,9 @@
 // Пересчёт - сдвиг камеры на S м; раскладка клетки считается один раз. Выше HMAX над землёй - выкл. (сверху хватает карточек).
 //   const nt = createNearTrees({ scene, AU: terr.uniforms, H: city.groundH, W: WJ, base: WD, phone }); каждый кадр: nt.update(camera); nt.R - радиус
 /* global THREE */
-import { wantModel, modelLoaded, anyModel, setModelBase } from '../models.js?v=20261208a';
-import { assetsBase, cachedFetch } from '../offline.js?v=20261208a';
-import { coverMat } from './cover.js?v=20261208a';
+import { wantModel, modelLoaded, anyModel, setModelBase } from '../models.js?v=20261209a';
+import { assetsBase, cachedFetch } from '../offline.js?v=20261209a';
+import { coverMat } from './cover.js?v=20261209a';
 
 // [модель, высота модели м, вес]: в горах - ели и сосны, лиственных мало
 // осень («Туманная топь», swamp-render.js: autumn) - models/trees_a.glb: дубы, буки-липы, клёны, берёзы, сосны посадок; сухое дерево изредка

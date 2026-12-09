@@ -4,17 +4,17 @@
 // сосны, берёзы в снегу), снег на крышах домов Прованса, без летнего объёмного покрова (трава у ЗРК). Небо, солнце, тени, облака, цветокоррекция -
 // основной игры (city-render.js); свет земли atmo.js - по зимней погоде игры (winter-render.js WINTER_KEYS: w_clear, w_frost, w_snow).
 /* global THREE */
-import { worldTextures, createTerrain, setDetail, setWaves, setSat, setSatNear } from './avia/terrain.js?v=20261208a';
-import { createOrthoRing } from './avia/ortho-ring.js?v=20261208a';
-import { ATMO_PRESETS, atmoUniforms, setAtmo } from './avia/atmo.js?v=20261208a';
-import { cloudUniforms } from './avia/clouds.js?v=20261208a';
-import { createForest } from './avia/forest.js?v=20261208a';
-import { createHouses } from './avia/houses.js?v=20261208a';
-import { createCover, groundWind } from './avia/cover.js?v=20261208a';
-import { createNearTrees } from './avia/neartrees.js?v=20261208a';
-import { ktxInit, ktxLoad, ktxLoadUrl } from './ktx.js?v=20261208a';
-import { GTILES_AV } from './ground-tiles-avia.js?v=20261208a';
-import { cachedFetch } from './offline.js?v=20261208a';
+import { worldTextures, createTerrain, setDetail, setWaves, setSat, setSatNear } from './avia/terrain.js?v=20261209a';
+import { createOrthoRing } from './avia/ortho-ring.js?v=20261209a';
+import { ATMO_PRESETS, atmoUniforms, setAtmo } from './avia/atmo.js?v=20261209a';
+import { cloudUniforms } from './avia/clouds.js?v=20261209a';
+import { createForest } from './avia/forest.js?v=20261209a';
+import { createHouses } from './avia/houses.js?v=20261209a';
+import { createCover, groundWind } from './avia/cover.js?v=20261209a';
+import { createNearTrees } from './avia/neartrees.js?v=20261209a';
+import { ktxInit, ktxLoad, ktxLoadUrl } from './ktx.js?v=20261209a';
+import { GTILES_AV } from './ground-tiles-avia.js?v=20261209a';
+import { cachedFetch } from './offline.js?v=20261209a';
 
 const Q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
 const num = (k, d) => (Q.has(k) ? +Q.get(k) : d);
