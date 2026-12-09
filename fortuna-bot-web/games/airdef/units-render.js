@@ -999,7 +999,7 @@ export function createFx(scene, P) {
         const f = (i + Math.random()) / n, x = lp.x + (a.pos.x - lp.x) * f, y = lp.y + (a.pos.y - lp.y) * f, z = lp.z + (a.pos.z - lp.z) * f, c = 0.04 + Math.random() * 0.09, sz = 0.7 + Math.random() * 0.7;
         trail(x, y, z, a.vel.x * 0.03 + wind.x + (Math.random() - 0.5) * 9, a.vel.y * 0.03 + 1.5 + Math.random() * 3, a.vel.z * 0.03 + wind.z + (Math.random() - 0.5) * 9,
           c, c * 0.97, c * 0.94, (0.5 + 0.35 * k) * (0.75 + Math.random() * 0.3), (4 + 5 * k) * sz * DS, (12 + 20 * k) * (0.8 + Math.random() * 0.5) * DG, (5 + 6 * k) * (0.8 + Math.random() * 0.4), 1.4, 0.9);
-        if (Math.random() < 0.5 * k + 0.15) fire.emit(x, y, z, a.vel.x * 0.4, a.vel.y * 0.4, a.vel.z * 0.4, 1, 0.45 + Math.random() * 0.25, 0.12, 0.95, 2 + 3.5 * k, 2.2, 0.3, 1.2, 0);
+        if (Math.random() < (0.5 * k + 0.15) * (FFX.ready ? 0.15 : 1)) fire.emit(x, y, z, a.vel.x * 0.4, a.vel.y * 0.4, a.vel.z * 0.4, 1, 0.45 + Math.random() * 0.25, 0.12, 0.95, 2 + 3.5 * k, 2.2, 0.3, 1.2, 0); // пламя на изломе - лист из Blender (wreck.js → zoneFlame); круглые частицы - лишь редкие языки в шлейфе
       }
       if (Math.random() < 0.35 * k) fire.emit(a.pos.x, a.pos.y, a.pos.z, a.vel.x * 0.6 + (Math.random() - 0.5) * 30, a.vel.y * 0.6 + Math.random() * 20, a.vel.z * 0.6 + (Math.random() - 0.5) * 30, 1, 0.75, 0.35, 1, 0.5, 0.2, 0.8, 0, 0); // искры
     },

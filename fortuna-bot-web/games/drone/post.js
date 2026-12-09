@@ -269,7 +269,7 @@ export function createPipeline(renderer, cfg) {
         U.fxOn.value = 0; U.tDepth.value = null; // глубина кадра прикреплена к его буферу: в основном проходе её нельзя держать в шейдерах
         fxOver.uniforms.tDiffuse.value = fxRT.texture; quad.material = fxOver; renderer.setRenderTarget(sceneRT); renderer.render(qScene, qCam);
         // огонь и вспышки (аддитивные частицы) — поверх дыма, в полном разрешении и с обычной глубиной кадра
-        if (cfg.fxAddLayer) { camera.layers.set(cfg.fxAddLayer); renderer.shadowMap.autoUpdate = false; renderer.render(scene, camera); camera.layers.mask = mask; renderer.shadowMap.autoUpdate = au; }
+        if (cfg.fxAddLayer) { if (U.tFx) { U.tFx.value = fxRT.texture; U.tFxOn.value = 1; } camera.layers.set(cfg.fxAddLayer); renderer.shadowMap.autoUpdate = false; renderer.render(scene, camera); camera.layers.mask = mask; renderer.shadowMap.autoUpdate = au; if (U.tFx) { U.tFx.value = null; U.tFxOn.value = 0; } } // tFx - дым этого кадра: огонь за дымом гаснет (airdef/firefx.js)
         renderer.autoClear = ac;
       }
       if (hazeOn && cfg.hazeLayer) { // дрожание воздуха: «сила искажения» от частиц слоя hazeLayer

@@ -895,6 +895,7 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
     const c = document.createElement('canvas'); c.width = c.height = S2; const x = c.getContext('2d'), city = C.city;
     if (city.kind === 'autumn') return (baseCache[S2] = autumnMapBase(c, x, city, S2));
     if (city.kind === 'winter') return (baseCache[S2] = winterMapBase(c, x, city, S2));
+    if (city.north) { northMapBase(x, city, S2); if (city.mapImg && city.mapImg.complete && city.mapImg.naturalWidth) baseCache[S2] = c; return c; } // снимок ещё грузится - не в кэш (следующее открытие карты нарисует со снимком)
     const ZC = ['#56603e', '#6f7262', '#7d7f78', '#8f9093', '#7a7569', '#3c5a2e', '#2d5574', '#6d7858', '#77746c'];
     const st = Math.max(2, Math.round(S2 / 400)), step = 2 * CITY.HALF / S2;
     for (let j = 0; j < S2; j += st) for (let i = 0; i < S2; i += st) { x.fillStyle = ZC[city.zoneAt(-CITY.HALF + i * step, -CITY.HALF + j * step)]; x.fillRect(i, j, st, st); }
@@ -912,6 +913,21 @@ export function createMenu(C, { PRESETS, WEATHER_KEYS }) {
     } else
     for (let i = 0; i < B.n; i++) if (B.h[i] > 18) x.fillRect((B.x[i] - B.w[i] / 2 + CITY.HALF) * k, (B.z[i] - B.d[i] / 2 + CITY.HALF) * k, Math.max(1, B.w[i] * k), Math.max(1, B.d[i] * k));
     return (baseCache[S2] = c);
+  }
+  // «Северный рубеж»: подложка - зимний снимок зоны (тот же, по которому рисуется земля: world-serre/map.webp), поверх - отмывка рельефа
+  // (свет с северо-запада, как у зимней карты) умножением; постройки - тёмными коробками. Без снимка - одна отмывка по снегу
+  function northMapBase(x, city, S2) {
+    const H = CITY.HALF, step = 2 * H / S2, img = x.createImageData(S2, S2), d = img.data, gh = city.groundH, e = Math.max(25, step * 0.75), L = [-0.55, 0.7, -0.45], ll = Math.hypot(...L);
+    L[0] /= ll; L[1] /= ll; L[2] /= ll;
+    for (let j = 0; j < S2; j++) for (let i = 0; i < S2; i++) {
+      const wx = -H + (i + 0.5) * step, wz = -H + (j + 0.5) * step, hx = (gh(wx + e, wz) - gh(wx - e, wz)) / (2 * e), hz = (gh(wx, wz + e) - gh(wx, wz - e)) / (2 * e), nl = Math.hypot(hx, 1, hz);
+      const sh = 0.8 * ((-hx * L[0] + L[1] - hz * L[2]) / nl - L[1]) + 0.2 * (1 / nl - 1), f = Math.max(0.55, Math.min(1.1, 1 + sh * 0.8)) * 0.93, q = (j * S2 + i) * 4;
+      d[q] = Math.min(255, 232 * f); d[q + 1] = Math.min(255, 238 * f); d[q + 2] = Math.min(255, 246 * f); d[q + 3] = 255;
+    }
+    x.putImageData(img, 0, 0);
+    const im = city.mapImg; if (im && im.complete && im.naturalWidth) { x.globalCompositeOperation = 'multiply'; x.drawImage(im, 0, 0, S2, S2); x.globalCompositeOperation = 'source-over'; }
+    const k = S2 / (2 * H), B = city.B; x.fillStyle = 'rgba(30,30,36,.7)';
+    for (let i = 0; i < B.n; i++) { const w = B.w[i] * k, dd = B.d[i] * k; if (B.h[i] <= 8 && w < 1) continue; x.fillRect((B.x[i] + H) * k - Math.max(1, w) / 2, (B.z[i] + H) * k - Math.max(1, dd) / 2, Math.max(1, w), Math.max(1, dd)); }
   }
   // зимняя карта - как топографическая: мягкая отмывка (свет с северо-запада + рассеянный), цвет по высоте, горизонтали
   // (сглаженные, толщина - по крутизне), утолщённые - через 500 м; лес - размытой плотностью, лёд - по уровню берега

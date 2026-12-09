@@ -19,9 +19,9 @@ const VS = `#include <common>
   #include <logdepthbuf_pars_vertex>
   attribute vec3 iPos, iDir, iSize; attribute vec4 iF;
   uniform float fogDensity;
-  varying vec2 vUv; varying vec4 vF; varying float vFog, vM, vB;
+  varying vec2 vUv; varying vec4 vF; varying float vFog, vM, vB, vOc;
   void main() {
-    vUv = vec2(uv.x, uv.y * 1.3); vF = iF; vM = max(1.0, 2.4 * iSize.z / (0.35 * iSize.x)); // квадрат выше листа на 30 % (2,7 м против потока): увеличенный очаг у пробоины не срезается кромкой   // iSize.z - радиус сопла (м): очаг у пробоины не уже 2,4 радиуса
+    vUv = vec2(uv.x, uv.y * 1.3); vF = iF; vOc = smoothstep(0.05, 0.6, dot(normalize(iDir), normalize(cameraPosition - iPos))); /* дым идёт по потоку: камера ниже по потоку - шлейф между ней и очагом */ vM = max(1.0, 2.4 * iSize.z / (0.35 * iSize.x)); // квадрат выше листа на 30 % (2,7 м против потока): увеличенный очаг у пробоины не срезается кромкой   // iSize.z - радиус сопла (м): очаг у пробоины не уже 2,4 радиуса
     vec4 mv0 = viewMatrix * vec4(iPos, 1.0); float d = max(-mv0.z, 0.1);
     mv0.xyz += normalize(-mv0.xyz) * min(iF.w, d * 0.5);                // к камере на радиус сопла (корпуса): огонь охватывает сопло, а не прячется в нём
     vec2 a2 = (viewMatrix * vec4(iDir, 0.0)).xy; float pl = length(a2);
@@ -39,8 +39,8 @@ const CELL = `uniform float uT;
     return mix(texture2D(m, c0), texture2D(m, c1), fr - f0); }`;
 const FS_FLAME = `#include <common>
   #include <logdepthbuf_pars_fragment>
-  uniform sampler2D map; uniform float gain;
-  varying vec2 vUv; varying vec4 vF; varying float vFog, vM, vB;
+  uniform sampler2D map; uniform float gain; uniform sampler2D tFx; uniform vec2 fxSize; uniform float fxK, tFxOn;
+  varying vec2 vUv; varying vec4 vF; varying float vFog, vM, vB, vOc;
   ${CELL}
   void main() {
     #include <logdepthbuf_fragment>
@@ -52,6 +52,7 @@ const FS_FLAME = `#include <common>
     if (vM > 1.01) { vec2 S = vec2(0.5, ${SRC.toFixed(4)}), u2 = S + vec2(0.0, -0.4 / 9.0) + (vUv - S) / vM; float dn = (S.y - u2.y) * 9.0, du = (S.y - vUv.y) * 9.0 / vM;
       c = max(c, pow(fireTex(map, u2).rgb, vec3(2.2)) * (1.0 - smoothstep(0.7, 1.5, dn)) * smoothstep(-0.3, 0.0, du)); }
     c *= vF.y * (1.0 - 0.75 * vB);                                          // сзади - круглый очаг (ball), лист притушен
+    c *= 1.0 - 0.9 * tFxOn * vOc * texture2D(tFx, gl_FragCoord.xy * fxK / fxSize).a; // дым перед очагом (уже нарисованный в этом кадре, post.js tFx) гасит пламя: огонь не поверх дыма (Mark 2026-12-09)
     if (max(c.r, max(c.g, c.b)) < 0.004) discard;
     gl_FragColor = vec4(c * gain * (1.0 - vFog), 1.0);
     #include <tonemapping_fragment>
@@ -60,7 +61,7 @@ const FS_FLAME = `#include <common>
 const FS_SMOKE = `#include <common>
   #include <logdepthbuf_pars_fragment>
   uniform sampler2D map; uniform vec3 fogColor, uLight;
-  varying vec2 vUv; varying vec4 vF; varying float vFog, vM, vB;
+  varying vec2 vUv; varying vec4 vF; varying float vFog, vM, vB, vOc;
   ${SOFT_GLSL}
   ${CELL}
   void main() {
@@ -81,9 +82,9 @@ const VS_BALL = `#include <common>
   #include <logdepthbuf_pars_vertex>
   attribute vec3 iPos, iDir, iSize; attribute vec4 iF;
   uniform float fogDensity, uT, uK;
-  varying vec2 vUv; varying vec4 vF; varying float vFog, vB;
+  varying vec2 vUv; varying vec4 vF; varying float vFog, vB, vOc;
   void main() {
-    vUv = uv; vF = iF;
+    vUv = uv; vF = iF; vOc = smoothstep(0.05, 0.6, dot(normalize(iDir), normalize(cameraPosition - iPos))); /* дым идёт по потоку: камера ниже по потоку - шлейф между ней и очагом */
     vec4 mv0 = viewMatrix * vec4(iPos, 1.0); float d = max(-mv0.z, 0.1);
     mv0.xyz += normalize(-mv0.xyz) * min(iF.w * 1.1 + iSize.z * 2.6, d * 0.5); // + сдвиг очага двигателя вперёд от среза (plane-damage.js): сопло не закрывает очаг
     float pl = length((viewMatrix * vec4(iDir, 0.0)).xy); vB = 1.0 - smoothstep(0.25, 0.75, pl);
@@ -96,8 +97,8 @@ const VS_BALL = `#include <common>
 // лист по кругу: радиус ρ - вниз по потоку (ρ² · 2,2 м: середина - самое горячее у пробоины), угол - поперёк языка с колыханием (языки во все стороны)
 const FS_BALL = `#include <common>
   #include <logdepthbuf_pars_fragment>
-  uniform sampler2D map; uniform float gain;
-  varying vec2 vUv; varying vec4 vF; varying float vFog, vB;
+  uniform sampler2D map; uniform float gain; uniform sampler2D tFx; uniform vec2 fxSize; uniform float fxK, tFxOn;
+  varying vec2 vUv; varying vec4 vF; varying float vFog, vB, vOc;
   ${CELL}
   void main() {
     #include <logdepthbuf_fragment>
@@ -105,6 +106,7 @@ const FS_BALL = `#include <common>
     float j = (0.04 * sin(th * 3.0 + vF.x * 6.283 + uT * 1.7) + 0.025 * sin(th * 7.0 - uT * 2.9 + vF.x * 17.0)) * rr; // в пределах языка: без «лучей звёздочки»
     vec3 c = pow(fireTex(map, clamp(vec2(0.5 + j, ${SRC.toFixed(4)} - rr * rr * 2.2 / 9.0), 0.0, 1.0)).rgb, vec3(2.2));
     c *= vF.y * vB * (1.0 - smoothstep(0.75, 1.0, rr)) * (0.8 + 0.2 * sin(uT * 13.0 + vF.x * 40.0));   // край рваный, яркость дрожит
+    c *= 1.0 - 0.9 * tFxOn * vOc * texture2D(tFx, gl_FragCoord.xy * fxK / fxSize).a; // дым перед очагом (уже нарисованный в этом кадре, post.js tFx) гасит пламя: огонь не поверх дыма (Mark 2026-12-09)
     if (max(c.r, max(c.g, c.b)) < 0.004) discard;
     gl_FragColor = vec4(c * gain * (1.0 - vFog), 1.0);
     #include <tonemapping_fragment>
@@ -115,7 +117,7 @@ const FS_BALL = `#include <common>
 const FS_BALL_SMOKE = `#include <common>
   #include <logdepthbuf_pars_fragment>
   uniform sampler2D map; uniform vec3 fogColor, uLight;
-  varying vec2 vUv; varying vec4 vF; varying float vFog, vB;
+  varying vec2 vUv; varying vec4 vF; varying float vFog, vB, vOc;
   ${SOFT_GLSL}
   ${CELL}
   void main() {
@@ -146,7 +148,8 @@ export function createFireFx(scene, P) {
     const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = ro; mesh.visible = false; scene.add(mesh); return mesh;
   };
   const smoke = mk(FS_SMOKE, THREE.NormalBlending, { ...FXU, fogColor: { value: FOG_LIN }, uLight: { value: new THREE.Vector3(1, 1, 1) } }, 3);
-  const flame = mk(FS_FLAME, THREE.AdditiveBlending, { gain: { value: 1.15 } }, 5), ball = mk(FS_BALL, THREE.AdditiveBlending, { gain: { value: 1.0 }, uK: { value: 1 } }, 5, VS_BALL),
+  const OCU = { tFx: FXU.tFx, tFxOn: FXU.tFxOn, fxSize: FXU.fxSize, fxK: FXU.fxK };
+  const flame = mk(FS_FLAME, THREE.AdditiveBlending, { gain: { value: 1.15 }, ...OCU }, 5), ball = mk(FS_BALL, THREE.AdditiveBlending, { gain: { value: 1.0 }, uK: { value: 1 }, ...OCU }, 5, VS_BALL),
     ballS = mk(FS_BALL_SMOKE, THREE.NormalBlending, { ...FXU, fogColor: { value: FOG_LIN }, uLight: smoke.material.uniforms.uLight, uK: { value: 1.7 } }, 3, VS_BALL);
   let n = 0, fresh = false, idle = 0; const keys = [];
   const api = {

@@ -96,5 +96,6 @@ export function buildNorth(D, seed = 1) {
   const rt = mapRuntime(seed, B, objects, groundH, -1e9, cellMax, 16400);
   rt.wetAt = waterAt;
   return { ...rt, kind: 'river', north: true, real: true, snow: true, centre, zoneAt, waterAt, wyAt, slopeAt, coverAt, airport: AP, world: D,
+    mapImg: typeof Image !== 'undefined' ? Object.assign(new Image(), { crossOrigin: 'anonymous', src: D.base + 'map.webp' + (D.W.bv ? '?b=' + D.W.bv : '') }) : null, /* подложка тактической карты: зимний снимок зоны ±16 км (menu.js northMapBase) */
     pads: [], roads: [], RX: new Uint8Array(0), RZ: new Uint8Array(0), roadT: () => 0, onRoad: () => false };
 }
