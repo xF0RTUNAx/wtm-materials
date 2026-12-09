@@ -313,7 +313,7 @@ export function createStrike(ctx) {
       return;
     }
     if (S.type === 'guns') { manualGuns(u, dt, targets); return; }
-    if (S.gun && u.gunMode) manualGuns(u, dt, targets); else if (u.gunOn) u.gunOn = false; // «Панцирь», «Тунгуска»: пушки по стволу, РЛС дальше сопровождает назначенную цель
+    if (S.gun && u.gunMode) manualGuns(u, dt, targets); else { if (u.gunOn) u.gunOn = false; if (S.gun && u.shells !== undefined && u.shells <= 0) { u.shellT = (u.shellT || 0) + dt; if (u.shellT >= (S.gun.reload || 40)) { u.shells = S.gun.shells || 1000; u.shellT = 0; } } } /* перезарядка снарядов идёт и в режиме ракет */ // «Панцирь», «Тунгуска»: пушки по стволу, РЛС дальше сопровождает назначенную цель
     const t = u.desig && !u.desig.dead ? u.desig : null;
     if (!t) { if (u.track) { u.track = null; fx.radarState(u); } u.seeT = 0; return; }
     const sees = (S.radar && u.emit && radarSees(u, t)) || ((S.type === 'saclos' || S.optTrack) && eyesSee(u, t));

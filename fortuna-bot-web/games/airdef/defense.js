@@ -15,7 +15,7 @@ import { trFmt } from './i18n-fmt.js?v=20261209a';
 import { CITY, mulberry32 } from './city.js?v=20261209a';
 import { weaponHasModel } from './models.js?v=20261209a';
 import { LNCH, lnchToWorld, trainable, yawGoal } from './launchers.js?v=20261209a';
-import { drawSamScope, pickSamScope, preloadSam, hasIr, drawIrFrame } from './scopes.js?v=20261209a';
+import { drawSamScope, pickSamScope, preloadSam, hasIr, drawIrFrame, lookOf } from './scopes.js?v=20261209a';
 import { ico, iconize, capsHtml, tgtRowHtml, tgtLabel, tgtChoices } from './icons.js?v=20261209a';
 import { SAM, SAM_COST, SAM_TYPE, AG, eqOf, MULTI, CARRIERS, THREAT, COMBINED, DEFENSE, multiBudget, multiItems, MULTI_LINES, threatOf, multiCap, multiSamCost, multiSamCap, multiSamOk, multiSamFree } from './arsenal.js?v=20261209a';
 import { samClass, samCost, samCostFor, LIMIT1 } from './sim/online.js?v=20261209a';
@@ -1241,6 +1241,9 @@ export function createDefense(C) {
   const ppiRange = (u) => (u.S.radar ? Math.min(u.S.radar.range, Math.max(u.S.rmax * 1.6, 8000)) : u.S.optical || 7000);
   // свой экран у каждой системы (Mark 2026-12-09): запечённое лицо + живые отметки (scopes.js); пока картинки грузятся - прежний простой круг
   let ppiMarks = [], ppiOk = false;
+  // подложка экранов семейства map (С-400, Бук-М3, Тор-М2, Панцирь, PAC-3, NASAMS, SAMP/T, Hawk XXI, IRIS-T, Skynex) - та же местность, что на тактической карте
+  const SMAP = { img: null, size: 0, x0: 0, z0: 0, ux: 0, uz: 0 };
+  function scopeMap(u) { SMAP.img = C.menu.mapBase(1600); SMAP.size = 2 * CITY.HALF; SMAP.x0 = SMAP.z0 = -CITY.HALF; SMAP.ux = u.pos.x; SMAP.uz = u.pos.z; return SMAP; }
   function scopePpi(u, t, W, R) {
     const marks = [], acq = clamp(u.seeT / (u.S.radar ? u.S.radar.acq * (C.MODE().reactK || 1) : 2), 0, 1);
     for (const a of opT(u)) { if (!sees(u, a)) continue; const known = clsKnown(a); marks.push({ dx: a.pos.x - u.pos.x, dz: a.pos.z - u.pos.z, kind: !a.isMun ? 'air' : !known ? 'unk' : a.W && a.W.uav ? 'drn' : 'msl', st: a === u.track ? 'track' : a === u.desig ? 'desig' : '', acq, hd: a.vel && a.vel.lengthSq() > 1 ? Math.atan2(a.vel.x, -a.vel.z) : a.dir ? Math.atan2(a.dir.x, -a.dir.z) : null, /* курс - нос значка в «понятном» виде */ ref: a }); }
@@ -1248,7 +1251,7 @@ export function createDefense(C) {
     const jams = [], own = [], tg = new Set(u.track ? [u.track] : []);
     if (u.S.radar && u.emit) for (const a of C.raid.alive()) { if (!a.jam || sees(u, a) || a.pos.distanceTo(u.pos) > u.S.radar.range * 1.3) continue; jams.push(Math.atan2(a.pos.x - u.pos.x, -(a.pos.z - u.pos.z))); }
     for (const m of C.S.sams) { if (m.dead || m.unit !== u) continue; own.push([m.pos.x - u.pos.x, m.pos.z - u.pos.z]); if (m.target && !m.lost && !m.target.dead) tg.add(m.target); }
-    return drawSamScope(pc, W, u.key, { irLive: !!C.irRender, R, rmax: u.S.rmax, emit: !!(u.S.radar && u.emit), t, marks, jams, own, view: { yaw: -op.yaw, fov: op.fov * D2R }, ch: { n: u.S.channels || 1, used: Math.min(tg.size, u.S.channels || 1) }, seek: u.seek || 0, track: !!u.track, map: C.scopeMap ? C.scopeMap(u) : null });
+    return drawSamScope(pc, W, u.key, { irLive: !!C.irRender, R, rmax: u.S.rmax, emit: !!(u.S.radar && u.emit), t, marks, jams, own, view: { yaw: -op.yaw, fov: op.fov * D2R }, ch: { n: u.S.channels || 1, used: Math.min(tg.size, u.S.channels || 1) }, seek: u.seek || 0, track: !!u.track, map: lookOf(u.key).fam === 'map' ? scopeMap(u) : null });
   }
   // тепловизор - отдельное окно справа от экрана (#irw), только при захвате: игра рисует модель цели прямо на экран под его прозрачным холстом
   // (main.js C.irRender), здесь - прицел и рамка поверх. Только у систем с тепловизором (scopes.js hasIr)
@@ -1355,12 +1358,13 @@ export function createDefense(C) {
     const arm = C.S.wpns.find((w) => !w.dead && w.W.kind === 'arm' && w.target === u);
     // строка состояния
     const trk = u.track || u.desig, d = trk ? trk.pos.distanceTo(u.pos) : 0, h = trk ? trk.pos.y - city.groundH(trk.pos.x, trk.pos.z) : 0;
-    const zone = !trk ? '' : trk.W && trk.W.kind === 'tbm' && C.S.inZone(u, trk) && (d > S.rmax || h > S.hmax) ? tr('Пуск в упреждение') : d > S.rmax ? tr('Далеко') : d < S.rmin ? tr('Близко') : h > S.hmax ? tr('Высоко') : h < S.hmin ? tr('Низко') : tr('В зоне');
+    const zg = S.gun && S.type !== 'guns' && u.gunMode ? S.gun : null; /* режим пушек - зона стволов (до 4 км, 3 км по высоте) */
+    const zone = !trk ? '' : zg ? (d > zg.rmax ? tr('Далеко') : h > (zg.hmax || 3000) ? tr('Высоко') : tr('В зоне')) : trk.W && trk.W.kind === 'tbm' && C.S.inZone(u, trk) && (d > S.rmax || h > S.hmax) ? tr('Пуск в упреждение') : d > S.rmax ? tr('Далеко') : d < S.rmin ? tr('Близко') : h > S.hmax ? tr('Высоко') : h < S.hmin ? tr('Низко') : tr('В зоне');
     // название со значками «что сбивает» - только при смене комплекса (ревью 2026-10-25: разбор SVG каждый кадр - нагрев), строка состояния - каждый кадр
-    const oi = $('opInfo'), tm = tmode(); if (oi._S !== S || oi._m !== tm || !oi.lastChild) { oi._S = S; oi._m = tm; oi.innerHTML = `<div class="oc"><b>${S.name}</b>${capsHtml(S, tm)} · ${SAM_TYPE[S.type]}</div><div class="ot"></div>`; }
+    const oi = $('opInfo'), tm = tmode(), gm = !!(S.gun && S.type !== 'guns' && u.gunMode); /* «Панцирь», «Тунгуска» в режиме пушек - подсказки пушечные */ if (oi._S !== S || oi._m !== tm || oi._g !== gm || !oi.lastChild) { oi._S = S; oi._m = tm; oi._g = gm; oi.innerHTML = `<div class="oc"><b>${S.name}</b>${capsHtml(S, tm)} · ${SAM_TYPE[gm ? 'guns' : S.type]}</div><div class="ot"></div>`; }
     const ah = aheadText();
-    oi.lastChild.innerHTML = `${ah ? `${ah}<br>` : ''}${clock()}${C.auto ? `${tr('<b style="color:#86efac">Авто</b> ·')} ` : ''}${unitStatus(u)}${S.type === 'command' ? tr(' · метод: {0}', [u.method === 'half' ? tr('половинное спрямление') : tr('три точки')]) : ''}` +
-      (trk ? tr('<br>цель: {0} км, {1} м - <b>{2}</b>{3}', [(d / 1000).toFixed(1), Math.round(h), zone, !u.track && u.desig ? tr(' · захват {0}%', [Math.round(clamp(u.seeT / ((S.radar ? S.radar.acq : 2) * (C.MODE().reactK || 1)), 0, 1) * 100)]) : '']) : S.type === 'ir' ? tr('<br>наведите перекрестие на самолёт - ГСН «зарычит» и захватит') : S.type === 'guns' ? tr('<br>ведите ствол в жёлтый кружок упреждения и держите «Огонь»') : tr('<br>коснитесь отметки цели на экране или на круговом обзоре'))
+    oi.lastChild.innerHTML = `${ah ? `${ah}<br>` : ''}${clock()}${C.auto ? `${tr('<b style="color:#86efac">Авто</b> ·')} ` : ''}${unitStatus(u)}${S.type === 'command' && !gm ? tr(' · метод: {0}', [u.method === 'half' ? tr('половинное спрямление') : tr('три точки')]) : ''}` +
+      (trk ? tr('<br>цель: {0} км, {1} м - <b>{2}</b>{3}', [(d / 1000).toFixed(1), Math.round(h), zone, !u.track && u.desig ? tr(' · захват {0}%', [Math.round(clamp(u.seeT / ((S.radar ? S.radar.acq : 2) * (C.MODE().reactK || 1)), 0, 1) * 100)]) : '']) : S.type === 'ir' ? tr('<br>наведите перекрестие на самолёт - ГСН «зарычит» и захватит') : S.type === 'guns' || gm ? tr('<br>ведите ствол в жёлтый кружок упреждения и держите «Огонь»') : tr('<br>коснитесь отметки цели на экране или на круговом обзоре'))
       + (arm ? `<br><span class="st">${ico('hazard', 'ii')}${tr('ПРР ЛЕТИТ В ВАС - выключите РЛС!')}</span>` : '') + (op.msgT > 0 ? `<br><span class="st">${op.msg}</span>` : '');
     $('opRadar').classList.toggle('on', !!u.emit); $('opRadar').title = u.emit ? tr('РЛС включена - выключить') : tr('РЛС выключена - включить'); // иконка закрашена - излучает
     opFireBtn(u, dt);

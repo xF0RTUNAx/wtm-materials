@@ -152,7 +152,7 @@ export function drawSamScope(g, W, key, D) {
   const inside = (x, y) => (G.half ? Math.hypot(x - cx, y - cy) <= rr && Math.abs(Math.atan2(x - cx, cy - y)) <= G.half : Math.hypot(x - cx, y - cy) <= rr + 2 * px);
   if (fam === 'map') { // карта под лицом: своя местность вокруг комплекса
     g.save(); g.beginPath(); g.arc(cx, cy, G.R * k, 0, TAU); g.clip(); g.fillStyle = '#0d1a17'; g.fillRect(0, 0, W, W);
-    const M = D.map; if (M && M.img) { const mpx = M.img.width / M.size; g.imageSmoothingQuality = 'high'; const Rw = D.R * G.R / G.rr; if (up) { g.translate(cx, cy); g.rotate(-up); g.translate(-cx, -cy); } g.drawImage(M.img, (M.ux - M.x0 - Rw) * mpx, (M.uz - M.z0 - Rw) * mpx, 2 * Rw * mpx, 2 * Rw * mpx, cx - G.R * k, cy - G.R * k, 2 * G.R * k, 2 * G.R * k); }
+    const M = D.map; if (M && M.img) { const mpx = M.img.width / M.size; g.imageSmoothingQuality = 'high'; const Rw = D.R * G.R / G.rr; if (up) { g.translate(cx, cy); g.rotate(-up); g.translate(-cx, -cy); } const sx = (M.ux - M.x0 - Rw) * mpx, sy = (M.uz - M.z0 - Rw) * mpx, f = (2 * G.R * k) / (2 * Rw * mpx), x1 = Math.max(0, sx), y1 = Math.max(0, sy), x2 = Math.min(M.img.width, sx + 2 * Rw * mpx), y2 = Math.min(M.img.height, sy + 2 * Rw * mpx); /* за краем карты - пусто: исходник обрезаем сами (Safari не рисует, если окно выходит за картинку) */ if (x2 > x1 && y2 > y1) g.drawImage(M.img, x1, y1, x2 - x1, y2 - y1, cx - G.R * k + (x1 - sx) * f, cy - G.R * k + (y1 - sy) * f, (x2 - x1) * f, (y2 - y1) * f); }
     g.fillStyle = 'rgba(6,14,20,.42)'; g.fillRect(0, 0, W, W); g.restore();
   }
   g.drawImage(face, 0, 0, W, W);
