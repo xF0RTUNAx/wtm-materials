@@ -78,6 +78,17 @@ export const rwrCode = (code, side) => (side === 'west' ? String(code || '?').re
 
 // ── картинки: ленивая загрузка, null - ещё нет ──
 const IMG = new Map();
+// местность под экраном: края карты боя растворяются в фон экрана - без жёсткой рамки (Mark 2026-12-09: «что это зелёный квадрат?»)
+const FEATHER = new WeakMap(), MAPT = { c: null };
+function feather(img) {
+  let c = FEATHER.get(img); if (c) return c;
+  const n = img.width; c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'); x.drawImage(img, 0, 0, n, n);
+  const e = n * 0.14; x.globalCompositeOperation = 'destination-out';
+  for (const [x0, y0, x1, y1, rx, ry, rw, rh] of [[0, 0, e, 0, 0, 0, e, n], [n, 0, n - e, 0, n - e, 0, e, n], [0, 0, 0, e, 0, 0, n, e], [0, n, 0, n - e, 0, n - e, n, e]]) {
+    const gr = x.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(rx, ry, rw, rh);
+  }
+  FEATHER.set(img, c); return c;
+}
 export function scopeImg(name) {
   if (typeof Image === 'undefined' || !BASE) return null;
   let r = IMG.get(name);
@@ -152,7 +163,7 @@ export function drawSamScope(g, W, key, D) {
   const inside = (x, y) => (G.half ? Math.hypot(x - cx, y - cy) <= rr && Math.abs(Math.atan2(x - cx, cy - y)) <= G.half : Math.hypot(x - cx, y - cy) <= rr + 2 * px);
   if (fam === 'map') { // карта под лицом: своя местность вокруг комплекса
     g.save(); g.beginPath(); g.arc(cx, cy, G.R * k, 0, TAU); g.clip(); g.fillStyle = '#0d1a17'; g.fillRect(0, 0, W, W);
-    const M = D.map; if (M && M.img) { const mpx = M.img.width / M.size; g.imageSmoothingQuality = 'high'; const Rw = D.R * G.R / G.rr; if (up) { g.translate(cx, cy); g.rotate(-up); g.translate(-cx, -cy); } const sx = (M.ux - M.x0 - Rw) * mpx, sy = (M.uz - M.z0 - Rw) * mpx, f = (2 * G.R * k) / (2 * Rw * mpx), x1 = Math.max(0, sx), y1 = Math.max(0, sy), x2 = Math.min(M.img.width, sx + 2 * Rw * mpx), y2 = Math.min(M.img.height, sy + 2 * Rw * mpx); /* за краем карты - пусто: исходник обрезаем сами (Safari не рисует, если окно выходит за картинку) */ if (x2 > x1 && y2 > y1) g.drawImage(M.img, x1, y1, x2 - x1, y2 - y1, cx - G.R * k + (x1 - sx) * f, cy - G.R * k + (y1 - sy) * f, (x2 - x1) * f, (y2 - y1) * f); }
+    const M = D.map, MI = M && M.img ? feather(M.img) : null; if (MI) { const mpx = MI.width / M.size, Rw = D.R * G.R / G.rr, pw = G.R * k / Rw; /* местность рисуется в свой холст и гаснет по кругу вокруг комплекса (на радиусе половины карты): ни рамки карты, ни квадрата */ const T = MAPT.c || (MAPT.c = document.createElement('canvas')); if (T.width !== W) T.width = T.height = W; const t = T.getContext('2d'); t.setTransform(1, 0, 0, 1, 0, 0); t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, W, W); t.imageSmoothingQuality = 'high'; if (up) { t.translate(cx, cy); t.rotate(-up); t.translate(-cx, -cy); } const sx = (M.ux - M.x0 - Rw) * mpx, sy = (M.uz - M.z0 - Rw) * mpx, f = (2 * G.R * k) / (2 * Rw * mpx), x1 = Math.max(0, sx), y1 = Math.max(0, sy), x2 = Math.min(MI.width, sx + 2 * Rw * mpx), y2 = Math.min(MI.height, sy + 2 * Rw * mpx); /* за краем карты - пусто: исходник обрезаем сами (Safari не рисует, если окно выходит за картинку) */ if (x2 > x1 && y2 > y1) t.drawImage(MI, x1, y1, x2 - x1, y2 - y1, cx - G.R * k + (x1 - sx) * f, cy - G.R * k + (y1 - sy) * f, (x2 - x1) * f, (y2 - y1) * f); t.setTransform(1, 0, 0, 1, 0, 0); const ro = Math.min(G.R * k, 0.5 * M.size * pw), gr = t.createRadialGradient(cx, cy, ro * 0.55, cx, cy, ro); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); t.globalCompositeOperation = 'destination-in'; t.fillStyle = gr; t.fillRect(0, 0, W, W); t.globalCompositeOperation = 'source-over'; g.drawImage(T, 0, 0); }
     g.fillStyle = 'rgba(6,14,20,.42)'; g.fillRect(0, 0, W, W); g.restore();
   }
   g.drawImage(face, 0, 0, W, W);
