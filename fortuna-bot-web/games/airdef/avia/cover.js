@@ -11,10 +11,11 @@ import { CLOUD_GLSL } from './clouds.js?v=20261209d';
 
 // материал: свет и дымка - как у земли и леса (atmo.js: солнце по высоте, небо, воздушная перспектива; тень облаков); у травинок нормаль - почти вверх
 // (карточки иначе темнеют и светлеют пятнами), против солнца - просвет; край радиуса - тает штриховкой. uCvK - калибровка атласа под этот свет (?ck=)
-export function coverMat(AU, map, card, R, snow = 0, wind = 0) { // wind: 1 - клонится порывами по высоте над основанием (трава, деревья), 2 - только дрожь листвы (дуб на насыпи) // snow > 0 (neartrees.js, зима): снег на верхних сторонах лап - по нормали до изгиба и рисунку атласа
-  const U = { ...AU, map: { value: map }, uR: { value: R }, uCvK: { value: +(new URLSearchParams(location.search).get('ck') || 0.62) } };
-  return new THREE.ShaderMaterial({ uniforms: U, side: card ? THREE.DoubleSide : THREE.FrontSide, defines: { ...(card ? { CARD: 1 } : {}), ...(snow > 0 ? { SNOW: snow.toFixed(2) } : {}), ...(wind ? { WIND: wind } : {}) }, vertexShader: `
-uniform vec3 uCam; uniform float uR; uniform vec4 uWind; varying vec2 vUv; varying vec3 vN, vNo, vAT, vAL, vSunC, vCol, vW; varying float vGF;
+export function coverMat(AU, map, card, R, snow = 0, wind = 0, crown = null) { // crown (neartrees.js): { c, r } - центр и полуоси кроны в осях модели (Vector3): объём кроны в свете, см. TREE // wind: 1 - клонится порывами по высоте над основанием (трава, деревья), 2 - только дрожь листвы (дуб на насыпи) // snow > 0 (neartrees.js, зима): снег на верхних сторонах лап - по нормали до изгиба и рисунку атласа
+  const U = { ...AU, map: { value: map }, uR: { value: R }, uCvK: { value: +(new URLSearchParams(location.search).get('ck') || 0.62) }, uCC: { value: crown ? crown.c : new THREE.Vector3() }, uCRd: { value: crown ? crown.r : new THREE.Vector3(1, 1, 1) } };
+  const TR = crown && !/[?&]crown=0/.test(location.search);
+  return new THREE.ShaderMaterial({ uniforms: U, side: card ? THREE.DoubleSide : THREE.FrontSide, defines: { ...(card ? { CARD: 1 } : {}), ...(TR ? { TREE: 1 } : {}), ...(snow > 0 ? { SNOW: snow.toFixed(2) } : {}), ...(wind ? { WIND: wind } : {}) }, vertexShader: `
+uniform vec3 uCam, uCC, uCRd; uniform float uR; uniform vec4 uWind; varying vec2 vUv; varying vec3 vN, vNo, vAT, vAL, vSunC, vCol, vW; varying float vGF, vIn, vHb;
 ${ATMO_GLSL}
 ${CLOUD_GLSL}
 void main() {
@@ -34,16 +35,25 @@ void main() {
     #endif
   }
   #endif
-  vW = wp.xyz;
-  vN = normalize(mat3(modelMatrix * instanceMatrix) * normal); vNo = vN;
-  #ifdef CARD
+  vW = wp.xyz; vHb = wp.y - (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).y;
+  vN = normalize(mat3(modelMatrix * instanceMatrix) * normal); vNo = vN; vIn = 1.0;
+  #ifdef TREE
+  // крона - один объём (так делают Blitz / Dagor): нормаль листа - к нормали эллипсоида кроны; глубина в кроне (0 - середина, 1 - край) затеняет небо и солнце
+  { vec3 q = (position - uCC) / uCRd; vIn = clamp(length(q), 0.0, 1.0); vec3 sn = normalize(mat3(modelMatrix * instanceMatrix) * (q / uCRd));
+    #ifdef CARD
+    vN = normalize(mix(vN, sn, 0.8));
+    #else
+    vN = normalize(mix(vN, sn, 0.3));
+    #endif
+  }
+  #elif defined(CARD)
   vN = normalize(mix(vN, vec3(0.0, 1.0, 0.0), 0.75));
   #endif
   vGF = 1.0 - smoothstep(uR * 0.7, uR, distance(wp.xz, uCam.xz));
   atmoVert(wp.xyz, uCam, vAT, vAL); vSunC = sunAt(wp.y) * (1.0 - cloudShadow(wp.xyz, uSun));
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`, fragmentShader: `
-uniform sampler2D map; uniform vec3 uSun, uAmb, uCam; uniform float uCvK; varying vec2 vUv; varying vec3 vN, vNo, vAT, vAL, vSunC, vCol, vW; varying float vGF;
+uniform sampler2D map; uniform vec3 uSun, uAmb, uCam; uniform float uCvK; varying vec2 vUv; varying vec3 vN, vNo, vAT, vAL, vSunC, vCol, vW; varying float vGF, vIn, vHb;
 void main() {
   float hd = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (hd > vGF) discard;
   vec4 c = texture2D(map, vUv);
@@ -55,6 +65,9 @@ void main() {
   alb = mix(vec3(dot(alb, vec3(0.3, 0.59, 0.11))), alb, 0.45); /* насыщенность атласа - вполовину: оттенок даёт фото (vCol), иначе сухая трава рыжая на бледной стерне */
   #endif
   alb *= vCol * uCvK;
+  #if defined(CARD) && !defined(TREE)
+  alb *= mix(0.42, 1.0, smoothstep(0.0, 0.22, vHb)); /* трава: тёмный корень (в пучке до земли свет не доходит) - пучок врастает в землю, а не лежит на ней */
+  #endif
   #ifdef SNOW
   { float up = (gl_FrontFacing ? vNo.y : -vNo.y), lum = dot(c.rgb, vec3(0.3, 0.59, 0.11));
     #ifdef CARD
@@ -67,8 +80,20 @@ void main() {
   #ifdef CARD
   n = vN;
   #endif
-  vec3 lt = uAmb + vSunC * max(dot(n, uSun), 0.0) * 0.85;
+  #ifdef TREE
+  // свет кроны: обёрнутый к солнцу (лист пропускает свет - терминатор мягкий), небо гаснет к середине и низу кроны, солнце в глубине - пятнами;
+  // против солнца край кроны светится насквозь (жёлто-зелёный просвет). Цена - несколько операций, без выборок (телефон - так же)
+  float ndl = dot(n, uSun), ao = mix(0.4, 1.0, smoothstep(0.25, 0.95, vIn)), sky = ao * (0.62 + 0.38 * clamp(n.y * 0.5 + 0.5, 0.0, 1.0));
+  float spk = fract(sin(dot(floor(vW * 1.7), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+  float sh = mix(step(0.62, spk) * 0.8, 1.0, smoothstep(0.6, 0.95, vIn)); // в глубину кроны солнце доходит пятнами
+  vec3 lt = uAmb * sky + vSunC * clamp((ndl + 0.3) / 1.3, 0.0, 1.0) * 0.95 * mix(0.25, 1.0, sh);
   #ifdef CARD
+  { float bk = pow(max(dot(normalize(vW - uCam), uSun), 0.0), 3.0); lt += vSunC * vec3(1.15, 1.2, 0.7) * bk * smoothstep(0.55, 1.0, vIn) * (1.0 - max(ndl, 0.0)) * 0.7; }
+  #endif
+  #else
+  vec3 lt = uAmb + vSunC * max(dot(n, uSun), 0.0) * 0.85;
+  #endif
+  #if defined(CARD) && !defined(TREE)
   lt += vSunC * pow(max(dot(normalize(vW - uCam), uSun), 0.0), 3.0) * 0.25; /* против солнца - просвет травинок */
   #endif
   gl_FragColor = vec4(alb * lt * vAT + vAL, 1.0);
@@ -192,6 +217,7 @@ export function createCover({ scene, AU, H, W, wU16, base, phone = false, R = ph
       if (!obj && p2 && !winter) { const s = p2[0] + p2[1] + p2[2] + 1e-3, tr = p2[0] / s * 3, tg = p2[1] / s * 3, tb = p2[2] / s * 3; cr *= 1 + (tr - 1) * 0.8; cg *= 1 + (tg - 1) * 0.8; cb *= 1 + (tb - 1) * 0.8; } /* оттенок - к фото (на выгоревшей стерне пучки атласа были рыжими); яркость своя - трава темнее голой земли */
       if (/boulder/.test(k) && winter) { cr *= 1.45; cg *= 1.45; cb *= 1.4; } /* зимние валуны атласа под этим светом выходили почти чёрными */
       if (/boulder|pebbles/.test(k) && !winter) { cr *= 1.7; cg *= 1.62; cb *= 1.5; }
+      if (/under|forest/.test(ctx)) { cr *= 0.6; cg *= 0.62; cb *= 0.66; } /* под кронами - в тени: трава не светится (своей тени у покрова нет) */
       out.push(kinds.get(k).id, x, y, z, rr() * 6.2832, sc, sy, cr, cg, cb);
     }
     return (ent.a = out.length ? Float32Array.from(out) : EMPTY);

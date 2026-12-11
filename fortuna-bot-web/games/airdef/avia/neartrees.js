@@ -97,12 +97,18 @@ export function createNearTrees({ scene, AU, H, W, base, phone = false, R = phon
   const sets = SPX.map(() => [0, 1, 2].map(() => ({ meshes: [], n: 0, cap: 128, arr: new Float32Array(128 * 16), col: new Float32Array(128 * 3) })));
   let ready = false, lx = 1e9, lz = 1e9, lyaw = 1e9, nST = -1; SITE_TREES.uNT.value.w = 0;
   setModelBase(assetsBase()); wantModel(SET);
+  const CROWN = {}; // вид@уровень → объём кроны (по листве)
   function attach() {
     const grp = anyModel(SET); if (!grp) return;
-    grp.traverse((c) => {
-      if (!c.isMesh) return; const m = /^([a-z]+_[a-z0-9_]+)@(\d)\|/.exec(c.name); if (!m) return;
+    const ms = []; grp.traverse((c) => { if (c.isMesh) ms.push(c); }); ms.sort((a, b) => (!!b.material.alphaTest || b.material.transparent) - (!!a.material.alphaTest || a.material.transparent)); // листва раньше коры: кора берёт объём её кроны
+    ms.forEach((c) => {
+      const m = /^([a-z]+_[a-z0-9_]+)@(\d)\|/.exec(c.name); if (!m) return;
       const k = SPX.findIndex((s) => s[0] === m[1]), l = +m[2]; if (k < 0 || l > 2) return;
-      const card = !!c.material.alphaTest || c.material.transparent, mat = coverMat(AU, c.material.map, card, R, snow, 1); mat.uniforms.uCvK.value = card ? 0.75 : 0.9;
+      const card = !!c.material.alphaTest || c.material.transparent;
+      if (!CROWN[k + '@' + l] || card) { c.geometry.computeBoundingBox(); const b = c.geometry.boundingBox; if (card || !CROWN[k + '@' + l]) { // крона - по листве; у коры без листвы (сухое дерево) - по ней же
+        const cy = b.min.y + (b.max.y - b.min.y) * 0.62, ry = Math.max(0.5, (b.max.y - b.min.y) * (card ? 0.5 : 0.45));
+        CROWN[k + '@' + l] = { c: new THREE.Vector3((b.min.x + b.max.x) / 2, card ? (b.min.y + b.max.y) / 2 : cy, (b.min.z + b.max.z) / 2), r: new THREE.Vector3(Math.max(0.5, (b.max.x - b.min.x) / 2), ry, Math.max(0.5, (b.max.z - b.min.z) / 2)) }; } }
+      const mat = coverMat(AU, c.material.map, card, R, snow, 1, CROWN[k + '@' + l]); mat.uniforms.uCvK.value = card ? 0.75 : 0.9;
       const st = sets[k][l], im = new THREE.InstancedMesh(c.geometry, mat, st.cap);
       im.instanceMatrix = new THREE.InstancedBufferAttribute(st.arr, 16).setUsage(THREE.DynamicDrawUsage); im.instanceColor = new THREE.InstancedBufferAttribute(st.col, 3).setUsage(THREE.DynamicDrawUsage);
       im.count = 0; im.visible = false; im.frustumCulled = false; im.name = 'neartree_' + m[1] + '@' + l; scene.add(im); st.meshes.push(im);
@@ -141,7 +147,7 @@ export function createNearTrees({ scene, AU, H, W, base, phone = false, R = phon
       if (st.n >= st.cap) { st.cap *= 2; const a = new Float32Array(st.cap * 16), cl = new Float32Array(st.cap * 3); a.set(st.arr); cl.set(st.col); st.arr = a; st.col = cl; st.grow = true; }
       const q = st.n++, a = st.arr, cs = Math.cos(rot) * s, sn = Math.sin(rot) * s, b = q * 16;
       a[b] = cs; a[b + 1] = 0; a[b + 2] = -sn; a[b + 3] = 0; a[b + 4] = 0; a[b + 5] = s; a[b + 6] = 0; a[b + 7] = 0; a[b + 8] = sn; a[b + 9] = 0; a[b + 10] = cs; a[b + 11] = 0; a[b + 12] = X; a[b + 13] = Y; a[b + 14] = Z; a[b + 15] = 1;
-      const v = 0.9 + 0.2 * ((rot * 7.31) % 1); st.col[q * 3] = v; st.col[q * 3 + 1] = v; st.col[q * 3 + 2] = v;
+      const v = 0.88 + 0.24 * ((rot * 7.31) % 1), hu = ((rot * 13.7) % 1) - 0.5; st.col[q * 3] = v * (1 + 0.09 * hu); st.col[q * 3 + 1] = v; st.col[q * 3 + 2] = v * (1 - 0.12 * hu); // разнобой: яркость ±12 %, тон - к жёлтому / к сизому
     }
     if (cells.size > 4 * Math.PI * (R / S) ** 2) { const FF = (2 * R) ** 2; for (const [k, ce] of cells) if ((ce.x - p.x) ** 2 + (ce.z - p.z) ** 2 > FF) cells.delete(k); }
     for (const L of sets) for (const st of L) {

@@ -6,6 +6,7 @@ import { worldTextures, createTerrain, heightFn, setDetail, setWaves, setSat, se
 import { createOrthoRing } from './ortho-ring.js?v=20261209d';
 import { ktxInit, ktxLoad, ktxLoadUrl } from '../ktx.js?v=20261209d';
 import { ATMO_GLSL, ATMO_PRESETS, atmoUniforms, setAtmo } from './atmo.js?v=20261209d';
+import { setPaintSky } from '../paint.js?v=20261209d';
 import { CLOUD_PRESETS, CLOUD_ATLASES, cloudUniforms, setClouds, createClouds } from './clouds.js?v=20261209d';
 import { createForest } from './forest.js?v=20261209d';
 import { createCover } from './cover.js?v=20261209d';
@@ -98,7 +99,11 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 3, 160000);
 // атмосфера (atmo.js): одно небо для неба, света и дали; ?atmo=sunset - закат
 const AU = Object.assign(atmoUniforms(), cloudUniforms()); const CLOUDS = num('clouds', 1) > 0; let atmoKey = ATMO_PRESETS[Q.get('atmo')] ? Q.get('atmo') : 'clear';
-const applyAtmo = () => { const p = ATMO_PRESETS[atmoKey]; setAtmo(AU, p); setClouds(AU, CLOUDS ? CLOUD_PRESETS[atmoKey] : { cov: 0, base: 1600 }); renderer.toneMappingExposure = p.exp; document.getElementById('bAtmo').textContent = p.name; };
+// отражение на краске самолётов и техники (paint.js): небо этой атмосферы сверху, земля снизу. Раньше его здесь никто не задавал - в отражении был чёрный,
+// обшивка выглядела матовым пластиком (Mark 2026-12-11: «пластиково»). Панорамы облаков нет - только цвета неба; ?psky=0 - как было
+const PGND = { value: new THREE.Vector3() }; if (num('psky', 1) > 0) setPaintSky({ skyTex: { value: null }, skyOn: { value: 0 }, skyU: { value: 0 }, skyK: { value: 1 }, zenith: AU.uSkyZ, horizon: AU.uSkyH, ground: PGND, sunDir: AU.uSun });
+const paintGround = () => { const s = AU.uSunL.value, a = AU.uAmb.value, k = Math.max(0, AU.uSun.value.y) * (1 - 0.9 * AU.uOvc.value); PGND.value.set((s.x * k + a.x) * 0.11, (s.y * k + a.y) * 0.115, (s.z * k + a.z) * 0.095); }; // альбедо земли с высоты ≈ 0,11, чуть зеленее
+const applyAtmo = () => { const p = ATMO_PRESETS[atmoKey]; setAtmo(AU, p); paintGround(); setClouds(AU, CLOUDS ? CLOUD_PRESETS[atmoKey] : { cov: 0, base: 1600 }); renderer.toneMappingExposure = p.exp; document.getElementById('bAtmo').textContent = p.name; };
 
 // небо: купол вокруг камеры, рисуется первым, без глубины; диск солнца поверх рассеянного света
 const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), new THREE.ShaderMaterial({

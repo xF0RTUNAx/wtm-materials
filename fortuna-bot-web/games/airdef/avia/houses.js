@@ -127,7 +127,7 @@ export async function createHouses({ AU, W, cU8, H, sites, phone = false, k = 1,
 uniform vec3 uCam; uniform vec3 uWall[${kit ? CARS.length + 1 : WALL.length}], uShut[${SHUT.length}];
 attribute vec4 aNrm, aCol; attribute float aPart; attribute vec4 aI; attribute vec2 aB; /* aB - полоса экземпляра на этом уровне: [от, до] (−1 / 1e9 - без полосы) */
 uniform float uBwI, uBwO, uFT, uFW, uLT; uniform vec3 uFP;
-varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vTint; varying float vDirt, vRoof, vIn, vOut, vBx;${snow > 0 ? ' varying vec3 vWs;' : ''}
+varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vTint; varying float vDirt, vRoof, vIn, vOut, vBx, vHo;${snow > 0 ? ' varying vec3 vWs;' : ''}
 ${ATMO_GLSL}
 ${CLOUD_GLSL}
 void main() {
@@ -135,13 +135,13 @@ void main() {
   vRoof = aPart > 2.5 ? 1.0 : 0.0; vDirt = aCol.a < 0.999 ? aCol.a : 0.0; /* COLOR_0.A - грязь у основания (1 у земли → 0 на 0,7 м); старые файлы - A = 1 везде */
   vTint = aCol.rgb * (aPart < 0.5 ? vec3(1.0) : aPart < 1.5 ? (aI.x < -0.5 ? vec3(1.0) : uWall[int(aI.x + 0.5)]) : aPart < 2.5 ? uShut[int(aI.y + 0.5)] : vec3(0.9 + 0.2 * aI.z)); // штукатурка и ставни - по палитре экземпляра
   atmoVert(wp, uCam, vAT, vAL); vSunC = sunAt(wp.y) * (1.0 - aI.w); /* тень облаков - одно число на дом (update: cloudShadowJS) */
-  vec3 ip = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float di = distance(ip, uCam);
+  vec3 ip = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float di = distance(ip, uCam); vHo = wp.y - ip.y;
   { float f = aB.x < 0.0 ? 1.0 : clamp((uLT - aB.x) / 0.45, 0.0, 1.0); vIn = aB.y > 0.0 ? f : 1.0; vOut = aB.y < 0.0 ? f : 0.0; } /* смена уровня - по времени, 0,45 с (Mark 2026-12-07: дома вдали «какими-то переходами»): aB = (начало, +1 проступает / −1 тает), −1 - без смены; полоса по расстоянию держала дома полупрозрачными, пока камера в ней */
   vBx = uFT > 0.0 ? clamp((distance(ip.xz, uFP.xz) - uFT + uFW) / uFW, 0.0, 1.0) : 0.0;
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`, fragmentShader: `
 uniform sampler2D map; uniform vec3 uSun, uAmb; uniform float uBK; varying float vIn, vOut, vBx; /* uBK - яркость под экспозицию основной игры (карта river) */
-varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vTint; varying float vDirt, vRoof;${snow > 0 ? ' varying vec3 vWs;' : ''}
+varying vec2 vUv; varying vec3 vN, vAT, vAL, vSunC, vTint; varying float vDirt, vRoof, vHo;${snow > 0 ? ' varying vec3 vWs;' : ''}
 void main() {
   { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (n >= vIn || n < vOut || n < vBx) discard; } /* смена уровней и с коробкой - точками */
   vec4 tx = texture2D(map, vUv);
@@ -156,7 +156,7 @@ void main() {
   alb *= mix(1.0, min(1.0, 0.3 / max(dot(alb, vec3(0.299, 0.587, 0.114)), 1e-3)), vRoof); /* светлый профнастил сараев и цехов - не белее 0,3: вдали на закате он вспыхивал белыми штрихами (Mark 2026-12-07) */`}${snow > 0 ? `
   alb = mix(vec3(dot(alb, vec3(0.299, 0.587, 0.114))), alb, 0.5); /* зима: штукатурка и черепица приглушённее (холодный свет, снег вокруг) - охра кварталов издали не желтела пятном */
   alb = mix(alb, vec3(0.95, 1.0, 1.1), ${snow.toFixed(2)} * max(max(smoothstep(0.45, 0.75, N.y), vRoof * 0.9), smoothstep(0.5, 0.8, abs(normalize(cross(dFdx(vWs), dFdy(vWs))).y)))); /* снег на скатах и козырьках (ярче и холоднее альбедо снега: дома темнее земли под экспозицию uBK, белое на них выходило кремовым); vRoof - вся черепица, нормаль грани по самой геометрии - у дальних уровней нормали атрибута грубые (кварталы издали желтели) */` : ''}
-  vec3 c = alb * (vSunC * max(dot(N, uSun), 0.0) * 1.08 + uAmb * (0.3 + 0.3 * N.y) + vSunC * max(uSun.y, 0.0) * ${snow > 0 ? 'vec3(0.74, 0.77, 0.82) * 0.45' : 'vec3(0.3, 0.26, 0.2) * 0.26'} * (1.0 - N.y)); /* + отражённый свет от сухой земли на стены (тень не синеет); зимой (snow) - от снега: холоднее и сильнее */
+  vec3 c = alb * (vSunC * max(dot(N, uSun), 0.0) * 1.08 + uAmb * (0.3 + 0.3 * N.y) * mix(0.5, 1.0, smoothstep(0.0, 2.2, vHo)) /* низ стены видит меньше неба: дом стоит на земле */ + vSunC * max(uSun.y, 0.0) * ${snow > 0 ? 'vec3(0.74, 0.77, 0.82) * 0.45' : 'vec3(0.3, 0.26, 0.2) * 0.26'} * (1.0 - N.y)); /* + отражённый свет от сухой земли на стены (тень не синеет); зимой (snow) - от снега: холоднее и сильнее */
   gl_FragColor = vec4(c * uBK * vAT + vAL, 1.0);
   #include <tonemapping_fragment>
   #include <encodings_fragment>
