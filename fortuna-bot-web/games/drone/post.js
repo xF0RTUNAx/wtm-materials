@@ -212,6 +212,21 @@ export function createPipeline(renderer, cfg) {
       gl_FragColor = vec4(clamp(s / (dot(wx, vec4(1.0)) * dot(wy, vec4(1.0))), mn, mx), 1.0);
     }`,
   { tDiffuse: { value: null }, srcSize: { value: new THREE.Vector2() } });
+  // Catmull-Rom за 5 билинейных выборок (MJP / Jimenez) + лёгкая резкость с ограничением по выборкам - один проход до экрана в его разрешении
+  // (телефон, ?fsrout=1: 3D во внутреннем буфере, экран - родной; вместо Lanczos 16 + RCAS 5 выборок двумя проходами)
+  const crUp = mat(`uniform sampler2D tDiffuse; uniform vec2 srcSize; uniform float sharp; varying vec2 vUv;
+    void main() {
+      vec2 sp = vUv * srcSize, t1 = floor(sp - 0.5) + 0.5, f = sp - t1;
+      vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
+      vec2 w12 = w1 + w2, t0 = (t1 - 1.0) / srcSize, t3 = (t1 + 2.0) / srcSize, t12 = (t1 + w2 / w12) / srcSize;
+      vec3 a = texture2D(tDiffuse, vec2(t12.x, t0.y)).rgb, b = texture2D(tDiffuse, vec2(t0.x, t12.y)).rgb, c = texture2D(tDiffuse, t12).rgb;
+      vec3 d = texture2D(tDiffuse, vec2(t3.x, t12.y)).rgb, e = texture2D(tDiffuse, vec2(t12.x, t3.y)).rgb;
+      float ka = w12.x * w0.y, kb = w0.x * w12.y, kc = w12.x * w12.y, kd = w3.x * w12.y, ke = w12.x * w3.y;
+      vec3 r = (a * ka + b * kb + c * kc + d * kd + e * ke) / (ka + kb + kc + kd + ke);
+      r += (r - c) * sharp; /* c - билинейная середина: разница с кубикой - то, что растяжка размыла */
+      gl_FragColor = vec4(clamp(r, min(min(a, b), min(min(c, d), e)), max(max(a, b), max(max(c, d), e))), 1.0);
+    }`,
+  { tDiffuse: { value: null }, srcSize: { value: new THREE.Vector2() }, sharp: { value: cfg.sharp ?? 0.5 } });
   // RCAS: «робастная» адаптивная резкость из FSR 1 (крест, предел лепестка 0.1875)
   const rcas = mat(`uniform sampler2D tDiffuse; uniform vec2 px; uniform float sharp; varying vec2 vUv;
     void main() {
@@ -251,7 +266,7 @@ export function createPipeline(renderer, cfg) {
     get target() { return sceneRT; },
     get fx() { return fxOn; },
     setScale(s) { s = Math.round(Math.max(0.35, Math.min(1, s)) * 100) / 100; if (s !== scale) { scale = s; setSize(); } },
-    setSharp(v) { cas.uniforms.sharp.value = v; rcas.uniforms.sharp.value = v; fxcas.uniforms.sharp.value = v; },
+    setSharp(v) { cas.uniforms.sharp.value = v; crUp.uniforms.sharp.value = v; rcas.uniforms.sharp.value = v; fxcas.uniforms.sharp.value = v; },
     setExposure(v) { comp.uniforms.exposure.value = v; },
     get grade() { return comp.uniforms; }, // стенд света «Воздушного превосходства» (airdef/lightlab.js): ползунки цвета кадра - прямо в uniforms
     resetHistory() { taaReset = true; }, // TAA: следующий кадр — без истории (смена вида)
@@ -317,16 +332,18 @@ export function createPipeline(renderer, cfg) {
         pass(taa, hNext); taaRT.reverse(); prevVP.copy(vp); prevCam.copy(camera.position); prevDir.copy(camDir); taaReset = false; src = hNext;
         if (up === 'off') { cas.uniforms.tDiffuse.value = src.texture; cas.uniforms.px.value.set(1 / sw, 1 / sh); pass(cas, null); return; } // лёгкая резкость против «мыла»
       }
-      if (useFxaa && up === 'cas' && cfg.aaCas1) { const u = fxcas.uniforms; u.tDiffuse.value = src.texture; u.rcp.value.set(1 / sw, 1 / sh); u.px.value.set(1 / full.x, 1 / full.y); pass(fxcas, null); return; }
+      if (up === 'cr' && scale < 0.999) { if (useFxaa) { fxaa.uniforms.tDiffuse.value = src.texture; fxaa.uniforms.rcp.value.set(1 / sw, 1 / sh); pass(fxaa, ldrB); src = ldrB; } const u = crUp.uniforms; u.tDiffuse.value = src.texture; u.srcSize.value.set(sw, sh); pass(crUp, null); return; }
+      const up1 = up === 'cr' ? 'cas' : up; // «cr» в разрешении экрана (растягивать нечего) - как «cas»
+      if (useFxaa && up1 === 'cas' && cfg.aaCas1) { const u = fxcas.uniforms; u.tDiffuse.value = src.texture; u.rcp.value.set(1 / sw, 1 / sh); u.px.value.set(1 / full.x, 1 / full.y); pass(fxcas, null); return; }
       if (useFxaa) { fxaa.uniforms.tDiffuse.value = src.texture; fxaa.uniforms.rcp.value.set(1 / sw, 1 / sh); if (up === 'off') { pass(fxaa, null); return; } pass(fxaa, ldrB); src = ldrB; }
-      if (up === 'cas') { cas.uniforms.tDiffuse.value = src.texture; cas.uniforms.px.value.set(1 / full.x, 1 / full.y); pass(cas, null); return; }
+      if (up1 === 'cas') { cas.uniforms.tDiffuse.value = src.texture; cas.uniforms.px.value.set(1 / full.x, 1 / full.y); pass(cas, null); return; }
       lanczos.uniforms.tDiffuse.value = src.texture; lanczos.uniforms.srcSize.value.set(sw, sh);
       if (scale >= 0.999) { rcas.uniforms.tDiffuse.value = src.texture; } else { pass(lanczos, upRT); rcas.uniforms.tDiffuse.value = upRT.texture; }
       rcas.uniforms.px.value.set(1 / full.x, 1 / full.y); pass(rcas, null);
     },
     dispose() {
       for (const r of [sceneRT, hA, hB, qA, qB, rays, ldrA, ldrB, upRT, ...(taaRT || []), ...(hazeRT ? [hazeRT] : [])]) r.dispose(); if (fxRT) fxRT.dispose(); if (sceneRT.depthTexture) sceneRT.depthTexture.dispose();
-      for (const m of [bright, blur, radial, comp, taa, fxaa, fxcas, cas, lanczos, rcas, copy, fxOver]) m.dispose();
+      for (const m of [bright, blur, radial, comp, taa, fxaa, fxcas, cas, lanczos, crUp, rcas, copy, fxOver]) m.dispose();
       quad.geometry.dispose(); black.dispose();
     },
   };

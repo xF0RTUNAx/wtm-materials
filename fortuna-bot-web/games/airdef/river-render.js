@@ -23,7 +23,7 @@ const num = (k, d) => (Q.has(k) ? +Q.get(k) : d);
 export function riverAtmo(W, key) {
   const base = key === 'sunset' ? ATMO_PRESETS.sunset : key === 'overcast' || key === 'rain' ? ATMO_PRESETS.storm || ATMO_PRESETS.clear : ATMO_PRESETS.clear;
   const p = { ...base, elev: Math.max(1.5, W.el), az: (540 - W.az) % 360 };
-  if (base === ATMO_PRESETS.clear) p.aerK = 0.55; // Mark 2026-12-07: «земля глянцевая, отражает одинаково» - сверху всё затягивала бело-голубая дымка (1,3 у «Авиа боя»)
+  if (base === ATMO_PRESETS.clear) p.aerK = 0.5; // Mark 2026-12-07: «земля глянцевая, отражает одинаково» - сверху всё затягивала бело-голубая дымка (1,3 у «Авиа боя»)
   if (key === 'morning' || key === 'evening') Object.assign(p, { mie: 15e-6, exp: 1.45 });
   if (key === 'sunset') Object.assign(p, { mie: 11e-6, aerK: 1.0, g: 0.76 }); // дымка к солнцу у «Авиа боя» (22e-6, 0,82) - на земле сплошной золотой «глянец», а дома (туман основной игры) стояли на нём тёмными (Mark 2026-12-07)
   if (key === 'overcast') Object.assign(p, { ovc: 0.88, deck: (W.deck && W.deck.h) || 3400, deckK: 0.55, tint: [0.95, 0.98, 1.04] });
@@ -39,15 +39,16 @@ export function createRiverScene({ scene, city, P, renderer, W, key, phone }) {
   const terr = createTerrain(WJ, T, { levels: num('lv', 9), G: num('G', 64), s0: num('s0', 16), atmo: AU, scan: num('wscan', 1) > 0, ringPar: num('rpar', 1) > 0 }) // новая вода - по умолчанию (Mark 2026-12-09), ?wscan=0 - прежняя;
   // яркость земли под экспозицию основной игры: у «Авиа боя» - ACES three.js (×exposure / 0,6) с экспозицией пресета (ATMO_PRESETS exp), у основной игры -
   // своя кривая без / 0,6 и экспозиция пресета графики. Свет земли и даль считаются в шейдере от яркости солнца (uSunI) - она и масштабируется (?rk= - подбор)
-  const pr = riverAtmo(W, key); pr.aerK = num('aer', pr.aerK); pr.mie = num('mie', pr.mie); const K = num('rk', pr.exp / 0.6 / (((P.post && P.post.exposure) || 1.1) * (W.exposure || 1)));
+  const pr = riverAtmo(W, key); pr.aerK = num('aer', pr.aerK); pr.mie = num('mie', pr.mie); const K = num('rk', num('rkm', key === 'sunset' ? 0.75 : key === 'overcast' || key === 'rain' ? 1 : 0.45) * pr.exp / 0.6 / (((P.post && P.post.exposure) || 1.1) * (W.exposure || 1)));
+  // ×0,45 ясным днём (×0,75 на закате): Mark 2026-12-12 «плоская, выгоревшая» - аэрофото было светлее референса WT Mobile (тёмная насыщенная земля); пасмурно - как было (?rkm= - подбор)
   setAtmo(AU, { ...pr, sunI: pr.sunI * K }); // ?aer= ?mie= - подбор дымки
   terr.uniforms.uDK.value = num('dk', phone ? 11 : 31);
   scene.add(terr.group);
   ktxInit(renderer);
   const an = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   ktxLoadUrl(WD + 'colour_4096.ktx2').then((t) => { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = an; setSat(terr, t); }).catch((e) => console.warn('река: цвет со спутника не загрузился:', e.message));
-  const ortho = WJ.orthoT && num('ort', phone ? 4 : 8) > 0 ? createOrthoRing(renderer, terr.uniforms, WJ.orthoT, WD + 'ortho/', { K: num('ort', phone ? 4 : 8) }) : null;
-  const orthoF = WJ.orthoF && num('ortf', phone ? 2 : 4) > 0 ? createOrthoRing(renderer, terr.uniforms, WJ.orthoF, WD + 'ortho-f/', { K: num('ortf', phone ? 2 : 4), fine: true }) : null;
+  const ortho = WJ.orthoT && num('ort', phone ? 4 : 8) > 0 ? createOrthoRing(renderer, terr.uniforms, WJ.orthoT, WD + 'ortho/', { K: num('ort', phone ? 4 : 8), per: phone ? 1 : 4 }) : null;
+  const orthoF = WJ.orthoF && num('ortf', phone ? 2 : 4) > 0 ? createOrthoRing(renderer, terr.uniforms, WJ.orthoF, WD + 'ortho-f/', { K: num('ortf', phone ? 2 : 4), fine: true, per: phone ? 1 : 4 }) : null;
   const lod = phone ? 'lo' : 'hi';
   if (!(terr.uniforms.uLite.value & 4)) Promise.all(['av_n_c', 'av_n_n', 'av_f_c', 'av_f_n'].map((f) => f === 'av_f_n' && terr.uniforms.uDK.value < 15.5 ? null : ktxLoad(`${f}_${lod}`).then((t) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = an; return t; })))
     .then(([C0, N0, C1, N1]) => setDetail(terr, { C0, N0, C1, N1, n: GTILES_AV.n, f: GTILES_AV.f })).catch((e) => console.warn('река: детальные текстуры не загрузились:', e.message));

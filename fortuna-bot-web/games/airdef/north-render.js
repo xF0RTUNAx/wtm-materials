@@ -39,7 +39,7 @@ export function createNorthScene({ scene, city, P, renderer, W, key, phone }) {
   const T = worldTextures(WJ, D.hU16, D.wU16, D.cU8);
   for (const t of [T.tH, T.tW, T.tC, T.tNrm, T.tCC]) t.onUpdate = () => { t.image = { width: t.image.width, height: t.image.height, data: null }; t.mipmaps = []; };
   const terr = createTerrain(WJ, T, { levels: num('lv', 9), G: num('G', 64), s0: num('s0', 16), atmo: AU, scan: num('wscan', 1) > 0, ringPar: num('rpar', 1) > 0 }) // новая вода основной игры - сразу (Mark 2026-12-08: «пусть в зимнюю карту сразу встраивается новая вода»), ?wscan=0 - прежняя; зимой - холодное дно и забереги (terrain.js uSnw) // было: только ?wscan=1 (на телефоне глянец на суше, Mark 2026-12-07);
-  const pr = northAtmo(W, key), K = num('rk', (key === 'w_frost' ? 0.36 : key === 'w_snow' ? 0.75 : 0.56) * pr.exp / 0.6 / (((P.post && P.post.exposure) || 1.1) * (W.exposure || 1))); // множитель river подобран под летнюю землю (альбедо 0,1-0,2), снег у него - в пересвет (0,92 против 0,78 у зимней карты); по погодам - по замеру кадров против карты winter
+  const pr = northAtmo(W, key), K = num('rk', num('rkm', 1) * (key === 'w_frost' ? 0.36 : key === 'w_snow' ? 0.75 : 0.56) * pr.exp / 0.6 / (((P.post && P.post.exposure) || 1.1) * (W.exposure || 1))); // множитель river подобран под летнюю землю (альбедо 0,1-0,2), снег у него - в пересвет (0,92 против 0,78 у зимней карты); по погодам - по замеру кадров против карты winter
   setAtmo(AU, { ...pr, sunI: pr.sunI * K });
   // отражение неба в воде (uSkyZ / uSkyH / uSkyS) - оттенком неба погоды игры (horizon, zenith), яркость - как посчитала атмосфера: у «Авиа боя» при
   // низком зимнем солнце горизонт тёплый, и озеро в ясную погоду было бежевым на фоне голубого неба игры
@@ -57,8 +57,8 @@ export function createNorthScene({ scene, city, P, renderer, W, key, phone }) {
   // ближний снимок зоны (13,7 м; tools/north/snow.py - зимний): по нему forest.js ставит деревья в любом классе суши (лес в cover.bin - класс 6
   // «снег»: плитка класса 4 у terrain.js - летняя трава под деревьями), и земля в зоне - по нему
   if (WJ.near) ktxLoadUrl(WD + 'colour_near_4096.ktx2').then((t) => { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = an; setSatNear(terr, t, WJ.near.half); }).catch((e) => console.warn('север: ближний снимок не загрузился:', e.message));
-  const ortho = WJ.orthoT && num('ort', phone ? 4 : 8) > 0 ? createOrthoRing(renderer, terr.uniforms, WJ.orthoT, WD + 'ortho/', { K: num('ort', phone ? 4 : 8) }) : null;
-  const orthoF = WJ.orthoF && num('ortf', phone ? 2 : 4) > 0 ? createOrthoRing(renderer, terr.uniforms, WJ.orthoF, WD + 'ortho-f/', { K: num('ortf', phone ? 2 : 4), fine: true }) : null;
+  const ortho = WJ.orthoT && num('ort', phone ? 4 : 8) > 0 ? createOrthoRing(renderer, terr.uniforms, WJ.orthoT, WD + 'ortho/', { K: num('ort', phone ? 4 : 8), per: phone ? 1 : 4 }) : null;
+  const orthoF = WJ.orthoF && num('ortf', phone ? 2 : 4) > 0 ? createOrthoRing(renderer, terr.uniforms, WJ.orthoF, WD + 'ortho-f/', { K: num('ortf', phone ? 2 : 4), fine: true, per: phone ? 1 : 4 }) : null;
   const lod = phone ? 'lo' : 'hi';
   if (!(terr.uniforms.uLite.value & 4)) Promise.all(['av_n_c', 'av_n_n', 'av_f_c', 'av_f_n'].map((f) => f === 'av_f_n' && terr.uniforms.uDK.value < 15.5 ? null : ktxLoad(`${f}_${lod}`).then((t) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = an; return t; })))
     .then(([C0, N0, C1, N1]) => setDetail(terr, { C0, N0, C1, N1, n: GTILES_AV.n, f: GTILES_AV.f })).catch((e) => console.warn('север: детальные текстуры не загрузились:', e.message));

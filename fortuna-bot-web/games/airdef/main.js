@@ -124,7 +124,9 @@ const GRADE = {
   overcast: { gGain: [0.97, 1.0, 1.03], gSat: 0.86, gCon: 0.96 },
 };
 // «Речной узел» на реальной земле: аэрофото под кривой основной игры (без / 0,6 у ACES) - плоское и блёклое против «Авиа боя»; насыщенность и контраст - выше (?rsat=, ?rcon=)
-const riverGrade = (g = {}) => ({ gSat: (g.gSat || 1) * +(Q.get('rsat') || 1.2), gCon: (g.gCon || 1) * +(Q.get('rcon') || 1.12) });
+// Mark 2026-12-12: «картинка плоская, одинаковая, выгоревшая» (референс - WT Mobile: тёмная насыщенная земля) - на всех пресетах; та же прибавка у «Северного рубежа» и болот (?rsat= ?rcon= - подбор)
+const REAL_G = { river: [1.3, 1.15], north: [1.15, 1.08], swamp: [1.2, 1.1] };
+const riverGrade = (g = {}) => { const d = REAL_G[MAP] || [1, 1]; return { gSat: (g.gSat || 1) * +(Q.get('rsat') || d[0]), gCon: (g.gCon || 1) * +(Q.get('rcon') || d[1]) }; };
 // проба света города (?light=1 / 2, city-render.js LIGHT): контраст и чуть теплее свет - поверх цвета погоды
 const LIGHT_GRADE = { 1: { gCon: 1.08, gSat: 1.05, gGain: [1.03, 1.0, 0.965] }, 2: { gCon: 1.045, gSat: 1.03, gGain: [1.015, 1.0, 0.98] },
   3: { grade: 0.42, gCon: 0.97, gSat: 0.94, gGain: [1.04, 1.0, 0.95], gLift: [0, 0.008, 0.016], vignette: 0.2 } }; // 3 - мягкий «кино»: холодные тени, тёплые света, без жёсткого контраста
@@ -215,7 +217,7 @@ function touchGfx(P, custom) {
   // ?fsrout=1 (проба): холст - в разрешении экрана, 3D - во внутреннем буфере той же чёткости, до экрана - FSR (края чётче, чем растяжка браузера)
   if (!custom && /[?&]fsrout=1/.test(location.search) && P.prCap < 4) {
     const native = (window.devicePixelRatio || 1) * (P.prMul || 1), k = Math.min(1, P.prCap / native);
-    P.prCap = 4; P.perf.scale = k; P.perf.min = Math.max(0.35, k * (P.perf.min || 0.7)); P.perf.up = 'fsr';
+    P.prCap = 4; P.perf.scale = k; P.perf.min = Math.max(0.35, k * (P.perf.min || 0.7)); P.perf.up = /[?&]fsrup=fsr/.test(location.search) ? 'fsr' : 'cr'; /* cr - Catmull-Rom одним проходом (post.js), ?fsrup=fsr - прежний Lanczos + RCAS */
   } // телефон и планшет: экран и так плотный - меньше пикселей, меньше нагрев (iPad Air M1: «Средний» упирался в видеочип)
   return P;
 }
@@ -333,7 +335,7 @@ if (Q.get('dyn') === '0') perf.dynOff = true; // стенды: без динам
 const LDR_GRADE = Q.get('ldr') !== '0';
 if (LDR_GRADE) {
   for (const k in THREE.ShaderLib) { const L = THREE.ShaderLib[k], fs = L.fragmentShader; if (fs && fs.includes('#include <fog_fragment>') && fs.includes('#include <tonemapping_fragment>')) L.fragmentShader = fs.replace('#include <fog_fragment>', '').replace('#include <tonemapping_fragment>', '#include <fog_fragment>\n\t#include <tonemapping_fragment>'); }
-  const g = { gSat: 1, gCon: 1, gGain: [1, 1, 1], gLift: [0, 0, 0], ...(GRADE[W_KEY] || {}) }, n = (x) => Number(x).toFixed(4), v3 = (a) => `vec3(${a.map(n).join(', ')})`;
+  const g = { gSat: 1, gCon: 1, gGain: [1, 1, 1], gLift: [0, 0, 0], ...(GRADE[W_KEY] || {}), ...(REAL_G[MAP] ? riverGrade(GRADE[W_KEY]) : {}) } /* «Средний» и «Низкий» (без постобработки): та же прибавка «Речного узла», что у «Высокого» (Mark 2026-12-12: «плоская, выгоревшая») */, n = (x) => Number(x).toFixed(4), v3 = (a) => `vec3(${a.map(n).join(', ')})`;
   THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(/vec3 OptimizedCineonToneMapping\( vec3 color \) \{[^}]*\}/, () => `vec3 OptimizedCineonToneMapping( vec3 color ) {
     vec3 x = color * toneMappingExposure, c = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
     c = mix(c, c * mix(vec3(0.9, 0.99, 1.1), vec3(1.1, 1.0, 0.88), l), 0.18); c = max(mix(vec3(l), c, 1.027), 0.0);
@@ -343,7 +345,7 @@ if (LDR_GRADE) {
 let pipe = null, sceneTM = LDR_GRADE ? THREE.CineonToneMapping : THREE.ACESFilmicToneMapping;
 if (P.post || perf.aa !== 'off' || perf.up !== 'off') {
   const ldr = !P.post;
-  pipe = createPipeline(renderer, { ...(P.post || {}), ...(GRADE[W_KEY] || {}), ...(MAP === 'river' ? riverGrade(GRADE[W_KEY]) : {}), ...(MAP === 'city' && LIGHT_GRADE[Q.get('light')] && (W_KEY === 'day' || W_KEY === 'morning' || W_KEY === 'evening') ? LIGHT_GRADE[Q.get('light')] : {}), ...(Q.get('look') === '1' && MAP === 'city' ? { gGain: [1.045, 1.0, 0.94], gLift: [0.004, 0.002, 0], gCon: 1.12, gSat: 1.04 } : {}) /* проба «земля и свет» города (city-render.js LOOK) */, ldr, tone: +Q.get('tc') || 0, ...(Q.get('pp') ? JSON.parse(Q.get('pp')) : {}) /* стенды: свои настройки постобработки (?pp={"bloom":0}) */, exposure: renderer.toneMappingExposure, scale: perf.scale, upscaler: perf.up, sharp: perf.sharp || 0.4, aa: perf.aa,
+  pipe = createPipeline(renderer, { ...(P.post || {}), ...(GRADE[W_KEY] || {}), ...(REAL_G[MAP] ? riverGrade(GRADE[W_KEY]) : {}), ...(MAP === 'city' && LIGHT_GRADE[Q.get('light')] && (W_KEY === 'day' || W_KEY === 'morning' || W_KEY === 'evening') ? LIGHT_GRADE[Q.get('light')] : {}), ...(Q.get('look') === '1' && MAP === 'city' ? { gGain: [1.045, 1.0, 0.94], gLift: [0.004, 0.002, 0], gCon: 1.12, gSat: 1.04 } : {}) /* проба «земля и свет» города (city-render.js LOOK) */, ldr, tone: +Q.get('tc') || 0, ...(Q.get('pp') ? JSON.parse(Q.get('pp')) : {}) /* стенды: свои настройки постобработки (?pp={"bloom":0}) */, exposure: renderer.toneMappingExposure, scale: perf.scale, upscaler: perf.up, sharp: perf.sharp || 0.4, aa: perf.aa,
     bloomQ: !!P.bloomQ, fx: !!P.halfFx, fxU: FXU, fxLayer: FX_LAYER, fxAddLayer: FX_ADD_LAYER, // fx - облака и дым в половине разрешения (слои FX_*)
     samples: CINEMA ? 4 : 2, aaCas1: Q.get('pp1') !== '0' }); // FXAA и резкость CAS - одним проходом (post.js; ?pp1=0 - двумя, как раньше)
   sceneTM = ldr ? (LDR_GRADE ? THREE.CineonToneMapping : THREE.ACESFilmicToneMapping) : THREE.NoToneMapping;
@@ -1654,6 +1656,7 @@ function frame(now) {
   if (still && draw3D) { const mv = stillMoved(); if (mv || now < stillDirty || now - stillT > 2000 || stillN < 6) { stillT = now; stillN = mv ? 0 : stillN + 1; } else { hold = true; draw3D = false; } } else if (!still) stillN = 0;
   const skip3 = !!(ctrl && ctrl.skip3D && ctrl.skip3D()); // тактическая карта обороны: 3D не рисуется - и не готовится (наборы вблизи, лес, LOD, тени, матрицы сцены)
   if (draw3D && !skip3) { LK = lodFov(camera.fov); objLod(camera.position, P.lodObj); }
+  if (C.perfHud) { const q = performance.now(); pf.lod = (pf.lod || 0) + q - tq; tq = q; } // разбивка «city»: LOD объектов отдельно
   if (window.__fix) window.__fix(); // ?diag: снимки с заданной точки (камера ставится до набора моделей вблизи)
   if (draw3D && !skip3) updateCityScene(C.G, camera, P, ctrl && ctrl.focus ? ctrl.focus() : camera.position, t3); // окно ТВ - свой набор моделей вблизи (C.podPass)
   // тактическая карта обороны закрывает весь экран - 3D-кадр не рисуем (телефон не греется)
@@ -1686,7 +1689,7 @@ function frame(now) {
   const sc = Math.round((pipe ? pipe.scale : dr.scale) * 100);
   // онлайн: задержка и потери - в значке у «Игроков» (online.js netChip, 2026-10-26), здесь - только кадр
   if (C.perfHud && renderer.info) { // подробно: кадр, ЦП (подготовка кадра в JS), ГП ≈ остаток кадра, вызовы, треугольники, память - одна строка у верхнего края
-    if (pf.n >= 20) { pf.cpuS = pf.cpu / pf.n; C.pfB = { sim: +(pf.sim / pf.n).toFixed(2), sync: +(pf.sync / pf.n).toFixed(2), city: +(pf.city / pf.n).toFixed(2), rend: +(pf.rend / pf.n).toFixed(2) }; pf.cpu = pf.n = pf.sim = pf.sync = pf.city = pf.rend = 0; }
+    if (pf.n >= 20) { pf.cpuS = pf.cpu / pf.n; C.pfB = { sim: +(pf.sim / pf.n).toFixed(2), sync: +(pf.sync / pf.n).toFixed(2), city: +(pf.city / pf.n).toFixed(2), rend: +(pf.rend / pf.n).toFixed(2), lod: +((pf.lod || 0) / pf.n).toFixed(2) }; pf.lod = 0; pf.cpu = pf.n = pf.sim = pf.sync = pf.city = pf.rend = 0; }
     const frameMs = fps ? 1000 / fps : 0, mem = performance.memory ? tr(' · JS {0} МБ', [Math.round(performance.memory.usedJSHeapSize / 1048576)]) : '', gm = renderer.info.memory;
     setPerf(tr('{0} · {1} к/с · кадр {2} мс (ЦП {3} · ГП ≈{4}) · {5} выз. · {6} млн тр. · {7}% · геом. {8} · текст. {9}{10}', [P.name, fps, frameMs.toFixed(1), pf.cpuS.toFixed(1), Math.max(0, frameMs - pf.cpuS).toFixed(1), pf.calls, (pf.tris / 1e6).toFixed(2), sc, gm.geometries, gm.textures, mem]));
   } else setPerf(C.state === 'play' ? tr('{0} · {1} к/с · {2}%', [P.name, fps, sc]) : '');
@@ -1843,5 +1846,5 @@ setInterval(() => {
   setTimeout(() => C.crash.offer(), 2000); // окно «Игра закрылась с ошибкой» - когда меню уже на экране
 })();
 diagStart(C, renderer);
-if (Q.get('diag')) { window.__a = C; window.__r = renderer; window.__scene = scene; window.__perf = perf; window.__dyn = () => dr; window.__cam = camera; Object.defineProperty(C, 'pipe', { get: () => pipe, configurable: true }); } // ?diag - замеры на телефоне через веб-инспектор (tools/airdef-headless/ios-bench.js)
+if (Q.get('diag')) { window.__a = C; window.__r = renderer; window.__pipe = pipe; window.__scene = scene; window.__perf = perf; window.__dyn = () => dr; window.__cam = camera; Object.defineProperty(C, 'pipe', { get: () => pipe, configurable: true }); } // ?diag - замеры на телефоне через веб-инспектор (tools/airdef-headless/ios-bench.js)
 if (Q.get('test') === '1') { window.__a = C; window.__frame = frame; C.ctrls = ctrls; C.resize = resize; C.lessons = LESSONS; if (!Object.getOwnPropertyDescriptor(C, 'pipe')) Object.defineProperty(C, 'pipe', { get: () => pipe }); } // проверка: доступ к игре и шаг кадра вручную (страница в фоне)

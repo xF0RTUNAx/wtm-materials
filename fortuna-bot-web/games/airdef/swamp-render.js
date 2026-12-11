@@ -78,7 +78,7 @@ export function createSwampScene({ scene, city, P, renderer, W, key, phone }) {
   const T = worldTextures(WJ, D.hU16, D.wU16, D.cU8);
   for (const t of [T.tH, T.tW, T.tC, T.tNrm, T.tCC]) t.onUpdate = () => { t.image = { width: t.image.width, height: t.image.height, data: null }; t.mipmaps = []; };
   const terr = createTerrain(WJ, T, { levels: num('lv', 9), G: num('G', 64), s0: num('s0', 16), atmo: AU, scan: num('wscan', 1) > 0, ringPar: num('rpar', 1) > 0 }); // вода основной игры (WS_MAIN), ?wscan=0 - прежняя
-  const pr = swampAtmo(W, key), K = num('rk', (key === 'a_fog' ? 0.75 : key === 'a_dusk' ? 0.7 : 0.6) * pr.exp / 0.6 / (((P.post && P.post.exposure) || 1.1) * (W.exposure || 1))); // множитель - как у north (подбирается по кадрам)
+  const pr = swampAtmo(W, key), K = num('rk', num('rkm', 1) * (key === 'a_fog' ? 0.75 : key === 'a_dusk' ? 0.7 : 0.6) * pr.exp / 0.6 / (((P.post && P.post.exposure) || 1.1) * (W.exposure || 1))); // множитель - как у north (подбирается по кадрам)
   setAtmo(AU, { ...pr, sunI: pr.sunI * K });
   // небо: у осенних панорам (a_field, a_belf) снизу снята опушка - над реальной землёй она висела в небе; панорама начинается выше опушки,
   // ниже - градиент неба погоды (как у river/north: их панорамы - чистое небо). Свой меш неба city-render ищется по uniform skyH0; ?skyh0=
@@ -99,8 +99,8 @@ export function createSwampScene({ scene, city, P, renderer, W, key, phone }) {
   ktxLoadUrl(WD + 'colour_4096.ktx2').then((t) => { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = an; setSat(terr, t); }).catch((e) => console.warn('топь: цвет со спутника не загрузился:', e.message));
   // ближний снимок зоны (13,7 м, осенний Sentinel-2): по нему forest.js ставит деревья в любом классе суши, и земля в зоне - по нему
   if (WJ.near) ktxLoadUrl(WD + 'colour_near_4096.ktx2').then((t) => { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = an; setSatNear(terr, t, WJ.near.half); }).catch((e) => console.warn('топь: ближний снимок не загрузился:', e.message));
-  const ortho = WJ.orthoT && num('ort', phone ? 4 : 8) > 0 ? createOrthoRing(renderer, terr.uniforms, WJ.orthoT, WD + 'ortho/', { K: num('ort', phone ? 4 : 8) }) : null;
-  const orthoF = WJ.orthoF && num('ortf', phone ? 2 : 4) > 0 ? createOrthoRing(renderer, terr.uniforms, WJ.orthoF, WD + 'ortho-f/', { K: num('ortf', phone ? 2 : 4), fine: true }) : null;
+  const ortho = WJ.orthoT && num('ort', phone ? 4 : 8) > 0 ? createOrthoRing(renderer, terr.uniforms, WJ.orthoT, WD + 'ortho/', { K: num('ort', phone ? 4 : 8), per: phone ? 1 : 4 }) : null;
+  const orthoF = WJ.orthoF && num('ortf', phone ? 2 : 4) > 0 ? createOrthoRing(renderer, terr.uniforms, WJ.orthoF, WD + 'ortho-f/', { K: num('ortf', phone ? 2 : 4), fine: true, per: phone ? 1 : 4 }) : null;
   const lod = phone ? 'lo' : 'hi';
   if (!(terr.uniforms.uLite.value & 4)) Promise.all(['av_n_c', 'av_n_n', 'av_f_c', 'av_f_n'].map((f) => f === 'av_f_n' && terr.uniforms.uDK.value < 15.5 ? null : ktxLoad(`${f}_${lod}`).then((t) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = an; return t; })))
     .then(([C0, N0, C1, N1]) => setDetail(terr, { C0, N0, C1, N1, n: GTILES_AV.n, f: GTILES_AV.f })).catch((e) => console.warn('топь: детальные текстуры не загрузились:', e.message));

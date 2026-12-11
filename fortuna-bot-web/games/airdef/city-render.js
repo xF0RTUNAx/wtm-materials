@@ -1632,6 +1632,7 @@ function bldVariant0(B, i) {
 }
 // модели ставятся по готовым матрицам (растянуты по коробке дома, длинной стороной вдоль длинной стороны коробки);
 // раз в кадр берутся те, что ближе радиуса, - ровно те, чьи коробки шейдер прячет (тот же uCam)
+const cp16 = (d, di, m, si) => { for (let k = 0; k < 16; k++) d[di + k] = m[si + k]; }; // матрица экземпляра - без subarray (новый объект на каждую копию: тысячи в кадр на телефоне)
 const GC = 150, gkey = (ix, iz) => (ix + 2048) * 4096 + iz + 2048; // ячейка сетки «моделей вблизи», м
 // цвет контейнера: атлас - 8 столбцов расцветок по 1/8 ширины, у файла - первый; сдвиг u в вершинном шейдере (одна текстура на все цвета)
 const COLM = new WeakMap(), WINDM = new WeakMap();
@@ -2443,28 +2444,51 @@ function nearHouses(G, scene, B, near, P, sh) {
     b = new Float32Array([cx, cy, cz, r]); m.set(k, b); return b;
   };
   const CELLC = typeof location === 'undefined' || !/[?&]cc=0/.test(location.search); // ?cc=0 - без отсева клеток (сравнение)
+  // клетка целиком в поле зрения и целиком в одной зоне дальности (без растворения на краю зоны) - её экземпляры копируются в буфер одним куском,
+  // без поштучной проверки (Mark 2026-12-12: «Средний» на iPhone - не 60; офисы порта «Речного узла», 23 тыс. деталей, - 2,5-4 мс кадра на перебор). Порядок и число - те же. ?fc=0 - поштучно
+  const FASTC0 = typeof location === 'undefined' || !/[?&]fc=0/.test(location.search), DBGW = typeof window !== 'undefined' ? window : {}; // DBGW.__fc / __nearForce - проверка на странице (?diag)
+  const cellList = (S) => { let L = S.cl; if (L && L.n === S.grid.size && L.g === S.grid) return L; const e = [...S.grid.entries()].map(([k, c]) => [Math.floor(k / 4096) - 2048, (k % 4096) - 2048, k, c]).sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+    L = S.cl = { n: e.length, g: S.grid, ix: Int32Array.from(e, (x) => x[0]), iz: Int32Array.from(e, (x) => x[1]), k: e.map((x) => x[2]), c: e.map((x) => x[3]) }; return L; };
+  const cellM = (S, k, cell) => { let m = S.cm; if (!m) m = S.cm = new Map(); let M = m.get(k); if (M) return M; M = new Float32Array(cell.length * 16); for (let q = 0; q < cell.length; q++) M.set(S.mats.subarray(cell[q] * 16, cell[q] * 16 + 16), q * 16); m.set(k, M); return M; };
+  const cell2 = (S, k, cell) => { let m = S.c2; if (!m) m = S.c2 = new Map(); let b = m.get(k); if (b) return b; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+    for (let q = 0; q < cell.length; q++) { const j = cell[q]; x0 = Math.min(x0, S.xz[j * 2]); x1 = Math.max(x1, S.xz[j * 2]); z0 = Math.min(z0, S.xz[j * 2 + 1]); z1 = Math.max(z1, S.xz[j * 2 + 1]); }
+    b = new Float32Array([(x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + 0.01]); m.set(k, b); return b; };
   const cellVis = (b, nf) => { for (let f = 0; f < nf; f++) { const pl = FR[f].planes; let v = true; for (let k = 0; k < 6; k++) { const q = pl[k]; if (q.normal.x * b[0] + q.normal.y * b[1] + q.normal.z * b[2] + q.constant < -b[3]) { v = false; break; } } if (v) return true; } return false; };
   G.nsPools = (fn) => { for (const S of sets.values()) { for (const m of S.meshes) if (m.castShadow && m.visible && m.userData.nsN !== undefined) fn(m); if (S.lo) for (const m of S.lo) if (m.castShadow && m.visible && m.userData.nsN !== undefined) fn(m); } };
   G.near = (cam, cams) => {
     const p = ENV.uHide.value;
-    if ((++nk & 1) && lx < 1e8 && Math.abs(p.x - lx) < 120 && Math.abs(p.z - lz) < 120) return; // через кадр (запас по краям поля зрения - 15 м); резкий скачок камеры - сразу
+    const NF = DBGW.__nearForce;
+    if (!NF && (++nk & 1) && lx < 1e8 && Math.abs(p.x - lx) < 120 && Math.abs(p.z - lz) < 120) return; // через кадр (запас по краям поля зрения - 15 м); резкий скачок камеры - сразу
     let same = Math.abs(p.x - lx) < 0.5 && Math.abs(p.z - lz) < 0.5 && cams.length === 1;
     for (let i = 0, e = cam.matrixWorld.elements; i < 16 && same; i++) if (Math.abs(e[i] - lastM[i]) > 2e-3) same = false;
     if (G.ns && Math.abs(G.ns.f.x - nfx) + Math.abs(G.ns.f.z - nfz) > 3) same = false; // центр ближней карты теней сместился
-    if (same) return; // стоим и не поворачиваемся - ничего не меняется
+    if (same && !NF) return; // стоим и не поворачиваемся - ничего не меняется
     lx = p.x; lz = p.z; lastM.set(cam.matrixWorld.elements); if (G.ns) { nfx = G.ns.f.x; nfz = G.ns.f.z; }
     const nf = Math.min(cams.length, 2);
     const NS = G.ns, sd = G.sunDir, nsR = NS ? NS.R : 0; // ближняя карта теней (near-shadow.js): её экземпляры - в начало буфера
     for (let i = 0; i < nf; i++) { const c = cams[i]; c.updateMatrixWorld(); PM.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse.copy(c.matrixWorld).invert()); FR[i].setFromProjectionMatrix(PM); }
+    const NT = typeof window !== 'undefined' && window.__nearT; /* ?diag: время по наборам (замер с телефона) */
     for (const S of sets.values()) {
       if (!S.meshes.length) continue;
+      const nt0 = NT ? performance.now() : 0;
       { const fk = `${S.R}|${S.R1 || 0}|${S.Rf || 0}|${S.lo ? 1 : 0}|${S.far ? 1 : 0}`; if (S.fitK !== fk) fitSet(S, fk); } // буферы под радиусы (capIn)
       const a = S.im.array, R2 = S.R * S.R, C3 = S.cxyz, al = S.lo ? S.imLo.array : null, R12 = al ? S.R1 * S.R1 : R2; let c = 0, cl = 0, cf = 0, cn = 0;
       const af = S.far ? S.imFar.array : null, RM = af ? S.Rf : S.R, RM2 = RM * RM, fa = S.fd ? S.fd.array : null, fl = S.fdLo && al ? S.fdLo.array : null, ff = S.fdFar && af ? S.fdFar.array : null, T1 = al ? S.R1 : S.R, w1 = fdW(T1), wR = fdW(S.R), wF = af ? fdW(S.Rf) : 0, rI = S.rIn && fa ? S.rIn - fdW(S.rIn) : S.rIn, T1n = T1 - w1, TRn = S.R - wR; // вдали - упрощённая копия (до Rf)
       const g = S.gb, ix0 = Math.max(g[0], Math.floor((p.x - RM) / GC)), ix1 = Math.min(g[1], Math.floor((p.x + RM) / GC)), iz0 = Math.max(g[2], Math.floor((p.z - RM) / GC)), iz1 = Math.min(g[3], Math.floor((p.z + RM) / GC));
-      for (let ix = ix0; ix <= ix1; ix++) for (let iz = iz0; iz <= iz1; iz++) {
-      const ck = gkey(ix, iz), cell = S.grid.get(ck); if (!cell) continue;
+      // перебор - по заполненным клеткам набора (список по ix, iz - тот же порядок), когда окно по дальности больше их числа: у офисов «Речного узла»
+      // окно на километры - десятки тысяч пустых клеток на набор в кадр (замер 2026-12-12: 3/4 времени G.near)
+      const CL = cellList(S), W = iz1 - iz0 + 1, NW = ix1 >= ix0 && iz1 >= iz0 ? (ix1 - ix0 + 1) * W : 0, useL = NW > CL.n, NI = useL ? CL.n : NW;
+      for (let ci = 0; ci < NI; ci++) { let ix, iz, ck, cell;
+      if (useL) { ix = CL.ix[ci]; iz = CL.iz[ci]; if (ix < ix0 || ix > ix1 || iz < iz0 || iz > iz1) continue; ck = CL.k[ci]; cell = CL.c[ci]; } else { ix = ix0 + Math.floor(ci / W); iz = iz0 + ci % W; ck = gkey(ix, iz); cell = S.grid.get(ck); if (!cell) continue; }
       if (CELLC && S.rad && !cellVis(cellB(S, ck, cell), nf)) continue; // клетка целиком вне поля зрения - её экземпляры не перебираем
+      if ((DBGW.__fc ?? FASTC0) && nf === 1 && !NS && S.rad && cell.length > 3) { const b = cellB(S, ck, cell), pl = FR[0].planes; let inside = true;
+        for (let k = 0; k < 6; k++) { const q = pl[k]; if (q.normal.x * b[0] + q.normal.y * b[1] + q.normal.z * b[2] + q.constant < b[3]) { inside = false; break; } }
+        if (inside) { const b2 = cell2(S, ck, cell), dc = Math.hypot(b2[0] - p.x, b2[1] - p.z), dn = dc - b2[2], dx = dc + b2[2]; let off = false;
+          if (S.bi || S.offT) for (let q = 0; q < cell.length && !off; q++) { const j = cell[q]; off = !!((S.bi && S.offA[S.bi[j]]) || (S.offT && S.offT[j])); }
+          if (!off && dn >= (rI || 0) && !(fa && S.rIn && dn < S.rIn)) { const M = cellM(S, ck, cell), L = cell.length;
+            if (dx < (fa && w1 > 0 ? T1n : T1)) { a.set(M, c * 16); if (fa) fa.fill(0, c, c + L); c += L; continue; }
+            if (al && dn >= T1 && dx < (fl && wR > 0 ? TRn : S.R)) { al.set(M, cl * 16); if (fl) fl.fill(0, cl, cl + L); cl += L; continue; }
+            if (af && dn >= S.R && dx < (ff && wF > 0 ? S.Rf - wF : S.Rf)) { af.set(M, cf * 16); if (ff) ff.fill(0, cf, cf + L); cf += L; continue; } } } }
       for (let q = 0; q < cell.length; q++) {
         const j = cell[q], dx = S.xz[j * 2] - p.x, dz = S.xz[j * 2 + 1] - p.z, d2 = dx * dx + dz * dz;
         if (d2 >= RM2 || d2 < rI * rI || (S.bi && S.offA[S.bi[j]]) || (S.offT && S.offT[j])) continue; // разрушенный свой дом - своими модулями (kitDyn)
@@ -2477,17 +2501,18 @@ function nearHouses(G, scene, B, near, P, sh) {
           let fv = 0; if (fa && d > T1n && w1 > 0) fv = (d - T1n) / w1; // тает к порогу
           if (fa && S.rIn && d < S.rIn) fv = -(d - rI) / (S.rIn - rI) || -1e-4; // проступает за ближним уровнем
           let near = false; if (NS) { const vx = x - NS.f.x, vy = y - NS.f.y, vz = z - NS.f.z, t = vx * sd.x + vy * sd.y + vz * sd.z, q = nsR + r; near = vx * vx + vy * vy + vz * vz - t * t < q * q; }
-          if (near) { if (cn < c) { a.copyWithin(c * 16, cn * 16, cn * 16 + 16); if (fa) fa[c] = fa[cn]; } a.set(S.mats.subarray(j * 16, j * 16 + 16), cn * 16); if (fa) fa[cn] = fv; cn++; } else { a.set(S.mats.subarray(j * 16, j * 16 + 16), c * 16); if (fa) fa[c] = fv; }
+          if (near) { if (cn < c) { a.copyWithin(c * 16, cn * 16, cn * 16 + 16); if (fa) fa[c] = fa[cn]; } cp16(a, cn * 16, S.mats, j * 16); if (fa) fa[cn] = fv; cn++; } else { cp16(a, c * 16, S.mats, j * 16); if (fa) fa[c] = fv; }
           c++;
-          if (fv > 0 && fl) { al.set(S.mats.subarray(j * 16, j * 16 + 16), cl * 16); fl[cl++] = -fv; } else if (fv > 0 && ff && !al) { af.set(S.mats.subarray(j * 16, j * 16 + 16), cf * 16); ff[cf++] = -fv; }
-        } else if (d2 < R2) { let fv = 0; if (fl && d > TRn && wR > 0) fv = (d - TRn) / wR; al.set(S.mats.subarray(j * 16, j * 16 + 16), cl * 16); if (fl) fl[cl] = fv; cl++; if (fv > 0 && ff) { af.set(S.mats.subarray(j * 16, j * 16 + 16), cf * 16); ff[cf++] = -fv; } }
-        else { af.set(S.mats.subarray(j * 16, j * 16 + 16), cf * 16); if (ff) ff[cf] = wF > 0 && d > S.Rf - wF ? (d - S.Rf + wF) / wF : 0; cf++; }
+          if (fv > 0 && fl) { cp16(al, cl * 16, S.mats, j * 16); fl[cl++] = -fv; } else if (fv > 0 && ff && !al) { cp16(af, cf * 16, S.mats, j * 16); ff[cf++] = -fv; }
+        } else if (d2 < R2) { let fv = 0; if (fl && d > TRn && wR > 0) fv = (d - TRn) / wR; cp16(al, cl * 16, S.mats, j * 16); if (fl) fl[cl] = fv; cl++; if (fv > 0 && ff) { cp16(af, cf * 16, S.mats, j * 16); ff[cf++] = -fv; } }
+        else { cp16(af, cf * 16, S.mats, j * 16); if (ff) ff[cf] = wF > 0 && d > S.Rf - wF ? (d - S.Rf + wF) / wF : 0; cf++; }
       } }
       // на видеочип - только занятая часть буфера (у деревьев весь буфер - сотни КБ, а видно десятки)
       if (c || S.c0) { S.im.updateRange.count = Math.max(c, 1) * 16; S.im.needsUpdate = true; if (fa) { S.fd.updateRange.count = Math.max(c, 1); S.fd.needsUpdate = true; } } S.c0 = c;
       for (const m of S.meshes) { m.count = c; m.visible = c > 0; m.userData.nsN = cn; m.userData.nsC = undefined; } // пустые - без вызова отрисовки
       if (al) { if (cl || S.cl0) { S.imLo.updateRange.count = Math.max(cl, 1) * 16; S.imLo.needsUpdate = true; if (fl) { S.fdLo.updateRange.count = Math.max(cl, 1); S.fdLo.needsUpdate = true; } } S.cl0 = cl; for (const m of S.lo) { m.count = cl; m.visible = cl > 0; m.userData.nsN = S.tr ? cl : 0; m.userData.nsC = undefined; } }
       if (af) { if (cf || S.cf0) { S.imFar.updateRange.count = Math.max(cf, 1) * 16; S.imFar.needsUpdate = true; if (ff) { S.fdFar.updateRange.count = Math.max(cf, 1); S.fdFar.needsUpdate = true; } } S.cf0 = cf; for (const m of S.far) { m.count = cf; m.visible = cf > 0; } }
+      if (NT) { const k = S.pack || S.name || '?'; NT[k] = (NT[k] || 0) + performance.now() - nt0; }
     }
     if (G.grassT) G.grassT(cam.position, cam);
     if (G.yardL) { // площадки порта: коробку не рисуем - дальние ступени контейнеров (yardLayer) от края моделей
@@ -2517,7 +2542,7 @@ function nearHouses(G, scene, B, near, P, sh) {
         if (dx * dx + dz * dz >= R2 || (S.bi && S.offA[S.bi[j]]) || (S.offT && S.offT[j])) continue;
         const x = C3[j * 3], y = C3[j * 3 + 1], z = C3[j * 3 + 2], r = S.rad[j];
         let vis = true; for (let k = 0; k < 6; k++) { const q = pl[k]; if (q.normal.x * x + q.normal.y * y + q.normal.z * z + q.constant < -r) { vis = false; break; } }
-        if (vis) { a.set(S.mats.subarray(j * 16, j * 16 + 16), c * 16); c++; }
+        if (vis) { cp16(a, c * 16, S.mats, j * 16); c++; }
       } }
       if (c) { S.imPod.updateRange.count = c * 16; S.imPod.needsUpdate = true; }
       for (const m of S.meshes) { keep.push(m, m.count, m.visible); m.instanceMatrix = S.imPod; m.count = c; m.visible = c > 0; }

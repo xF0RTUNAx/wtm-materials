@@ -10,7 +10,7 @@
 /* global THREE */
 import { cachedFetch } from '../offline.js?v=20261209d'; // плитки - в постоянном кэше устройства (на сайте), ключ с версией мира o.v
 
-export function createOrthoRing(renderer, U, o, base, { K = 8, par = 6, fine = false } = {}) {
+export function createOrthoRing(renderer, U, o, base, { K = 8, par = 6, fine = false, per = 4 } = {}) {
   const T = o.tile, P = o.px, n = o.n, R = K * T, bx = o.box || [0, 0, n, n];
   const has = o.tiles ? new Set(o.tiles) : null;   // ближний слой из нескольких квадратов (world-serre: у каждой цели свой) - только эти плитки, без запросов мимо
   const rt = new THREE.WebGLRenderTarget(K * P, K * P, { depthBuffer: false, stencilBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
@@ -28,6 +28,7 @@ export function createOrthoRing(renderer, U, o, base, { K = 8, par = 6, fine = f
     fragmentShader: 'uniform sampler2D t; varying vec2 vU; void main() { gl_FragColor = vec4(texture2D(t, vU).rgb, 1.0); }' });
   const clr = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }' });
   const mask0 = (i, j) => { if (fine || i >= 0 && j >= 0 && i < n && j < n) { const q = mIdx(i, j); MK[q] = 0; fd.delete(q); } };
+  const pool = []; // материалы копирования - повторно (новый на каждую плитку - лишняя подготовка программы)
   const slot = new Map(), want = new Map(), ready = [];   // slot: ячейка → плитка «i_j»; want: плитка → загрузка
   let busy = 0, i0 = -1e9, j0 = -1e9, dirty = false, gone = false;
   const sk = (i, j) => `${((i % K) + K) % K},${((j % K) + K) % K}`;
@@ -56,25 +57,25 @@ export function createOrthoRing(renderer, U, o, base, { K = 8, par = 6, fine = f
       for (let j = Math.max(bx[1], j0); j < Math.min(bx[3], j0 + K); j++) for (let i = Math.max(bx[0], i0); i < Math.min(bx[2], i0 + K); i++) { const key = `${i}_${j}`; if (has && !has.has(key)) continue; if (!want.has(key) && slot.get(sk(i, j)) !== key) L.push([(i - ci) ** 2 + (j - cj) ** 2, i, j]); }
       L.sort((a, b) => a[0] - b[0]); for (let q = 0; q < L.length && busy < par; q++) load(L[q][1], L[q][2]);
     }
-    // готовые - в кольцо (до 4 за кадр, одной отрисовкой; мипы пересчитывает three после неё)
+    // готовые - в кольцо (до per за кадр, одной отрисовкой; мипы пересчитывает three после неё). Телефон - по одной: 4 плитки (ближние - 1024²) за кадр давали рывок до 11 мс (iPhone 14, 2026-12-12)
     if (ready.length) {
       const now = [], ms = [];
-      while (ready.length && now.length < 4) { const r = ready.shift(), key = `${r.i}_${r.j}`; if (!want.has(key)) { r.bm.close(); continue; } want.delete(key); now.push(r); }
+      while (ready.length && now.length < per) { const r = ready.shift(), key = `${r.i}_${r.j}`; if (!want.has(key)) { r.bm.close(); continue; } want.delete(key); now.push(r); }
       for (const r of now) {
         const t = new THREE.Texture(r.bm); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
-        const m = new THREE.Mesh(geo, mat(t)); m.position.set((((r.i % K) + K) % K) / K, (((r.j % K) + K) % K) / K, 0); scn.add(m); ms.push([m, t, r]);
+        const mt = pool.pop() || mat(null); mt.uniforms.t.value = t; const m = new THREE.Mesh(geo, mt); m.position.set((((r.i % K) + K) % K) / K, (((r.j % K) + K) % K) / K, 0); scn.add(m); ms.push([m, t, r]);
         const s = sk(r.i, r.j), old = slot.get(s); if (old) { const [a, b] = old.split('_').map(Number); mask0(a, b); }
         slot.set(s, `${r.i}_${r.j}`); fd.set(mIdx(r.i, r.j), 0); dirty = true;
       }
       if (ms.length) {
         blit();
-        for (const [m, t, r] of ms) { scn.remove(m); m.material.dispose(); t.dispose(); r.bm.close(); }
+        for (const [m, t, r] of ms) { scn.remove(m); m.material.uniforms.t.value = null; pool.push(m.material); t.dispose(); r.bm.close(); }
       }
     }
     const tn = performance.now(), dt = Math.min(100, tn - (tPrev || tn)); tPrev = tn;
     if (fd.size) { for (const [q, v] of fd) { const w = Math.min(1, v + dt / FADE); MK[q] = fine ? w * w * (3 - 2 * w) : Math.round(255 * w * w * (3 - 2 * w)); if (w >= 1) fd.delete(q); else fd.set(q, w); } dirty = true; }
     if (dirty) { if (!fine) tM.needsUpdate = true; dirty = false; }
   }
-  function dispose() { gone = true; rt.dispose(); tM.dispose(); geo.dispose(); clr.dispose(); (fine ? U.uOrtF : U.uOrt).value.w = 0; for (const r of ready) r.bm.close(); ready.length = 0; }
+  function dispose() { gone = true; for (const m of pool) m.dispose(); rt.dispose(); tM.dispose(); geo.dispose(); clr.dispose(); (fine ? U.uOrtF : U.uOrt).value.w = 0; for (const r of ready) r.bm.close(); ready.length = 0; }
   return { update, dispose, get loaded() { return slot.size; }, get pending() { return busy + ready.length; } };
 }

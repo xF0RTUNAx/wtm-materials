@@ -1345,7 +1345,7 @@ export function createAir(C) {
     const setup = C.setup;
     game.opts = opts; C.lastGame = opts.lastGame || 'air'; C.ended = false; demo = null; if (free.on) freeLook(false); binoOff();
     zoneReset(); zn.Z = opts.lastGame === 'training' ? null : newZone(Math.random); // обучение - без зоны пополнения
-    const rnd = mulberry32((Date.now() & 0xffffff) ^ 0x9e37);
+    const sdQ = typeof location !== 'undefined' && /[?&]seed=(\d+)/.exec(location.search), rnd = mulberry32(sdQ ? +sdQ[1] : (Date.now() & 0xffffff) ^ 0x9e37); // ?seed= - один и тот же вылет (сравнение графики)
     craft.dead = false;
     // «Операция» (setup.op): вылет 1 - охота за ПВО (setup.lo), вылет 2 - удар (setup.lo2) по тому же городу: что разбито в первом -
     // остаётся разбитым, уцелевшие комплексы перезаряжаются и снова включают РЛС
