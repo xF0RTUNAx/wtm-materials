@@ -223,7 +223,8 @@ void main() { gl_FragColor = vec4(0.05, 0.05, 0.06, 0.5 * vA * (1.0 - 0.8 * uOvc
       put1(K, i, p, fading ? K.ts[i] : -1, 1);
       if (fading && free(K, K.fr[i])) put1(K, i, K.fr[i], K.ts[i], -1); else K.fr[i] = -1;
     }
-    for (const K of KS) K.ls.forEach((s, lod) => { if (!s) return; s.m.count = K.fill[lod]; if (s.sh) s.sh.count = K.fill[lod]; s.m.instanceMatrix.needsUpdate = true; s.m.geometry.attributes.aI.needsUpdate = true; s.m.geometry.attributes.aB.needsUpdate = true; cnt += K.fill[lod]; });
+    for (const K of KS) K.ls.forEach((s, lod) => { if (!s) return; const fl = K.fill[lod], pf = s.pf || 0; s.m.count = fl; if (s.sh) s.sh.count = fl; s.pf = fl; cnt += fl; if (!fl && !pf) return; /* в видеокарту - только занятая часть буфера (раньше весь запас каждые 0,5 с, и пустые наборы тоже) */
+      const up = (at, k) => { at.updateRange.offset = 0; at.updateRange.count = Math.max(fl, 1) * k; at.needsUpdate = true; }; up(s.m.instanceMatrix, 16); up(s.m.geometry.attributes.aI, 4); up(s.m.geometry.attributes.aB, 2); });
   }
   const total = KS.reduce((s, K) => s + K.list.length / ST9, 0);
   // setFade(T, W, p) - коробки игры приходят на полосе [T − W, T] от точки p (city-render.js uMdl / uHide): модели уходят тем же узором

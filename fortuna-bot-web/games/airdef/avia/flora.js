@@ -254,7 +254,7 @@ void main() { float r = length(vQ); if (r > 1.0) discard; gl_FragColor = vec4(0.
       if (d < (phone ? 450 : 800) && K.g === 0 && bn < BCAP) { const Hh = s.Hm * sc, R = Hh * (/garrigue/.test(K.key) ? 0.5 : /cypress/.test(K.key) ? 0.2 : 0.38); BM.compose(P, BQ, BS.set(R, Hh, R)); blob.setMatrixAt(bn++, BM); } /* тень под кроной */
     }
     blob.count = bn; blob.instanceMatrix.needsUpdate = true;
-    for (const K of KS) K.ls.forEach((s, lod) => { if (!s) return; for (const m of s.meshes) { m.count = K.fill[lod]; m.instanceMatrix.needsUpdate = true; m.geometry.attributes.aI.needsUpdate = true; } cnt += K.fill[lod]; });
+    for (const K of KS) K.ls.forEach((s, lod) => { if (!s) return; const fl = K.fill[lod]; for (const m of s.meshes) { const pf = m.count; m.count = fl; if (!fl && !pf) continue; m.instanceMatrix.updateRange.count = Math.max(fl, 1) * 16; m.instanceMatrix.needsUpdate = true; const aI = m.geometry.attributes.aI; aI.updateRange.count = Math.max(fl, 1) * 4; aI.needsUpdate = true; } cnt += fl; }); /* в видеокарту - только занятая часть, пустые наборы - без заливки */
   }
   const total = [...inst.values()].reduce((s, l) => s + l.length / 6, 0);
   return { group, update, get count() { return cnt; }, total };

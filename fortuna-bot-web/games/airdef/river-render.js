@@ -49,7 +49,7 @@ export function createRiverScene({ scene, city, P, renderer, W, key, phone }) {
   const ortho = WJ.orthoT && num('ort', phone ? 4 : 8) > 0 ? createOrthoRing(renderer, terr.uniforms, WJ.orthoT, WD + 'ortho/', { K: num('ort', phone ? 4 : 8) }) : null;
   const orthoF = WJ.orthoF && num('ortf', phone ? 2 : 4) > 0 ? createOrthoRing(renderer, terr.uniforms, WJ.orthoF, WD + 'ortho-f/', { K: num('ortf', phone ? 2 : 4), fine: true }) : null;
   const lod = phone ? 'lo' : 'hi';
-  Promise.all(['av_n_c', 'av_n_n', 'av_f_c', 'av_f_n'].map((f) => ktxLoad(`${f}_${lod}`).then((t) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = an; return t; })))
+  if (!(terr.uniforms.uLite.value & 4)) Promise.all(['av_n_c', 'av_n_n', 'av_f_c', 'av_f_n'].map((f) => f === 'av_f_n' && terr.uniforms.uDK.value < 15.5 ? null : ktxLoad(`${f}_${lod}`).then((t) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = an; return t; })))
     .then(([C0, N0, C1, N1]) => setDetail(terr, { C0, N0, C1, N1, n: GTILES_AV.n, f: GTILES_AV.f })).catch((e) => console.warn('река: детальные текстуры не загрузились:', e.message));
   ktxLoad('w_normals').then((t) => { t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; setWaves(terr, t); }).catch((e) => console.warn('река: волны не загрузились:', e.message));
   // постройки вокруг камеры для леса (лес - по аэрофото: крона у стены нависала над крышей, карточка дерева торчала из дома): окно 2 км по 2 м,

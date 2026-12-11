@@ -153,7 +153,7 @@ export function createNearTrees({ scene, AU, H, W, base, phone = false, R = phon
     for (const L of sets) for (const st of L) {
       if (!st.meshes.length) continue;
       if (st.grow) { st.grow = false; for (const m of st.meshes) { m.instanceMatrix = new THREE.InstancedBufferAttribute(st.arr, 16).setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(st.col, 3).setUsage(THREE.DynamicDrawUsage); } }
-      else if (st.n) for (const m of st.meshes) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+      else if (st.n) for (const m of st.meshes) { m.instanceMatrix.updateRange.count = st.n * 16; m.instanceMatrix.needsUpdate = true; m.instanceColor.updateRange.count = st.n * 3; m.instanceColor.needsUpdate = true; } /* только занятая часть буфера */
       for (const m of st.meshes) { m.count = st.n; m.visible = st.n > 0; }
     }
   }

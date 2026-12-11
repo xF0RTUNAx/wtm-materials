@@ -170,7 +170,7 @@ export function createAir(C) {
   // (2026-10-24, Telegram: был CSS backdrop-filter contrast 1.35 - небо на ×1 выбеливалось, склон на ×15 в сумерках уходил в чёрное)
   const POD_MIP = renderer.capabilities.isWebGL2; // уровни - по уменьшенным копиям кадра; без WebGL2 - постоянные
   // (у цели рендера в r128 уменьшенные копии по умолчанию выключены - без generateMipmaps текстура неполная и читается чёрной)
-  const podRT = new THREE.WebGLRenderTarget(1, 1, { minFilter: POD_MIP ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: POD_MIP });
+  const podRT = new THREE.WebGLRenderTarget(1, 1, { minFilter: POD_MIP ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: POD_MIP, stencilBuffer: true }); // трафарет: кольца земли реальных карт (avia/terrain.js) - без него в окне ТВ полоса перекрытия колец рисовалась дважды (как avia/pod.js)
   podRT.texture.encoding = THREE.sRGBEncoding;
   // замер: 1 пиксель - r: яркость центра кадра, g: тёмный уровень (самый тёмный из 4 × 4 участков), b: самый светлый; плавно (k), два буфера по очереди
   // (16 бит, где можно: в 8 битах плавная подстройка застревала - шаг 1/255 больше поправки за кадр)
