@@ -19,7 +19,7 @@ const TKD = { TK_L0: TK[0].toFixed(4), TK_L1: TK[1].toFixed(4), TK_G0: TK[2].toF
 // облегчённые кроны (main.js: телефон ниже «Ультра», Mark 2026-12-07 «стабильные 60 кадров на среднем и высоком при 100%»): вблизи - один ближайший
 // кадр снимка и без карты нормалей, как вдали (8 выборок → 1; лес стоил ~3 мс кадра iPhone). ?fq=0/1 перекрывает
 const FQ = { value: 0 }; let FQ0 = 0; export function setForestLite(v) { FQ.value = FQ0 = +(typeof location !== 'undefined' && new URLSearchParams(location.search).get('fq') || v); } // упрощённые кроны - только с высоты (update agl): с земли (оборона, вид от ЗРК) деревья вблизи полные
-export function createForest(terrU, tA, tN, { rings = [[13.5, 90, 1.0, 0], [38, 80, 1.95, 607]], crowns = null, trc = [1, 1, 1], holes = [], bmask = null, sp = SP, conifer = CONIFER, edge = 3, tone = 4, albMax = 0.3, satTone = 0.9, satMax = 1.5, snowUnder = 0, snowEnv = 0, tgrid = null, nearCut = 0, tk = null } = {}) { // карточки: рядом до 600 м, дальше реже и крупнее до 1,5 км (кроны-«камни» и полог в земле Mark отверг) // карточки - до ~400 м, дальше до 1,5 км - объёмные кроны (замер iPhone: карточки до 1,5 км над лесом - 76 %)
+export function createForest(terrU, tA, tN, { rings = [[13.5, 90, 1.0, 0], [38, 80, 1.95, 607]], crowns = null, trc = [1, 1, 1], holes = [], bmask = null, sp = SP, conifer = CONIFER, edge = 3, tone = 4, albMax = 0.3, satTone = 0.9, satMax = 1.5, snowUnder = 0, snowEnv = 0, tgrid = null, nearCut = 0, tk = null, shadow = null } = {}) { // карточки: рядом до 600 м, дальше реже и крупнее до 1,5 км (кроны-«камни» и полог в земле Mark отверг) // карточки - до ~400 м, дальше до 1,5 км - объёмные кроны (замер iPhone: карточки до 1,5 км над лесом - 76 %)
   const group = new THREE.Group(), mats = [], ringM = [];
   // tgrid = [s0, G, levels] - сетка колец рельефа (terrain.js createTerrain): основание дерева - по высоте, как её рисует кольцо в этой точке
   // (шаг кольца и сглаживание по мипу), а не по точной: на 1-1,5 км кольцо 64 м по мипу 1 - на гребнях 12 % деревьев висели выше 3 м (до 35 м,
@@ -169,6 +169,24 @@ void main() {
   #include <encodings_fragment>
 }` });
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 50 + mats.length; group.add(mesh); mats.push(m); ringM.push(mesh); // ближнее кольцо - раньше дальнего
+    // тени деревьев на земле (Mark 2026-12-11: «здесь и тени, и взаимодействие с окружением»; до этого тени были только у деревьев аэродромов): та же карточка, но
+    // «увиденная» со стороны солнца (кадр атласа по направлению солнца) и положенная лучом на рельеф - на земле силуэт кроны. Трафарет (бит 8) - тени рощи и домов не
+    // темнеют дважды. shadow - клеток по стороне у каждого кольца (чётное: клетки те же, что у деревьев), 0 - без теней
+    const sn = shadow && shadow[ringM.length - 1]; if (!sn) continue;
+    const sg = new THREE.InstancedBufferGeometry(); sg.index = quad4.index; sg.setAttribute('position', quad4.getAttribute('position')); const sc = cells.filter(([i, j]) => Math.abs(i + 0.5) < sn / 2 && Math.abs(j + 0.5) < sn / 2), sid = new Float32Array(sc.length * 2); sc.forEach(([i, j], k) => { sid[k * 2] = i; sid[k * 2 + 1] = j; });
+    sg.setAttribute('aCell', new THREE.InstancedBufferAttribute(sid, 2)); sg.instanceCount = sc.length; const rs = S * sn / 2, P0 = 'vec3 V = normalize(uCam - ctr)', P1 = '  atmoVert(wp, uCam, vAT, vAL); vSunC = sunAt(wp.y) * (1.0 - cloudShadow(ctr, uSun));';
+    if (!m.vertexShader.includes(P0) || !m.vertexShader.includes(P1)) throw new Error('forest: тени');
+    const sm = new THREE.ShaderMaterial({ uniforms: U, defines: m.defines, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -60,
+      stencilWrite: true, stencilRef: 8, stencilFuncMask: 8, stencilWriteMask: 8, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp,
+      vertexShader: m.vertexShader.replace('varying float vSp,', 'varying float vAl; varying float vSp,').replace('if (vFade < 0.02)', 'vAl = smoothstep(0.03, 0.2, uSun.y); if (vFade < 0.02 || vAl < 0.02)').replace(P0, 'vec3 V = normalize(vec3(uSun.x, max(uSun.y, 0.2), uSun.z))').replace(P1, `
+  vec3 Ls = normalize(vec3(uSun.x, max(uSun.y, 0.2), uSun.z)); wp.xz -= Ls.xz / Ls.y * max(wp.y - gy, 0.0); wp.y = textureLod(tH, wuv(wp.xz), 0.0).r + 0.25;
+  vAl *= (1.0 - smoothstep(${(rs * 0.8).toFixed(1)}, ${(rs * 0.97).toFixed(1)}, d)) * (1.0 - cloudShadow(ctr, uSun));
+  float dc = distance(uCam, wp); wp += (uCam - wp) / max(dc, 1.0) * min(0.5 + 0.012 * dc, 6.0); /* к камере: сетка земли вдали упрощена - тень не тонет (houses.js) */`),
+      fragmentShader: `
+uniform sampler2D tA; uniform float uOvc; varying vec2 vUv, vG0, vF; varying float vSp, vAl;
+void main() { float s = floor(vSp + 0.5); vec2 o = vec2(mod(s, 4.0), floor(s / 4.0)) * 6.0, q = (o + vG0 + step(0.5, vF) + clamp(vUv, 0.01, 0.99)) / vec2(24.0, 12.0);
+  float a = texture2D(tA, vec2(q.x, 1.0 - q.y)).a; if (a < 0.25) discard; gl_FragColor = vec4(0.035, 0.045, 0.04, 0.55 * vAl * (1.0 - 0.85 * uOvc)); }` });
+    const sh = new THREE.Mesh(sg, sm); sh.frustumCulled = false; sh.renderOrder = 0.3; group.add(sh); ringM.shadow = (ringM.shadow || []).concat(sh);
   }
   // ── объёмные кроны (400 м … 1,5 км): 24 треугольника без прозрачности - видеокарта iPhone отбрасывает закрытое до расчёта цвета
   // (карточки с отбросом прозрачного - не может). Лиственные - округлые, хвойные - конусом; порода, высота, поляны, куртины - как у карточек.
@@ -234,6 +252,6 @@ void main() {
   function update(cam, agl) { if (agl !== undefined) FQ.value = FQ0 > 0 && agl > 250 ? FQ0 : 0; for (const m of mats) { const S = m.uniforms.uStep.value; m.uniforms.uGC.value.set(Math.round(cam.position.x / S) * S, Math.round(cam.position.z / S) * S); } }
   // на земле аэродрома лес за полосой деревьев периметра не виден (Mark 2026-12-01: «деревья периметром - перекрывали остальной вид»):
   // карточки колец не рисуются, дальние кроны остаются
-  function setGround(on) { for (const m of ringM) m.visible = !on; }
+  function setGround(on) { for (const m of ringM.concat(ringM.shadow || [])) m.visible = !on; }
   return { group, update, mats, setGround };
 }

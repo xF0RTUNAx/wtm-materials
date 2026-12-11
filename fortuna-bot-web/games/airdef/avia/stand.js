@@ -34,6 +34,7 @@ import { pickSams, samsForAr, planGround, flattenPlan, planFrom } from './ground
 import { WAR_PLANS } from './war-plans-data.js?v=20261209d';
 import { createSortieUI } from './sortie.js?v=20261209d';
 import { createPodView } from './pod.js?v=20261209d';
+import { createPlaneShadow } from './plane-shadow.js?v=20261209d';
 import { avRoles, sortieLoad, sortieIds } from './strike-data.js?v=20261209d';
 import { ico } from '../icons.js?v=20261209d';
 
@@ -41,7 +42,7 @@ const Q = new URLSearchParams(location.search), num = (k, d) => (Q.has(k) ? +Q.g
 const TOUCH = matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).get('touch') === '1'; /* ?touch=1 - телефонные лимиты на ПК (замеры) */
 // пресеты графики - как в основной игре (main.js PRESETS: Низкий / Средний / Высокий / Ультра); ?gfx=low|medium|high|ultra; по умолчанию телефон - «Высокий», ПК - «Ультра»
 // pr - плотность пикселей, aa - сглаживание, dk - детали земли (uDK: 1 вблизи, 2 с высоты, 4 антиповтор, 8/16 нормали), fr - дальнее кольцо леса (×19 м), cr - поле облаков (×2,5 км), abN - подробный аэродром до, м
-const GFX = { low: { pr: 1.25, aa: 0, dk: 2, fr: 44, cr: 6, abN: 600, fl: 0 }, medium: { pr: 1.5, aa: 0, dk: 3, fr: 64, cr: 8, abN: 900, fl: 0.5 }, high: { pr: 2, aa: 0, dk: 11, fr: 80, cr: 10, abN: 1200, fl: 1 }, ultra: { pr: 2, aa: 1, dk: 31, fr: 80, cr: 10, abN: 2600, fl: 1.6 } }; /* fl - растительность Прованса у аэродромов (flora.js): доля лимита экземпляров, 0 - выкл */
+const GFX = { low: { psh: 0, fsh: null, pr: 1.25, aa: 0, dk: 2, fr: 44, cr: 6, abN: 600, fl: 0 }, medium: { psh: 1024, fsh: [44, 0], pr: 1.5, aa: 0, dk: 3, fr: 64, cr: 8, abN: 900, fl: 0.5 }, high: { psh: 1024, fsh: [60, 0], pr: 2, aa: 0, dk: 11, fr: 80, cr: 10, abN: 1200, fl: 1 }, ultra: { psh: 2048, fsh: [90, 80], pr: 2, aa: 1, dk: 31, fr: 80, cr: 10, abN: 2600, fl: 1.6 } }; /* psh - карта теней самолёта (plane-shadow.js), fsh - тени леса: клеток по стороне у ближнего и дальнего кольца (forest.js) */ /* fl - растительность Прованса у аэродромов (flora.js): доля лимита экземпляров, 0 - выкл */
 let gfxLS = null; try { gfxLS = window.AVIA_GAME ? localStorage.getItem('fortuna_airdef_gfx') : null; } catch (_) { /* нет хранилища */ }
 const GQ = GFX[new URLSearchParams(location.search).get('gfx')] || GFX[gfxLS] || (TOUCH ? GFX.high : GFX.ultra); /* игра: пресет из Настроек основной игры (Кастомный - как по умолчанию) */
 const hud = document.getElementById('hud');
@@ -157,7 +158,7 @@ if (num('forest', 1) > 0) {
   ktxInit(renderer); const sfx = TOUCH ? '_lo' : '';
   Promise.all([ktxLoad(`tr_city2_a${sfx}`), ktxLoad(`tr_city2_n${sfx}`)]).then(([tA, tN]) => {
     for (const t of [tA, tN]) { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; }
-    forest = createForest(terr.uniforms, tA, tN, { rings: [[13.5, 90, 1.0, 0], [38, GQ.fr, 1.95, 607]], trc: W.orthoT ? [1.5, 1.4, 2.36] : [1, 1, 1] }); /* мир с аэрофото IGN: кроны были темнее и желтее фото (замер сверху над Бартеласом и садами, 6 итераций) */ scene.add(forest.group);
+    forest = createForest(terr.uniforms, tA, tN, { rings: [[13.5, 90, 1.0, 0], [38, GQ.fr, 1.95, 607]], shadow: num('fsh', 1) > 0 ? GQ.fsh : null, trc: W.orthoT ? [1.5, 1.4, 2.36] : [1, 1, 1] }); /* мир с аэрофото IGN: кроны были темнее и желтее фото (замер сверху над Бартеласом и садами, 6 итераций) */ scene.add(forest.group);
     if (!WD.endsWith('/world/') && num('flora', 1) > 0) { const fk = num('fl', GQ.fl); createHouses({ AU: terr.uniforms, W, cU8, H, sites: W.airs, phone: TOUCH, k: num('houses', 1) > 0 ? fk : 0 }).catch((e) => { console.warn('дома не загрузились:', e.message); return null; })
       .then((h) => { if (h) { houses = h; scene.add(h.group); } return createFlora({ AU: terr.uniforms, W, cU8, H, sites: W.airs, phone: TOUCH, k: fk, extra: h && h.trees, occ: h && h.occ }); }).then((f) => { flora = f; scene.add(f.group); }).catch((e) => console.warn('растительность не загрузилась:', e.message)); } /* Прованс: свои дома (деревни, масы, виллы) и растительность у аэродромов */ /* Прованс: свои кипарисы, оливы, пинии, гарига у аэродромов; ?flora=0 - без них, ?fl= - доля лимита */
   }).catch((e) => console.warn('лес не загрузился:', e.message));
@@ -228,7 +229,7 @@ function aimRingDraw(pi) {
     if (AP.z < 1) { el.style.left = ((AP.x + 1) / 2 * innerWidth).toFixed(1) + 'px'; el.style.top = ((1 - AP.y) / 2 * innerHeight).toFixed(1) + 'px'; } }
   if (on !== aimRingOn) { aimRingOn = on; el.style.display = on ? 'block' : 'none'; }
 }
-let paused = false, camMode = 0, avRun = null, avClaimed = false; const CAM_D = [1.35, 2.4, 0.75]; /* камера (V): обычная, дальняя, ближняя - в длинах самолёта (plane.js camera) */
+let planeSh = null, paused = false, camMode = 0, avRun = null, avClaimed = false; const CAM_D = [1.35, 2.4, 0.75]; /* камера (V): обычная, дальняя, ближняя - в длинах самолёта (plane.js camera) */
 let ui = null, sens = {};
 // «Сообщить об ошибке» из паузы: окно «Поддержка» основной игры (support-ui.js) с кадром боя; модуль - по первому нажатию
 let support = null;
@@ -302,6 +303,7 @@ function startPlane() {
     const padH = (x, z) => { const [lx, lz] = loc(x, z); return site.h + (site.gx || 0) * lx + (site.gz || 0) * lz; }; /* наклонная плоскость площадки */
     const ground = (x, z) => (inPad(x, z) ? Math.max(H(x, z), padH(x, z) + 0.15) : Math.max(H(x, z), 0));
     plane = createPlane(planeName, scene, terr.uniforms, ST ? { x: ST.seat.x, z: ST.seat.z, hdg: ST.seat.hdg } : RW0, ground); /* онлайн: своё место на полосе - от сервера */
+    planeSh = createPlaneShadow({ renderer, scene, AU: terr.uniforms, sun: plane.sun, ground, size: num('psh', GQ.psh) }); /* тень самолёта на нём самом и на земле */
     plane.surface = (x, z) => { /* под колёсами: 'pad' - площадка любого аэродрома, 'water' - море, 'field' - всё прочее (plane.js: разбег за полосой) */
       for (const a of W.airs || []) { const s2 = Math.sin(a.a || 0), c2 = Math.cos(a.a || 0), dx = x - a.x, dz = z - a.z; if (Math.abs(dx * c2 - dz * s2) < a.w / 2 && Math.abs(dx * s2 + dz * c2) < a.d / 2) return 'pad'; }
       return H(x, z) < 0 ? 'water' : 'field'; };
@@ -452,7 +454,11 @@ function frame(now) {
     ctl.thrUp = k('ShiftLeft') || k('ShiftRight'); ctl.thrDn = k('ControlLeft') || k('ControlRight'); ctl.brake = k('KeyB') || brkHold; ctl.ab = abOn; ctl.gear = gearReq; gearReq = false; ctl.turb = weather.turbAt(plane.craft.pos.y);
     if (thrTouch !== null) { plane.craft.thr = thrTouch; } thrBar.style.height = `${Math.round(plane.craft.thr * 100)}%`; }
     const run = !paused || NET; if (combat && combat.hold) { ctl.thr = 0; ctl.ab = false; ctl.brake = true; } /* онлайн: отсчёт до боя - на тормозах */
-    if (run) plane.step(dt, ctl); if (!(combat && (combat.deathCam(camera, run ? dt : 0) || combat.binoCam(camera, run ? dt : 0)))) plane.camera(camera, run ? dt : 0, lookYaw, lookPitch, CAM_D[camMode], ui && ui.free.on ? ui.free : ui && ui.aimOn() && !pi0.ground ? ui.aim : null); aimRingDraw(pi0); pos.copy(camera.position); if (combat && run) { combat.update(dt); combat.fxScale(renderer.getPixelRatio() * innerHeight / (2 * Math.tan(camera.fov * Math.PI / 360))); if (training) training.update(dt); } if (avRun && !avClaimed && combat && combat.over) { avClaimed = true; avRun.claim(combat.over, document.getElementById('endNote')); }
+    if (run) plane.step(dt, ctl); const camP = () => plane.camera(camera, run ? dt : 0, lookYaw, lookPitch, CAM_D[camMode], ui && ui.free.on ? ui.free : ui && ui.aimOn() && !pi0.ground ? ui.aim : null), dead = !!combat && combat.deathCam(camera, run ? dt : 0), bino = !dead && !!combat && combat.binoOn(); if (!dead && !bino) camP();
+    if (combat && run) { combat.update(dt);
+      /* «Бинокль» - после шага боя: камера держится за ракету, где она в этом кадре. Раньше ставилась до шага и отставала на кадр - при неровных кадрах (8 / 17 мс) ракета на 400 м/с прыгала на 3-4 м (Mark 2026-12-11: «дёргано») */ combat.fxScale(renderer.getPixelRatio() * innerHeight / (2 * Math.tan(camera.fov * Math.PI / 360))); if (training) training.update(dt); }
+    if (bino && !combat.binoCam(camera, run ? dt : 0)) camP();
+    if (planeSh) { const bf = combat && combat.binoOn() ? combat.binoObj() : null; planeSh.update(dt, bf || (plane.ready ? plane.ship : null), bf ? bf.position : plane.ship.position, !bf); } aimRingDraw(pi0); pos.copy(camera.position); if (avRun && !avClaimed && combat && combat.over) { avClaimed = true; avRun.claim(combat.over, document.getElementById('endNote')); }
     { const c = plane.craft, pi = plane.info(); camera.getWorldDirection(SV); SF.set(-Math.sin(c.yaw) * Math.cos(c.pitch), Math.sin(c.pitch), -Math.cos(c.yaw) * Math.cos(c.pitch));
       snd.frame(dt, { on: pi.ready && !pi.crash && run, rpmTarget: c.ab ? 1 : 0.45 + 0.55 * c.thr, ab: c.ab, speed: c.speed, mach: c.speed / 330, sup: c.speed > 340, n: c.n || 1, rear: Math.min(1, Math.max(0, (SF.dot(SV) + 1) / 2)), tprop: false, agl: pi.agl, rain: weather.rainAt ? weather.rainAt(c.pos ? c.pos.y : camera.position.y) : AU.uOvc.value > 0 ? 1 : 0 }); /* дождь - под слоем грозы (запись по фонарю, sound.js) */
       sndCands.length = 0; if (combat && run) combat.voices(sndCands); snd.spatial(dt, camera, c.vel, sndCands, true); }

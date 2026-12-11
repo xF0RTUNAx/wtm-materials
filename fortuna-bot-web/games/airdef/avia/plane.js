@@ -57,7 +57,7 @@ export function createPlane(name, scene, AU, start0, ground) {
   function step(dt, ctl) {
     if (!model) { if (modelLoaded(name) && ((modelLoaded(gearKey) && (!avKey || modelLoaded(avKey))) || performance.now() - swapT > 8000)) build(); return; }
     // свет модели - как у земли: солнце (цвет на высоте самолёта приближённо - у земли) и небо
-    sun.position.copy(craft.pos).addScaledVector(AU.uSun.value, 1000); sun.target.position.copy(craft.pos);
+    if (!sun.castShadow) { sun.position.copy(craft.pos).addScaledVector(AU.uSun.value, 1000); sun.target.position.copy(craft.pos); } /* с тенями место солнца ставит plane-shadow.js */
     const sl = AU.uSunL.value, am = AU.uAmb.value; const ds = deckSun(AU, craft.pos.y) * (1 - cloudShadowJS(AU, craft.pos.x, craft.pos.y, craft.pos.z)); /* под слоем грозы и в тени облака - темнее */ sun.color.setRGB(sl.x * ds, sl.y * ds, sl.z * ds); sun.intensity = 1; hemi.color.setRGB(am.x, am.y, am.z); hemi.groundColor.setRGB(am.x * 0.35, am.y * 0.33, am.z * 0.28); hemi.intensity = 1.2;
     if (crashT > 0) { if (!api.hold) { crashT -= dt; if (crashT <= 0) reset(); } return; } /* hold - онлайн: обломки лежат до нового вылета от сервера (spawn → reset) */
     if (typeof ctl.thr === 'number') craft.thr = clamp(ctl.thr, 0, 1); /* абсолютный РУД (интерфейс игры, avia-ui.js: ступени и ползунок) */ else craft.thr = clamp(craft.thr + ((ctl.thrUp ? 1 : 0) - (ctl.thrDn ? 1 : 0)) * 0.6 * dt, 0, 1);
@@ -140,6 +140,6 @@ export function createPlane(name, scene, AU, start0, ground) {
     wantModel(k); wantModel(gearKey); if (avKey) wantModel(avKey);
     craft.fm = aviaFM(SPECS[k] ? k : meta.side === 'west' ? 'f16' : 'mig29'); crashT = 0; msg = ''; camL = 0; camInit = false; swapT = performance.now();
   }
-  api = { craft, ship, step, camera, info, reset, testAir, crash, place, swap, name, hold: false, setStart(s) { start = s; }, get ready() { return !!model; } };
+  api = { craft, ship, sun, ground, step, camera, info, reset, testAir, crash, place, swap, name, hold: false, setStart(s) { start = s; }, get ready() { return !!model; } };
   return api;
 }

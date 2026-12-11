@@ -23,7 +23,7 @@ function texs() { // текстуры - при первом факеле или 
 // life - жизнь (с) = base + k·r, fl - факел: [r, g, b] оттенок, br - яркость, len - длина (× радиус) стартового / маршевого
 // Жизнь ленты (Mark 2026-10-22): короче полёта ракеты - дальние участки следа тают, пока ракета летит; плотность падает и по мере расплывания (шейдер)
 export const MOTOR = { // ширина у сопла и рост - по снимкам пусков: след С-300 сразу ≈ 4 м, через 10 с - 15-20 м; ПЗРК ≈ 1 м → 5 м
-  solid: { a: 0.8, c: [0.9, 0.9, 0.88], w: 15, g: [1.2, 12], life: [6, 45], fl: [1, 0.78, 0.5], br: 1.0, len: [26, 13] },
+  solid: { a: 0.8, c: [0.88, 0.86, 0.82], w: 15, g: [1.2, 12], life: [6, 45], fl: [1, 0.78, 0.5], br: 1.0, len: [26, 13] },
   lowsmoke: { a: 0.32, c: [0.93, 0.93, 0.93], w: 11, g: [0.9, 9], life: [4, 22], fl: [1, 0.86, 0.68], br: 1.0, len: [22, 12] },
   manpads: { a: 0.75, c: [0.82, 0.82, 0.8], w: 24, g: [0.7, 14], life: [5, 30], fl: [1, 0.92, 0.8], br: 1.1, len: [20, 14] },
   rocket: { a: 0.55, c: [0.9, 0.9, 0.88], w: 5, g: [0.2, 6], life: [3, 25], fl: [1, 0.86, 0.6], br: 1.0, len: [14, 14] }, // НАР 70-80 мм (r ≈ 0,04): у сопла ≈ 0,2 м, за 2 с - ≈ 0,8 м (Mark 2026-10-22: всё ещё велик); факел ≈ 0,8 м
@@ -116,16 +116,16 @@ const FW_F = `#include <common>
     float n = vn(vec2(x * 2.5, s * 5.0 - t * 14.0)) * 0.6 + vn(vec2(x * 6.0 + 3.1, s * 13.0 - t * 31.0)) * 0.4; // турбулентность течёт к хвосту
     float R = mix(0.34, 0.8, smoothstep(0.0, 0.42, s)) * (1.0 - 0.3 * smoothstep(0.5, 1.0, s));                 // у сопла - по срезу, дальше вдвое шире
     float d = abs(x) / R + (n - 0.5) * (0.15 + 0.6 * s);                                                          // края рваные, дальше от сопла - сильнее
-    float core = exp(-d * d * 5.0) * exp(-s * s * 18.0 / heat);
+    float core = exp(-d * d * 5.0) * exp(-s * s * 30.0 / heat);
     float body = exp(-d * d * 1.8) * (1.0 - smoothstep(0.05, 0.75, s + (n - 0.5) * 0.25));
     float fl = 0.9 + 0.2 * vn(vec2(t * 23.0, 1.7));                                                               // мерцание
-    vec3 bc = tint * mix(vec3(1.0, 0.6, 0.32), vec3(1.0, 0.42, 0.2), smoothstep(0.0, 0.6, s));                  // остывая - от жёлто-персикового к оранжевому
-    vec3 E = (vec3(1.0, 0.96, 0.88) * core * 1.9 + bc * body * 0.95) * br * fl;
+    vec3 bc = tint * mix(vec3(1.0, 0.56, 0.28), vec3(1.0, 0.36, 0.17), smoothstep(0.0, 0.5, s));                  // остывая - от жёлто-персикового к оранжевому
+    vec3 E = (vec3(1.0, 0.94, 0.82) * core * 1.6 + bc * body * 0.9) * br * fl;
     float ab = body * 0.85 * (1.0 - core);                                                                        // тело пламени чуть заслоняет фон - цвет читается и на светлом небе
     // горячие газы остывают в дым: дымка с середины факела, у огня подсвечена им, дальше - дым под светом неба
     float hs = smoothstep(0.3, 0.7, s) * (1.0 - smoothstep(0.82, 1.0, s)) * exp(-d * d * 1.1) * smoothstep(0.15, 0.65, n);
     float a = clamp(smokeA * hs, 0.0, 0.85);
-    vec3 sc = mix(tint * vec3(1.0, 0.6, 0.38) * 1.4 * br, smokeC * uLight, smoothstep(0.35, 0.95, s));
+    vec3 sc = mix(tint * vec3(1.0, 0.5, 0.28) * 0.9 * br, smokeC * uLight, smoothstep(0.35, 0.85, s));
     sc = mix(sc, fogColor, vF);
     float k = vFace * (1.0 - smoothstep(0.8, 1.0, abs(x)));
     gl_FragColor = vec4((E + sc * a) * k, clamp(max(a, ab), 0.0, 0.85) * k);
@@ -136,7 +136,7 @@ const wtMats = new Map();
 function wtMat(m, k) {
   let A = wtMats.get(m); if (!A) wtMats.set(m, A = []); if (A[k]) return A[k];
   return (A[k] = new THREE.ShaderMaterial({
-    uniforms: { tint: { value: new THREE.Color(...m.fl) }, smokeC: { value: new THREE.Color(...m.c) }, br: { value: m.br }, frame: FRAME, smokeA: { value: Math.min(1, m.a) }, heat: { value: k > 1 ? 1.3 : 0.9 },
+    uniforms: { tint: { value: new THREE.Color(...m.fl) }, smokeC: { value: new THREE.Color(...m.c.map((v) => 0.62 * v ** 2.2)) } /* яркость дымки - как у клубов следа (puffs.js: цвет в степени 2,2 × лист); была ярче - белое пятно в конце огня */, br: { value: m.br }, frame: FRAME, smokeA: { value: Math.min(1, m.a) }, heat: { value: k > 1 ? 1.3 : 0.9 },
       uLight: FL_LIGHT, fogColor: { value: FOG_LIN }, fogDensity: FOG_U },
     vertexShader: FW_V, fragmentShader: FW_F, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
@@ -240,9 +240,9 @@ const SM_F = `#include <common>
     vec4 t = texture2D(map, vec2(vUv.x - vAge * 0.015, vUv.y * 0.55 + vAge * 0.01));
     vec4 t2 = texture2D(map, vec2(vUv.x * 2.3 + 0.37, vUv.y * 0.9 - vAge * 0.02));
     float dens = t.a * 0.65 + t2.a * 0.35;
-    float edge = exp(-v * v * 1.5625); // не pow(v·1,25, 2): от отрицательного - NaN на части видеокарт
+    float edge = exp(-v * v * 1.5625) * (1.0 - smoothstep(0.5, 0.98, abs(v))); // не pow(v·1,25, 2): от отрицательного - NaN на части видеокарт
     float cl = smoothstep(0.1, 0.7, dens * (0.55 + 0.75 * edge) + 0.25 * edge - 0.1);   // рваный силуэт клубов
-    float a = vAl * cl * (0.55 + 0.45 * edge) * fxSoft(6.0);
+    float a = vAl * cl * (0.55 + 0.45 * edge) * (1.0 - smoothstep(0.45, 0.98, abs(v))) * fxSoft(6.0); // к краям ленты - в ноль: вблизи был виден прямой край (Mark 2026-12-11)
     if (a < 0.004) discard;
     vec3 c = vCol * uLight * mix(0.58, 1.08, t.r) * (0.86 + 0.22 * vSh * (1.0 - 0.5 * edge));
     gl_FragColor = vec4(mix(c, fogColor, vF), clamp(a, 0.0, 1.0));
@@ -285,17 +285,43 @@ export function createPlumes(scene, P = {}) {
     const c = T.pc; if (!c) { T.pc = { x, y, z, t: time }; return; }
     const ax = c.x, ay = c.y, az = c.z, at = c.t; c.x = x; c.y = y; c.z = z; c.t = time;
     const D = Math.hypot(x - ax, y - ay, z - az); if (D < 1e-3) return;
+    if (D > 400) { T.pd = T.pf = 0; T.v0 = null; T.vx = undefined; return; } // перенос (возрождение): не заполнять весь путь - очередь клубов съедала пул на десятки секунд
     const cd = PCAM ? Math.hypot(x - PCAM.position.x, y - PCAM.position.y, z - PCAM.position.z) : 600;
     const step = (P.step || Math.max(1.5, P.w * 0.4)) * Math.min(3, Math.max(1, cd / 1500)), wv = mat.uniforms.uWind.value, j = P.w * 0.25; // клубы перекрываются - след сплошной; вдали - реже
     // из факела клуб выходит узким (≈ ширина конца факела) и за τ (≈ 2 длины факела пути ракеты) раздаётся до ширины следа; возраст - с момента, когда ракета была в этой точке
     const S = P.w * 1.35, nr = WTF ? Math.min(0.8, Math.max(0.15, 3.6 / m.w)) : 1, dtp = time - at;
+    // вблизи камеры («Бинокль», облёт) - плотная сердцевина у сопла ракеты: частые короткоживущие клубы. Обычный шаг (2-4 м) издали слитный, а вблизи клубы листа
+    // (видимая часть - меньше половины клетки) не смыкались, след шёл «бусинами» (Mark 2026-12-11, эталон - ракета War Thunder: дым сплошной от самого огня)
+    let fi;
+    if (cd < 160 && !m.ramp) {
+      const fs = Math.max(P_FXLO ? 0.8 : 0.5, S * nr * 0.45), lf = Math.min(life, P_FXLO ? 0.7 : 0.9); T.pf = (T.pf || 0) + D;
+      for (let n = 0; T.pf >= fs && n < 32; n++) { T.pf -= fs; const f = 1 - T.pf / D, jj = j * 0.35;
+        PUF.emit(ax + (x - ax) * f + (Math.random() - 0.5) * jj, ay + (y - ay) * f + (Math.random() - 0.5) * jj, az + (z - az) * f + (Math.random() - 0.5) * jj,
+          wv.x, P.rise, wv.z, m.c[0], m.c[1], m.c[2], Math.min(1, al * 0.8), S * nr, P.g * 1.2, lf, 0, 0, 0, S * (0.8 - nr), P.tau || 0.3, (1 - f) * dtp); }
+      if (T.pf >= fs) T.pf = 0; // предел за кадр: остаток не копим
+    }
+    // дым двигателей без форсажа (m.core - его плотность). Клуб, стоящий в воздухе, камера самолёта за кадр пролетает на 2-4 м: рисунок дыма каждый кадр новый -
+    // «слишком дёрганый» (Mark 2026-12-11). Поэтому клуб сначала летит следом за самолётом (0,88 его скорости) и плавно отстаёт: видно, как он вырастает и уходит назад.
+    // Обычные клубы следа вблизи проявляются позже, уже за струёй (fi). Скорость - по пути за ≥ 0,04 с (по одному кадру она скачет)
+    if (m.core) {
+      const v0 = T.v0 || (T.v0 = { x: ax, y: ay, z: az, t: at }), dv = time - v0.t;
+      if (dv > 0.04) { const k = T.vx === undefined ? 1 : 0.5; T.vx = (T.vx || 0) + ((x - v0.x) / dv - (T.vx || 0)) * k; T.vy = (T.vy || 0) + ((y - v0.y) / dv - (T.vy || 0)) * k; T.vz = (T.vz || 0) + ((z - v0.z) / dv - (T.vz || 0)) * k; v0.x = x; v0.y = y; v0.z = z; v0.t = time; }
+      if (cd < 160 && T.vx !== undefined && dtp > 1e-4) {
+        const rt = P_FXLO ? 75 : 110, jj = j * 0.35, vx = T.vx * 0.88, vy = T.vy * 0.88, vz = T.vz * 0.88; fi = 0.5; T.pf = (T.pf || 0) + dtp * rt;
+        for (let n = 0; T.pf >= 1 && n < 24; n++) { T.pf -= 1; const f = 1 - Math.min(1, T.pf / (dtp * rt)), ag = (1 - f) * dtp;
+          PUF.emit(ax + (x - ax) * f + vx * ag + (Math.random() - 0.5) * jj, ay + (y - ay) * f + vy * ag + (Math.random() - 0.5) * jj, az + (z - az) * f + vz * ag + (Math.random() - 0.5) * jj,
+            vx, vy, vz, m.c[0] + 2, m.c[1], m.c[2], Math.min(1, al * m.core * (P_FXLO ? 0.75 : 0.48)), S * nr * 1.35, P.g * 1.9, Math.min(life, 1.3), 1.0, 0, 0, S * (1 - nr) * 1.3, (P.tau || 0.3) * 2, ag, 0.1); } // красный + 2 - клуб под светом сцены (puffs.js sun)
+        if (T.pf >= 1) T.pf = 0;
+      }
+    }
     T.pd = (T.pd || 0) + D;
     for (let n = 0; T.pd >= step && n < 24; n++) {
       T.pd -= step; const f = 1 - T.pd / D;
       PUF.emit(ax + (x - ax) * f + (Math.random() - 0.5) * j, ay + (y - ay) * f + (Math.random() - 0.5) * j, az + (z - az) * f + (Math.random() - 0.5) * j,
-        wv.x + (Math.random() - 0.5) * 0.6, P.rise + (Math.random() - 0.5) * 0.4, wv.z + (Math.random() - 0.5) * 0.6, m.c[0], m.c[1], m.c[2],
-        Math.min(1, al * 0.9), S * nr, P.g * 1.2, life * 0.95, 0, 0, 0.06, S * (1 - nr), P.tau || 0.3, (1 - f) * dtp); // размер и рост - как у ленты: w + g·√t (пул клубов следа - sqrtGrow)
+        wv.x + (Math.random() - 0.5) * 0.6, P.rise + (Math.random() - 0.5) * 0.4, wv.z + (Math.random() - 0.5) * 0.6, m.c[0] + (m.core ? 2 : 0), m.c[1], m.c[2],
+        Math.min(1, al * 0.9), S * nr, P.g * 1.2, life * 0.95, 0, 0, 0.06, S * (1 - nr), P.tau || 0.3, (1 - f) * dtp, fi); // размер и рост - как у ленты: w + g·√t (пул клубов следа - sqrtGrow)
     }
+    if (T.pd >= step) T.pd = 0;
   };
   // точки следа редкие (0,03-0,08 с: на 600 м/с - 24 м) - между ними лента режется на короткие звенья (узор клубов и изгиб считаются по вершинам)
   const seg = (a, b) => { const D = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z); return D > 1e-4 ? Math.min(40, Math.ceil(D / Math.min(10, Math.max(1.5, 1.5 * a.w)))) : 1; };
@@ -328,20 +354,21 @@ export function createPlumes(scene, P = {}) {
       if (!T) { T = { pts: [], end: 0, seed: Math.random(), tip: null, vp: [], h: 0, runs: [], rh: 0, built: 0, pl: 0, tot: 0, rebuild: false, hfix: false }; trails.set(obj, T); } // vp - слоты пар вдоль ленты (с h), runs - число пар в звене каждой записанной точки (с rh), pl - пар в записанных звеньях, tot - пар, что можно рисовать
       const L = T.pts[T.pts.length - 1];
       if (L && time - L.t < 0.02) return;
-      const e = 1 - air(y), rr = Math.max(0.03, r), dt = L ? time - L.t : 0, sp = L && dt > 1e-3 ? Math.hypot(x - L.x, y - L.y, z - L.z) / dt : 0;
+      const e = 1 - air(y), rr = Math.max(0.03, r), dt = L ? time - L.t : 0, ov = obj.vel && obj.vel.length ? obj.vel.length() : +obj.speed || 0, sp = ov > 1 ? ov : L && dt > 1e-3 ? Math.hypot(x - L.x, y - L.y, z - L.z) / dt : 0;
+      /* скорость - самой ракеты, а не путь / время кадра: при неровных кадрах та прыгала в 2-4 раза, шаг клубов рвался на «бусины» и включалась лента (Mark 2026-12-11) */
       // дым начинается сразу за факелом: время, за которое ракета проходит длину факела (на 600 м/с - десятки мм, на 100 м/с - до 0,035 с)
       const ramp = m.ramp || (sp > 5 ? Math.min(0.035, Math.max(0.004, rr * m.len[0] * 1.2 / sp)) : 0.035); // m.ramp - свой набор плотности (ЛТЦ: дым густеет за хвостом пламени)
       const p = { x, y, z, t: time, w: Math.max(0.15, rr * m.w) * (1 + 1.2 * e), g: (m.g[0] + rr * m.g[1]) * (1 + 0.6 * e), life: (m.life[0] + rr * m.life[1]) * (0.7 + 0.3 * (1 - e)),
         a: Math.min(1, m.a * Math.min(1.2, 0.8 + rr * 2)) * (1 - 0.45 * e), rise: 0.25 + rr * 1.5, c: m.c, u: L ? L.u + Math.hypot(x - L.x, y - L.y, z - L.z) : 0, ramp,
-        tau: sp > 5 ? Math.min(0.6, Math.max(0.04, rr * m.len[0] * 3 / sp)) : 0.6 }; // tau - за сколько клуб у сопла раздаётся до ширины следа (puffTo)
+        tau: sp > 5 ? Math.min(0.6, Math.max(0.04, rr * m.len[0] * 6 / sp)) : 0.6 }; // tau - за сколько клуб у сопла раздаётся до ширины следа (puffTo)
       // с клубами лента - только у сопла (≈ 30 м за срезом: на 1 км/с - 0,03 с, на 100 м/с - 0,3 с): сердцевина, пока клубы проявляются;
       // дальше след - одни клубы (Mark: шире клубов лента читалась вблизи полупрозрачной «подложкой»)
       // клубов на след - не больше 120 в секунду (на телефоне 60; ревью 2026-11-02: залп НАР на 700 м/с давал сотни клубов в секунду на ракету - пул переполнялся,
       // хвосты следов пропадали, телефон грелся): шаг ≥ скорость / темп. Тонкий быстрый след (НАР, ПЗРК на скорости), где клубы шли бы точками, - только лентой;
       // клубы реже своей ширины - лента остаётся сердцевиной. ЛТЦ (свой набор m.ramp) - своей лентой, как выверено с Mark
-      const S = p.w * 1.35; p.step = Math.max(1.5, p.w * 0.4, sp / (P_FXLO ? 90 : 200)); /* Mark 2026-12-03: на большой скорости клубы шли с просветами - темп выше (пул клубов следа под это увеличен: units-render PT) */
-      const pu = PUF && PUF.ready && m.a >= PUFF_MIN && (!m.ramp || m.puff) && p.step <= S * 2.5, pa = p.a, pl = p.life; if (pu && p.step <= S * 0.9) { p.a *= 0.85; p.life = Math.min(p.life, Math.max(0.06, Math.min(0.4, 30 / Math.max(sp, 1)))); } /* клубы реже своей ширины (быстрая ракета) - лента остаётся во всю длину сердцевиной, без просветов */
-      T.noRib = pu && WTF && p.step <= S * 0.9; // факел War Thunder: клубы идут от самого среза сопла (puffTo из tip) - ленты нет (вблизи её прямые края читались «подложкой»)
+      const S = p.w * 1.35; p.step = Math.max(1.5, p.w * 0.4, sp / (m.rate ? m.rate * (P_FXLO ? 0.5 : 1) : P_FXLO ? 90 : 200)); /* Mark 2026-12-03: на большой скорости клубы шли с просветами - темп выше (пул клубов следа под это увеличен: units-render PT) */
+      const pu = PUF && PUF.ready && m.a >= PUFF_MIN && (!m.ramp || m.puff) && (m.rate || p.step <= S * 2.5), pa = p.a, pl = p.life; if (pu && p.step <= S * 0.9) { p.a *= 0.85; p.life = Math.min(p.life, Math.max(0.06, Math.min(0.4, 30 / Math.max(sp, 1)))); } /* клубы реже своей ширины (быстрая ракета) - лента остаётся во всю длину сердцевиной, без просветов */
+      T.noRib = pu && WTF && (p.step <= S * 0.9 || !!m.rate); // факел War Thunder: клубы идут от самого среза сопла (puffTo из tip) - ленты нет (вблизи её прямые края читались «подложкой»)
       T.pts.push(p); T.end = Math.max(T.end, time + p.life); T.tip = null;
       if (pu) { T.pp = p; T.pm = m; T.qa = pa; T.ql = pl; puffTo(T, x, y, z, p, m, pa, pl); } T.pu = pu;
       if (T.pts.length > MAXP) { const o = T.pts; T.pts = o.filter((q, i) => i >= o.length / 2 || i % 2 === 0); T.rebuild = true; } // длинная лента - старая половина реже (звенья перенарезаются)

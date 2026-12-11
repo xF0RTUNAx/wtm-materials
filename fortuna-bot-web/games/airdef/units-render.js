@@ -646,7 +646,7 @@ export function createFx(scene, P) {
         if (t === 'trail') { // клубы следов ракет (Mark 2026-11-01, «по подобию War Thunder»; tools/airdef-fx/explode/trail.py): свой лист и пул - длинные следы ЗУР
           // не вытесняют дым подбитых; рост ∝ √t, как ширина следа (plume.js puffTo); ?wts=0 - как было (лента и мягкие шары)
           if (/[?&]wts=0/.test(location.search)) continue;
-          PT = makePuffs(scene, P.fxLo ? 2000 : 6000, { ktx: u('ktx2'), url: u('webp'), cols: j.cols, rows: j.rows, frames: j.frames, variants: j.variants, times: j.times, fadeIn: 0.05, sqrtGrow: true, k: 1.7, onTex });
+          PT = makePuffs(scene, P.fxLo ? 2000 : 6000, { ktx: u('ktx2'), url: u('webp'), cols: j.cols, rows: j.rows, frames: j.frames, variants: j.variants, times: j.times, fadeIn: 0.015, sqrtGrow: true, k: 1.7, con: 3, shade: [0.6, 0.6, 0.64], sun: true, onTex });
           PT.mat.uniforms.scale.value = smoke.mat.uniforms.scale.value; api.mats.push(PT.mat); PT.points.renderOrder = lo ? 1 : 0.46; if (LY) PT.points.layers.set(LY[0]); setTrailPuffs(PT);
           continue;
         }
@@ -1075,7 +1075,7 @@ export function createFx(scene, P) {
       if (!hemi) for (const o of scene.children) { if (o.isHemisphereLight) hemi = o; else if (o.isDirectionalLight && !sunL) sunL = o; }
       LT.set(0.6, 0.6, 0.6); if (hemi) LT.set(hemi.color.r, hemi.color.g, hemi.color.b).multiplyScalar(hemi.intensity * 0.55);
       if (sunL) LT.x += sunL.color.r * sunL.intensity * 0.35, LT.y += sunL.color.g * sunL.intensity * 0.35, LT.z += sunL.color.b * sunL.intensity * 0.35;
-      if (sunL && hemi) { SUNW.copy(sunL.position).sub(sunL.target.position).normalize(); SUNC.copy(sunL.color).multiplyScalar(sunL.intensity); SKYC.copy(hemi.color).multiplyScalar(hemi.intensity); GNDC.copy(hemi.groundColor).multiplyScalar(hemi.intensity); for (const t in XB6) XB6[t].lights(SUNW, SUNC, SKYC, GNDC); CP.lights(SUNW, SUNC, SKYC, GNDC); }
+      if (sunL && hemi) { SUNW.copy(sunL.position).sub(sunL.target.position).normalize(); SUNC.copy(sunL.color).multiplyScalar(sunL.intensity); SKYC.copy(hemi.color).multiplyScalar(hemi.intensity); GNDC.copy(hemi.groundColor).multiplyScalar(hemi.intensity); for (const t in XB6) XB6[t].lights(SUNW, SUNC, SKYC, GNDC); CP.lights(SUNW, SUNC, SKYC, GNDC); if (PT) PT.lights(SUNW, SUNC, SKYC, GNDC); }
       const WD = api.wind ? api.wind() : null; CP.update(dt, scene.fog, WD);
       const CAM = api.cam ? api.cam() : null; for (const b of books) b.update(dt, LT, scene.fog, WD, CAM);
       if (PF) PF.update(dt, LT);

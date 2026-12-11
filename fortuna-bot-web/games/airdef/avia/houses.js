@@ -190,7 +190,7 @@ void main() { gl_FragColor = vec4(0.05, 0.05, 0.06, 0.5 * vA * (1.0 - 0.8 * uOvc
       g.setIndex(new THREE.BufferAttribute(pt.i32 ? new Uint32Array(bin, pt.idx, pt.ni) : new Uint16Array(bin, pt.idx, pt.ni), 1));
       g.setAttribute('aI', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4)); g.setAttribute('aB', new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2));
       const m = new THREE.InstancedMesh(g, (K.mat === 'kit' ? MATK : MAT)[lod], cap); m.name = key + ':' + lod; m.count = 0; m.frustumCulled = false; group.add(m); ls[lod] = { m, cap };
-      if (lod < (phone ? 1 : 2) && K.mat !== 'kit' || lod === 0 && K.mat === 'kit' && !phone) { const sm = new THREE.InstancedMesh(g, shMat, cap); sm.instanceMatrix = m.instanceMatrix; sm.count = 0; sm.frustumCulled = false; sm.renderOrder = 5; group.add(sm); ls[lod].sh = sm; } /* тень - те же экземпляры */
+      if (lod < (phone ? 1 : 2) && K.mat !== 'kit' || lod === 0 && K.mat === 'kit' && !phone) { const sm = new THREE.InstancedMesh(g, shMat, cap); sm.instanceMatrix = m.instanceMatrix; sm.count = 0; sm.frustumCulled = false; sm.renderOrder = 0.32; group.add(sm); ls[lod].sh = sm; } /* тень - те же экземпляры */
     });
     KS.push({ key, list, ls, lv: new Int8Array(N).fill(-1), fr: new Int8Array(N).fill(-1), ts: new Float32Array(N), seen: new Uint32Array(N), w: /car|bales/.test(key) ? 0.12 : /kit|shed_b/.test(key) ? 0.3 : 1 }); // мелочи в бюджете дешевле дома
   }

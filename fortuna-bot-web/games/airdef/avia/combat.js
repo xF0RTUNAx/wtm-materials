@@ -24,6 +24,7 @@ import { surfRig } from './rig.js?v=20261209d';
 import { aviaFM, hlStep } from './hilift.js?v=20261209d';
 import { assetsBase } from '../offline.js?v=20261209d';
 import { aamModel, mslR, hangAAM } from './aam-mesh.js?v=20261209d';
+import { makeFlame, MOTOR, setPuffCam } from '../plume.js?v=20261209d';
 import { createRemotes } from './remote.js?v=20261209d';
 import { createSAMs, SAM_R, SAM_MSL } from './sam.js?v=20261209d';
 import { createGround, createGroundMirror } from './ground.js?v=20261209d';
@@ -643,7 +644,9 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     for (let i = ML.length - 1; i >= 0; i--) {
       const m = ML[i]; if (!m.dead && !NET) B.updateMissile(m, dt);
       if (m.mesh) { m.mesh.position.copy(m.pos); m.mesh.quaternion.setFromUnitVectors(NEG_Z, m.dir); }
-      if (!m.dead && m.motorOn) { V.copy(m.pos).addScaledVector(m.dir, -2.2); fire.add(V, 0.06, 2.2, 1.6); FX.wpnTrail(m.tw || (m.tw = { pos: m.pos, dir: m.dir, key: '', W: { kind: 'aam', vis: { r: mslR(m.M) } } }), V); } /* след - лента и клубы, как у ракет основной игры */
+      const on = !m.dead && m.motorOn;
+      if (on) { if (m.mesh) m.mesh.updateMatrixWorld(true); V.copy(m.pos).addScaledVector(m.dir, -2.2); if (!m.fl) fire.add(V, 0.06, 2.2, 1.6); const tw = m.tw || (m.tw = { pos: m.pos, dir: m.dir, key: '', speed: 0, W: { kind: 'aam', vis: { r: mslR(m.M) } } }); tw.speed = m.speed || 0; FX.wpnTrail(tw, V); }
+      if (m.mesh) aamFlame(m, on); /* факел у среза сопла - как у ударных ракет (видно в «Бинокле»; Mark 2026-12-11) */ /* след - лента и клубы, как у ракет основной игры */
       if (m.dead) { if (m.mesh) { scene.remove(m.mesh); m.mesh = null; } ML.splice(i, 1); }
     }
     B.updateCMs(dt); for (const c of B.cms) if (c.type === 'flare' && c.life > 0) { if (c.max === undefined) { c.max = c.life + dt; c.rb = true; /* дымная лента - у каждой ЛТЦ, и на телефоне (Mark 2026-12-04: «некоторые вылетают просто так») */ } FX.flareTick(c, dt); } /* ЛТЦ боя - спрайтом основной игры (cmfx.js) */
@@ -939,6 +942,14 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
     for (const t of [0, 1]) for (const p of ROSTER[t]) rows.push({ ...p, team: t, bot: true });
     return { war: !!war, rows, sides: [side(0), side(1)], score: [0, 1].map((t) => rows.filter((r) => r.team === t).reduce((a, r) => a + r.score, 0)) };
   }
+  setPuffCam(camera); // без камеры след считал, что до неё 600 м: вблизи («Бинокль») клубы шли редко, «бусинами» (Mark 2026-12-11)
+  // факел ракеты «воздух - воздух»: срез сопла - хвост модели (+Z)
+  const FB = new THREE.Box3();
+  function aamFlame(m, on) {
+    if (!m.fl) { if (!on) return; const q = m.mesh.position.clone(), r = m.mesh.quaternion.clone(); m.mesh.position.set(0, 0, 0); m.mesh.quaternion.identity(); m.mesh.updateMatrixWorld(true); FB.setFromObject(m.mesh); m.mesh.position.copy(q); m.mesh.quaternion.copy(r); m.mesh.updateMatrixWorld(true);
+      m.fl = makeFlame(m.mesh, FB.max.z - 0.02, mslR(m.M), MOTOR.solid); m.fl.owner = m.tw; }
+    m.fl.set(on ? 1 : 0, mslR(m.M) * 0.85, m.pos.y);
+  }
   // «Бинокль» (как в «Вылете»): камера за последним своим пущенным оружием (ракета, бомба, ударное) до разрыва и ещё 2 с на месте попадания, потом - снова
   // самолёт; ракета по мне ближе 7 км (датчик пуска) или гибель - сразу к самолёту. Последнее - по времени, когда оружие появилось в полёте
   const shotSeen = new WeakMap(), bino = { on: false, o: null, endT: 0, init: false, off: new THREE.Vector3(), lk: new THREE.Vector3(), look: new THREE.Vector3(), last: new THREE.Vector3() }, BP = new THREE.Vector3(), BL = new THREE.Vector3(), BV = new THREE.Vector3();
@@ -969,8 +980,9 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
       // снимки сервера и шаг боя не дёргают), направление - сглаженное (~0,4 с); ближе - ~1 длина оружия сзади
       const vm = o.mesh || (GW && GW.visOf ? GW.visOf(o) : null), op = vm && vm.parent ? vm.position : o.pos;
       if (!bino.init) { bino.dir = BV.clone(); bino.side = null; bino.sk = 0; } else bino.dir.lerp(BV, 1 - Math.exp(-dt * 2.5)).normalize();
-      const D = bino.dir, L = (o.W && o.W.vis && o.W.vis.L) || (o.M && o.M.L) || 4, back = L * 1.15 + 2.5;
-      BP.copy(D).multiplyScalar(-back); BP.x += -D.z * L * 0.3; BP.z += D.x * L * 0.3; BP.y += L * 0.22 + 0.7; BL.copy(D).multiplyScalar(60); bino.last.copy(op);
+      // Mark 2026-12-11 (снимок War Thunder): видно всю ракету, огонь из сопла и дым за ней - камера сбоку-сзади и выше, со стороны солнца, взгляд чуть за хвост
+      const D = bino.dir, L = (o.W && o.W.vis && o.W.vis.L) || (o.M && o.M.L) || 4, hd = Math.hypot(D.x, D.z) || 1; if (!bino.init) bino.sg = -D.z * AU.uSun.value.x + D.x * AU.uSun.value.z >= 0 ? 1 : -1;
+      const sd = (L * 0.6 + 1) * bino.sg / hd; /* ≈ 18° от хвоста: «слишком сбоку» (Mark 2026-12-11) */ BP.copy(D).multiplyScalar(-(L * 1.7 + 3.5)); BP.x += -D.z * sd; BP.z += D.x * sd; BP.y += L * 0.55 + 1; BL.copy(D).multiplyScalar(L * 1.2); bino.last.copy(op);
       if (!bino.init) { bino.init = true; bino.off.copy(BP); bino.lk.copy(BL); } else { bino.off.lerp(BP, 1 - Math.exp(-dt * 3)); bino.lk.lerp(BL, 1 - Math.exp(-dt * 3)); }
       cam.position.copy(op).add(bino.off); bino.look.copy(op).add(bino.lk);
       // Mark 2026-12-09: «в момент подлёта сам удар показывает немного сбоку, чтобы видеть импакт». За ~1,8 с до удара камера за 0,7 с уходит в точку
@@ -1020,5 +1032,5 @@ export function createCombat({ scene, camera, AU, plane, name, ground, world, ho
   // масштаб клубов эффектов основной игры (точки: размер в метрах → пиксели) - по высоте кадра; без него клубы были в 2-3 раза мельче и след
   // подбитого распадался на «бусины» (Mark 2026-12-04; в основной игре это делает main.js resize). Зовёт stand.js каждый кадр (плотность пикселей плавает)
   const fxScale = (v) => { for (const m of FX.mats) if (m.uniforms.scale) m.uniforms.scale.value = v; };
-  return { table, binoToggle, binoState, binoCam, binoOn: () => bino.on, askHelp, helpLeft, helps, abandon, canLeave, /* таблица боя, «Бинокль», «Нужна помощь», «Покинуть технику» (Mark 2026-12-06) */ pod, get aamMax() { return me.load.length; }, agLeft: () => agLoad.filter((x) => x).length, agFlying: () => !!GW && ['east', 'west'].some((sd) => GW.def[sd].wpns.some((w) => !w.dead && w.owner === P)), fxScale, get aero() { return pAero; }, /* свой aero.js (стенды) */ deathCam: (cam, dt) => !!wreck && wreck.camera(cam, dt), get sams() { return SAMS; }, get ground() { return GW; }, get allies() { return NET ? R_.allies : allies; }, samInfo, samMissiles, warMap, mapPick, get hold() { return (NET && cdT > 0) || (!!SET && sortieOpen); }, sortiePick, sortieGo, sortieInfo, get net() { return net; }, get remotes() { return R_; }, get missiles() { return NET ? NM : B.missiles; }, restart, on(n, f) { (EV[n] = EV[n] || []).push(f); }, trainBot, trainShoot, trainLock, trainFlares, trainFoes, trainHurt, get zone() { return zone; }, clearTrain, ammo, refill, weaponName, selected, say, seeker, get repairT() { return repairT; }, finish: (why) => { if (NET) net.leave(); end(why); }, get score() { return score; }, get over() { return over; }, voices, update, setActive(v) { active = v; }, get enemies() { return enemies; }, battle: B, fire: fire1, lock, selectWeapon, cmHold, smoke, fx: fire };
+  return { table, binoToggle, binoState, binoCam, binoOn: () => bino.on, binoObj: () => { const o = bino.o, m = o && !o.dead && (o.mesh || (GW && GW.visOf ? GW.visOf(o) : null)); return m && m.parent ? m : null; }, askHelp, helpLeft, helps, abandon, canLeave, /* таблица боя, «Бинокль», «Нужна помощь», «Покинуть технику» (Mark 2026-12-06) */ pod, get aamMax() { return me.load.length; }, agLeft: () => agLoad.filter((x) => x).length, agFlying: () => !!GW && ['east', 'west'].some((sd) => GW.def[sd].wpns.some((w) => !w.dead && w.owner === P)), fxScale, get aero() { return pAero; }, /* свой aero.js (стенды) */ deathCam: (cam, dt) => !!wreck && wreck.camera(cam, dt), get sams() { return SAMS; }, get ground() { return GW; }, get allies() { return NET ? R_.allies : allies; }, samInfo, samMissiles, warMap, mapPick, get hold() { return (NET && cdT > 0) || (!!SET && sortieOpen); }, sortiePick, sortieGo, sortieInfo, get net() { return net; }, get remotes() { return R_; }, get missiles() { return NET ? NM : B.missiles; }, restart, on(n, f) { (EV[n] = EV[n] || []).push(f); }, trainBot, trainShoot, trainLock, trainFlares, trainFoes, trainHurt, get zone() { return zone; }, clearTrain, ammo, refill, weaponName, selected, say, seeker, get repairT() { return repairT; }, finish: (why) => { if (NET) net.leave(); end(why); }, get score() { return score; }, get over() { return over; }, voices, update, setActive(v) { active = v; }, get enemies() { return enemies; }, battle: B, fire: fire1, lock, selectWeapon, cmHold, smoke, fx: fire };
 }

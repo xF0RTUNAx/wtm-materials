@@ -229,7 +229,7 @@ void main() {
 }`, fragmentShader: `
 uniform float uOvc; varying vec2 vQ; varying float vA;
 void main() { float r = length(vQ); if (r > 1.0) discard; gl_FragColor = vec4(0.04, 0.05, 0.04, 0.5 * vA * (1.0 - 0.8 * uOvc) * (1.0 - smoothstep(0.5, 1.0, r))); }` }), BCAP);
-  blob.count = 0; blob.frustumCulled = false; blob.renderOrder = 5; group.add(blob); let bn = 0; const BM = new THREE.Matrix4(), BS = new THREE.Vector3(), BQ = new THREE.Quaternion();
+  blob.count = 0; blob.frustumCulled = false; blob.renderOrder = 0.32; group.add(blob); let bn = 0; const BM = new THREE.Matrix4(), BS = new THREE.Vector3(), BQ = new THREE.Quaternion();
   // на земле аэродрома (лес, дома и поля за периметром не рисуются): ПК - вдвое больше деревьев и дальше; телефон - только простых дальних (×2 всех уровней
   // стоило ~9 мс - телефон упирается в вершины), ближние - как в полёте; ?gmk= - множитель для замеров
   const GMK = +(DQ.get('gmk') || (phone ? 1.6 : 2)), LGS = phone ? { n: [L.n[0], L.n[1], Math.round(L.n[2] * 2.6 * GMK / 2)], d: [L.d[0], L.d[1], L.d[2] * 1.7] } : { n: L.n.map((v) => Math.round(v * GMK)), d: [L.d[0], L.d[1], L.d[2] * (GMK > 1 ? 1.6 : 1)] };

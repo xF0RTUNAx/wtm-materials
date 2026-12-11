@@ -128,7 +128,7 @@ export function createAero(model, { key = '', nozzles = [], nr = 0.45, dry = fal
   const C = cone ? makeCone(model, g) : null;
   if (C) C.m.renderOrder = ro; // «Авиа бой»: после облаков и грозового слоя (clouds 200, weather deck 150/250), иначе слой ложится поверх «юбки» и режет её (Mark 2026-12-04)
   const dk = DRY_K[String(key).replace(/_far$/, '')] ?? 1; /* размер шлейфа самолёта (DRY_K) */
-  const exh = (nozzles || []).map(() => ({})), EXH = { a: 0, c: [0.42, 0.42, 0.4], w: 4.6 * dk, g: [2.2 * dk, 0], life: [6, 0], fl: [1, 0.8, 0.6], br: 0.3, len: [1, 1], ramp: 0.05 };
+  const exh = (nozzles || []).map(() => ({})), EXH = { a: 0, c: [0.6, 0.585, 0.6], w: 5.2 * dk, g: [2.2 * dk, 0], life: [2.6, 0], fl: [1, 0.8, 0.6], br: 0.3, len: [1, 1], ramp: 0.05, puff: true, rate: 60, core: 0.6 }; // puff - клубами, как в War Thunder Mobile (Mark 2026-12-11: «вот как должен выглядеть дым из сопел, где нет огня»), rate - клубов в секунду, core - плотность частой струи у сопла (вблизи камеры)
   const VX = { a: 0, c: [0.96, 0.97, 1.0], w: 1.0, g: [0.35, 0], life: [0.9, 0], fl: [1, 1, 1], br: 0.3, len: [1, 1], ramp: 0.02 };
   let msS = null, tipKeys = null, lp = null, lv = new THREE.Vector3(), gS = 1, t = 0, mach = 0;
   const api = {
@@ -162,8 +162,8 @@ export function createAero(model, { key = '', nozzles = [], nr = 0.45, dry = fal
       model.updateMatrixWorld();
       // шлейф без форсажа
       if (dry && exh.length) {
-        EXH.a = 0.17 + 0.13 * Math.max(0, Math.min(1, o.thr ?? 0.8));
-        nozzles.forEach((n, i) => { P0.copy(n).applyMatrix4(model.matrixWorld); fx.ribbon(exh[i], P0.x, P0.y, P0.z, EXH, nr); });
+        EXH.a = 0.17 + 0.08 * Math.max(0, Math.min(1, o.thr ?? 0.8));
+        nozzles.forEach((n, i) => { P0.copy(n).applyMatrix4(model.matrixWorld); exh[i].speed = sp; fx.ribbon(exh[i], P0.x, P0.y, P0.z, EXH, nr); });
       }
       // вихревые жгуты с законцовок
       const kv = api.force && api.force.vx != null ? api.force.vx : smf(3.0, 6.0, gS) * smf(80, 170, sp) * (1 - 0.6 * smf(8000, 12000, P1.y));

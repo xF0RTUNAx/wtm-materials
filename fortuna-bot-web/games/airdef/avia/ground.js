@@ -9,7 +9,7 @@ import { siteParts, siteBld, bldFromMask } from '../city.js?v=20261209d';
 import { SAM, AG } from '../arsenal.js?v=20261209d';
 import { LNCH } from '../launchers.js?v=20261209d';
 import { wantModel, anyModel, unitModelGlb, wantUnit, wantWeapon, weaponMesh, unitMissileGlb, glideWings, spinVanes, weaponPending } from '../models.js?v=20261209d';
-import { weaponGeo, samMissileMesh, narMesh, mountWpnFlame, flameOf } from '../units-render.js?v=20261209d';
+import { weaponGeo, samMissileMesh, narMesh, mountWpnFlame, flameOf, wpnNozzle } from '../units-render.js?v=20261209d';
 import { mslView } from '../launchers.js?v=20261209d';
 import { motorOf } from '../plume.js?v=20261209d';
 import { tr } from '../i18n.js?v=20261209d';
@@ -27,6 +27,7 @@ function groundVis({ scene, FX, H, rnd = Math.random }) {
     if (w.W.kind === 'rocket') { const own = anyModel('w_nar_' + w.key); if (!own) wantModel('w_nar_' + w.key); const g = own || narMesh(w.key, w.W, wMat); if (!own) g.userData.stub = 'nar'; mountWpnFlame(w, g, false); return g; }
     const g = weaponMesh(w.key, w.W, weaponGeo, wMat); if (weaponPending(w.key)) { g.userData.stub = true; wantWeapon(w.key); } mountWpnFlame(w, g, false); return g;
   }
+  const TP = new THREE.Vector3(), MOTOR_K = { agm: 1, arm: 1, rocket: 1 };
   const hooks = {
     samLaunch(m) { const LN = m.ln, big = (m.M.mass || 100) > 400;
       if (LN && (LN.mode === 'cold' || LN.mode === 'tube')) FX.launchCold && FX.launchCold(m.pos, m.dir, big); else FX.launchHot && FX.launchHot(m.pos, m.dir, big, true);
@@ -35,7 +36,7 @@ function groundVis({ scene, FX, H, rnd = Math.random }) {
     samStage(m) { const g = vis.msl.get(m); if (g && g.userData.booster) g.userData.booster.visible = false; },
     samEnd(m) { const g = vis.msl.get(m); if (g) { if (g.userData.flame) g.userData.flame.set(0); scene.remove(g); vis.msl.delete(m); } FX.explosion(m.pos, Math.min(20, m.M.blast || 10), 'air'); },
     wpnRelease(w) { const g = wpnMesh(w); scene.add(g); vis.wpn.set(w, g); },
-    wpnTrail(w) { if (w.W.kind !== 'bomb' && w.W.kind !== 'lgb' && w.W.kind !== 'gps' && w.W.kind !== 'tvb') FX.wpnTrail(w); },
+    wpnTrail(w) { if (w.W.kind !== 'bomb' && w.W.kind !== 'lgb' && w.W.kind !== 'gps' && w.W.kind !== 'tvb' && !(MOTOR_K[w.W.kind] && w.t >= (w.W.burn || 3))) FX.wpnTrail(w, w.nzL ? wpnNozzle(w, TP) : undefined); }, /* след - из среза сопла, как в «Вылете», и только пока горит двигатель (в онлайне тянулся до удара) */
     wpnEnd(w) { const g = vis.wpn.get(w); if (g) { if (g.userData.flame) g.userData.flame.set(0); scene.remove(g); vis.wpn.delete(w); } },
     explosion(p, R, kind) { FX.explosion(p, R, kind); if (kind !== 'air') FX.crater(p, R, kind, H(p.x, p.z), 0); },
     objectDestroyed(o) { FX.burn(new THREE.Vector3(o.x, H(o.x, o.z) + 5, o.z), 60); },
