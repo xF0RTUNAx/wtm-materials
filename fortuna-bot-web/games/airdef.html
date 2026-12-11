@@ -309,13 +309,13 @@
 
   #tThr.ab { background: rgba(160,70,10,.65); border-color: #fb923c; }
   body.coarse #tCam { display: none; } body.coarse.spect #tCam { display: flex; }
-  #rwr { position: absolute; right: max(14px, var(--sa-r)); bottom: 14px; width: 150px; height: 150px; }
+  #rwr { position: absolute; right: max(14px, var(--sa-r)); bottom: 14px; width: 172px; height: 172px; } /* 150 → 172 (Mark 2026-12-12: «радары самолётов чуть больше») */
   /* вертолёт: «ПОНЯЛ» глушит писк захвата СПО (air.js rwrAck*); ПК - слева от СПО (справа внизу; над ней окно контейнера), телефон - справа от СПО вверху */
-  #rwrAck { position: absolute; display: none; pointer-events: auto; right: calc(max(14px, var(--sa-r)) + 162px); bottom: 68px; padding: 7px 14px; border-radius: 2px; border: 1.5px solid #fca5a5; background: rgba(127,29,29,.78); color: #fff;
+  #rwrAck { position: absolute; display: none; pointer-events: auto; right: calc(max(14px, var(--sa-r)) + 184px); bottom: 68px; padding: 7px 14px; border-radius: 2px; border: 1.5px solid #fca5a5; background: rgba(127,29,29,.78); color: #fff;
     font: 700 12px 'Golos Text', -apple-system, Segoe UI, sans-serif; letter-spacing: .06em; cursor: pointer; touch-action: none; text-shadow: none; }
   /* «ПОНЯЛ» - прямоугольная, мягко мерцает (Mark 2026-10-23): видно боковым зрением, но не дёргает */
   @keyframes ackBlink { 0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(252,165,165,0); } 50% { opacity: .62; box-shadow: 0 0 10px 1px rgba(252,165,165,.55); } }
-  #rwrAck.on { display: block; animation: ackBlink 1.2s ease-in-out infinite; } @media (prefers-reduced-motion: reduce) { #rwrAck.on { animation: none; } } body.coarse #rwrAck { right: auto; bottom: auto; left: calc(50% + 54px); top: var(--top); padding: 6px 10px; font-size: 11px; }
+  #rwrAck.on { display: block; animation: ackBlink 1.2s ease-in-out infinite; } @media (prefers-reduced-motion: reduce) { #rwrAck.on { animation: none; } } body.coarse #rwrAck { right: auto; bottom: auto; left: calc(50% + 63px); top: var(--top); padding: 6px 10px; font-size: 11px; }
   #warn { position: fixed; top: 24%; left: 50%; transform: translateX(-50%); font-size: 16px; font-weight: 900; color: #ff5b5b; display: none; letter-spacing: .06em; text-align: center; z-index: 13; pointer-events: none; background: rgba(0,0,0,.72); padding: 3px 10px 2px; border-radius: 3px; } /* тёмная подложка: красное читается и над светлой землёй (Mark 2026-12-07) */
   #msg { position: fixed; top: 31%; left: 50%; transform: translateX(-50%); font-size: 14px; font-weight: 700; color: #fde68a; display: none; text-align: center; max-width: 80vw; z-index: 13; pointer-events: none; text-shadow: 0 0 5px #000; }
   /* серое изображение и уровни окна «ТВ» - в шейдере (air.js outMat), не backdrop-filter: тот выбеливал небо и чернил тёмное */
@@ -388,7 +388,7 @@
   #tThrS .dl { right: calc(100% + 4px); transform: translateY(50%); font: 700 9.5px/1 'Golos Text', sans-serif; color: #e9e6dc; text-shadow: 0 1px 2px #000; white-space: nowrap; }
   #tThrS .th { left: -5px; right: -5px; height: 22px; transform: translateY(50%); display: grid; place-items: center; background: #e9e6dc; color: #141912; font: 700 11px 'Golos Text', sans-serif; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
   #tThrS .th.ab { background: #e8b04a; }
-  body.coarse #rwr { width: 88px; height: 88px; right: auto; left: calc(50% - 44px); bottom: auto; top: max(4px, var(--sa-t)); } /* СПО - у самого верха, между кнопками Telegram */
+  body.coarse #rwr { width: 106px; height: 106px; right: auto; left: calc(50% - 53px); bottom: auto; top: max(4px, var(--sa-t)); } /* СПО - у самого верха, между кнопками Telegram */
   body.coarse #warn { top: calc(max(4px, var(--sa-t)) + 94px); font-size: 14px; }
   body.coarse #wpn { width: 212px; font-size: 10.5px; line-height: 1.3; } body.coarse #wpn .c { padding: 1px 7px 2px; } body.coarse #wpn .c s { font-size: 8px; } body.coarse #wpn .c b { font-size: 17px; line-height: 1; } body.coarse #wpn .c b small { font-size: 8px; } body.coarse #wpn .ab { font-size: 8.5px; margin-left: 4px; vertical-align: 4px; }
   body.coarse #wpn .w { gap: 4px; padding: 3px 5px; } body.coarse #wpn .w img { width: 30px; height: 14px; } body.coarse #wpn .ws.tall .w { gap: 0 4px; padding-bottom: 2px; } body.coarse #wpn .ws.tall .w img { width: auto; height: 15px; max-width: 56px; } body.coarse #wpn .ws.tall .w b { font-size: 9.5px; } body.coarse #wpn .w b { font-size: 11px; } body.coarse #wpn .w u { font-size: 13px; } body.coarse #wpn .rs { font-size: 9px; } body.coarse #wpn .st { padding: 2px 7px; } body.coarse #wpn .tgl { padding: 3px 7px; } body.coarse #wpn .tvb { padding: 0 5px; font-size: 9px; } body.coarse #wpn .cm { padding: 2px 7px 3px; gap: 0 11px; }

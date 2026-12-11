@@ -237,11 +237,11 @@ void main() { float r = length(vQ); if (r > 1.0) discard; gl_FragColor = vec4(0.
   // gs - площадка, на земле которой стоит камера (stand.js gndSite): рисуется только то, что внутри ограды (+60 м - внешний ряд у ограды);
   // за полосой деревьев периметра остального не видно (Mark 2026-12-01)
   let gs0 = null; const outG = (gs, x, z) => { const dx = x - gs.x, dz = z - gs.z, ca = Math.cos(gs.a || 0), sa = Math.sin(gs.a || 0); return Math.abs(dx * ca - dz * sa) > gs.w / 2 + 60 || Math.abs(dx * sa + dz * ca) > gs.d / 2 + 60; };
-  function update(cam, t, gs = null) {
+  function update(cam, t, gs = null, nearA = false) {
     if (gs !== gs0) { gs0 = gs; t0 = -1; }
     if (t0 >= 0 && t - t0 < 0.4) return; t0 = t; cnt = 0;
     const cx = cam.position.x, cz = cam.position.z, cy = cam.position.y; near.length = 0; ord.length = 0;
-    if (Math.hypot(cx - gx0, cz - gz0) > 120) rowGen(cx, cz); const LG = [gs ? LGS : L, LR], DG = [(LG[0].d[2]) ** 2, LR.d[2] * LR.d[2]]; // на земле аэродрома - вдвое больше деревьев и дальше: лес, дома и поля за периметром не рисуются
+    if (Math.hypot(cx - gx0, cz - gz0) > 120) rowGen(cx, cz); const LG = [gs || nearA ? LGS : L, LR], DG = [(LG[0].d[2]) ** 2, LR.d[2] * LR.d[2]]; // на земле аэродрома - вдвое больше деревьев и дальше: лес, дома и поля за периметром не рисуются
     KS.forEach((K, ki) => { if (gs && K.g) return; const l = K.list, N = l.length / 6; for (let i = 0; i < N; i++) { const dx = l[i * 6] - cx, dz = l[i * 6 + 2] - cz, dy = l[i * 6 + 1] - cy, d2 = dx * dx + dz * dz + dy * dy; if (d2 < DG[K.g] && !(gs && outG(gs, l[i * 6], l[i * 6 + 2]))) { ord.push(near.length); near.push(d2, ki, i); } } });
     ord.sort((a, b) => near[a] - near[b]);
     const used = [[0, 0, 0], [0, 0, 0]]; for (const K of KS) K.fill = [0, 0, 0]; bn = 0;

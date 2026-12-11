@@ -228,13 +228,17 @@ export function pickSamScope(W, key, R, marks, x, y, maxPx, view = null) {
 function spread(list, rOf, gap, c) {
   const out = new Map(), put = [], pri = { launch: 0, track: 1, search: 2 };
   for (const e of [...list].sort((a, b) => (pri[a.state] ?? 2) - (pri[b.state] ?? 2))) {
-    const r = rOf(e), d = gap / r / 2; let best = -e.b;
-    for (let k = 0; k < 13; k++) { const a = -e.b + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * d, x = c + Math.sin(a) * r, y = c - Math.cos(a) * r; if (put.every(([px, py]) => Math.hypot(px - x, py - y) >= gap)) { best = a; break; } }
-    out.set(e, best); put.push([c + Math.sin(best) * r, c - Math.cos(best) * r]);
+    // места нет на своём кольце - соседние кольца, потом туда, где до соседей дальше всего (метки крупные: на телефоне подписи растут)
+    const r0 = rOf(e); let best = { a: -e.b, r: r0 }, bm = -1;
+    found: for (const r of [r0, r0 * 0.8, Math.min(r0 * 1.18, rOf({ ...e, state: 'search' }))]) { const d = gap / r / 3;
+      for (let k = 0; k < 31; k++) { const a = -e.b + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * d, x = c + Math.sin(a) * r, y = c - Math.cos(a) * r; let m = 1e9; for (const [px, py] of put) m = Math.min(m, Math.hypot(px - x, py - y)); if (m >= gap) { best = { a, r }; break found; } if (m > bm * 1.15) { bm = m; best = { a, r }; } } }
+    out.set(e, best); put.push([c + Math.sin(best.a) * best.r, c - Math.cos(best.a) * best.r]);
   }
   return out;
 }
 export function drawRwrScope(g, W, plane, side, list, mws, t) {
+  { const out = []; for (const e of list) { const q = out.find((o) => o.code === e.code && o.state === e.state && Math.abs(Math.atan2(Math.sin(o.b - e.b), Math.cos(o.b - e.b))) < 0.6); if (q) q.n++; else out.push({ ...e, n: 1 }); } list = out; }
+  const lab = (e) => rwrCode(e.code, side) + (e.n > 1 ? '×' + e.n : ''); // одинаковые угрозы с одной стороны - одна метка с числом (Mark 2026-12-12: семь «ОСА» ромбами в кучу)
   const gen = rwrGen(plane), sd = side === 'west' ? 'w' : 'e', nm = gen === 'early' ? 'rwr_early' : `rwr_${gen}_${sd}`;
   const im = all(`${nm}_face`, `${nm}_glass`); if (!im) return false; const sil = scopeImg(`sil_${plane}`);
   const [face, glass] = im, c = W / 2, R = c - 3 * W / 512, px = W / 150, ang = (b) => -b; const fs = px * grow(g, 150); // экран: вверх - нос, по часовой
@@ -248,21 +252,27 @@ export function drawRwrScope(g, W, plane, side, list, mws, t) {
   } else if (gen === 'classic') { // круг с кодами: дальше от центра - поиск, ближе - захват, у центра - пуск
     const C = side === 'west' ? '#9dffb2' : '#b6ffc4', red = '#ff6a5a';
     const silo = scopeImg(`silo_${plane}`); if (sil && silo) { const s = W * 0.24; g.globalAlpha = 0.16; g.drawImage(tinted(sil, C), c - s / 2, c - s / 2, s, s); g.globalAlpha = 0.9; g.drawImage(tinted(silo, C), c - s / 2, c - s / 2, s, s); g.globalAlpha = 1; }
-    g.globalCompositeOperation = 'lighter'; const lock = scopeImg(`rwr_classic_${sd}_lock`), rOf = (e) => R * (e.state === 'launch' ? 0.3 : e.state === 'track' ? 0.58 : 0.8), A = spread(list, rOf, 24 * fs, c);
-    for (const e of list) { if (e.state === 'launch' && Math.floor(t * 6) % 2) continue; const r = rOf(e), [x, y] = P(c, c, A.get(e), r), col = e.state === 'search' ? C : red;
-      txt(g, rwrCode(e.code, side), x, y, col, `700 ${(side === 'west' ? 13 : 12) * fs}px ${side === 'west' ? 'JB, monospace' : 'Oswald, sans-serif'}`, 5 * px);
-      if (e.state === 'track' && lock) { const w = lock.width * W / 512; g.drawImage(lock, x - w / 2, y - w / 2, w, w); } else if (e.state === 'launch') { g.strokeStyle = red; g.lineWidth = 1.6 * px; g.beginPath(); g.arc(x, y, 14 * px, 0, TAU); g.stroke(); } }
+    // рамка захвата и кружок пуска - по ширине подписи, подпись не уходит за край (Mark 2026-12-12: «ромбики и треугольники перекрывают названия ПВО»: на телефоне подписи крупнее, рамки были постоянного размера)
+    const fz = (side === 'west' ? 13 : 12) * fs, font = `700 ${fz}px ${side === 'west' ? 'JB, monospace' : 'Oswald, sans-serif'}`; g.font = font; const TW = new Map(list.map((e) => [e, g.measureText(lab(e)).width]));
+    g.globalCompositeOperation = 'lighter'; const lock = scopeImg(`rwr_classic_${sd}_lock`), rOf = (e) => Math.min(R * (e.state === 'launch' ? 0.3 : e.state === 'track' ? 0.58 : 0.8), R - TW.get(e) / 2 * (sd === 'w' && e.state === 'track' ? 1.6 : 1) - 7 * px), A = spread(list, rOf, Math.max(24 * fs, ...TW.values()) * (sd === 'w' ? 1.45 : 1) + fz * 0.8, c); /* ромб шире прямоугольника */
+    for (const e of list) { if (e.state === 'launch' && Math.floor(t * 6) % 2) continue; const o = A.get(e), [x, y] = P(c, c, o.a, o.r), col = e.state === 'search' ? C : red, tw = TW.get(e);
+      txt(g, lab(e), x, y, col, font, 5 * px);
+      if (e.state === 'track' && lock) { const w0 = lock.width * W / 512; /* линия ромба - ±0,29 картинки, прямоугольника - 0,64 × 0,40 */
+        if (sd === 'w') { const w = (tw / 2 + 2 * px) * 1.6 / 0.29, h = Math.max(fz * 0.42 + 2 * px, 0) * 2.7 / 0.29; g.drawImage(lock, x - w / 2, y - h / 2, w, h); } /* ромб - сплюснутый по подписи: полуоси 1,6 ширины и 2,7 высоты текста */
+        else { const w = Math.max(w0, (tw + 9 * px) / 0.64), h = Math.max(w0, (fz * 1.1 + 6 * px) / 0.4); g.drawImage(lock, x - w / 2, y - h / 2, w, h); } }
+      else if (e.state === 'launch') { g.strokeStyle = red; g.lineWidth = 1.6 * px; g.beginPath(); g.arc(x, y, Math.max(14 * px, tw / 2 + 5 * px), 0, TAU); g.stroke(); } }
     for (const m of mws) { if (Math.floor(t * 8) % 2) continue; const [x, y] = P(c, c, ang(m.b), R * 0.93); g.fillStyle = red; g.beginPath(); g.arc(x, y, 4 * px, 0, TAU); g.fill(); }
     g.globalCompositeOperation = 'source-over';
   } else { // современное: угрозы зонами вокруг своего самолёта, линия пуска
     const C = side === 'west' ? '#9ee6ff' : '#9effd8';
     if (sil) { const s = W * 0.2; g.drawImage(tinted(sil, C), c - s / 2, c - s / 2, s, s); }
-    const rOf = (e) => R * (e.state === 'launch' ? 0.34 : e.state === 'track' ? 0.55 : 0.74), A = spread(list, rOf, 22 * fs, c);
-    for (const e of list) { const r = rOf(e), [x, y] = P(c, c, A.get(e), r), col = e.state === 'search' ? '#ffd04a' : '#ff4a3a', z = (e.state === 'search' ? 15 : 20) * px;
+    const font = `600 ${9 * fs}px Oswald, sans-serif`; g.font = font; const TW = new Map(list.map((e) => [e, g.measureText(lab(e)).width])); // зона - не меньше подписи, подпись - внутри экрана
+    const rOf = (e) => Math.min(R * (e.state === 'launch' ? 0.34 : e.state === 'track' ? 0.55 : 0.74), R * 0.86 - TW.get(e) / 2 - 6 * px), A = spread(list, rOf, Math.max(22 * fs, ...TW.values()) + 8 * px, c);
+    for (const e of list) { const o = A.get(e), [x, y] = P(c, c, o.a, o.r), col = e.state === 'search' ? '#ffd04a' : '#ff4a3a', z = Math.max((e.state === 'search' ? 13 : 17) * px, TW.get(e) / 2 + 3 * px);
       g.fillStyle = rgba(col, e.state === 'launch' ? 0.22 + 0.12 * Math.sin(t * 10) : 0.14); g.beginPath(); g.arc(x, y, z, 0, TAU); g.fill(); g.strokeStyle = rgba(col, 0.9); g.lineWidth = 1.3 * px; g.stroke();
-      halo(g, rwrCode(e.code, side), x, y, col, `600 ${10 * fs}px Oswald, sans-serif`);
+      halo(g, lab(e), x, y, col, font);
       if (e.state === 'launch') { g.setLineDash([4 * px, 3 * px]); g.strokeStyle = col; g.lineWidth = 1.2 * px; g.beginPath(); g.moveTo(x, y); g.lineTo(c, c); g.stroke(); g.setLineDash([]); } }
-    for (const m of mws) { const [x, y] = P(c, c, ang(m.b), R * 0.9); g.fillStyle = '#ff3a3a'; g.beginPath(); g.moveTo(...P(x, y, ang(m.b) + Math.PI, 7 * px)); g.lineTo(...P(x, y, ang(m.b) + Math.PI - 2.5, 6 * px)); g.lineTo(...P(x, y, ang(m.b) + Math.PI + 2.5, 6 * px)); g.closePath(); g.fill(); }
+    for (const m of mws) { const [x, y] = P(c, c, ang(m.b), R * 0.94); g.fillStyle = '#ff3a3a'; g.beginPath(); g.moveTo(...P(x, y, ang(m.b) + Math.PI, 7 * px)); g.lineTo(...P(x, y, ang(m.b) + Math.PI - 2.5, 6 * px)); g.lineTo(...P(x, y, ang(m.b) + Math.PI + 2.5, 6 * px)); g.closePath(); g.fill(); }
   }
   g.drawImage(glass, 0, 0, W, W);
   return true;
