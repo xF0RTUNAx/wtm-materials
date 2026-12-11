@@ -104,7 +104,8 @@ export function createPipeline(renderer, cfg) {
       if (p3 > 0.5) { vec3 cp = mat3(0.8225, 0.0332, 0.0171, 0.1774, 0.9669, 0.0724, 0.0, 0.0, 0.9108) * col;
         float mxc = max(col.r, max(col.g, col.b)), sat = clamp((mxc - min(col.r, min(col.g, col.b))) / max(mxc, 1e-4), 0.0, 1.0);
         col = mix(cp, col, p3k * sqrt(sat)); }
-      col = toSRGB(clamp(col, 0.0, 1.0));
+      col = toSRGB(clamp(col, 0.0, 1.0));${typeof location !== 'undefined' && /[?&]dith=0/.test(location.search) ? '' : `
+      col += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; /* дизеринг (Jimenez 2014, CoD AW): без полос на небе, дымке и воде в 8 битах; шум неподвижный - не «кипит»; ?dith=0 - как было */`}
       gl_FragColor = vec4(col, 1.0);
     }`,
   { tDiffuse: { value: null }, tBloom: { value: null }, tBloom2: { value: null }, tRays: { value: null }, tHaze: { value: null }, tDepth: { value: null }, camNF: { value: new THREE.Vector2(3, 60000) }, hazeK: { value: 0 }, time: { value: 0 }, bloom: { value: cfg.bloom || 0 }, raysK: { value: raysOn ? (cfg.raysK || 0.5) : 0 },

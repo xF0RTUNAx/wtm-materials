@@ -67,7 +67,11 @@ export function paintMat(mat, o = {}) {
     ${glass ? '' : `{ float pN1 = pV(vPP * 1.7), pN2 = pV(vPP * 9.0), pL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
       pRg = clamp(pRg + (pN1 - 0.5) * 0.22 + (pN2 - 0.5) * 0.1 + (0.32 - pL) * 0.28, 0.12, 0.95); }`} // пока нет карты: пятна полировки и краски, тёмное и грязное - матовее
   #endif
-  { float pA = pRg * pRg; material.specularShininess = clamp(2.0 / max(pA * pA, 0.0005) - 2.0, 4.0, 800.0);
+  { float pA = pRg * pRg, pA2 = pA * pA;
+    #if __VERSION__ >= 300
+    { vec3 pdx = dFdx(normal), pdy = dFdy(normal); pA2 = clamp(pA2 + min(0.5 * (dot(pdx, pdx) + dot(pdy, pdy)), 0.18), 0.0, 1.0); } // сглаживание блика по кривизне (Kaplanyan 2016): без TAA кромки крыла и фонаря не искрят
+    #endif
+    material.specularShininess = clamp(2.0 / max(pA2, 0.0005) - 2.0, 4.0, 800.0);
     material.specularColor = mix(vec3(0.05), diffuseColor.rgb, pMt) * (1.0 - pRg * 0.35) * 0.32 * pOc; } // 0,32 ≈ 1/π: без физических единиц света three умножает блик на π, и солнце выбивало металл в белое`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
   { vec3 pVw = normalize(vViewPosition); float pNV = clamp(dot(normal, pVw), 0.0, 1.0);
@@ -77,6 +81,7 @@ export function paintMat(mat, o = {}) {
     #ifdef USE_COLOR
       pAo *= clamp(dot(vColor.rgb, vec3(0.3333)) * 1.25, 0.0, 1.0);
     #endif
+    pAo = clamp(pow(pNV + pAo, exp2(-16.0 * pRg - 1.0)) - 1.0 + pAo, 0.0, 1.0); // затенение отражения (Lagarde, Frostbite 2014): в щелях и нишах небо не блестит - меньше «пластика»
     reflectedLight.indirectSpecular += paintEnv(pDir, pRg) * pF * pAo * ${glass ? (o.reflK ?? 1.6).toFixed(3) : '1.0'};
     reflectedLight.directDiffuse *= (1.0 - pMt * 0.85) * mix(1.0, pOc, 0.6); reflectedLight.indirectDiffuse *= (1.0 - pMt * 0.85) * pOc; }`);
   };

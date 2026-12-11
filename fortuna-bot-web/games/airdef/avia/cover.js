@@ -14,17 +14,18 @@ import { CLOUD_GLSL } from './clouds.js?v=20261209d';
 export function coverMat(AU, map, card, R, snow = 0, wind = 0, crown = null) { // crown (neartrees.js): { c, r } - центр и полуоси кроны в осях модели (Vector3): объём кроны в свете, см. TREE // wind: 1 - клонится порывами по высоте над основанием (трава, деревья), 2 - только дрожь листвы (дуб на насыпи) // snow > 0 (neartrees.js, зима): снег на верхних сторонах лап - по нормали до изгиба и рисунку атласа
   const U = { ...AU, map: { value: map }, uR: { value: R }, uCvK: { value: +(new URLSearchParams(location.search).get('ck') || 0.62) }, uCC: { value: crown ? crown.c : new THREE.Vector3() }, uCRd: { value: crown ? crown.r : new THREE.Vector3(1, 1, 1) } };
   const TR = crown && !/[?&]crown=0/.test(location.search);
-  return new THREE.ShaderMaterial({ uniforms: U, side: card ? THREE.DoubleSide : THREE.FrontSide, defines: { ...(card ? { CARD: 1 } : {}), ...(TR ? { TREE: 1 } : {}), ...(snow > 0 ? { SNOW: snow.toFixed(2) } : {}), ...(wind ? { WIND: wind } : {}) }, vertexShader: `
-uniform vec3 uCam, uCC, uCRd; uniform float uR; uniform vec4 uWind; varying vec2 vUv; varying vec3 vN, vNo, vAT, vAL, vSunC, vCol, vW; varying float vGF, vIn, vHb;
+  return new THREE.ShaderMaterial({ uniforms: U, side: card ? THREE.DoubleSide : THREE.FrontSide, defines: { ...(card ? { CARD: 1 } : {}), ...(TR ? { TREE: 1 } : {}), ...(snow > 0 ? { SNOW: snow.toFixed(2) } : {}), ...(wind ? { WIND: wind } : {}), ...(/[?&]wcol=0/.test(location.search) ? { WSTILL: 1 } : {}) }, vertexShader: `
+uniform vec3 uCam, uCC, uCRd; uniform float uR; uniform vec4 uWind; varying vec2 vUv; varying vec3 vN, vNo, vAT, vAL, vSunC, vCol, vW; varying float vGF, vIn, vHb, vGs;
 ${ATMO_GLSL}
 ${CLOUD_GLSL}
 void main() {
-  vUv = uv; vCol = instanceColor; vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+  vUv = uv; vCol = instanceColor; vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0); vGs = 0.55;
   #ifdef WIND
   { // ветер (uWind: x, y - направление, z - сила, w - время; карты с реальной землёй - river/north/swamp-render.js): порывы идут волнами (как forest.js),
     // дерево клонится тем больше, чем выше точка над основанием; трава - на долю своей высоты; листва и травинки ещё дрожат
     vec3 b = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float h = max(wp.y - b.y, 0.0); vec2 wd = uWind.xy;
     float gst = 0.55 + 0.45 * sin(dot(b.xz, wd) / 70.0 - uWind.w * 1.6) * (0.6 + 0.4 * sin(dot(b.xz, vec2(-wd.y, wd.x)) / 230.0 + uWind.w * 0.37));
+    vGs = gst;
     #if WIND == 1
     float hs = h * h / (h + 2.0), bend = uWind.z * (0.03 + 0.07 * gst) * hs, sw = uWind.z * 0.4 * min(h, 1.5) * gst * (0.6 + 0.4 * sin(uWind.w * 2.1 + b.x * 0.5 + b.z * 0.4));
     float fl = uWind.z * 0.05 * hs * sin(uWind.w * 2.6 + b.x * 0.37 + b.z * 0.29);
@@ -53,7 +54,7 @@ void main() {
   atmoVert(wp.xyz, uCam, vAT, vAL); vSunC = sunAt(wp.y) * (1.0 - cloudShadow(wp.xyz, uSun));
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`, fragmentShader: `
-uniform sampler2D map; uniform vec3 uSun, uAmb, uCam; uniform float uCvK; varying vec2 vUv; varying vec3 vN, vNo, vAT, vAL, vSunC, vCol, vW; varying float vGF, vIn, vHb;
+uniform sampler2D map; uniform vec3 uSun, uAmb, uCam; uniform float uCvK; uniform vec4 uWind; varying vec2 vUv; varying vec3 vN, vNo, vAT, vAL, vSunC, vCol, vW; varying float vGF, vIn, vHb, vGs;
 void main() {
   float hd = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (hd > vGF) discard;
   vec4 c = texture2D(map, vUv);
@@ -65,7 +66,13 @@ void main() {
   alb = mix(vec3(dot(alb, vec3(0.3, 0.59, 0.11))), alb, 0.45); /* насыщенность атласа - вполовину: оттенок даёт фото (vCol), иначе сухая трава рыжая на бледной стерне */
   #endif
   alb *= vCol * uCvK;
+  #if defined(TREE) && !defined(CARD)
+  alb = mix(vec3(dot(alb, vec3(0.3, 0.59, 0.11))), alb, 0.6) * 0.82; /* кора: на солнце атлас сосны горел оранжевым - серо-бурая и темнее */
+  #endif
   #if defined(CARD) && !defined(TREE)
+  #if defined(WIND) && !defined(WSTILL)
+  { float k = uWind.z * smoothstep(0.0, 0.35, vHb); alb *= 1.0 + 1.1 * k * (vGs - 0.55); alb = mix(alb, alb * vec3(1.12, 1.1, 0.92), clamp(k * max(vGs - 0.55, 0.0) * 2.5, 0.0, 1.0)); } /* порыв бежит по полю светлой волной: травинки ложатся изнанкой к небу (Ghost of Tsushima); ?wcol=0 - без */
+  #endif
   alb *= mix(0.42, 1.0, smoothstep(0.0, 0.22, vHb)); /* трава: тёмный корень (в пучке до земли свет не доходит) - пучок врастает в землю, а не лежит на ней */
   #endif
   #ifdef SNOW
@@ -89,6 +96,7 @@ void main() {
   vec3 lt = uAmb * sky + vSunC * clamp((ndl + 0.3) / 1.3, 0.0, 1.0) * 0.95 * mix(0.25, 1.0, sh);
   #ifdef CARD
   { float bk = pow(max(dot(normalize(vW - uCam), uSun), 0.0), 3.0); lt += vSunC * vec3(1.15, 1.2, 0.7) * bk * smoothstep(0.55, 1.0, vIn) * (1.0 - max(ndl, 0.0)) * 0.7; }
+  { float nv = abs(dot(n, normalize(uCam - vW))); lt += uAmb * 0.9 * pow(1.0 - nv, 4.0) * smoothstep(0.6, 1.0, vIn); } /* край кроны светлее от неба (Френель, Crysis / Frostbite): силуэт не войлочный; блика солнца на листве нет - он и даёт пластик */
   #endif
   #else
   vec3 lt = uAmb + vSunC * max(dot(n, uSun), 0.0) * 0.85;
