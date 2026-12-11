@@ -292,11 +292,11 @@ export function createPlumes(scene, P = {}) {
     const S = P.w * 1.35, nr = WTF ? Math.min(0.8, Math.max(0.15, 3.6 / m.w)) : 1, dtp = time - at;
     // вблизи камеры («Бинокль», облёт) - плотная сердцевина у сопла ракеты: частые короткоживущие клубы. Обычный шаг (2-4 м) издали слитный, а вблизи клубы листа
     // (видимая часть - меньше половины клетки) не смыкались, след шёл «бусинами» (Mark 2026-12-11, эталон - ракета War Thunder: дым сплошной от самого огня)
-    let fi;
+    let fi, bx = 0, by = 0, bz = 0; if (cd < 160 && !m.ramp && P.fl) { const q = P.fl / D; bx = (ax - x) * q; by = (ay - y) * q; bz = (az - z) * q; } // вблизи дым начинается с середины пламени: обнимает его конец, ракету не закрывает
     if (cd < 160 && !m.ramp) {
       const fs = Math.max(P_FXLO ? 0.8 : 0.5, S * nr * 0.45), lf = Math.min(life, P_FXLO ? 0.7 : 0.9); T.pf = (T.pf || 0) + D;
       for (let n = 0; T.pf >= fs && n < 32; n++) { T.pf -= fs; const f = 1 - T.pf / D, jj = j * 0.35;
-        PUF.emit(ax + (x - ax) * f + (Math.random() - 0.5) * jj, ay + (y - ay) * f + (Math.random() - 0.5) * jj, az + (z - az) * f + (Math.random() - 0.5) * jj,
+        PUF.emit(ax + bx + (x - ax) * f + (Math.random() - 0.5) * jj, ay + by + (y - ay) * f + (Math.random() - 0.5) * jj, az + bz + (z - az) * f + (Math.random() - 0.5) * jj,
           wv.x, P.rise, wv.z, m.c[0], m.c[1], m.c[2], Math.min(1, al * 0.8), S * nr, P.g * 1.2, lf, 0, 0, 0, S * (0.8 - nr), P.tau || 0.3, (1 - f) * dtp); }
       if (T.pf >= fs) T.pf = 0; // предел за кадр: остаток не копим
     }
@@ -310,14 +310,14 @@ export function createPlumes(scene, P = {}) {
         const rt = P_FXLO ? 75 : 110, jj = j * 0.35, vx = T.vx * 0.88, vy = T.vy * 0.88, vz = T.vz * 0.88; fi = 0.5; T.pf = (T.pf || 0) + dtp * rt;
         for (let n = 0; T.pf >= 1 && n < 24; n++) { T.pf -= 1; const f = 1 - Math.min(1, T.pf / (dtp * rt)), ag = (1 - f) * dtp;
           PUF.emit(ax + (x - ax) * f + vx * ag + (Math.random() - 0.5) * jj, ay + (y - ay) * f + vy * ag + (Math.random() - 0.5) * jj, az + (z - az) * f + vz * ag + (Math.random() - 0.5) * jj,
-            vx, vy, vz, m.c[0] + 2, m.c[1], m.c[2], Math.min(1, al * m.core * (P_FXLO ? 0.75 : 0.48)), S * nr * 1.35, P.g * 1.9, Math.min(life, 1.3), 1.0, 0, 0, S * (1 - nr) * 1.3, (P.tau || 0.3) * 2, ag, 0.1); } // красный + 2 - клуб под светом сцены (puffs.js sun)
+            vx, vy, vz, m.c[0] + 2, m.c[1], m.c[2], Math.min(1, al * m.core * (P_FXLO ? 0.75 : 0.65)), S * nr * 1.35, P.g * 1.9, Math.min(life, 1.3), 1.0, 0, 0, S * (1 - nr) * 1.3, (P.tau || 0.3) * 2, ag, 0.1); } // красный + 2 - клуб под светом сцены (puffs.js sun)
         if (T.pf >= 1) T.pf = 0;
       }
     }
     T.pd = (T.pd || 0) + D;
     for (let n = 0; T.pd >= step && n < 24; n++) {
       T.pd -= step; const f = 1 - T.pd / D;
-      PUF.emit(ax + (x - ax) * f + (Math.random() - 0.5) * j, ay + (y - ay) * f + (Math.random() - 0.5) * j, az + (z - az) * f + (Math.random() - 0.5) * j,
+      PUF.emit(ax + bx + (x - ax) * f + (Math.random() - 0.5) * j, ay + by + (y - ay) * f + (Math.random() - 0.5) * j, az + bz + (z - az) * f + (Math.random() - 0.5) * j,
         wv.x + (Math.random() - 0.5) * 0.6, P.rise + (Math.random() - 0.5) * 0.4, wv.z + (Math.random() - 0.5) * 0.6, m.c[0] + (m.core ? 2 : 0), m.c[1], m.c[2],
         Math.min(1, al * 0.9), S * nr, P.g * 1.2, life * 0.95, 0, 0, 0.06, S * (1 - nr), P.tau || 0.3, (1 - f) * dtp, fi); // размер и рост - как у ленты: w + g·√t (пул клубов следа - sqrtGrow)
     }
@@ -359,7 +359,7 @@ export function createPlumes(scene, P = {}) {
       // дым начинается сразу за факелом: время, за которое ракета проходит длину факела (на 600 м/с - десятки мм, на 100 м/с - до 0,035 с)
       const ramp = m.ramp || (sp > 5 ? Math.min(0.035, Math.max(0.004, rr * m.len[0] * 1.2 / sp)) : 0.035); // m.ramp - свой набор плотности (ЛТЦ: дым густеет за хвостом пламени)
       const p = { x, y, z, t: time, w: Math.max(0.15, rr * m.w) * (1 + 1.2 * e), g: (m.g[0] + rr * m.g[1]) * (1 + 0.6 * e), life: (m.life[0] + rr * m.life[1]) * (0.7 + 0.3 * (1 - e)),
-        a: Math.min(1, m.a * Math.min(1.2, 0.8 + rr * 2)) * (1 - 0.45 * e), rise: 0.25 + rr * 1.5, c: m.c, u: L ? L.u + Math.hypot(x - L.x, y - L.y, z - L.z) : 0, ramp,
+        a: Math.min(1, m.a * Math.min(1.2, 0.8 + rr * 2)) * (1 - 0.45 * e), rise: 0.25 + rr * 1.5, fl: m.core ? 0 : rr * m.len[1] * 0.65 * (1 + 0.8 * e), c: m.c, u: L ? L.u + Math.hypot(x - L.x, y - L.y, z - L.z) : 0, ramp,
         tau: sp > 5 ? Math.min(0.6, Math.max(0.04, rr * m.len[0] * 6 / sp)) : 0.6 }; // tau - за сколько клуб у сопла раздаётся до ширины следа (puffTo)
       // с клубами лента - только у сопла (≈ 30 м за срезом: на 1 км/с - 0,03 с, на 100 м/с - 0,3 с): сердцевина, пока клубы проявляются;
       // дальше след - одни клубы (Mark: шире клубов лента читалась вблизи полупрозрачной «подложкой»)

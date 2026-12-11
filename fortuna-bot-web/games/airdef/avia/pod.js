@@ -131,6 +131,7 @@ export function createPodView({ renderer, scene, hide = () => () => {}, click = 
     renderer.setRenderTarget(null); renderer.setScissorTest(true); renderer.setScissor(r.left, VH - r.top - r.height, r.width, r.height); renderer.setViewport(r.left, VH - r.top - r.height, r.width, r.height);
     const ac = renderer.autoClear; renderer.autoClear = false; renderer.render(outS, QC); renderer.autoClear = ac;
     renderer.setScissorTest(false); renderer.setViewport(0, 0, VW, VH); renderer.info.autoReset = iar;
+    renderer.info.render.frame++; /* three обновляет буферы геометрии раз на номер кадра: без этого следующий основной кадр считал их свежими и рисовал дым с опозданием на кадр - у ракеты на 300 м/с разрыв 2-5 м между огнём и дымом (Mark 2026-12-11) */
   }
   // прогрев шейдеров окна: кадр в свою цель - другие варианты шейдеров всех материалов; без прогрева первое открытие «ТВ» - заметный фриз
   // (Mark 2026-11-29 про основную игру). Зовёт stand.js один раз, когда сцена собрана
