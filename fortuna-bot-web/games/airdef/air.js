@@ -2,28 +2,28 @@
 // лазер), прицел точки падения, СПО и датчик пуска, метки целей, итоги. start(opts) - опции для обучения:
 // { items, pod, targets: [ключи], defense(S, rnd), invuln, spawn: {x,y,z,yaw}, noEnd, onTick(dt) }.
 /* global THREE */
-import { makeBay } from './bay.js?v=20261209d';
-import { premById, drawWings, wingsW } from './prem.js?v=20261209d';
-import { tr } from './i18n.js?v=20261209d';
-import { drawRwrScope, preloadRwr } from './scopes.js?v=20261209d';
-import { CITY, ZONE_NAME, mulberry32, riverX, objAimXZ, objDist, waterTop } from './city.js?v=20261209d';
-import { strikerGeo, attachFlames, jetLight } from './units-render.js?v=20261209d';
-import { createAero } from './aero.js?v=20261209d';
-import { planeModel, classOf, weaponMesh, pylonMesh, seatStores, podModel, weaponHasModel, planeMeta, spinProps, wantWeapon, hiKnown, stOrder, stationsFor, setPose, tipPods } from './models.js?v=20261209d';
-import { ico, drawIco } from './icons.js?v=20261209d';
-import { applyLayout } from './layout.js?v=20261209d';
-import { clamp, makeCraft, pilotStep, fwdOf, D2R, angleBetween } from '../drone/sim/core.js?v=20261209d';
-import { DRONE } from '../drone/sim/modes.js?v=20261209d';
-import { AG, SAM, ERAS, LOADOUTS, HELI_LOADOUTS, loadoutsOf, loadoutRole, loadoutTargets, RETIRED_PLANES, loadInBay } from './arsenal.js?v=20261209d';
-import { predictBomb, predictRocket } from './sim/strike.js?v=20261209d';
-import { flightModel, loadOf } from './sim/flight.js?v=20261209d';
-import { heliModel, heliStep, heliInit, heliLand, touchVerdict, tmaxAcc, isHeli } from './sim/heli.js?v=20261209d';
-import { cmOf, cmKey } from './sim/cm.js?v=20261209d';
-import { initDamage, hitZones, dmgUnpack, burnRate, hullState, dmgBrief } from './sim/damage.js?v=20261209d';
-import { planeDamageVis } from './plane-damage.js?v=20261209d';
-import { createWreck } from './wreck.js?v=20261209d';
-import { placeDefense, pickTargets, entrySpawn } from './mission.js?v=20261209d';
-import { ZONE, newZone, zoneStep } from './sim/online.js?v=20261209d';
+import { makeBay } from './bay.js?v=20261212a';
+import { premById, drawWings, wingsW } from './prem.js?v=20261212a';
+import { tr } from './i18n.js?v=20261212a';
+import { drawRwrScope, preloadRwr } from './scopes.js?v=20261212a';
+import { CITY, ZONE_NAME, mulberry32, riverX, objAimXZ, objDist, waterTop } from './city.js?v=20261212a';
+import { strikerGeo, attachFlames, jetLight } from './units-render.js?v=20261212a';
+import { createAero } from './aero.js?v=20261212a';
+import { planeModel, classOf, weaponMesh, pylonMesh, seatStores, podModel, weaponHasModel, planeMeta, spinProps, wantWeapon, hiKnown, stOrder, stationsFor, setPose, tipPods } from './models.js?v=20261212a';
+import { ico, drawIco } from './icons.js?v=20261212a';
+import { applyLayout } from './layout.js?v=20261212a';
+import { clamp, makeCraft, pilotStep, fwdOf, D2R, angleBetween } from '../drone/sim/core.js?v=20261212a';
+import { DRONE } from '../drone/sim/modes.js?v=20261212a';
+import { AG, SAM, ERAS, LOADOUTS, HELI_LOADOUTS, loadoutsOf, loadoutRole, loadoutTargets, RETIRED_PLANES, loadInBay } from './arsenal.js?v=20261212a';
+import { predictBomb, predictRocket } from './sim/strike.js?v=20261212a';
+import { flightModel, loadOf } from './sim/flight.js?v=20261212a';
+import { heliModel, heliStep, heliInit, heliLand, touchVerdict, tmaxAcc, isHeli } from './sim/heli.js?v=20261212a';
+import { cmOf, cmKey } from './sim/cm.js?v=20261212a';
+import { initDamage, hitZones, dmgUnpack, burnRate, hullState, dmgBrief } from './sim/damage.js?v=20261212a';
+import { planeDamageVis } from './plane-damage.js?v=20261212a';
+import { createWreck } from './wreck.js?v=20261212a';
+import { placeDefense, pickTargets, entrySpawn } from './mission.js?v=20261212a';
+import { ZONE, newZone, zoneStep } from './sim/online.js?v=20261212a';
 
 export function createAir(C) {
   const { $, city, scene, camera, renderer, snd, IS_TOUCH, P, W } = C;

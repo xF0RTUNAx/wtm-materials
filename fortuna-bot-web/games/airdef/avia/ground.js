@@ -3,17 +3,17 @@
 // машины ЗРК, ракеты и оружие в полёте, готовые взрывы, воронки и пожары основной игры (units-render.js createFx).
 // createGround - одиночный бой (свой расчёт); createGroundMirror - онлайн: расчёт на сервере, здесь - его события и снимки (avia-rooms.js «Наземная война»).
 /* global THREE */
-import { createGroundCore, SIDES, BASE_OBJS, other, interceptable } from './ground-core.js?v=20261209d';
-import { predictBomb } from '../sim/strike.js?v=20261209d';
-import { siteParts, siteBld, bldFromMask } from '../city.js?v=20261209d';
-import { SAM, AG } from '../arsenal.js?v=20261209d';
-import { LNCH } from '../launchers.js?v=20261209d';
-import { wantModel, anyModel, unitModelGlb, wantUnit, wantWeapon, weaponMesh, unitMissileGlb, glideWings, spinVanes, weaponPending } from '../models.js?v=20261209d';
-import { weaponGeo, samMissileMesh, narMesh, mountWpnFlame, flameOf, wpnNozzle } from '../units-render.js?v=20261209d';
-import { mslView } from '../launchers.js?v=20261209d';
-import { motorOf } from '../plume.js?v=20261209d';
-import { tr } from '../i18n.js?v=20261209d';
-export { SIDES, BASE_OBJS, SAM_POOL, LONG_SAM, samsForAr, pickSams, planGround, flattenPlan, planFrom, WAR_PTS, interceptable, strikeMission } from './ground-core.js?v=20261209d';
+import { createGroundCore, SIDES, BASE_OBJS, other, interceptable } from './ground-core.js?v=20261212a';
+import { predictBomb } from '../sim/strike.js?v=20261212a';
+import { siteParts, siteBld, bldFromMask } from '../city.js?v=20261212a';
+import { SAM, AG } from '../arsenal.js?v=20261212a';
+import { LNCH } from '../launchers.js?v=20261212a';
+import { wantModel, anyModel, unitModelGlb, wantUnit, wantWeapon, weaponMesh, unitMissileGlb, glideWings, spinVanes, weaponPending } from '../models.js?v=20261212a';
+import { weaponGeo, samMissileMesh, narMesh, mountWpnFlame, flameOf, wpnNozzle } from '../units-render.js?v=20261212a';
+import { mslView } from '../launchers.js?v=20261212a';
+import { motorOf } from '../plume.js?v=20261212a';
+import { tr } from '../i18n.js?v=20261212a';
+export { SIDES, BASE_OBJS, SAM_POOL, LONG_SAM, samsForAr, pickSams, planGround, flattenPlan, planFrom, WAR_PTS, interceptable, strikeMission } from './ground-core.js?v=20261212a';
 
 // ── вид: сцены базы, машины ЗРК, ракеты и оружие в полёте ──
 function groundVis({ scene, FX, H, rnd = Math.random }) {

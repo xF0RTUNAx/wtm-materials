@@ -5,7 +5,7 @@
 Deno.env.set('AD_FAST', '1'); // короткие фазы: волна (и появление лётчика) через секунды
 (0, eval)(Deno.readTextFileSync(new URL('../tools/drone-headless/three.min.js', import.meta.url).pathname));
 const { createAdRooms, adMaps, swampReady } = await import('./airdef-rooms.js');
-const { ENTRIES } = await import('../games/airdef/mission.js?v=20261209d');
+const { ENTRIES } = await import('../games/airdef/mission.js?v=20261212a');
 const results = []; const check = (n, ok) => { results.push([n, !!ok]); console.log((ok ? 'PASS ' : 'FAIL ') + n); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

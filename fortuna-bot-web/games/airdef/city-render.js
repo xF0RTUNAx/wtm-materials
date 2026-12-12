@@ -11,18 +11,18 @@
 //    у домов (запечённое из сетки высот застройки); шум, чтобы не было плоской заливки.
 //  • Река с волнами и отражением неба, деревья в парках и вдоль улиц, облака-«пуховки» (один вызов отрисовки).
 /* global THREE */
-import { CITY, ZONE, KIND, AIRPORT, groundH, zoneAt, riverX, mulberry32, lineW, RN, RS, RURAL_HW, SITES, RELIEF, slopeAt, siteKeep } from './city.js?v=20261209d';
-import { part, mergeParts, M } from '../drone/models.js?v=20261209d';
-import { WEATHERS, ATMO, skyMaterial, skyUniforms, skyPano, SKY, FXU, FX_LAYER, FX_ADD_LAYER } from '../drone/world.js?v=20261209d';
-import { bakeTerrain, ROUGH_GLSL, groundLit } from './terrain-bake.js?v=20261209d';
-import { BU, BLAST_GLSL, tickBlast } from './blast.js?v=20261209d';
-import { createCliffs } from './cliffs.js?v=20261209d';
-import { createTreeFall, TF_ON } from './treefall.js?v=20261209d';
-import { setAir, tickAir, airUniforms, CLD_ON } from './atmo.js?v=20261209d';
-import { setPaintSky } from './paint.js?v=20261209d';
-import { ktxOn, ktxLoad, ktxMeta } from './ktx.js?v=20261209d';
-import { winterWeathers, winterZoneTex, winterNormalTex, winterTextures, winterGroundMaterial, winterTrees, makeSnowfall, winterRoads } from './winter-render.js?v=20261209d';
-import { autumnWeathers, autumnZoneTex, autumnTextures, autumnGroundMaterial, autumnTrees, autumnRoads, autumnWaterMask, autumnProps } from './autumn-render.js?v=20261209d';
+import { CITY, ZONE, KIND, AIRPORT, groundH, zoneAt, riverX, mulberry32, lineW, RN, RS, RURAL_HW, SITES, RELIEF, slopeAt, siteKeep } from './city.js?v=20261212a';
+import { part, mergeParts, M } from '../drone/models.js?v=20261212a';
+import { WEATHERS, ATMO, skyMaterial, skyUniforms, skyPano, SKY, FXU, FX_LAYER, FX_ADD_LAYER } from '../drone/world.js?v=20261212a';
+import { bakeTerrain, ROUGH_GLSL, groundLit } from './terrain-bake.js?v=20261212a';
+import { BU, BLAST_GLSL, tickBlast } from './blast.js?v=20261212a';
+import { createCliffs } from './cliffs.js?v=20261212a';
+import { createTreeFall, TF_ON } from './treefall.js?v=20261212a';
+import { setAir, tickAir, airUniforms, CLD_ON } from './atmo.js?v=20261212a';
+import { setPaintSky } from './paint.js?v=20261212a';
+import { ktxOn, ktxLoad, ktxMeta } from './ktx.js?v=20261212a';
+import { winterWeathers, winterZoneTex, winterNormalTex, winterTextures, winterGroundMaterial, winterTrees, makeSnowfall, winterRoads } from './winter-render.js?v=20261212a';
+import { autumnWeathers, autumnZoneTex, autumnTextures, autumnGroundMaterial, autumnTrees, autumnRoads, autumnWaterMask, autumnProps } from './autumn-render.js?v=20261212a';
 Object.assign(WEATHERS, winterWeathers(WEATHERS), autumnWeathers(WEATHERS)); // зимние и осенние погоды - только в «Воздушном превосходстве»
 // свет погод по стенду Mark (?lab=1, 2026-11-16, tools/airdef-light/lab-values.json): множители силы солнца (sunI) и неба (hemiI), плотности дымки (fogD),
 // цвета. Только здесь - общие погоды «Летки» (drone/world.js) не меняются: правки - копией объекта
@@ -38,21 +38,21 @@ Object.assign(WEATHERS, winterWeathers(WEATHERS), autumnWeathers(WEATHERS)); // 
     WEATHERS[k] = n; } }
 // высота земли и районы - у текущей карты (город - city.js, зима - map-winter.js); выставляет buildCityScene
 let GH = groundH, ZA = zoneAt, LAWNS = []; // LAWNS - объекты с травой на своём участке (o.lawn: склад боеприпасов)
-import { MeshoptSimplifier } from './vendor/meshopt_simplifier.module.js?v=20261209d'; // MIT, meshoptimizer 0.21
-import { bakeGroup, mergeLocal } from './merge.js?v=20261209d';
-import { NOISE_ON, NOISE_GLSL, noiseTex } from './noise-tex.js?v=20261209d';
-import { FAR_U, groundShadowChunk } from './ground-far.js?v=20261209d';
-import { FAC_ON, FAC_MAX, FACU, FAC_GLSL, FAC_MAIN, facadeRow, surfColors } from './facade.js?v=20261209d';
-import { NS_ON, NS_K, nearShadow, treeShadowGeo, tuftShadowGeo, shadowOnly } from './near-shadow.js?v=20261209d';
-import { tinBuild } from './terrain-tin.js?v=20261209d';
-import { BAKE_ON, createGroundBake } from './ground-bake.js?v=20261209d';
-import { GTILES as GT_OWN } from './ground-tiles.js?v=20261209d';
-import { GTILES_S } from './ground-tiles-scan.js?v=20261209d';
-import { createRiverScene } from './river-render.js?v=20261209d';
-import { createNorthScene } from './north-render.js?v=20261209d';
-import { createSwampScene } from './swamp-render.js?v=20261209d'; // «Туманная топь» на реальной земле
-import { riverProps } from './river-props.js?v=20261209d';
-import { SITE_TREES } from './avia/neartrees.js?v=20261209d'; // деревья объектов вблизи - 3D-деревья карты (реальная земля)
+import { MeshoptSimplifier } from './vendor/meshopt_simplifier.module.js?v=20261212a'; // MIT, meshoptimizer 0.21
+import { bakeGroup, mergeLocal } from './merge.js?v=20261212a';
+import { NOISE_ON, NOISE_GLSL, noiseTex } from './noise-tex.js?v=20261212a';
+import { FAR_U, groundShadowChunk } from './ground-far.js?v=20261212a';
+import { FAC_ON, FAC_MAX, FACU, FAC_GLSL, FAC_MAIN, facadeRow, surfColors } from './facade.js?v=20261212a';
+import { NS_ON, NS_K, nearShadow, treeShadowGeo, tuftShadowGeo, shadowOnly } from './near-shadow.js?v=20261212a';
+import { tinBuild } from './terrain-tin.js?v=20261212a';
+import { BAKE_ON, createGroundBake } from './ground-bake.js?v=20261212a';
+import { GTILES as GT_OWN } from './ground-tiles.js?v=20261212a';
+import { GTILES_S } from './ground-tiles-scan.js?v=20261212a';
+import { createRiverScene } from './river-render.js?v=20261212a';
+import { createNorthScene } from './north-render.js?v=20261212a';
+import { createSwampScene } from './swamp-render.js?v=20261212a'; // «Туманная топь» на реальной земле
+import { riverProps } from './river-props.js?v=20261212a';
+import { SITE_TREES } from './avia/neartrees.js?v=20261212a'; // деревья объектов вблизи - 3D-деревья карты (реальная земля)
 // проба «земля по сканам» (Mark 2026-11-25: сравнение Watch Dogs 2 и GTA 6): ?scan=1 - плитки сканов CC0 (tools/airdef-tex/scan-atlas.py), нормали в свете (а не
 // множителем цвета), тень мелочи от солнца, тон асфальта и травы - как у настоящих. Только город
 export const SCAN = typeof location === 'undefined' || !/[?&]scan=0/.test(location.search); // по умолчанию (Mark 2026-11-29: «дай воду, и новую землю тоже включим по умолчанию»); ?scan=0 - прежние земля и вода
@@ -1783,9 +1783,9 @@ function nearHouses(G, scene, B, near, P, sh) {
   // в JS и столько же на видеокарте): по каждой клетке - сумма в квадрате клеток со стороной 2R (префиксные суммы), максимум - верхняя граница
   const capIn = (S, R) => {
     const g = S.gb, W = g[1] - g[0] + 1, H = g[3] - g[2] + 1; if (!(W > 0 && H > 0)) return S.n;
+    const w = Math.ceil(R / GC); if (!S.capW) S.capW = new Map(); { const c = S.capW.get(w); if (c !== undefined) return c; } // ответ зависит только от окна клеток - запомнить (окно ТВ спрашивает каждый кадр, ревью 2026-11-30); проверка - до сумм (иначе повторный вопрос строил их заново и они оставались: 17 МБ на «Речном узле», 2026-12-12)
     if (!S.ps) { const ps = new Int32Array((W + 1) * (H + 1)); for (const [k, c] of S.grid) { const ix = Math.floor(k / 4096) - 2048 - g[0], iz = (k % 4096) - 2048 - g[2]; ps[(ix + 1) * (H + 1) + iz + 1] += c.length; }
       for (let i = 1; i <= W; i++) for (let j = 1; j <= H; j++) ps[i * (H + 1) + j] += ps[(i - 1) * (H + 1) + j] + ps[i * (H + 1) + j - 1] - ps[(i - 1) * (H + 1) + j - 1]; S.ps = ps; }
-    const w = Math.ceil(R / GC); if (!S.capW) S.capW = new Map(); { const c = S.capW.get(w); if (c !== undefined) return c; } // ответ зависит только от окна клеток - запомнить (окно ТВ спрашивает каждый кадр, ревью 2026-11-30)
     const ps = S.ps, at = (i, j) => ps[Math.max(0, Math.min(W, i)) * (H + 1) + Math.max(0, Math.min(H, j))]; let best = 0;
     for (let ix = 0; ix < W; ix++) for (let iz = 0; iz < H; iz++) { const v = at(ix + w + 1, iz + w + 1) - at(ix - w, iz + w + 1) - at(ix + w + 1, iz - w) + at(ix - w, iz - w); if (v > best) best = v; }
     const cap = Math.max(1, Math.min(S.n, best + 8)); S.capW.set(w, cap); S.ps = null; return cap; // суммы - на всю карту у каждого набора (river: 153 набора, 26 МБ): ответ запомнен, новое окно пересчитает их за миллисекунду

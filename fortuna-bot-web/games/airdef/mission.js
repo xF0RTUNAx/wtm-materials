@@ -1,7 +1,7 @@
 // Задания и расстановка ПВО: общие для вылета (ИИ-ПВО против игрока), фона меню и обучения.
-import { CITY, KIND, riverX, siteKeep } from './city.js?v=20261209d';
-import { SAM, DEFENSE, SAM_COST } from './arsenal.js?v=20261209d';
-import { samClass } from './sim/online.js?v=20261209d';
+import { CITY, KIND, riverX, siteKeep } from './city.js?v=20261212a';
+import { SAM, DEFENSE, SAM_COST } from './arsenal.js?v=20261212a';
+import { samClass } from './sim/online.js?v=20261212a';
 // «Речной узел»: вода рядом - в радиусе r (4 точки и центр)
 // «Речной узел»: дом рядом - по контурам IGN (buildingAt, повёрнутые коробки) в радиусе r: сетка высот city.bldAt тонкий дом пропускает - техника вставала в стену
 const nearBld = (city, x, z, r) => buildingAt(city, x, z) >= 0 || buildingAt(city, x + r, z) >= 0 || buildingAt(city, x - r, z) >= 0 || buildingAt(city, x, z + r) >= 0 || buildingAt(city, x, z - r) >= 0 || buildingAt(city, x + r * 0.7, z + r * 0.7) >= 0 || buildingAt(city, x - r * 0.7, z - r * 0.7) >= 0 || buildingAt(city, x + r * 0.7, z - r * 0.7) >= 0 || buildingAt(city, x - r * 0.7, z + r * 0.7) >= 0;

@@ -8,10 +8,10 @@
 // Штукатурка и ставни - перекраска по палитре экземпляра (паспорт сборщика), кровля ×0,9-1,1. Свет - как у леса: солнце, небо, тень облаков,
 // воздушная перспектива. Уровни LOD0 / 1 / 2 - ближайшие дома с бюджетом по пресету графики.
 /* global THREE */
-import { ATMO_GLSL } from './atmo.js?v=20261209d';
-import { CLOUD_GLSL, cloudShadowJS } from './clouds.js?v=20261209d';
-import { ktxLoadUrl } from '../ktx.js?v=20261209d';
-import { assetsBase } from '../offline.js?v=20261209d';
+import { ATMO_GLSL } from './atmo.js?v=20261212a';
+import { CLOUD_GLSL, cloudShadowJS } from './clouds.js?v=20261212a';
+import { ktxLoadUrl } from '../ktx.js?v=20261212a';
+import { assetsBase } from '../offline.js?v=20261212a';
 
 const vnz = (x, z) => { const i = Math.floor(x / 90), j = Math.floor(z / 90), u = x / 90 - i, v = z / 90 - j, f = (a, b) => h2(a * 90, b * 90, 7); return (f(i, j) * (1 - u) + f(i + 1, j) * u) * (1 - v) + (f(i, j + 1) * (1 - u) + f(i + 1, j + 1) * u) * v; };
 const h2 = (x, z, s) => { let h = (Math.round(x * 1.3) * 374761393 + Math.round(z * 1.3) * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -115,6 +115,7 @@ export async function createHouses({ AU, W, cU8, H, sites, phone = false, k = 1,
         prev = pts; } }
   });
   if (place) place((key, x, y, z, rot, sx, sy, sz) => { const l = inst.get(key); if (l) l.push(x, y, z, rot, Math.floor(h2(x, z, 42) * WALL.length), Math.floor(h2(x, z, 43) * SHUT.length), sx, sy, sz); });
+  for (const [k, l] of inst) inst.set(k, Float32Array.from(l)); // список собран - в Float32Array: обычный массив чисел держал по 8 байт на число с запасом роста (Mark 2026-12-12: память iPhone; «Речной узел» - ~16 МБ)
   if (wires.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); const ln = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x2b2c2e, transparent: true, opacity: 0.85 })); ln.frustumCulled = true; group.add(ln); }
   // ── геометрия, материал ──
   const texK = { value: null }; if (Object.values(J.keys).some((K) => K.mat === 'kit')) ktxLoadUrl(`${base}kit_c${phone ? '_lo' : ''}.ktx2`).then((t) => { t.anisotropy = 4; texK.value = t; }).catch(() => {}); // нет деталей kit (Бретань, flora-bz) - не грузим, иначе 404

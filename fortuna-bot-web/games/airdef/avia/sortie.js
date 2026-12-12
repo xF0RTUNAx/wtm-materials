@@ -2,12 +2,12 @@
 // Перед первым вылетом и после потери: внизу - карточки бортов как лента ангара (по ролям), над выбранной - подвески; сверху - таймер
 // и силуэты вылетов; справа - плашка «НА ПОЛОСУ». Состояния - картинкой: «ВЫЛЕТАЛ», замок и полоски штурмовиков, лампа и боезапас ЗРК.
 // Данные - combat.sortieInfo(), выбор - combat.sortiePick(role, i, v), вылет - combat.sortieGo(). Иконки - icons.js (game-icons.net, CC BY 3.0).
-import { ico } from '../icons.js?v=20261209d';
-import { tr, trIf } from '../i18n.js?v=20261209d';
-import { SAM } from '../arsenal.js?v=20261209d';
-import { avAnyPlane, avPlaneAr, avCount, AV_RANK_NAME } from './avia-data.js?v=20261209d';
-import { COVER_KINDS, strikeLoads, sortieLoad } from './strike-data.js?v=20261209d';
-import { loadTile, lotCss } from './lo-tile.js?v=20261209d';
+import { ico } from '../icons.js?v=20261212a';
+import { tr, trIf } from '../i18n.js?v=20261212a';
+import { SAM } from '../arsenal.js?v=20261212a';
+import { avAnyPlane, avPlaneAr, avCount, AV_RANK_NAME } from './avia-data.js?v=20261212a';
+import { COVER_KINDS, strikeLoads, sortieLoad } from './strike-data.js?v=20261212a';
+import { loadTile, lotCss } from './lo-tile.js?v=20261212a';
 
 const TV = '?v=20261202x';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

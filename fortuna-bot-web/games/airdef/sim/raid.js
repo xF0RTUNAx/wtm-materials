@@ -5,15 +5,15 @@
 // carrier - носитель «Мульти-волны» (sim/combined.js): у края района пускает крылатые ракеты и ложные цели и уходит.
 // Уклонение: захват или пуск на СПО, датчик пуска - ловушки и диполи, отворот «траверзом» и снижение.
 /* global THREE */
-import { tr } from '../i18n.js?v=20261209d';
-import { AG, raidPlane, loadInBay } from '../arsenal.js?v=20261209d';
-import { flightModel, loadOf } from './flight.js?v=20261209d';
-import { initDamage, hitZones, burnRate } from './damage.js?v=20261209d';
-import { cmOf } from './cm.js?v=20261209d';
-import { setGround, makeCraft, flyStep, steerTo, fwdOf, clamp, angleBetween, D2R } from '../../drone/sim/core.js?v=20261209d';
-import { predictBomb, predictRocket } from './strike.js?v=20261209d';
-import { heliModel, heliStep, heliInit, touchVerdict } from './heli.js?v=20261209d';
-import { CITY, objAimXZ, waterTop } from '../city.js?v=20261209d';
+import { tr } from '../i18n.js?v=20261212a';
+import { AG, raidPlane, loadInBay } from '../arsenal.js?v=20261212a';
+import { flightModel, loadOf } from './flight.js?v=20261212a';
+import { initDamage, hitZones, burnRate } from './damage.js?v=20261212a';
+import { cmOf } from './cm.js?v=20261212a';
+import { setGround, makeCraft, flyStep, steerTo, fwdOf, clamp, angleBetween, D2R } from '../../drone/sim/core.js?v=20261212a';
+import { predictBomb, predictRocket } from './strike.js?v=20261212a';
+import { heliModel, heliStep, heliInit, touchVerdict } from './heli.js?v=20261212a';
+import { CITY, objAimXZ, waterTop } from '../city.js?v=20261212a';
 
 // Ударные самолёты (обобщённые образы эпохи; без названий конкретных машин): лётные данные для flyStep
 export const STRIKERS = {

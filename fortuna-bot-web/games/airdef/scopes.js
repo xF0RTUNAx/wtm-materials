@@ -6,7 +6,7 @@
 // рисует прежний простой экран.
 // Геометрия всех экранов - в единицах 512 (лицо запекается 512×512; U5 - один css-пиксель экрана 210 px на рабочем столе).
 
-const VER = '?v=20261209d';
+const VER = '?v=20261212a';
 const BASE = typeof location !== 'undefined' ? new URL('./ui/scopes/', import.meta.url).href : '';
 export const U5 = 512 / 210;
 const TAU = Math.PI * 2;
@@ -230,7 +230,7 @@ function spread(list, rOf, gap, c) {
   for (const e of [...list].sort((a, b) => (pri[a.state] ?? 2) - (pri[b.state] ?? 2))) {
     // места нет на своём кольце - соседние кольца, потом туда, где до соседей дальше всего (метки крупные: на телефоне подписи растут)
     const r0 = rOf(e); let best = { a: -e.b, r: r0 }, bm = -1;
-    found: for (const r of [r0, r0 * 0.8, Math.min(r0 * 1.18, rOf({ ...e, state: 'search' }))]) { const d = gap / r / 3;
+    found: for (const r of [r0, r0 * 0.8, Math.min(r0 * 1.18, rOf(e, 'search'))]) { const d = gap / r / 3;
       for (let k = 0; k < 31; k++) { const a = -e.b + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * d, x = c + Math.sin(a) * r, y = c - Math.cos(a) * r; let m = 1e9; for (const [px, py] of put) m = Math.min(m, Math.hypot(px - x, py - y)); if (m >= gap) { best = { a, r }; break found; } if (m > bm * 1.15) { bm = m; best = { a, r }; } } }
     out.set(e, best); put.push([c + Math.sin(best.a) * best.r, c - Math.cos(best.a) * best.r]);
   }
@@ -254,7 +254,7 @@ export function drawRwrScope(g, W, plane, side, list, mws, t) {
     const silo = scopeImg(`silo_${plane}`); if (sil && silo) { const s = W * 0.24; g.globalAlpha = 0.16; g.drawImage(tinted(sil, C), c - s / 2, c - s / 2, s, s); g.globalAlpha = 0.9; g.drawImage(tinted(silo, C), c - s / 2, c - s / 2, s, s); g.globalAlpha = 1; }
     // рамка захвата и кружок пуска - по ширине подписи, подпись не уходит за край (Mark 2026-12-12: «ромбики и треугольники перекрывают названия ПВО»: на телефоне подписи крупнее, рамки были постоянного размера)
     const fz = (side === 'west' ? 13 : 12) * fs, font = `700 ${fz}px ${side === 'west' ? 'JB, monospace' : 'Oswald, sans-serif'}`; g.font = font; const TW = new Map(list.map((e) => [e, g.measureText(lab(e)).width]));
-    g.globalCompositeOperation = 'lighter'; const lock = scopeImg(`rwr_classic_${sd}_lock`), rOf = (e) => Math.min(R * (e.state === 'launch' ? 0.3 : e.state === 'track' ? 0.58 : 0.8), R - TW.get(e) / 2 * (sd === 'w' && e.state === 'track' ? 1.6 : 1) - 7 * px), A = spread(list, rOf, Math.max(24 * fs, ...TW.values()) * (sd === 'w' ? 1.45 : 1) + fz * 0.8, c); /* ромб шире прямоугольника */
+    g.globalCompositeOperation = 'lighter'; const lock = scopeImg(`rwr_classic_${sd}_lock`), rOf = (e, st = e.state) => Math.min(R * (st === 'launch' ? 0.3 : st === 'track' ? 0.58 : 0.8), R - TW.get(e) / 2 * (sd === 'w' && st === 'track' ? 1.6 : 1) - 7 * px), A = spread(list, rOf, Math.max(24 * fs, ...TW.values()) * (sd === 'w' ? 1.45 : 1) + fz * 0.8, c); /* ромб шире прямоугольника */
     for (const e of list) { if (e.state === 'launch' && Math.floor(t * 6) % 2) continue; const o = A.get(e), [x, y] = P(c, c, o.a, o.r), col = e.state === 'search' ? C : red, tw = TW.get(e);
       txt(g, lab(e), x, y, col, font, 5 * px);
       if (e.state === 'track' && lock) { const w0 = lock.width * W / 512; /* линия ромба - ±0,29 картинки, прямоугольника - 0,64 × 0,40 */
@@ -267,7 +267,7 @@ export function drawRwrScope(g, W, plane, side, list, mws, t) {
     const C = side === 'west' ? '#9ee6ff' : '#9effd8';
     if (sil) { const s = W * 0.2; g.drawImage(tinted(sil, C), c - s / 2, c - s / 2, s, s); }
     const font = `600 ${9 * fs}px Oswald, sans-serif`; g.font = font; const TW = new Map(list.map((e) => [e, g.measureText(lab(e)).width])); // зона - не меньше подписи, подпись - внутри экрана
-    const rOf = (e) => Math.min(R * (e.state === 'launch' ? 0.34 : e.state === 'track' ? 0.55 : 0.74), R * 0.86 - TW.get(e) / 2 - 6 * px), A = spread(list, rOf, Math.max(22 * fs, ...TW.values()) + 8 * px, c);
+    const rOf = (e, st = e.state) => Math.min(R * (st === 'launch' ? 0.34 : st === 'track' ? 0.55 : 0.74), R * 0.86 - TW.get(e) / 2 - 6 * px), A = spread(list, rOf, Math.max(22 * fs, ...TW.values()) + 8 * px, c);
     for (const e of list) { const o = A.get(e), [x, y] = P(c, c, o.a, o.r), col = e.state === 'search' ? '#ffd04a' : '#ff4a3a', z = Math.max((e.state === 'search' ? 13 : 17) * px, TW.get(e) / 2 + 3 * px);
       g.fillStyle = rgba(col, e.state === 'launch' ? 0.22 + 0.12 * Math.sin(t * 10) : 0.14); g.beginPath(); g.arc(x, y, z, 0, TAU); g.fill(); g.strokeStyle = rgba(col, 0.9); g.lineWidth = 1.3 * px; g.stroke();
       halo(g, lab(e), x, y, col, font);
